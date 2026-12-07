@@ -119,9 +119,16 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   the people's part and More. The config (it holds the phone's WireGuard key) rests sealed by
   an Android Keystore key that no lock of the owner's guards: the VPN is what leads to the
   control node, and comes up by itself.
-- **Not there yet**: on by itself on mobile data and on a Wi-Fi that is not one of the
-  network's sites; the key made on the phone (kiwi-server has no call for a public key alone
-  yet); AmneziaWG.
+- **On by itself**, where the owner sets it: on on mobile data and on any Wi-Fi that is not
+  one of the network's sites, off at a site (`ByItself` in `core`). A site is where a machine
+  of the fleet answers at an address inside that Wi-Fi with a certificate of the fleet's CA
+  for the network's name (`Site`): what the Wi-Fi's name servers say for the name, those
+  servers and the router are asked, over the Wi-Fi itself. A name server can be made to say
+  anything, a certificate of the fleet's CA cannot be made: no Wi-Fi can talk the VPN off.
+  `AutoService` watches the phone's networks, as a foreground service with its own note,
+  because at home nothing else of the app is alive to notice the phone leaving.
+- **Not there yet**: the key made on the phone (kiwi-server has no call for a public key
+  alone yet); AmneziaWG.
 
 ## Build
 

@@ -54,6 +54,7 @@ import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel
+import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.ui.people.FindScreen
 import io.github.derlocke_ng.kiwi.ui.people.NetworkScreen
 import io.github.derlocke_ng.kiwi.ui.people.StartScreen
@@ -70,7 +71,13 @@ fun KiwiApp(model: SessionViewModel) {
     var vpnOpen by rememberSaveable { mutableStateOf(false) }
     if (vpnOpen && vpn != null && model.session !is Session.In) {
         BackHandler { vpnOpen = false }
-        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn) } }
+        // the network whose sites the VPN may be off at by itself: the one joined, or the one used
+        val home = when (val now = model.session) {
+            is Session.Locked -> homeOf(now.membership.url, now.membership.caPem)
+            is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem)
+            else -> null
+        }
+        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home) } }
         return
     }
     when (val session = model.session) {
@@ -222,6 +229,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             ),
                             ask = model::addThisPhone,
                             change = model::changeThrough,
+                            home = homeOf(session.membership.url, session.membership.caPem),
                         )
                     }
                 }
@@ -251,6 +259,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     }
     }
 }
+
+/** A network by a name of it and its CA, for the VPN to know its sites by. */
+private fun homeOf(url: String, caPem: String): Home? = Uri.parse(url).host?.takeIf { it.isNotEmpty() }?.let { Home(it, caPem) }
 
 /** After the app stopped by itself: what it said, to copy and pass on. */
 @Composable

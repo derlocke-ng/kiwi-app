@@ -106,10 +106,12 @@ internal object DnsQuery {
     private const val IN = 1
     private const val TIMEOUT_MS = 3000
 
-    fun addresses(name: String, server: InetAddress, port: Int = 53): List<InetAddress> {
+    /** [bind] ties the socket to one of the phone's networks before anything is sent. */
+    fun addresses(name: String, server: InetAddress, port: Int = 53, bind: (DatagramSocket) -> Unit = {}): List<InetAddress> {
         val id = SecureRandom().nextInt(0x10000)
         val question = question(id, name)
         DatagramSocket().use { socket ->
+            bind(socket)
             socket.soTimeout = TIMEOUT_MS
             socket.send(DatagramPacket(question, question.size, server, port))
             val packet = DatagramPacket(ByteArray(1500), 1500)

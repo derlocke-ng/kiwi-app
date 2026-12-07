@@ -3,6 +3,8 @@ package io.github.derlocke_ng.kiwi.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,9 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Through
+import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
 import io.github.derlocke_ng.kiwi.core.isDeviceName
 import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
@@ -82,6 +87,7 @@ fun VpnPane(
     adding: Adding? = null,
     ask: (name: String, group: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _, _ -> },
     change: (name: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _ -> },
+    home: Home? = null,
 ) {
     val context = LocalContext.current
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -91,6 +97,15 @@ fun VpnPane(
         val question = vpn.consent()
         if (question == null) vpn.switch(true) else allow.launch(question)
     }
+    // on by itself: the phone is asked for a note to show (the service that watches says so), then whether the app may be its VPN
+    val allowByItself = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+        if (answer.resultCode == Activity.RESULT_OK) vpn.byItself(home) else vpn.declined()
+    }
+    val byItself = {
+        val question = vpn.consent()
+        if (question == null) vpn.byItself(home) else allowByItself.launch(question)
+    }
+    val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { byItself() }
     var scanning by rememberSaveable { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
     if (scanning) {
@@ -128,6 +143,12 @@ fun VpnPane(
         onScan = { camera.launch(Manifest.permission.CAMERA) },
         onForget = vpn::forget,
         // always-on and blocking are the phone's own settings
+        mayBeByItself = home != null,
+        onByItself = { on ->
+            val asks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (!on) vpn.byItself(null) else if (asks) notes.launch(Manifest.permission.POST_NOTIFICATIONS) else byItself()
+        },
         onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
     )
 }
@@ -144,6 +165,8 @@ fun VpnScreen(
     onScan: () -> Unit,
     onForget: () -> Unit,
     onPhoneSettings: () -> Unit = {},
+    mayBeByItself: Boolean = false,
+    onByItself: (Boolean) -> Unit = {},
 ) {
     var forgetting by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -193,10 +216,23 @@ fun VpnScreen(
                 OutlinedButton(onClick = onScan, enabled = adding?.busy != true && !seen.busy) { Text(stringResource(R.string.vpn_scan)) }
             }
         } else {
+            val where = when (seen.where.takeIf { seen.auto }) {
+                Where.Site -> stringResource(R.string.where_site)
+                Where.Mobile -> stringResource(R.string.where_mobile)
+                Where.Elsewhere -> stringResource(R.string.where_elsewhere)
+                Where.Nowhere -> stringResource(R.string.where_nowhere)
+                null -> ""
+            }
             ListItem(
                 headlineContent = { Text(stringResource(if (seen.on) R.string.vpn_on else R.string.vpn_off)) },
-                supportingContent = { Text((listOf(seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · ")) },
-                trailingContent = { Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy) },
+                supportingContent = { Text((listOf(where, seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · ")) },
+                // by itself, it is not switched by hand
+                trailingContent = { Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy && !seen.auto) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.vpn_auto)) },
+                supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
+                trailingContent = { Switch(checked = seen.auto, onCheckedChange = onByItself, enabled = !seen.busy && (mayBeByItself || seen.auto)) },
             )
             if (seen.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

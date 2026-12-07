@@ -204,11 +204,19 @@ internal class Range private constructor(private val bytes: ByteArray, private v
  * The phone's VPN as it rests on the phone: the config as the control node made it, the sum
  * the control node gave with it (a look there tells whether the config changed), the device's
  * name on the control node, whether the owner wants it on, and the master everything leaves
- * through while the config's own is gone (null: the config's own). The config holds the phone's
- * WireGuard key: the app keeps this sealed.
+ * through while the config's own is gone (null: the config's own). With [home] the VPN is on by
+ * itself, by where the phone is ([ByItself]), and [on] follows that. The config holds the
+ * phone's WireGuard key: the app keeps this sealed.
  */
-data class VpnKept(val config: String, val name: String = "", val sum: String = "", val on: Boolean = false, val exit: Int? = null) {
-    override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on)"
+data class VpnKept(
+    val config: String,
+    val name: String = "",
+    val sum: String = "",
+    val on: Boolean = false,
+    val exit: Int? = null,
+    val home: Home? = null,
+) {
+    override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on, by itself ${home != null})"
 
     fun wire(): Wire = Wire.parse(config)
 
@@ -219,6 +227,8 @@ data class VpnKept(val config: String, val name: String = "", val sum: String = 
             "sum" to JsonPrimitive(sum),
             "on" to JsonPrimitive(on),
             exit?.let { "exit" to JsonPrimitive(it) },
+            home?.let { "home" to JsonPrimitive(it.name) },
+            home?.let { "home_ca" to JsonPrimitive(it.caPem) },
         ).toMap(),
     ).toString()
 
@@ -232,6 +242,7 @@ data class VpnKept(val config: String, val name: String = "", val sum: String = 
                 sum = kept.text("sum").orEmpty(),
                 on = (kept["on"] as? JsonPrimitive)?.content == "true",
                 exit = (kept["exit"] as? JsonPrimitive)?.content?.toIntOrNull(),
+                home = kept.text("home")?.let { name -> kept.text("home_ca")?.let { ca -> Home(name, ca) } },
             ).also { it.wire() }
         } catch (e: Exception) {
             null
