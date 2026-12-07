@@ -24,11 +24,14 @@ import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Running
 import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.core.Through
 import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.ui.people.FindScreen
 import io.github.derlocke_ng.kiwi.ui.people.NetworkScreen
 import io.github.derlocke_ng.kiwi.ui.people.StartScreen
 import io.github.derlocke_ng.kiwi.ui.theme.KiwiTheme
+import io.github.derlocke_ng.kiwi.vpn.MasterSeen
+import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -130,6 +133,19 @@ class PicturesTest {
         "https://join.gate.home/", "https://play.gate.home/", "https://status.gate.home/",
     )
     private val visit = Visit("https://status.gate.home", "made up")
+
+    private val vpnOn = VpnSeen(
+        has = true, name = "pixel", on = true, through = Through.Everything, addresses = listOf("10.8.0.5", "10.9.0.5"),
+        masters = listOf(MasterSeen("gate.example.org:51820", 1795000000000L), MasterSeen("gate-b.example.org:51820", 1795000012000L)), exit = 0,
+    )
+
+    @Test
+    fun vpn() = picture("vpn") { VpnScreen(vpnOn, Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}) }
+
+    @Test
+    fun vpnNew() = picture("vpn-new", dark = true) {
+        VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("family", "guests"), "family"), {}, {}, { _, _, _ -> }, {}, {})
+    }
 
     @Test
     fun start() = picture("start") { StartScreen({}, {}) }

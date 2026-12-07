@@ -76,6 +76,11 @@ fun Problem.text(): Int = when (this) {
     Problem.WrongPassword -> R.string.problem_wrong_password
     Problem.Locked -> R.string.problem_locked
     Problem.LastLock -> R.string.problem_last_lock
+    Problem.NotAVpnConfig -> R.string.problem_not_a_vpn_config
+    Problem.DeviceExists -> R.string.problem_device_exists
+    Problem.DeviceRefused -> R.string.problem_device_refused
+    Problem.VpnNotAllowed -> R.string.problem_vpn_not_allowed
+    Problem.VpnFailed -> R.string.problem_vpn_failed
     Problem.Unexpected -> R.string.problem_unexpected
     Problem.KeyLost -> R.string.problem_key_lost
 }
@@ -172,6 +177,7 @@ fun LockedScreen(
     onUnlock: (lock: Lock, password: String?, afterAsking: Boolean) -> Unit,
     onAsked: (declined: Boolean) -> Unit,
     onForget: () -> Unit,
+    onVpn: () -> Unit = {},
 ) {
     val activity = LocalActivity.current as? FragmentActivity
     val title = stringResource(R.string.unlock_title)
@@ -220,6 +226,8 @@ fun LockedScreen(
                 }
             }
         }
+        // the VPN is what leads to the control node: it is reached with the app locked
+        TextButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
         TextButton(onClick = { forgetting = true }, enabled = !state.busy) {
             Text(stringResource(R.string.join_again))
         }

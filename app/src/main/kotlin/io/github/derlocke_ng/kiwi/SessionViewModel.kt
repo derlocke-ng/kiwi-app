@@ -13,6 +13,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.DeviceList
+import io.github.derlocke_ng.kiwi.core.Devices
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Login
@@ -121,6 +123,66 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** The logins of one machine, by its name, while its page shows them. With passwords: never kept longer. */
     var logins: Pair<String, Shown<List<Login>>>? by mutableStateOf(null)
         private set
+
+    /** The devices on the VPN and the groups a new one may go into, for the VPN's screen. */
+    var devices: Shown<DeviceList> by mutableStateOf(Shown())
+        private set
+
+    /** Ask the control node which groups a new device may go into. */
+    fun readDevices() {
+        val now = session as? Session.In ?: return
+        if (devices.loading) return
+        devices = devices.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            devices = try {
+                Shown(value = io { Devices.list(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else devices.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /**
+     * Put this phone on the VPN: the control node and the masters make its place, or hand over
+     * the one a device by that [name] has already, with its config and its key. It goes
+     * straight [to] the VPN and is kept nowhere else.
+     */
+    fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
+        device { api ->
+            if (name in devices.value?.devices.orEmpty()) {
+                Devices.get(api, name).let { to(it.config, it.sum) }
+            } else {
+                to(Devices.add(api, name, group, split = !everything), "")
+            }
+        }
+
+    /** Change what goes through this phone's VPN, on the control node: its new config goes [to] the VPN. */
+    fun changeThrough(name: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
+        device { api -> Devices.through(api, name, split = !everything).let { to(it.config, it.sum) } }
+
+    /** Look whether the control node has another config for this phone's device by now: a problem here is no news. */
+    fun lookAtDevice(name: String, to: (config: String, sum: String) -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val info = runCatching { io { Devices.get(now.api, name) } }.getOrNull() ?: return@launch
+            if (session == now) to(info.config, info.sum)
+        }
+    }
+
+    /** One thing asked of the control node about a device, with its trouble shown on the VPN's screen. */
+    private fun device(ask: (ControlApi) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (devices.loading) return
+        devices = devices.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                io { ask(now.api) }
+                devices = devices.copy(loading = false)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) devices = devices.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
 
     /** What the network offers, while the phone uses one. */
     var offered: Shown<Registry> by mutableStateOf(Shown())
@@ -303,6 +365,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun forgetWhatWasRead() {
         seen = Seen()
         activity = Shown()
+        devices = Shown()
         offered = Shown()
         logins = null
     }

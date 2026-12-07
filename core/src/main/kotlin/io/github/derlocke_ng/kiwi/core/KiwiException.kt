@@ -1,13 +1,15 @@
 package io.github.derlocke_ng.kiwi.core
 
 /** Something the owner should read: the message is short and says what to do. */
-class KiwiException(val problem: Problem, cause: Throwable? = null) : Exception(problem.name, cause) {
+class KiwiException(val problem: Problem, cause: Throwable? = null, private val said: String? = null) : Exception(problem.name, cause) {
     /**
      * What the system said, for the problems of the connection: the error and what it came from,
-     * as it is. Not for the owner to understand, but to tell someone who can.
+     * as it is. Not for the owner to understand, but to tell someone who can. Or what the control
+     * node [said] when it refused something, in its own words.
      */
     val detail: String?
         get() {
+            if (said != null) return said.take(300)
             val first = cause ?: return null
             var last: Throwable = first
             while (last.cause != null && last.cause !== last) last = last.cause!!
@@ -88,6 +90,21 @@ enum class Problem {
 
     /** This way to unlock is the only one left: it stays. */
     LastLock,
+
+    /** The text is no WireGuard config: no key, no address, or no master to connect to. */
+    NotAVpnConfig,
+
+    /** The control node has a device by this name already. */
+    DeviceExists,
+
+    /** The control node did not make the device: its detail says why, in the control node's words. */
+    DeviceRefused,
+
+    /** The phone's owner did not allow the app to be the phone's VPN. */
+    VpnNotAllowed,
+
+    /** The phone did not start the VPN: its detail says what it said. */
+    VpnFailed,
 
     /** An error the app did not expect: its detail says what. */
     Unexpected,

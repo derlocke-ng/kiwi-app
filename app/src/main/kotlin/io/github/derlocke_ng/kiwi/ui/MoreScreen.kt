@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.core.Lock
+import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 import io.github.derlocke_ng.kiwi.core.MIN_PASSWORD
 
 /** More: who this phone is to the fleet, and how its key is unlocked. */
@@ -44,6 +45,8 @@ fun MoreScreen(
     onLock: () -> Unit,
     onActivity: () -> Unit,
     onPeople: () -> Unit,
+    vpn: VpnSeen = VpnSeen(),
+    onVpn: () -> Unit = {},
 ) {
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
@@ -64,6 +67,12 @@ fun MoreScreen(
             supportingContent = { Text(stringResource(R.string.activity_what)) },
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onActivity),
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.vpn)) },
+            supportingContent = { Text(stringResource(if (!vpn.has) R.string.vpn_none else if (vpn.on) R.string.vpn_on else R.string.vpn_off)) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onVpn),
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.people)) },

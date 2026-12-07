@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -49,18 +50,29 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel
 import io.github.derlocke_ng.kiwi.ui.people.FindScreen
 import io.github.derlocke_ng.kiwi.ui.people.NetworkScreen
 import io.github.derlocke_ng.kiwi.ui.people.StartScreen
+import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
+import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 
 /** Join first, then the screen lock, then the app. */
 @Composable
 fun KiwiApp(model: SessionViewModel) {
     model.crash?.let { CrashReport(it, model::crashSeen) }
     val onLocalNetwork = rememberOnLocalNetwork()
+    // the phone's VPN belongs to neither part: it is reached from the start, from the lock and from either
+    val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
+    var vpnOpen by rememberSaveable { mutableStateOf(false) }
+    if (vpnOpen && vpn != null && model.session !is Session.In) {
+        BackHandler { vpnOpen = false }
+        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn) } }
+        return
+    }
     when (val session = model.session) {
         Session.Starting -> Surface(Modifier.fillMaxSize()) {}
         is Session.Out -> {
@@ -72,17 +84,25 @@ fun KiwiApp(model: SessionViewModel) {
                 "run" -> JoinScreen(session, Build.MODEL) { link, name, password ->
                     onLocalNetwork { model.join(link, name, password) }
                 }
-                else -> StartScreen({ way = "use" }, { way = "run" })
+                else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true })
             }
         }
         is Session.Visiting -> {
             LaunchedEffect(session.visit) { if (model.offered.value == null) onLocalNetwork { model.readRegistry() } }
             var open by remember { mutableStateOf<Pair<String, String>?>(null) }
             Box(Modifier.fillMaxSize()) {
-                NetworkScreen(session.visit.url, session.visit.caMark, model.offered, model::readRegistry, { url, title -> open = url to title }) {
-                    forgetPages()
-                    model.leave()
-                }
+                NetworkScreen(
+                    at = session.visit.url,
+                    caMark = session.visit.caMark,
+                    offered = model.offered,
+                    onRefresh = model::readRegistry,
+                    onOpen = { url, title -> open = url to title },
+                    onLeave = {
+                        forgetPages()
+                        model.leave()
+                    },
+                    onVpn = { vpnOpen = true },
+                )
                 open?.let { (url, title) ->
                     Web(url, title, session.visit.caPem, model.offered.value?.names.orEmpty(), { host -> model.offered.value?.has(host) == true }, model.lookup) { open = null }
                 }
@@ -95,14 +115,15 @@ fun KiwiApp(model: SessionViewModel) {
                 { lock, password, afterAsking -> onLocalNetwork { model.unlock(lock, password, afterAsking) } },
                 model::asked,
                 model::forget,
+                { vpnOpen = true },
             )
         }
-        is Session.In -> Fleet(session, model)
+        is Session.In -> Fleet(session, model, vpn)
     }
 }
 
 @Composable
-private fun Fleet(session: Session.In, model: SessionViewModel) {
+private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
@@ -116,6 +137,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel) {
         }
     }
 
+    // logged in: a config that changed on the control node since is taken
+    LaunchedEffect(session.api) {
+        val name = vpn?.seen?.name.orEmpty()
+        if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+    }
     // a service's page opens inside the app: the phone's browser does not know the fleet's CA
     var open by remember { mutableStateOf<String?>(null) }
     val inApp = remember { object : UriHandler { override fun openUri(uri: String) { open = uri } } }
@@ -164,8 +190,39 @@ private fun Fleet(session: Session.In, model: SessionViewModel) {
                 }
                 composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity) }
                 composable(Destination.More.route) {
-                    MoreScreen(session, model::can, model::setLock, model::lock, { navController.navigate("${Destination.More.route}/activity") }) {
-                        navController.navigate("${Destination.More.route}/people")
+                    MoreScreen(
+                        state = session,
+                        can = model::can,
+                        onSetLock = model::setLock,
+                        onLock = model::lock,
+                        onActivity = { navController.navigate("${Destination.More.route}/activity") },
+                        onPeople = { navController.navigate("${Destination.More.route}/people") },
+                        vpn = vpn?.seen ?: VpnSeen(),
+                        onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                    )
+                }
+                // the phone's VPN; here the control node can be asked to put the phone on it
+                composable("${Destination.More.route}/vpn") {
+                    if (vpn != null) {
+                        LaunchedEffect(Unit) {
+                            if (!vpn.seen.has && model.devices.value == null) model.readDevices()
+                            if (vpn.seen.name.isNotEmpty()) model.lookAtDevice(vpn.seen.name, vpn::follow)
+                        }
+                        val known = model.devices
+                        VpnPane(
+                            vpn = vpn,
+                            adding = Adding(
+                                name = session.membership.name,
+                                devices = known.value?.devices.orEmpty(),
+                                groups = known.value?.groups.orEmpty(),
+                                defaultGroup = known.value?.defaultGroup.orEmpty(),
+                                busy = known.loading,
+                                problem = known.problem,
+                                detail = known.detail,
+                            ),
+                            ask = model::addThisPhone,
+                            change = model::changeThrough,
+                        )
                     }
                 }
                 // what the people who use the network see, on the phone of the one who runs it

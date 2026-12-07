@@ -13,6 +13,10 @@ network, and the app shows its services, whether they work, its game servers and
 account (kiwi-server 2.193.0 and newer). A service opens inside the app, which checks its
 certificate against the network's CA, so the CA need not be installed on the phone.
 
+It carries the phone's VPN itself: WireGuard, with every master of the network on one
+interface. A phone that joined the fleet asks the control node for its place; any other scans
+the device's QR code from the control page. No other VPN app is needed.
+
 The phone's key rests wrapped by the Android Keystore. The owner chooses what opens it, under
 More: a password, fingerprint or face alone, the phone's screen lock, or several of them. The
 app locks again after five minutes out of sight.

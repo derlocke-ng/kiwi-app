@@ -1,0 +1,250 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Base64
+
+class WireTest {
+    private fun problem(block: () -> Unit): Problem = assertThrows(KiwiException::class.java) { block() }.problem
+
+    private fun key(n: Int): String = Base64.getEncoder().encodeToString(ByteArray(32) { (it + n).toByte() })
+
+    // as the control node hands a device its config (wg-easy's), asked for split
+    private val one = """
+        [Interface]
+        PrivateKey = ${key(1)}
+        Address = 10.8.0.5/24
+        DNS = 10.8.0.1
+        MTU = 1280
+        PostUp = rm -rf /
+
+        [Peer]
+        PublicKey = ${key(2)}
+        PresharedKey = ${key(3)}
+        AllowedIPs = 10.8.0.0/16, 10.20.0.0/16
+        PersistentKeepalive = 0
+        Endpoint = vpn.example.org:51820
+    """.trimIndent()
+
+    // two masters in use: one key, an address in each range, both as peers
+    private val two = """
+        [Interface]
+        PrivateKey = ${key(1)}
+        Address = 10.8.0.5/32, 10.9.0.5/32
+        DNS = 10.8.0.1, 10.9.0.1
+
+        [Peer]
+        # master A
+        PublicKey = ${key(2)}
+        AllowedIPs = 10.8.0.0/16
+        Endpoint = a.example.org:51820
+        PersistentKeepalive = 25
+
+        [Peer]
+        PublicKey = ${key(4)}
+        AllowedIPs = 10.9.0.0/16
+        Endpoint = [2001:db8::1]:51820
+    """.trimIndent()
+
+    // everything through the tunnel, no range named
+    private val full = """
+        [Interface]
+        PrivateKey = ${key(1)}
+        Address = 10.8.0.5/24, fd00:8::5/64
+        DNS = 10.8.0.1, home
+
+        [Peer]
+        PublicKey = ${key(2)}
+        AllowedIPs = 0.0.0.0/0, ::/0
+        Endpoint = 203.0.113.9:51820
+    """.trimIndent()
+
+    private fun allowed(text: String): List<List<String>> =
+        text.lines().filter { it.startsWith("AllowedIPs") || it == "[Peer]" }.joinToString("\n").split("[Peer]").drop(1)
+            .map { p -> p.trim().removePrefix("AllowedIPs = ").split(", ").filter { it.isNotEmpty() } }
+
+    @Test
+    fun `a config is read, and only what a tunnel is made of`() {
+        val wire = Wire.parse(one)
+        assertEquals(key(1), wire.privateKey)
+        assertEquals(listOf("10.8.0.5/24"), wire.addresses)
+        assertEquals(listOf("10.8.0.1"), wire.dns)
+        assertEquals(1280, wire.mtu)
+        assertEquals(listOf(WirePeer(key(2), key(3), "vpn.example.org:51820", listOf("10.8.0.0/16", "10.20.0.0/16"), 0)), wire.peers)
+        // no command of the config comes out again, and the key is in no text made for a log
+        assertFalse(wire.text().contains("PostUp"))
+        assertFalse(wire.toString().contains(key(1)))
+        assertFalse(VpnKept(one).toString().contains(key(1)))
+    }
+
+    @Test
+    fun `what is no config is told`() {
+        for (bad in listOf(
+            "", "hello", one.replace(key(1), "tooshort"), one.replace("Address = 10.8.0.5/24", ""),
+            one.replace("Address = 10.8.0.5/24", "Address = papaya.home/24"), one.replace("[Peer]", "[Other]"),
+            one.replace("Endpoint = vpn.example.org:51820", ""), one.replace("vpn.example.org:51820", "vpn.example.org"),
+            one.replace("10.20.0.0/16", "all"), one.replace("PublicKey = ${key(2)}", ""),
+        )) {
+            assertEquals(bad, Problem.NotAVpnConfig, problem { Wire.parse(bad) })
+        }
+    }
+
+    @Test
+    fun `the tunnel is started with the config as the control node made it`() {
+        val wire = Wire.parse(one)
+        assertEquals(Through.Network, wire.through)
+        val text = wire.text()
+        assertEquals(listOf(listOf("10.8.0.0/16", "10.20.0.0/16")), allowed(text))
+        // a keepalive, so that a master is known to be there
+        assertTrue(text.contains("PersistentKeepalive = 25"))
+        assertTrue(text.contains("MTU = 1280"))
+        // what comes out is a config again, the same one
+        assertEquals(wire, Wire.parse(text).let { it.copy(peers = it.peers.map { p -> p.copy(keepalive = 0) }) })
+        // nothing to move where only the network goes through
+        assertEquals(text, wire.text(out = 3))
+
+        val everything = Wire.parse(full)
+        assertEquals(Through.Everything, everything.through)
+        // a search domain among the name servers is not one
+        assertEquals(listOf("10.8.0.1"), everything.dns)
+        assertEquals(listOf(listOf("0.0.0.0/0", "::/0")), allowed(everything.text()))
+    }
+
+    @Test
+    fun `two masters on one interface, and everything leaves through one of them`() {
+        val wire = Wire.parse(two)
+        assertEquals(listOf("10.8.0.5/32", "10.9.0.5/32"), wire.addresses)
+        assertEquals(listOf("a.example.org:51820", "[2001:db8::1]:51820"), wire.peers.map { it.endpoint })
+        assertEquals(Through.Network, wire.through)
+        assertEquals(listOf(listOf("10.8.0.0/16"), listOf("10.9.0.0/16")), allowed(wire.text()))
+        assertTrue(wire.text().contains("Address = 10.8.0.5/32, 10.9.0.5/32\nDNS = 10.8.0.1, 10.9.0.1"))
+
+        // everything through the VPN: the control node names the master it leaves through, here the second
+        val out = Wire.parse(two.replace("AllowedIPs = 10.9.0.0/16", "AllowedIPs = 10.9.0.0/16, 0.0.0.0/0, ::/0"))
+        assertEquals(Through.Everything, out.through)
+        assertEquals(1, out.exit)
+        assertEquals(listOf(listOf("10.8.0.0/16"), listOf("10.9.0.0/16", "0.0.0.0/0", "::/0")), allowed(out.text()))
+        // that master is gone: everything moves, each master's own range stays its own
+        assertEquals(listOf(listOf("10.8.0.0/16", "0.0.0.0/0", "::/0"), listOf("10.9.0.0/16")), allowed(out.text(out = 0)))
+        // a master that is not there: as the config says
+        assertEquals(out.text(), out.text(out = 7))
+    }
+
+    @Test
+    fun `everything moves to the other master while its own is gone, and back`() {
+        val now = 1_800_000_000_000L
+        val fresh = now - 30_000
+        val old = now - 10 * 60_000
+        assertEquals(0, Wire.exitFor(0, 0, listOf(fresh, fresh), now))
+        assertEquals(1, Wire.exitFor(0, 0, listOf(old, fresh), now))
+        assertEquals(1, Wire.exitFor(0, 0, listOf(null, fresh), now))
+        // it stays there while the config's own master is gone, and comes back with it
+        assertEquals(1, Wire.exitFor(1, 0, listOf(old, fresh), now))
+        assertEquals(0, Wire.exitFor(1, 0, listOf(fresh, fresh), now))
+        // nobody answers (no network at all): nothing to move to
+        assertEquals(0, Wire.exitFor(0, 0, listOf(old, null), now))
+        assertEquals(1, Wire.exitFor(1, 0, listOf(old, old), now))
+        assertEquals(0, Wire.exitFor(0, 0, listOf(old), now))
+    }
+
+    @Test
+    fun `what rests on the phone is read again`() {
+        val kept = VpnKept(two, name = "pixel", sum = "0123456789abcdef", on = true, exit = 1)
+        assertEquals(kept, VpnKept.parse(kept.json()))
+        assertEquals(VpnKept(one), VpnKept.parse(VpnKept(one).json()))
+        assertNull(VpnKept.parse("not json"))
+        assertNull(VpnKept.parse(VpnKept("no config").json()))
+    }
+
+    @Test
+    fun `ranges are told apart without asking a name server`() {
+        assertEquals("10.8.0.0/16", Range.parse("10.8.3.5/16")!!.network())
+        assertEquals("10.8.3.4/30", Range.parse("10.8.3.5/30")!!.network())
+        assertEquals("::/0", Range.parse("::/0")!!.network())
+        for (bad in listOf("papaya.home", "10.8.0.5/33", "10.8.0/16", "10.8.0.5/x", "", "fd00::1/129")) assertNull(bad, Range.parse(bad))
+    }
+}
+
+class DevicesTest {
+    private fun problem(block: () -> Unit): KiwiException = assertThrows(KiwiException::class.java) { block() }
+
+    private fun loggedIn(node: FakeControlNode): ControlApi {
+        val invite = Invite.parse(node.newInvite())
+        val key = AgeKey.new()
+        return Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+    }
+
+    @Test
+    fun `the phone puts itself on the VPN and gets its config`() {
+        FakeControlNode().use { node ->
+            node.deviceConfig = "[Interface]\n... only the network"
+            node.deviceConfigFull = "[Interface]\n... everything"
+            val api = loggedIn(node)
+            assertEquals(DeviceList(emptyList(), listOf("family", "guests"), "family"), Devices.list(api))
+            assertEquals(node.deviceConfig, Devices.add(api, "pixel", "family"))
+            assertEquals(node.deviceConfigFull, Devices.add(api, "tablet", split = false))
+            assertEquals(listOf("pixel", "tablet"), Devices.list(api).devices)
+
+            val taken = problem { Devices.add(api, "pixel") }
+            assertEquals(Problem.DeviceExists, taken.problem)
+            assertEquals("a device called pixel exists already", taken.detail)
+            assertEquals(Problem.BadName, problem { Devices.add(api, "My Phone") }.problem)
+
+            Devices.remove(api, "pixel")
+            assertEquals(listOf("tablet"), Devices.list(api).devices)
+            val gone = problem { Devices.remove(api, "pixel") }
+            assertEquals(Problem.DeviceRefused, gone.problem)
+            assertEquals("there is no device called pixel", gone.detail)
+        }
+    }
+
+    @Test
+    fun `a config that changed on the control node is seen by its sum, and what goes through is changed there`() {
+        FakeControlNode().use { node ->
+            node.deviceConfig = "[Interface]\n... only the network"
+            node.deviceConfigFull = "[Interface]\n... everything"
+            val api = loggedIn(node)
+            Devices.add(api, "pixel")
+            val first = Devices.get(api, "pixel")
+            assertEquals(node.deviceConfig, first.config)
+            assertTrue(first.split)
+            assertEquals(16, first.sum.length)
+            assertEquals(first.sum, Devices.get(api, "pixel").sum)
+            // the key is in no text made for a log
+            assertFalse(first.toString().contains("only the network"))
+
+            val changed = Devices.through(api, "pixel", split = false)
+            assertEquals(node.deviceConfigFull, changed.config)
+            assertFalse(changed.split)
+            assertTrue(changed.sum != first.sum)
+            assertEquals(changed.sum, Devices.get(api, "pixel").sum)
+
+            assertEquals("there is no device called nobody", problem { Devices.get(api, "nobody") }.detail)
+            assertEquals(Problem.DeviceRefused, problem { Devices.through(api, "nobody", true) }.problem)
+
+            // a control node from before the app carried the VPN
+            node.devicesByName = false
+            assertEquals(Problem.OldControlNode, problem { Devices.get(api, "pixel") }.problem)
+            assertEquals(Problem.OldControlNode, problem { Devices.through(api, "pixel", true) }.problem)
+            Devices.remove(api, "pixel")
+        }
+    }
+
+    @Test
+    fun `a token gone stale and an older control node are told apart`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node).apply { token = "gone" }
+            assertEquals(Problem.LoggedOut, problem { Devices.list(api) }.problem)
+            assertEquals(Problem.LoggedOut, problem { Devices.add(api, "pixel") }.problem)
+        }
+        FakeControlNode(old = true).use { node ->
+            val api = loggedIn(node)
+            assertEquals(Problem.OldControlNode, problem { Devices.list(api) }.problem)
+            assertEquals(Problem.OldControlNode, problem { Devices.add(api, "pixel") }.problem)
+        }
+    }
+}

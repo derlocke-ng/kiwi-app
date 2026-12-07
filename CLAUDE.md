@@ -42,9 +42,12 @@ do, from a phone. It is a front end for the network's control node, not a second
   `GET /api/hosts/{name}/logins` for its logins and passwords (2.194.0 and newer; an older
   control node answers that only to the page's login, and the app says it is older than it).
 
-  Everything else the page does today by form posts (apply, settings, devices with their QR
-  code, accounts, who may reach what, backups, services, module sources, game servers) needs a
-  JSON endpoint in kiwi-server first. Build it there, sharing one function with the page; never
+  The phone's VPN asks `/api/devices` (2.213.0 and newer; a device by its name, with `GET` and
+  `PUT`, from kiwi-server's pull request 506 on).
+
+  kiwi-server has JSON endpoints for much more by now (settings, jobs, accounts, who may reach
+  what, modules): read `web.py` before building a screen. Whatever the page still does only
+  by form posts needs a JSON endpoint in kiwi-server first. Build it there, sharing one function with the page; never
   rebuild the logic in the app.
 
 ## Look: like F-Droid 2.0
@@ -91,6 +94,34 @@ network: a user is no controller, has no key and never asks the control node's A
   network's sign-up page, files a page offers to keep.
 - **On the admin's phone** the same view is under More, "For the people": the registry read
   from the status name beside the control page's, with the fleet's CA and without the token.
+
+## The phone's VPN
+
+The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` and
+`docs/design/two-masters.md`): no WG Tunnel, no WireGuard app. A phone has one VPN at a time.
+
+- **One interface for all of it**: WireGuard (wireguard-go, the WireGuard app's own library)
+  with an address in every master's mesh range and every master as a peer, as the one config
+  says that `enroll` makes. `Wire` in `core` reads it; a line that would run a command is not
+  read at all.
+- **The control node makes the config; the app does not change it.** What goes through the
+  VPN (the network only, or everything) is the device's setting there: the app asks for the
+  change (`PUT /api/devices/{name}`) and takes the new config. `GET /api/devices/{name}` gives
+  the config with a sum; a look after logging in tells whether it changed.
+- **A controller puts its own phone on the VPN** (`POST /api/devices`), or takes over the
+  place of a device that is there already. Anyone else scans the device's QR code from the
+  control page: the same config.
+- **The one thing the app decides**: with everything through the VPN and the master it leaves
+  through gone while another answers, "everything" moves to that one, and back when the
+  config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`).
+- **Kept apart from both parts**: `vpn/` in `app` and `Wire.kt` in `core` know nothing of a
+  controller. It works with the app locked, and is reached from the start, the lock screen,
+  the people's part and More. The config (it holds the phone's WireGuard key) rests sealed by
+  an Android Keystore key that no lock of the owner's guards: the VPN is what leads to the
+  control node, and comes up by itself.
+- **Not there yet**: on by itself on mobile data and on a Wi-Fi that is not one of the
+  network's sites; the key made on the phone (kiwi-server has no call for a public key alone
+  yet); AmneziaWG.
 
 ## Build
 
