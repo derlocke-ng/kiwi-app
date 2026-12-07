@@ -11,10 +11,13 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.crypto.Key
+import io.github.derlocke_ng.kiwi.core.ByItself
+import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Through
 import io.github.derlocke_ng.kiwi.core.VpnKept
+import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,9 @@ data class VpnSeen(
     val masters: List<MasterSeen> = emptyList(),
     /** The master everything leaves through. */
     val exit: Int = 0,
+    /** On by itself, by where the phone is; and where that is, once it was looked at. */
+    val auto: Boolean = false,
+    val where: Where? = null,
     val problem: Problem? = null,
     val detail: String? = null,
 )
@@ -81,6 +87,8 @@ class KiwiVpn(private val app: Context) {
             }
             // the app was stopped with the VPN on: on again, where the owner once allowed it
             if (kept?.on == true && consent() == null) switch(true)
+            // on by itself: the service that watches the phone's networks takes it from there
+            if (kept?.home != null) AutoService.start(app)
         }
     }
 
@@ -93,7 +101,8 @@ class KiwiVpn(private val app: Context) {
 
     /** The system starts the VPN by itself (always-on, or after the app was stopped): bring it up. */
     fun alwaysOn() {
-        scope.launch { if (kept != null) switch(true) }
+        // on by itself, where the phone is decides: the service that watches its networks says when
+        scope.launch { if (kept != null && kept?.home == null) switch(true) }
     }
 
     /**
@@ -125,6 +134,36 @@ class KiwiVpn(private val app: Context) {
         }
     }
 
+    /** The network whose sites the VPN is off at, while it is on by itself; else null. */
+    val home: Home? get() = kept?.home
+
+    /**
+     * On by itself from now on, by where the phone is, with [home] to know the network's sites
+     * by; or with null no longer. A service then watches the phone's networks.
+     */
+    fun byItself(home: Home?) {
+        scope.launch {
+            if (change(refit = false) { it?.copy(home = home) }) {
+                if (home != null) AutoService.start(app) else AutoService.stop(app)
+            }
+        }
+    }
+
+    /** Where the phone is now, from the service that watches its networks: the VPN follows. */
+    fun at(where: Where) {
+        seen = seen.copy(where = where)
+        val now = kept ?: return
+        if (now.home == null) return
+        val wanted = ByItself.wanted(where) ?: return
+        if (wanted == now.on) return
+        if (wanted && consent() != null) {
+            // it cannot ask from behind the scenes: the owner allows it on the VPN's screen
+            seen = seen.copy(problem = Problem.VpnNotAllowed, detail = null)
+            return
+        }
+        switch(wanted)
+    }
+
     /** The owner said no when the system asked. */
     fun declined() {
         seen = seen.copy(busy = false, problem = Problem.VpnNotAllowed, detail = null)
@@ -143,6 +182,7 @@ class KiwiVpn(private val app: Context) {
                     runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
                     store.forget()
                 }
+                AutoService.stop(app)
                 kept = null
                 watching?.cancel()
                 show()
@@ -210,6 +250,8 @@ class KiwiVpn(private val app: Context) {
                 addresses = wire.addresses.map { it.substringBefore('/') },
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }) },
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
+                auto = now.home != null,
+                where = seen.where,
                 problem = trouble?.problem,
                 detail = trouble?.detail,
             )

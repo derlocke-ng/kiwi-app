@@ -42,6 +42,14 @@
     <string name="vpn_phone">On the phone</string>
     <string name="vpn_phone_settings">The phone\'s VPN settings</string>
     <string name="vpn_phone_what">Always-on VPN: the phone starts Kiwi\'s VPN by itself. Block connections without VPN: nothing leaves the phone beside it.</string>
+    <string name="vpn_auto">On by itself</string>
+    <string name="vpn_auto_what">On with mobile data and on any Wi-Fi that is not one of the network\'s sites. Off at a site.</string>
+    <string name="vpn_auto_needs">Join or use a network first: its sites are known by its CA.</string>
+    <string name="vpn_auto_note">Kiwi switches the VPN by the network the phone is on.</string>
+    <string name="where_site">At a site of the network</string>
+    <string name="where_mobile">On mobile data</string>
+    <string name="where_elsewhere">On another Wi-Fi</string>
+    <string name="where_nowhere">On no network</string>
     <string name="vpn_scan">Scan a device\'s QR code</string>
     <string name="vpn_scan_how">Point the camera at the device\'s QR code from the control page.</string>
     <string name="vpn_on">On</string>
