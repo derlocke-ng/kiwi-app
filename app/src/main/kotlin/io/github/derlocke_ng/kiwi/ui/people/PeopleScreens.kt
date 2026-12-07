@@ -96,11 +96,13 @@ private fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Mod
 
 /** Neither in a fleet nor using a network: the two ways in. */
 @Composable
-fun StartScreen(onUse: () -> Unit, onRun: () -> Unit) {
+fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}) {
     Page {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Way(R.string.start_use, R.string.start_use_what, onUse)
         Way(R.string.start_run, R.string.start_run_what, onRun)
+        // away from home the network is reached only over its VPN: before anything else
+        TextButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
     }
 }
 
@@ -153,6 +155,7 @@ fun NetworkScreen(
     onRefresh: () -> Unit,
     onOpen: (url: String, title: String) -> Unit,
     onLeave: (() -> Unit)?,
+    onVpn: (() -> Unit)? = null,
 ) {
     val registry = offered.value
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -202,6 +205,7 @@ fun NetworkScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            if (onVpn != null) TextButton(onClick = onVpn, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.vpn)) }
                             TextButton(onClick = { leaving = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.leave)) }
                         }
                     }

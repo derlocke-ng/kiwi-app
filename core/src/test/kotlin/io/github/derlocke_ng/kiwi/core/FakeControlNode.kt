@@ -99,6 +99,15 @@ class FakeControlNode(
     var activity = "{}"
     var logins = "{}"
 
+    /** The devices on the VPN, by name, and the config a new one gets (`/api/devices`). */
+    val devices = mutableMapOf<String, String>()
+    var deviceConfig = ""
+
+    /** The config of a device whose everything goes through the VPN; and whether `/api/devices/<name>` is there yet. */
+    var deviceConfigFull = ""
+    var devicesByName = true
+    var groups = """["family", "guests"]"""
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -175,6 +184,24 @@ class FakeControlNode(
                         else -> x.sendText(200, if (machines) this.machines else status)
                     }
                 }
+                "GET /api/devices", "POST /api/devices" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val name = text("name")
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" ->
+                            x.sendText(200, """{"devices": [${devices.keys.sorted().joinToString { "\"$it\"" }}], "groups": $groups, "default_group": "family"}""")
+                        !Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(name) ->
+                            x.send(400, "error" to "a name for the device: lowercase letters, digits and dashes, like annas-phone")
+                        name in devices -> x.send(409, "error" to "a device called $name exists already")
+                        else -> {
+                            val config = if (body["split"]?.toString() == "true") deviceConfig else deviceConfigFull
+                            devices[name] = config
+                            x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
+                        }
+                    }
+                }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)
                 "GET /.well-known/kiwi" -> {
                     val to = lead
@@ -186,7 +213,35 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> x.send(404, "error" to "not found")
+                else -> {
+                    val device = x.requestURI.path.removePrefix("/api/devices/")
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    fun info(name: String) = x.sendText(
+                        200,
+                        JsonObject(
+                            mapOf(
+                                "name" to JsonPrimitive(name),
+                                "config" to JsonPrimitive(devices.getValue(name)),
+                                "split" to JsonPrimitive(devices.getValue(name) == deviceConfig),
+                                "sum" to JsonPrimitive(sha256Hex(devices.getValue(name).toByteArray()).take(16)),
+                            ),
+                        ).toString(),
+                    )
+                    when {
+                        device == x.requestURI.path -> x.send(404, "error" to "not found")
+                        // before the app carried the VPN a device could only be removed by its name
+                        x.requestMethod != "DELETE" && !devicesByName -> x.sendText(405, """{"detail": "Method Not Allowed"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        device !in devices -> x.send(404, "error" to "there is no device called $device")
+                        x.requestMethod == "DELETE" -> x.send(200, "removed" to device).also { devices.remove(device) }
+                        x.requestMethod == "GET" -> info(device)
+                        x.requestMethod == "PUT" && (body["split"] as? JsonPrimitive)?.isString == false -> {
+                            devices[device] = if (body["split"].toString() == "true") deviceConfig else deviceConfigFull
+                            info(device)
+                        }
+                        else -> x.send(400, "error" to "a JSON object: {split: true or false}")
+                    }
+                }
             }
         }
         server.start()

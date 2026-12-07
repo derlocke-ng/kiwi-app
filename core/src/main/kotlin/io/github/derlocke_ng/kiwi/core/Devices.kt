@@ -1,0 +1,81 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** The phones and laptops on the network's VPN, and the groups a new one may go into. */
+data class DeviceList(val devices: List<String>, val groups: List<String>, val defaultGroup: String)
+
+/**
+ * A device as the control node hands it to the app that carries its VPN: its config (with its
+ * key), whether only the network goes through it, and a sum that changes with the config.
+ */
+class DeviceInfo(val name: String, val config: String, val split: Boolean, val sum: String) {
+    override fun toString(): String = "DeviceInfo($name, sum $sum)"
+}
+
+/** A device's name as the control node takes it. */
+fun isDeviceName(name: String): Boolean = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(name)
+
+/**
+ * The devices on the VPN, asked of the control node with the controller's token
+ * (`/api/devices`, kiwi-server 2.213.0 and newer). The control node and the masters do the
+ * work: the app only asks.
+ */
+object Devices {
+    fun list(api: ControlApi): DeviceList {
+        val json = answered(api.call("GET", "/api/devices"))
+        return DeviceList(json.texts("devices"), json.texts("groups"), json.text("default_group").orEmpty())
+    }
+
+    /**
+     * Put a new device on the VPN and get its WireGuard config, with its key. [split]: only the
+     * network goes through it, not everything.
+     */
+    fun add(api: ControlApi, name: String, group: String = "", split: Boolean = true): String {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        val body = JsonObject(mapOf("name" to JsonPrimitive(name), "group" to JsonPrimitive(group), "split" to JsonPrimitive(split)))
+        val answer = api.call("POST", "/api/devices", body)
+        if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
+        return answered(answer).text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
+    }
+
+    /**
+     * A device's config as the control node has it now (`GET /api/devices/<name>`): to take a
+     * place that is there already, and to see whether the config changed (its sum).
+     */
+    fun get(api: ControlApi, name: String): DeviceInfo {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        return info(answered(api.call("GET", "/api/devices/$name")))
+    }
+
+    /**
+     * Change what goes through a device's VPN: only the network ([split]), or everything. The
+     * masters give its config again, and the device needs the new one.
+     */
+    fun through(api: ControlApi, name: String, split: Boolean): DeviceInfo {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        return info(answered(api.call("PUT", "/api/devices/$name", JsonObject(mapOf("split" to JsonPrimitive(split))))))
+    }
+
+    private fun info(json: JsonObject): DeviceInfo = DeviceInfo(
+        name = json.text("name").orEmpty(),
+        config = json.text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer),
+        split = (json["split"] as? JsonPrimitive)?.content == "true",
+        sum = json.text("sum").orEmpty(),
+    )
+
+    /** Take a device off the VPN: the masters forget its key at once. */
+    fun remove(api: ControlApi, name: String) {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        answered(api.call("DELETE", "/api/devices/$name"))
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        405 -> throw KiwiException(Problem.OldControlNode)
+        404 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.DeviceRefused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.DeviceRefused, said = answer.text("error"))
+    }
+}

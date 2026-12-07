@@ -1,0 +1,263 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.Through
+import io.github.derlocke_ng.kiwi.core.Wire
+import io.github.derlocke_ng.kiwi.core.isDeviceName
+import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
+import io.github.derlocke_ng.kiwi.vpn.VpnSeen
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * What the control node offers for putting this phone on the VPN: only where the phone is a
+ * controller and logged in. Without it a config comes from a device's QR code.
+ */
+data class Adding(
+    val name: String,
+    /** The devices the control node has already: a name among them is a place to take over. */
+    val devices: List<String> = emptyList(),
+    val groups: List<String> = emptyList(),
+    val defaultGroup: String = "",
+    val busy: Boolean = false,
+    val problem: Problem? = null,
+    val detail: String? = null,
+)
+
+/**
+ * The phone's VPN with what the phone itself has to be asked: whether the app may be its VPN,
+ * and the camera for a QR code. Where there is a control node to ask ([adding]), [ask] has it
+ * make this phone's place and [change] has it change what goes through the VPN; each hands
+ * the config it got on.
+ */
+@Composable
+fun VpnPane(
+    vpn: KiwiVpn,
+    adding: Adding? = null,
+    ask: (name: String, group: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _, _ -> },
+    change: (name: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _ -> },
+) {
+    val context = LocalContext.current
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+        if (answer.resultCode == Activity.RESULT_OK) vpn.switch(true) else vpn.declined()
+    }
+    val switchOn = {
+        val question = vpn.consent()
+        if (question == null) vpn.switch(true) else allow.launch(question)
+    }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
+    if (scanning) {
+        BackHandler { scanning = false }
+        Box(Modifier.fillMaxSize()) {
+            // anything that is no config is looked past
+            Scanner(
+                onText = { text ->
+                    if (scanning && runCatching { Wire.parse(text) }.isSuccess) {
+                        scanning = false
+                        vpn.take(text, "") { taken -> if (taken) switchOn() }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Column(
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.vpn_scan_how), color = Color.White)
+                Button(onClick = { scanning = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        return
+    }
+    VpnScreen(
+        seen = vpn.seen,
+        adding = adding,
+        onSwitch = { on -> if (on) switchOn() else vpn.switch(false) },
+        onThrough = { through -> change(vpn.seen.name, through == Through.Everything) { config, sum -> vpn.take(config, vpn.seen.name, sum) } },
+        onAdd = { name, group, through ->
+            ask(name, group, through == Through.Everything) { config, sum -> vpn.take(config, name, sum) { taken -> if (taken) switchOn() } }
+        },
+        onScan = { camera.launch(Manifest.permission.CAMERA) },
+        onForget = vpn::forget,
+        // always-on and blocking are the phone's own settings
+        onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+    )
+}
+
+/** The phone's VPN: on or off, what goes through it, its masters; or the ways to get a place on it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun VpnScreen(
+    seen: VpnSeen,
+    adding: Adding?,
+    onSwitch: (Boolean) -> Unit,
+    onThrough: (Through) -> Unit,
+    onAdd: (name: String, group: String, through: Through) -> Unit,
+    onScan: () -> Unit,
+    onForget: () -> Unit,
+    onPhoneSettings: () -> Unit = {},
+) {
+    var forgetting by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.vpn)) }
+        if (!seen.has) {
+            var name by rememberSaveable { mutableStateOf(adding?.name.orEmpty()) }
+            var group by rememberSaveable(adding?.defaultGroup) { mutableStateOf(adding?.defaultGroup.orEmpty()) }
+            var through by rememberSaveable { mutableStateOf(Through.Network) }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.vpn_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (adding != null) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.vpn_name)) },
+                        isError = !isDeviceName(name),
+                        enabled = !adding.busy,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+                    )
+                    // a device by that name is on the VPN already: its place is taken over as it is
+                    val there = name in adding.devices
+                    if (there) {
+                        Text(stringResource(R.string.vpn_there, name), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        if (adding.groups.size > 1) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                adding.groups.forEach { g ->
+                                    FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g) }, enabled = !adding.busy)
+                                }
+                            }
+                        }
+                        Column {
+                            for (way in Through.entries) {
+                                ThroughRow(way, selected = through == way, enabled = !adding.busy && through != way) { through = way }
+                            }
+                        }
+                    }
+                    Trouble(adding.problem, adding.detail)
+                    if (adding.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Button(onClick = { onAdd(name, group, through) }, enabled = !adding.busy && !seen.busy && isDeviceName(name)) {
+                        Text(stringResource(if (there) R.string.vpn_take_over else R.string.vpn_add))
+                    }
+                }
+                Trouble(seen.problem, seen.detail)
+                OutlinedButton(onClick = onScan, enabled = adding?.busy != true && !seen.busy) { Text(stringResource(R.string.vpn_scan)) }
+            }
+        } else {
+            ListItem(
+                headlineContent = { Text(stringResource(if (seen.on) R.string.vpn_on else R.string.vpn_off)) },
+                supportingContent = { Text((listOf(seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · ")) },
+                trailingContent = { Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy) },
+            )
+            if (seen.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+
+            Heading(R.string.vpn_through)
+            // it is the device's setting on the control node: changed there, by this phone where it may ask
+            val mayAsk = adding != null && seen.name.isNotEmpty()
+            for (way in Through.entries) {
+                ThroughRow(way, selected = seen.through == way, enabled = mayAsk && !seen.busy && !adding.busy && seen.through != way) { onThrough(way) }
+            }
+            if (!mayAsk) {
+                Text(
+                    text = stringResource(R.string.vpn_through_where),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                if (adding.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Trouble(adding.problem, adding.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+
+            Heading(R.string.masters)
+            seen.masters.forEachIndexed { i, master ->
+                val heard = master.heard?.let { stringResource(R.string.vpn_heard, DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it))) }
+                    ?: stringResource(if (seen.on) R.string.vpn_not_heard else R.string.vpn_off)
+                val exit = seen.through == Through.Everything && i == seen.exit
+                ListItem(
+                    headlineContent = { Text(master.endpoint.substringBeforeLast(':')) },
+                    supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
+                )
+            }
+            Heading(R.string.vpn_phone)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.vpn_phone_settings)) },
+                supportingContent = { Text(stringResource(R.string.vpn_phone_what)) },
+                modifier = Modifier.clickable(onClick = onPhoneSettings),
+            )
+            TextButton(onClick = { forgetting = true }, enabled = !seen.busy, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.vpn_forget))
+            }
+        }
+    }
+    if (forgetting) {
+        AlertDialog(
+            onDismissRequest = { forgetting = false },
+            title = { Text(stringResource(R.string.vpn_forget_title)) },
+            text = { Text(if (seen.name.isEmpty()) stringResource(R.string.vpn_forget_what) else stringResource(R.string.vpn_forget_what_named, seen.name)) },
+            confirmButton = { TextButton(onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.remove)) } },
+            dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** One of the two things that can go through the VPN, to choose. */
+@Composable
+private fun ThroughRow(way: Through, selected: Boolean, enabled: Boolean, onChoose: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(if (way == Through.Network) R.string.vpn_network else R.string.vpn_everything)) },
+        supportingContent = { Text(stringResource(if (way == Through.Network) R.string.vpn_network_what else R.string.vpn_everything_what)) },
+        leadingContent = { RadioButton(selected = selected, onClick = null) },
+        modifier = Modifier.clickable(enabled = enabled, onClick = onChoose),
+    )
+}

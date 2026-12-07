@@ -1,0 +1,251 @@
+package io.github.derlocke_ng.kiwi.vpn
+
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.wireguard.android.backend.BackendException
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
+import com.wireguard.crypto.Key
+import io.github.derlocke_ng.kiwi.core.KiwiException
+import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.Through
+import io.github.derlocke_ng.kiwi.core.VpnKept
+import io.github.derlocke_ng.kiwi.core.Wire
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** A master as the VPN's screen shows it: where it is, and when it was last heard of (ms since 1970). */
+data class MasterSeen(val endpoint: String, val heard: Long? = null)
+
+/** What the screens show of the phone's VPN. */
+data class VpnSeen(
+    /** Whether the phone has a place on the VPN at all, and under which device name. */
+    val has: Boolean = false,
+    val name: String = "",
+    val on: Boolean = false,
+    val busy: Boolean = false,
+    val through: Through = Through.Network,
+    val addresses: List<String> = emptyList(),
+    val masters: List<MasterSeen> = emptyList(),
+    /** The master everything leaves through. */
+    val exit: Int = 0,
+    val problem: Problem? = null,
+    val detail: String? = null,
+)
+
+/**
+ * The phone's VPN, carried by the app itself: WireGuard (wireguard-go, as the WireGuard app has
+ * it) on one interface with an address in every master's range and every master as a peer. It
+ * belongs to neither part of the app: it needs no controller and asks the control node nothing.
+ * A config is handed in ([take]) by whoever got one, and it works on with the app locked.
+ * What goes through the tunnel is the config's word, which is the control node's; the app only
+ * moves "everything" to another master while the config's own is gone.
+ */
+class KiwiVpn(private val app: Context) {
+    var seen: VpnSeen by mutableStateOf(VpnSeen())
+        private set
+
+    private val store = VpnStore(File(app.filesDir, "vpn.bin"))
+    private val backend by lazy { GoBackend(app) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val oneAtATime = Mutex()
+    private var kept: VpnKept? = null
+    private var watching: Job? = null
+
+    private val tunnel = object : Tunnel {
+        override fun getName(): String = "kiwi"
+
+        override fun onStateChange(newState: Tunnel.State) {
+            scope.launch { seen = seen.copy(on = newState == Tunnel.State.UP) }
+        }
+    }
+
+    init {
+        scope.launch {
+            oneAtATime.withLock {
+                kept = withContext(Dispatchers.IO) { store.read() }
+                show()
+            }
+            // the app was stopped with the VPN on: on again, where the owner once allowed it
+            if (kept?.on == true && consent() == null) switch(true)
+        }
+    }
+
+    /** What the system wants to ask the owner before this app may be the phone's VPN, or null when it may. */
+    fun consent(): Intent? = try {
+        VpnService.prepare(app)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The system starts the VPN by itself (always-on, or after the app was stopped): bring it up. */
+    fun alwaysOn() {
+        scope.launch { if (kept != null) switch(true) }
+    }
+
+    /**
+     * Take a config as the phone's place on the VPN, under the device's [name] and with the
+     * [sum] the control node gave with it. What was there is replaced; a tunnel that was up
+     * comes up again with the new config. Says whether it was a config.
+     */
+    fun take(config: String, name: String, sum: String = "", then: (taken: Boolean) -> Unit = {}) {
+        scope.launch {
+            val taken = change {
+                Wire.parse(config)
+                VpnKept(config, name = name, sum = sum, on = it?.on == true)
+            }
+            then(taken)
+        }
+    }
+
+    /**
+     * What the control node has for this device now. A config that changed there (what goes
+     * through the VPN, a second master) is taken; one that did not leaves the tunnel alone.
+     */
+    fun follow(config: String, sum: String) {
+        val now = kept ?: return
+        if (now.sum == sum && now.config == config) return
+        if (now.config == config) {
+            scope.launch { change(refit = false) { it?.copy(sum = sum) } }
+        } else {
+            take(config, now.name, sum)
+        }
+    }
+
+    /** The owner said no when the system asked. */
+    fun declined() {
+        seen = seen.copy(busy = false, problem = Problem.VpnNotAllowed, detail = null)
+    }
+
+    fun switch(on: Boolean) {
+        scope.launch { change { it?.copy(on = on) } }
+    }
+
+    /** Take the VPN off this phone: down, and its key deleted. */
+    fun forget() {
+        scope.launch {
+            oneAtATime.withLock {
+                seen = seen.copy(busy = true, problem = null, detail = null)
+                withContext(Dispatchers.IO) {
+                    runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+                    store.forget()
+                }
+                kept = null
+                watching?.cancel()
+                show()
+            }
+        }
+    }
+
+    /**
+     * One change of what is kept, then the tunnel made to fit it. A tunnel that does not come
+     * up is kept as off, with what the phone said.
+     */
+    private suspend fun change(refit: Boolean = true, what: (VpnKept?) -> VpnKept?): Boolean = oneAtATime.withLock {
+        seen = seen.copy(busy = true, problem = null, detail = null)
+        try {
+            val next = withContext(Dispatchers.IO) {
+                // first what it is to be: a config that is none leaves everything as it was
+                val next = what(kept) ?: return@withContext null
+                store.write(next)
+                kept = next
+                try {
+                    if (refit) fit(next)
+                } catch (e: Exception) {
+                    kept = next.copy(on = false).also { store.write(it) }
+                    throw e
+                }
+                next
+            }
+            show()
+            next != null
+        } catch (e: Exception) {
+            show(told(e))
+            false
+        }
+    }
+
+    /** Bring the tunnel up as [now] says, or down. Blocks. */
+    private fun fit(now: VpnKept) {
+        if (!now.on) {
+            backend.setState(tunnel, Tunnel.State.DOWN, null)
+        } else {
+            val wire = now.wire()
+            backend.setState(tunnel, Tunnel.State.UP, Config.parse(wire.text(now.exit ?: wire.exit).byteInputStream()))
+        }
+    }
+
+    private fun told(e: Exception): KiwiException = when {
+        e is KiwiException -> e
+        e is BackendException && e.reason == BackendException.Reason.VPN_NOT_AUTHORIZED -> KiwiException(Problem.VpnNotAllowed)
+        e is BackendException -> KiwiException(Problem.VpnFailed, said = (listOf(e.reason.name) + e.format.map { it.toString() }).joinToString(" "))
+        else -> KiwiException(Problem.VpnFailed, e)
+    }
+
+    /** Show what is kept; and while the tunnel is up, watch its masters. */
+    private fun show(trouble: KiwiException? = null) {
+        val now = kept
+        val wire = now?.let { runCatching { it.wire() }.getOrNull() }
+        seen = if (now == null || wire == null) {
+            VpnSeen(problem = trouble?.problem, detail = trouble?.detail)
+        } else {
+            VpnSeen(
+                has = true,
+                name = now.name,
+                on = now.on,
+                through = wire.through,
+                addresses = wire.addresses.map { it.substringBefore('/') },
+                masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }) },
+                exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
+                problem = trouble?.problem,
+                detail = trouble?.detail,
+            )
+        }
+        watching?.cancel()
+        watching = if (now?.on == true && wire != null) scope.launch { watch(wire) } else null
+    }
+
+    /**
+     * While the tunnel is up: when each master was last heard of. With everything through the
+     * tunnel and its master gone while another answers, everything moves to that one.
+     */
+    private suspend fun watch(wire: Wire) {
+        val keys = wire.peers.map { runCatching { Key.fromBase64(it.publicKey) }.getOrNull() }
+        while (true) {
+            delay(WATCH_MS)
+            val heard = withContext(Dispatchers.IO) {
+                runCatching {
+                    val all = backend.getStatistics(tunnel)
+                    keys.map { key -> key?.let { all.peer(it) }?.latestHandshakeEpochMillis()?.takeIf { it > 0 } }
+                }.getOrNull()
+            } ?: continue
+            seen = seen.copy(masters = seen.masters.mapIndexed { i, m -> m.copy(heard = heard.getOrNull(i)) })
+            val now = kept ?: return
+            if (wire.through != Through.Everything || wire.peers.size < 2) continue
+            val current = now.exit ?: wire.exit
+            val exit = Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
+            if (exit != current) {
+                // this watch ends with the change: the next one starts with the tunnel
+                scope.launch { change { it?.copy(exit = exit.takeIf { e -> e != wire.exit }) } }
+                return
+            }
+        }
+    }
+
+    private companion object {
+        const val WATCH_MS = 20_000L
+    }
+}

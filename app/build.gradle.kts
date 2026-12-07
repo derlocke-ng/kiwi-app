@@ -80,6 +80,8 @@ dependencies {
     implementation(libs.androidx.fragment)
     // to send the pages inside the app through the app's own lookup of names
     implementation(libs.androidx.webkit)
+    // the phone's VPN: WireGuard itself (wireguard-go), as the WireGuard app has it (Apache 2.0)
+    implementation(libs.wireguard.tunnel)
     implementation(libs.androidx.lifecycle.runtime.compose)
     // the camera and a QR reader, for the invite: both free software, neither needs Play services
     implementation(libs.androidx.camera.camera2)
