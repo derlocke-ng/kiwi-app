@@ -1,6 +1,9 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -27,32 +31,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
-import io.github.derlocke_ng.kiwi.core.ControllerRow
+import io.github.derlocke_ng.kiwi.core.ControllersView
 
 /**
  * The computers that manage the network, as the control page's Controllers: each with Remove,
  * never this phone; then, for one that was lost or stolen, the keys it saw replaced.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ControllersScreen(
-    rows: Shown<List<ControllerRow>>,
+    view: Shown<ControllersView>,
     removed: String?,
     busy: Boolean,
     onRead: () -> Unit,
     onRemove: (name: String) -> Unit,
-    onRun: (action: String) -> Unit,
+    onRun: (action: String, host: String, ring: String) -> Unit,
 ) {
+    val rows = view
     LaunchedEffect(Unit) { onRead() }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     removing?.let { name ->
         ConfirmAction(R.string.controller_remove_ask, name, onYes = { removing = null; onRemove(name) }, onNo = { removing = null })
     }
+    // "action|machine|ring": what is asked before it runs
     var replacing by rememberSaveable { mutableStateOf<String?>(null) }
-    replacing?.let { action ->
+    replacing?.let { what ->
+        val (action, host, ring) = what.split('|')
         ConfirmAction(
-            if (action == "rotate") R.string.rotate_ask else R.string.rotate_seed_ask,
-            onYes = { replacing = null; onRun(action) },
+            when {
+                action == "rotate-ring" && host.isNotEmpty() -> stringResource(R.string.rotate_ring_leave_ask, host)
+                action == "rotate-ring" -> stringResource(R.string.rotate_ring_ask, ring)
+                host.isNotEmpty() -> stringResource(if (action == "rotate") R.string.rotate_leave_ask else R.string.rotate_seed_leave_ask, host)
+                else -> stringResource(if (action == "rotate") R.string.rotate_ask else R.string.rotate_seed_ask)
+            },
+            onYes = { replacing = null; onRun(action, host, ring) },
             onNo = { replacing = null },
         )
     }
@@ -70,7 +82,7 @@ fun ControllersScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            rows.value?.forEach { c ->
+            rows.value?.rows?.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) },
                     supportingContent = (if (c.me) stringResource(R.string.this_phone) else c.words).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
@@ -85,14 +97,60 @@ fun ControllersScreen(
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.lost_or_stolen_what))
+                    val rot = rows.value?.rotation
                     Text(stringResource(R.string.rotate_title), fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.rotate_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { replacing = "rotate" }, enabled = !busy) { Text(stringResource(R.string.rotate)) }
+                    Small(stringResource(R.string.rotate_what) + " " + since(rot?.pending, rot?.last, R.string.rotate_under_way, rot != null))
+                    Button(onClick = { replacing = "rotate||" }, enabled = !busy) { Text(stringResource(R.string.rotate)) }
+                    LeaveOut(rot?.pending, busy) { replacing = "rotate|$it|" }
                     Text(stringResource(R.string.rotate_seed_title), fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.rotate_seed_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { replacing = "rotate-seed" }, enabled = !busy) { Text(stringResource(R.string.rotate_seed)) }
+                    Small(stringResource(R.string.rotate_seed_what) + " " + since(rot?.seedPending, rot?.seedLast, R.string.rotate_seed_under_way, rot != null))
+                    Button(onClick = { replacing = "rotate-seed||" }, enabled = !busy) { Text(stringResource(R.string.rotate_seed)) }
+                    LeaveOut(rot?.seedPending, busy) { replacing = "rotate-seed|$it|" }
+                    if (!rot?.rings.isNullOrEmpty()) {
+                        Text(stringResource(R.string.rotate_rings_title), fontWeight = FontWeight.SemiBold)
+                        Small(stringResource(R.string.rotate_rings_what))
+                        rot?.rings?.forEach { r ->
+                            Text(r.name, fontWeight = FontWeight.Medium)
+                            Small(
+                                when {
+                                    r.pending.isNotEmpty() -> stringResource(R.string.ring_under_way, r.pending.joinToString(", "))
+                                    r.last != null -> stringResource(R.string.last_replaced, r.last!!.take(10))
+                                    else -> stringResource(R.string.never_replaced)
+                                },
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { replacing = "rotate-ring||${r.name}" }, enabled = !busy) { Text(stringResource(R.string.replace)) }
+                                r.pending.forEach { n ->
+                                    TextButton(onClick = { replacing = "rotate-ring|$n|${r.name}" }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Small(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+/** Under way (who is still on the old ones), last replaced, or never; nothing from an older control node. */
+@Composable
+private fun since(pending: List<String>?, last: String?, @StringRes underWay: Int, known: Boolean): String = when {
+    !known -> ""
+    !pending.isNullOrEmpty() -> stringResource(underWay, pending.joinToString(", "))
+    last != null -> stringResource(R.string.last_replaced, last.take(10))
+    else -> stringResource(R.string.never_replaced)
+}
+
+/** "Leave X out" for each machine still on the old ones: gone for good, or about to be installed anew. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LeaveOut(pending: List<String>?, busy: Boolean, onLeave: (String) -> Unit) {
+    if (pending.isNullOrEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        pending.forEach { n -> TextButton(onClick = { onLeave(n) }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) } }
     }
 }

@@ -74,7 +74,13 @@
     <string name="restart">Restart</string>
     <string name="yes">Yes</string>
     <string name="confirm_apply">Apply %1$s now? Services that changed restart for a moment.</string>
-    <string name="confirm_reboot">Restart %1$s now? Its services are gone until it is back.</string>
+    <string name="confirm_reboot">Restart %1$s now? It is gone for a few minutes, then back by itself.</string>
+    <string name="confirm_poweroff">Switch %1$s off? It stays off. Wake it starts it again where Wake-on-LAN is set up; else only someone at the machine, or its provider, can switch it on.</string>
+    <string name="big_master">It is the master: the VPN and everything reached through it stop until it is back.</string>
+    <string name="big_control">It runs the control page: the app cannot reach the network until it is back.</string>
+    <string name="switch_off">Switch off</string>
+    <string name="measure_mtu">Measure the MTU</string>
+    <string name="job_mtu">Measure the MTU of</string>
     <string name="confirm_update">Update every machine now? One after the other, the masters and the control node last. It takes a while.</string>
     <string name="update_all_what">Every machine, one after the other</string>
     <string name="containers">Its containers</string>
@@ -506,4 +512,18 @@
     <string name="job_firmware_now">Install firmware updates and restart</string>
     <string name="job_rotate">Replace the SSH keys</string>
     <string name="job_rotate_seed">Replace the secrets inside the services</string>
+    <string name="rotate_under_way">Under way: %1$s still on the old keys. Switch them on, then press again.</string>
+    <string name="rotate_seed_under_way">Under way: %1$s still on the old ones. Switch them on, then press again.</string>
+    <string name="last_replaced">Last replaced %1$s.</string>
+    <string name="never_replaced">Never replaced.</string>
+    <string name="leave_out">Leave %1$s out</string>
+    <string name="rotate_leave_ask">Leave %1$s out? Its old key stops working when the others are done. Only for a machine that is gone or will be installed anew.</string>
+    <string name="rotate_seed_leave_ask">Leave %1$s out? It takes the new secrets at its next update.</string>
+    <string name="rotate_rings_title">3. The keys that open the disks at boot</string>
+    <string name="rotate_rings_what">Each ring makes new keys; every disk it opens is bound to them again, in place. A machine that is off meanwhile still opens with the old ones: switch it on, then press again. Nothing restarts.</string>
+    <string name="ring_under_way">Under way: %1$s still on the old keys.</string>
+    <string name="replace">Replace</string>
+    <string name="rotate_ring_ask">New keys for the ring %1$s, and every disk it opens bound to them again?</string>
+    <string name="rotate_ring_leave_ask">Leave %1$s out? It opens with the old keys until they go, then only with its LUKS password.</string>
+    <string name="job_rotate_ring">Replace the keys of an unlock ring</string>
 </resources>

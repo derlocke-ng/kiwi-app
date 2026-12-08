@@ -644,9 +644,17 @@ fun MachineScreen(
     val machine = seen.network?.machines?.firstOrNull { it.name == name }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     asking?.let { action ->
+        // as the page asks: what else stops while it is away
+        val big = listOfNotNull(
+            stringResource(R.string.big_master).takeIf { machine?.isMaster == true },
+            stringResource(R.string.big_control).takeIf { machine?.modules?.contains("control") == true },
+        ).joinToString("") { " $it" }
         ConfirmAction(
-            if (action == "reboot") R.string.confirm_reboot else R.string.confirm_apply,
-            name,
+            when (action) {
+                "reboot" -> stringResource(R.string.confirm_reboot, name) + big
+                "poweroff" -> stringResource(R.string.confirm_poweroff, name) + big
+                else -> stringResource(R.string.confirm_apply, name)
+            },
             onYes = { asking = null; onRun?.invoke(action) },
             onNo = { asking = null },
         )
@@ -704,7 +712,10 @@ fun MachineScreen(
                     OutlinedButton(onClick = { onRun("plan") }, enabled = !starting) { Text(stringResource(R.string.preview)) }
                     OutlinedButton(onClick = { onRun("status") }, enabled = !starting) { Text(stringResource(R.string.check)) }
                     if (onSettings != null) OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
+                    // a node's tunnel to its master: whether its MTU fits; changes nothing
+                    if (machine.role == "node") OutlinedButton(onClick = { onRun("mtu") }, enabled = !starting) { Text(stringResource(R.string.measure_mtu)) }
                     TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.restart)) }
+                    TextButton(onClick = { asking = "poweroff" }, enabled = !starting) { Text(stringResource(R.string.switch_off)) }
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }

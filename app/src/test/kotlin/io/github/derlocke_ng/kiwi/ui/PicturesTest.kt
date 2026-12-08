@@ -43,6 +43,9 @@ import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
 import io.github.derlocke_ng.kiwi.core.ControllerRow
+import io.github.derlocke_ng.kiwi.core.ControllersView
+import io.github.derlocke_ng.kiwi.core.RingRotation
+import io.github.derlocke_ng.kiwi.core.Rotation
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Machine
@@ -221,18 +224,23 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun controllers() = picture("controllers") {
         ControllersScreen(
-            Shown(
-                value = listOf(
+            ControllersView(
+                listOf(
                     ControllerRow("control", "this machine (your password)", false, false),
                     ControllerRow("recovery", "your recovery key, on paper", false, false),
                     ControllerRow("desktop", "the computer the network was set up with", false, true),
                     ControllerRow("pixel", "", true, false),
                     ControllerRow("old-laptop", "", false, true),
                 ),
-            ),
-            null, false, {}, {}, {},
+                Rotation(
+                    listOf("sorbet"), null, emptyList(), "2026-12-01T10:00:00",
+                    listOf(RingRotation("house", listOf("papaya"), true, null), RingRotation("attic", emptyList(), false, "2026-11-20T08:00:00")),
+                ),
+            ).let { Shown(value = it) },
+            "old-laptop", false, {}, {}, { _, _, _ -> },
         )
     }
 

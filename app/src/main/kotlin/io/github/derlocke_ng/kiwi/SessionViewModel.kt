@@ -40,7 +40,7 @@ import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Snapshots
 import io.github.derlocke_ng.kiwi.core.DiskOpens
-import io.github.derlocke_ng.kiwi.core.ControllerRow
+import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.Controllers
 import io.github.derlocke_ng.kiwi.core.Firmware
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
@@ -268,7 +268,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The computers that manage the network (the page's Controllers), and the one just removed. */
-    var controllers: Shown<List<ControllerRow>> by mutableStateOf(Shown())
+    var controllers: Shown<ControllersView> by mutableStateOf(Shown())
         private set
     var controllerRemoved: String? by mutableStateOf(null)
         private set
@@ -279,7 +279,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         controllers = controllers.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             val read = try {
-                Shown(value = io { Controllers.list(now.api) })
+                Shown(value = io { Controllers.read(now.api) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -294,7 +294,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         controllerRemoved = null
         viewModelScope.launch {
             val read = try {
-                Shown(value = io { Controllers.remove(now.api, name) }).also { if (stillIn(now)) controllerRemoved = name }
+                val rows = io { Controllers.remove(now.api, name) }
+                if (stillIn(now)) controllerRemoved = name
+                Shown(value = ControllersView(rows, controllers.value?.rotation))
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }

@@ -19,7 +19,11 @@ class ControllersTest {
         FakeControlNode().use { node ->
             val api = join(node, "phone")
             join(node, "laptop")
-            val rows = Controllers.list(api)
+            node.rotation = """{"pending": ["sorbet"], "last": null, "seed_pending": [], "seed_last": "2026-12-01T10:00:00",
+                "rings": [{"name": "house", "pending": ["papaya"], "under_way": true, "last": null}, {"name": ""}]}"""
+            val seen = Controllers.read(api)
+            val rows = seen.rows
+            assertEquals(Rotation(listOf("sorbet"), null, emptyList(), "2026-12-01T10:00:00", listOf(RingRotation("house", listOf("papaya"), true, null))), seen.rotation)
             assertEquals(listOf("control", "recovery", "phone", "laptop"), rows.map { it.name })
             assertEquals("your recovery key, on paper", rows[1].words)
             assertEquals(listOf(false, false, true, false), rows.map { it.me })
@@ -28,6 +32,8 @@ class ControllersTest {
             val after = Controllers.remove(api, "laptop")
             assertEquals(listOf("control", "recovery", "phone"), after.map { it.name })
             assertFalse("laptop" in node.controllers)
+            node.rotation = null
+            assertEquals(null, Controllers.read(api).rotation)
 
             // never itself, nor the control node's own key
             assertEquals(Problem.Refused, problem { Controllers.remove(api, "phone") }.problem)
@@ -40,10 +46,10 @@ class ControllersTest {
 
     @Test
     fun `an older control node and a stale token are told apart`() {
-        FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Controllers.list(join(node, "phone")) }.problem) }
+        FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Controllers.read(join(node, "phone")) }.problem) }
         FakeControlNode().use { node ->
             val api = join(node, "phone").apply { token = "gone" }
-            assertEquals(Problem.LoggedOut, problem { Controllers.list(api) }.problem)
+            assertEquals(Problem.LoggedOut, problem { Controllers.read(api) }.problem)
         }
     }
 }
