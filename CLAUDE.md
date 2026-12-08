@@ -108,6 +108,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   A desktop's page (from its row) has its install media the same way and how it is installed
   (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
   machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.
+  + → Linked network: this network's link file shared by the phone's share sheet, another's
+  taken from a file or pasted (`/api/federation/invite`, `/accept`, kiwi-server 583); a desktop's
+  ⋮ has Remove… (`DELETE /api/desktops/{name}`).
 
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: sign-up requests, the people, invite codes, New account). A code or a link

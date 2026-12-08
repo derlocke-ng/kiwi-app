@@ -24,7 +24,50 @@ data class Partner(
 )
 
 /** The linked networks through `/api/federation` (kiwi-server 2.213.0 and newer). Linking a new one needs both fleets: that stays with the control page. */
+/** A network linked by its link file: its name and domain, and what the control node said of it. */
+data class Linked(val network: String, val domain: String, val said: List<String>, val again: Boolean)
+
+/** The link file names a network linked already: taken again only when asked ([network]: which). */
+class LinkedAlready(val network: String, val said: String) : Exception(said)
+
 object Federation {
+    /**
+     * This network's link file (kiwi-server 583, the page's "Download link file"): text for the
+     * other network's owner. Nothing secret in it; it does not run out.
+     */
+    fun linkFile(api: ControlApi): String {
+        val answer = api.call("POST", "/api/federation/invite", JsonObject(emptyMap()))
+        return when (answer.status) {
+            200 -> answer.text("card")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404, 405 -> throw KiwiException(Problem.OldControlNode)
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
+    /** Take another network's link file: linked, or refused with why; [again] takes one linked already anew. */
+    fun take(api: ControlApi, card: String, again: Boolean = false): Linked {
+        val body = JsonObject(mapOf("card" to JsonPrimitive(card.trim())) + (if (again) mapOf("again" to JsonPrimitive(true)) else emptyMap()))
+        val answer = api.call("POST", "/api/federation/accept", body)
+        return when (answer.status) {
+            200 -> Linked(
+                answer.text("network").orEmpty(),
+                answer.text("domain").orEmpty(),
+                when (val s = answer.json["said"]) {
+                    is kotlinx.serialization.json.JsonArray -> s.mapNotNull { (it as? JsonPrimitive)?.content }
+                    is JsonPrimitive -> listOf(s.content)
+                    else -> emptyList()
+                }.filter { it.isNotBlank() },
+                answer.json.flag("again"),
+            )
+            409 -> throw LinkedAlready(answer.text("network").orEmpty(), answer.text("error").orEmpty())
+            400 -> throw FormRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404, 405 -> throw KiwiException(Problem.OldControlNode)
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
     fun read(api: ControlApi): List<Partner> {
         val j = answered(api.call("GET", "/api/federation"))
         return j.entries.mapNotNull { (name, v) ->

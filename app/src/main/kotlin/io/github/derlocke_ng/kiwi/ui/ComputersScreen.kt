@@ -21,6 +21,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,7 +52,12 @@ fun ComputersScreen(
     onJoinCode: (name: String) -> Unit,
     orders: Map<String, io.github.derlocke_ng.kiwi.core.Order> = emptyMap(),
     onDesktop: ((name: String) -> Unit)? = null,
+    onRemove: ((name: String) -> Unit)? = null,
 ) {
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    removing?.let { name ->
+        ConfirmAction(R.string.desktop_remove_ask, name, onYes = { removing = null; onRemove?.invoke(name) }, onNo = { removing = null })
+    }
     LaunchedEffect(Unit) { onRead() }
     PullToRefreshBox(isRefreshing = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -121,7 +130,10 @@ fun ComputersScreen(
                                         stringResource(R.string.computer_update) to { onOrder(c.name, "update") },
                                         stringResource(R.string.computer_profile) to { onOrder(c.name, "profile") },
                                         stringResource(R.string.computer_join_code) + "…" to { onJoinCode(c.name) },
-                                    ) + listOfNotNull(onDesktop?.let { stringResource(R.string.desktop_open) to { it(c.name) } }),
+                                    ) + listOfNotNull(
+                                        onDesktop?.let { stringResource(R.string.desktop_open) to { it(c.name) } },
+                                        onRemove?.let { stringResource(R.string.remove) + "…" to { removing = c.name } },
+                                    ),
                                     enabled = !busy,
                                 )
                             }

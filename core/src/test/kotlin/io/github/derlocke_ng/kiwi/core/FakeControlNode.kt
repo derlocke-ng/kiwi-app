@@ -174,6 +174,9 @@ class FakeControlNode(
     var desktopInstall = "{}"
     val desktopPuts = mutableListOf<JsonObject>()
 
+    /** Link files taken (`/api/federation/accept`). */
+    val linkedCards = mutableListOf<String>()
+
     /** Home's "Still to set up" as `/api/steps` gives it. */
     var steps = """{"steps": []}"""
 
@@ -444,6 +447,20 @@ class FakeControlNode(
                             addedBodies += body
                             x.sendText(200, """{"kind": "machine", "name": "${text("name")}", "machine": "${text("name")}", "job": "20261208-130000-ab12",
                               "next": {"machine": "${text("name")}", "role": "node", "phase": "install", "title": "Next: its install media.", "text": "", "actions": [{"label": "Make its install media", "job": {"action": "build", "hosts": ["${text("name")}"]}}]}}""")
+                        }
+                    }
+                }
+                "POST /api/federation/invite", "POST /api/federation/accept" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path.endsWith("/invite") -> x.sendText(200, """{"card": "kiwi-link 1\nnetwork: gate\n", "qr": "", "until": null}""")
+                        !text("card").startsWith("kiwi-link") -> x.sendText(400, """{"error": "That is no link file.", "wrong": {"card": "That is no link file."}}""")
+                        text("card") in linkedCards && (body["again"] as? JsonPrimitive)?.content != "true" -> x.sendText(409, """{"error": "kiwi2 is linked already.", "network": "kiwi2"}""")
+                        else -> {
+                            linkedCards += text("card")
+                            x.sendText(200, """{"network": "kiwi2", "domain": "internal", "said": ["kiwi2 is linked.", "Apply both masters."], "again": ${(body["again"] as? JsonPrimitive)?.content == "true"}}""")
                         }
                     }
                 }

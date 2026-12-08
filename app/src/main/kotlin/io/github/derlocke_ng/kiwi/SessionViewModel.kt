@@ -49,6 +49,8 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.LinkedAlready
+import io.github.derlocke_ng.kiwi.core.Linked
 import io.github.derlocke_ng.kiwi.core.DesktopInstalls
 import io.github.derlocke_ng.kiwi.core.DesktopInstall
 import io.github.derlocke_ng.kiwi.core.sha256Of
@@ -609,6 +611,62 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Linking another network: busy, what it said, one linked already (its name), what went wrong. */
+    var linking by mutableStateOf(false)
+        private set
+    var linkedNow: Linked? by mutableStateOf(null)
+        private set
+    var linkedAlready: String? by mutableStateOf(null)
+        private set
+    var linkProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+
+    /** This network's link file, handed to [share] (the phone's share sheet). */
+    fun shareLinkFile(share: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (linking) return
+        linking = true
+        linkProblem = null
+        viewModelScope.launch {
+            try {
+                share(io { Federation.linkFile(now.api) })
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) linkProblem = e.told() to e.detail
+            } finally {
+                linking = false
+            }
+        }
+    }
+
+    /** Take another network's link file; [again] takes one linked already anew. */
+    fun takeLinkFile(card: String, again: Boolean) {
+        val now = session as? Session.In ?: return
+        if (linking) return
+        linking = true
+        linkProblem = null
+        linkedAlready = null
+        viewModelScope.launch {
+            try {
+                linkedNow = io { Federation.take(now.api, card, again) }
+            } catch (e: LinkedAlready) {
+                linkedAlready = e.network.ifEmpty { "?" }
+                linkProblem = Problem.Refused to e.said
+            } catch (e: FormRefused) {
+                linkProblem = Problem.Refused to (e.wrong["card"] ?: e.said)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) linkProblem = e.told() to e.detail
+            } finally {
+                linking = false
+            }
+        }
+    }
+
+    fun linkAgain() {
+        linkedNow = null
+        linkedAlready = null
+        linkProblem = null
+    }
+
     /** The download under way or last ended; only one at a time. */
     var mediaFetch: MediaFetch? by mutableStateOf(null)
         private set
@@ -1089,6 +1147,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             computersSaid = said
             orders = orders + (name to Order(name, what, "waiting", "", System.currentTimeMillis() / 1000))
+        }
+    }
+
+    /** A desktop out of the network, as the page's Remove. */
+    fun removeComputer(name: String, said: String) = computer { api ->
+        val left = Computers.remove(api, name)
+        viewModelScope.launch {
+            computersSaid = said
+            computers = Shown(value = left)
         }
     }
 

@@ -305,10 +305,27 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                                 "account" -> navController.navigate("${Destination.More.route}/accounts")
                                 "machine" -> navController.navigate("add/machine")
                                 "app" -> navController.navigate("add/app")
+                                "linked" -> navController.navigate("add/linked")
                                 // a machine, an app, a linked network: the control page has them
                                 else -> inApp.openUri(session.membership.url)
                             }
                         },
+                    )
+                }
+                composable("add/linked") {
+                    var fresh by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { if (fresh) { model.linkAgain(); fresh = false } }
+                    val shareTitle = stringResource(R.string.link_share)
+                    LinkNetworkScreen(
+                        model.linking, model.linkedNow, model.linkedAlready, model.linkProblem,
+                        // the link file goes out by the phone's share sheet: mail, a messenger, Files
+                        onShare = {
+                            model.shareLinkFile { card ->
+                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card)
+                                runCatching { browser.startActivity(Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                        },
+                        onTake = model::takeLinkFile,
                     )
                 }
                 composable("add/app") {
@@ -439,10 +456,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/computers") {
                     val ordered = stringResource(R.string.computer_ordered)
+                    val removedSaid = stringResource(R.string.desktop_removed)
                     ComputersScreen(
                         model.computers, model.computersBusy, model.computersSaid, model::readComputers,
                         { name, what -> model.orderComputer(name, what, ordered.format(name)) }, model::computerJoinCode, model.orders,
                         onDesktop = { navController.navigate("${Destination.More.route}/computers/$it") },
+                        onRemove = { name -> model.removeComputer(name, removedSaid.format(name)) },
                     )
                 }
                 composable("${Destination.More.route}/computers/{name}") { entry ->

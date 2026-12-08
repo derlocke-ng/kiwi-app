@@ -724,4 +724,18 @@
     <string name="desktop_disk_path">Disk, like /dev/nvme0n1</string>
     <string name="desktop_disk_key_network">Network-managed: the network makes and keeps it</string>
     <string name="desktop_disk_key_own">User-set: its person sets it at the install</string>
+    <string name="desktop_remove_ask">Remove %1$s from the network? Kiwi Agent on it is no longer looked after.</string>
+    <string name="desktop_removed">%1$s is removed.</string>
+    <string name="link_title">Link a network</string>
+    <string name="link_what">Two Kiwi networks share what each chooses. Each owner takes the other\'s link file.</string>
+    <string name="link_mine">This network\'s link file</string>
+    <string name="link_mine_what">Send it to the other network\'s owner. Nothing secret is in it.</string>
+    <string name="link_share">Share the link file</string>
+    <string name="link_theirs">Their link file</string>
+    <string name="link_theirs_what">Open the file they sent, or paste its text.</string>
+    <string name="link_open_file">Open a file</string>
+    <string name="link_file">Link file</string>
+    <string name="link_take">Link</string>
+    <string name="link_again">Take %1$s\'s link file again</string>
+    <string name="link_done">%1$s is linked.</string>
 </resources>
