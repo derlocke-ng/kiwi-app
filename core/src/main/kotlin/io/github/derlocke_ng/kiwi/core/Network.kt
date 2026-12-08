@@ -21,6 +21,8 @@ data class Machine(
     val adminSites: Set<String>,
     val errors: List<String>,
     val warnings: List<String>,
+    /** Where it stands: its site, "home" where none is set. */
+    val site: String = "home",
 )
 
 /** A web address a machine serves. */
@@ -100,6 +102,7 @@ object Reading {
                 adminSites = h.texts("admin_sites").toSet(),
                 errors = h.texts("errors"),
                 warnings = h.texts("warnings"),
+                site = h.text("site").orEmpty().ifEmpty { "home" },
             )
         }
         // a machine whose engine applies its whole role fetches what changed by itself (as the page's to_apply)

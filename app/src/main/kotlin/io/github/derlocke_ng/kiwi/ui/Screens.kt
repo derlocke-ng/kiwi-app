@@ -324,6 +324,7 @@ private fun LookLine(seen: Seen) {
 /** Machines: every machine of the fleet, with how it was at the last look. */
 @Composable
 fun MachinesScreen(seen: Seen, onRefresh: () -> Unit, onMachine: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
     Refreshing(seen, onRefresh) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -332,11 +333,43 @@ fun MachinesScreen(seen: Seen, onRefresh: () -> Unit, onMachine: (String) -> Uni
         ) {
             item { Title(stringResource(Destination.Machines.label)) }
             item { Trouble(seen.problem, seen.detail) }
-            val machines = seen.network?.machines.orEmpty()
+            val all = seen.network?.machines.orEmpty()
+            if (all.size > 6) {
+                item {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                    )
+                }
+            }
+            val q = query.trim()
+            val machines = all.filter { m ->
+                q.isEmpty() || m.name.contains(q, true) || m.role.contains(q, true) || m.site.contains(q, true) || m.modules.any { it.contains(q, true) }
+            }
             if (machines.isEmpty() && seen.problem == null && !seen.loading) item { NothingYet() }
-            items(machines, key = { it.name }) { m ->
-                val state = seen.stateOf(m)
-                WideCard(state, m.name, m.name, m.what(), trailing = stringResource(state.label())) { onMachine(m.name) }
+            // by site, as the control page shows them; the heading only where there is more than one
+            val sites = machines.groupBy { it.site }.toSortedMap(compareBy<String> { it != "home" }.thenBy { it })
+            sites.forEach { (site, here) ->
+                if (sites.size > 1) {
+                    item(key = "site $site") {
+                        Text(
+                            stringResource(R.string.site_of, site, here.size),
+                            Modifier.padding(top = 12.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+                items(here, key = { it.name }) { m ->
+                    val state = seen.stateOf(m)
+                    WideCard(state, m.name, m.name, m.what(), trailing = stringResource(state.label())) { onMachine(m.name) }
+                }
             }
         }
     }
