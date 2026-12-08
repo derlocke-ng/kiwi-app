@@ -78,6 +78,19 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
         }
     }
 
+    /** A GET whose answer is text, not JSON (a job's whole log): the status and the text. */
+    fun text(path: String): Pair<Int, String> {
+        val request = Request.Builder()
+            .url(base + path)
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response -> return response.code to response.body.string() }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
     /**
      * A stream of the control node's (server-sent events at [path]): each line to [onLine]
      * until it says stop, the stream ends, or [stopper] is cancelled from elsewhere. Blocks.

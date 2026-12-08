@@ -259,7 +259,16 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity, toJob) }
                 // a job of the control node, followed; it belongs to no tab
                 composable("job/{id}") { entry ->
-                    JobScreen(model.followed?.takeIf { it.id == entry.arguments?.getString("id") }, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow)
+                    val context = LocalContext.current
+                    JobScreen(model.followed?.takeIf { it.id == entry.arguments?.getString("id") }, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow) { id ->
+                        model.shareLog(id) { text ->
+                            // the end of a long one: what a share takes has its limits
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_SUBJECT, "kiwi-$id.log")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, text.takeLast(400_000))
+                            runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                        }
+                    }
                 }
                 composable(Destination.More.route) {
                     MoreScreen(

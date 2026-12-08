@@ -15,6 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import io.github.derlocke_ng.kiwi.core.Jobs
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +38,14 @@ import io.github.derlocke_ng.kiwi.core.Job
 @Composable
 fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit, onJob: (id: String) -> Unit = {}) {
     LaunchedEffect(Unit) { onRead() }
+    // as the control page sorts its Activity: all, changes, backups, problems
+    var show by rememberSaveable { mutableStateOf("all") }
+    fun shown(kind: String, failed: Boolean) = when (show) {
+        "changes" -> kind in setOf("change", "update")
+        "backups" -> kind == "backup"
+        "problems" -> failed
+        else -> true
+    }
     PullToRefreshBox(isRefreshing = activity.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -39,14 +53,23 @@ fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit, onJob: (id: St
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(R.string.activity)) }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((key, label) in listOf("all" to R.string.filter_all, "changes" to R.string.filter_changes, "backups" to R.string.filter_backups, "problems" to R.string.filter_problems)) {
+                        FilterChip(selected = show == key, onClick = { show = key }, label = { Text(stringResource(label)) })
+                    }
+                }
+            }
             item { Trouble(activity.problem, activity.detail) }
             val found = activity.value
             if (found != null) {
-                if (found.jobs.isEmpty() && found.entries.isEmpty()) item { NothingYet() }
-                if (found.jobs.isNotEmpty()) item { Part(R.string.activity_tasks) }
-                items(found.jobs, key = { "job-" + it.id }) { JobCard(it) { onJob(it.id) } }
-                if (found.entries.isNotEmpty()) item { Part(R.string.activity_who) }
-                items(found.entries) { EntryCard(it) }
+                val jobs = found.jobs.filter { shown(Jobs.kindOf(it.action), it.state == "failed") }
+                val entries = found.entries.filter { shown(Jobs.kindOf(it.what.substringBefore(' ')), false) }
+                if (jobs.isEmpty() && entries.isEmpty()) item { NothingYet() }
+                if (jobs.isNotEmpty()) item { Part(R.string.activity_tasks) }
+                items(jobs, key = { "job-" + it.id }) { JobCard(it) { onJob(it.id) } }
+                if (entries.isNotEmpty()) item { Part(R.string.activity_who) }
+                items(entries) { EntryCard(it) }
             }
         }
     }

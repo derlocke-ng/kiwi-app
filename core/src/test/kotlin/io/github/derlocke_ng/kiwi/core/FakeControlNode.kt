@@ -394,6 +394,12 @@ class FakeControlNode(
                     when {
                         who == null -> x.send(401, "error" to "log in")
                         job == null -> x.send(404, "error" to "no such job")
+                        rest.endsWith("/log") && (x.requestURI.query ?: "").contains("text=1") -> {
+                            val raw = job.log.toString().toByteArray()
+                            x.responseHeaders.add("Content-Type", "text/plain; charset=utf-8")
+                            x.sendResponseHeaders(200, raw.size.toLong())
+                            x.responseBody.use { it.write(raw) }
+                        }
                         rest.endsWith("/log") -> x.sendText(
                             200,
                             JsonObject(

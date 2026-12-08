@@ -65,7 +65,7 @@ fun jobState(state: String): Pair<Int, State> = when (state) {
 
 /** A job of the control node and its log, followed while the screen is open. */
 @Composable
-fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: (String) -> Unit) {
+fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: (String) -> Unit, onShare: ((String) -> Unit)? = null) {
     LaunchedEffect(id) { onFollow(id) }
     DisposableEffect(id) { onDispose { onLeave(id) } }
     val log = rememberScrollState()
@@ -89,6 +89,9 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
             )
         }
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (onShare != null && followed?.ended == true) {
+            TextButton(onClick = { onShare(id) }) { Text(stringResource(R.string.share_log)) }
+        }
         Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
         Card(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
             SelectionContainer {

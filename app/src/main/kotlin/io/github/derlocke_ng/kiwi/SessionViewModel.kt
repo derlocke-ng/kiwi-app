@@ -595,6 +595,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A job's whole log, handed [to] the phone to pass on. */
+    fun shareLog(id: String, to: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                to(io { Jobs.wholeLog(now.api, id) })
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) followed = followed?.takeIf { it.id == id }?.copy(problem = e.told(), detail = e.detail, passing = true)
+            }
+        }
+    }
+
     /** The job's screen closed: only that job's following ends. */
     fun unfollow(id: String) {
         if (followed?.id != id) return
