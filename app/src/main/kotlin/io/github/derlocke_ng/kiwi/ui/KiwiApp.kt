@@ -494,6 +494,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/computers/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
+                    val orderedSaid = stringResource(R.string.computer_ordered)
+                    val removedSaid = stringResource(R.string.desktop_removed)
+                    LaunchedEffect(name) { if (model.computers.value == null) model.readComputers() }
                     DesktopScreen(
                         name, model.desktopInstall?.takeIf { it.first == name }?.second, model.desktopWrong,
                         model.media?.takeIf { it.first == model.mediaKey(name, true) }?.second,
@@ -504,6 +507,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onMedia = { make -> model.makeMedia(name, make, toJob, desktop = true) },
                         onFetch = { model.fetchMedia(name, desktop = true) },
                         onStopFetch = model::stopMediaFetch,
+                        computer = model.computers.value?.firstOrNull { it.name == name },
+                        onOrder = { what -> model.orderComputer(name, what, orderedSaid.format(name)) },
+                        onRemove = { model.removeComputer(name, removedSaid.format(name)); navController.popIfOn(entry) },
                     )
                 }
                 composable("${Destination.More.route}/linked") {

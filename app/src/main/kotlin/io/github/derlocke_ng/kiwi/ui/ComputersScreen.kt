@@ -83,7 +83,8 @@ fun ComputersScreen(
                 )
             }
             here.forEach { c ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                // a desktop's row opens its page, as Kiwi Server's
+                Card(onClick = { onDesktop?.invoke(c.name) }, enabled = onDesktop != null, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Dot(if (c.state == "on") State.Ok else State.Unknown)

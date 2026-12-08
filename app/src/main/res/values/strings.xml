@@ -810,4 +810,5 @@
     <string name="doc_control_what">The network without a controller, and the control page</string>
     <string name="doc_gui">Kiwi Server app</string>
     <string name="tab_overview">Overview</string>
+    <string name="computer_away_short">Not seen lately</string>
 </resources>
