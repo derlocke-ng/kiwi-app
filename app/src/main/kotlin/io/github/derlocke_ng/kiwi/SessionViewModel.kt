@@ -35,7 +35,9 @@ import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
+import io.github.derlocke_ng.kiwi.core.Snapshots
 import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Computer
 import io.github.derlocke_ng.kiwi.core.Computers
@@ -225,6 +227,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 accountBusy = false
                 if (!loggedOut(now, e)) accounts = accounts.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** A machine's snapshots, for Bring something back. */
+    var snapshots: Shown<Snapshots> by mutableStateOf(Shown())
+        private set
+
+    private var snapshotsRead: kotlinx.coroutines.Job? = null
+
+    fun readSnapshots(host: String) {
+        val now = session as? Session.In ?: return
+        snapshotsRead?.cancel()
+        snapshots = Shown(loading = true)
+        snapshotsRead = viewModelScope.launch {
+            snapshots = try {
+                Shown(value = io { Backups.snapshots(now.api, host) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else Shown(problem = e.told(), detail = e.detail)
             }
         }
     }
@@ -1015,6 +1036,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         device = Shown()
         accounts = Shown()
         erasePlan = Shown()
+        snapshots = Shown()
         shownOnce = null
         settings = Shown()
         saved = null

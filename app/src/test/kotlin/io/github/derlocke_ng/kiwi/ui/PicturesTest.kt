@@ -11,6 +11,8 @@ import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.AccessView
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.Reachable
+import io.github.derlocke_ng.kiwi.core.Snapshot
+import io.github.derlocke_ng.kiwi.core.Snapshots
 import io.github.derlocke_ng.kiwi.core.Who
 import io.github.derlocke_ng.kiwi.core.Choice
 import io.github.derlocke_ng.kiwi.core.Computer
@@ -150,6 +152,24 @@ class PicturesTest {
 
     @Test
     fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
+
+    @Test
+    fun snapshots() = picture("snapshots") {
+        SnapshotsScreen(
+            "papaya",
+            Shown(
+                value = Snapshots(
+                    "papaya",
+                    mapOf(
+                        "cloud" to listOf(Snapshot("2026-12-08T02:00:05+01:00", listOf("gate", "sorbet")), Snapshot("2026-12-07T02:00:04+01:00", listOf("gate"))),
+                        "paperless" to listOf(Snapshot("2026-12-08T03:00:11+01:00", listOf("gate"))),
+                    ),
+                    emptyList(),
+                ),
+            ),
+            false, {}, { _, _ -> },
+        )
+    }
 
     @Test
     fun job() = picture("job", dark = true) {

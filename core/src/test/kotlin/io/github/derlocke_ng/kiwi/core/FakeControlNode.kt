@@ -109,7 +109,7 @@ class FakeControlNode(
     var groups = """["family", "guests"]"""
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder())
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "")
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -136,6 +136,9 @@ class FakeControlNode(
 
     /** What `GET /api/federation` answers, and the bodies `POST /api/federation` was sent. */
     var federation = "{}"
+
+    /** What `GET /api/hosts/papaya/snapshots` answers. */
+    var snapshots = """{"host": "papaya", "parts": {}, "missed": []}"""
 
     /** What `GET /api/clients` answers, and the orders and join codes asked for. */
     var clients = """{"clients": []}"""
@@ -243,10 +246,10 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        action !in setOf("apply", "plan", "reboot", "update", "status") -> x.send(400, "error" to "unknown action")
+                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
-                            jobs[id] = FakeJob(action, hosts)
+                            jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"))
                             x.send(200, "job" to id)
                         }
                     }
@@ -386,7 +389,15 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.startsWith("/api/jobs/")) {
+                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/snapshots"))) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        x.requestURI.path != "/api/hosts/papaya/snapshots" -> x.send(404, "error" to "no such machine")
+                        else -> x.sendText(200, snapshots)
+                    }
+                } else if (x.requestURI.path.startsWith("/api/jobs/")) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val rest = x.requestURI.path.removePrefix("/api/jobs/")
                     val job = jobs[rest.removeSuffix("/log")]

@@ -214,7 +214,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         starting = model.starting,
                         onSettings = { navController.navigate("${Destination.Machines.route}/$name/settings") },
                         onService = { container, op -> model.run("service", listOf(name), op, container, toJob) },
+                        onSnapshots = { navController.navigate("${Destination.Machines.route}/$name/snapshots") },
                     )
+                }
+                composable("${Destination.Machines.route}/{name}/snapshots") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    SnapshotsScreen(name, model.snapshots, model.starting, { model.readSnapshots(name) }) { part, time ->
+                        model.run("restore", listOf(name), time, part, toJob)
+                    }
                 }
                 composable("${Destination.Machines.route}/{name}/settings") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()

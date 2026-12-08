@@ -63,7 +63,16 @@
     <string name="units_failed">Kiwi\'s own units: %1$d, %2$d failed</string>
     <string name="confirm_stop">Stop %1$s on %2$s? It stays stopped until you start it, or the machine restarts.</string>
     <string name="backups">Backups</string>
-    <string name="backups_what">Every part is saved by itself, every night. One part back to an earlier time: on the control page, Backups.</string>
+    <string name="backups_what">Every part is saved by itself, every night.</string>
+    <string name="bring_something_back">Bring something back</string>
+    <string name="bring_back_on">Bring something back on %1$s</string>
+    <string name="bring_back_what">One part as it was at that time: what it has now is replaced. The part stops for a moment.</string>
+    <string name="asking_backups">Asking its backup machines. This takes a moment.</string>
+    <string name="backups_missed">Nothing found on %1$s: it did not answer, or keeps no backups of this machine.</string>
+    <string name="no_snapshots">No snapshots yet. The first backup runs in the night, or with Save its data now.</string>
+    <string name="kept_on">kept on %1$s</string>
+    <string name="bring_back">Bring back</string>
+    <string name="confirm_restore_part">Bring %1$s on %2$s back to %3$s? What it has now is replaced.</string>
     <string name="save_now">Save its data now</string>
     <string name="backups_none">Nothing on this machine is set to be saved. Machines with your data should have the backup part.</string>
     <string name="backups_keeps">It keeps the backups of: %1$s</string>
