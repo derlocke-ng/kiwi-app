@@ -332,6 +332,19 @@ class PicturesTest {
     }
 
     @Test
+    fun homeLoading() = picture("home-loading") { HomeScreen(Seen(loading = true), "control.gate.home", {}, {}, {}) }
+
+    @Test
+    fun searchRecent() = picture("search-recent") {
+        SearchScreen(seen, listOf("papaya", "site:office", "vault"), {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun searchFound() = picture("search-found", dark = true) {
+        SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "pa")
+    }
+
+    @Test
     fun services() = picture("services") { ServicesScreen(seen, {}) }
 
     // the same address served by two machines (two masters, a part kept ready): each once, and no crash
@@ -574,6 +587,14 @@ class PicturesTest {
 
     @Test
     fun start() = picture("start") { StartScreen({}, {}) }
+
+    @Test
+    fun locked() = picture("locked") {
+        LockedScreen(
+            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Biometric, Lock.ScreenLock), problem = Problem.NoAnswer),
+            { _, _, _ -> }, {}, {},
+        )
+    }
 
     @Test
     fun startNetwork() = picture("start-network") { StartNetworkScreen({}, {}) }

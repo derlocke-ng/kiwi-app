@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +47,11 @@ fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Uni
                 Text(stringResource(R.string.unlock_picture_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Trouble(disks.problem, disks.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            // read for the first time: the big indicator, as F-Droid shows it
+            if (disks.loading && disks.value == null) {
+                BigLoading(Modifier.height(320.dp))
+                return@Column
+            }
             val rows = disks.value ?: return@Column
             rows.sortedWith(compareBy({ !it.attention }, { it.name })).forEach { d ->
                 Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {

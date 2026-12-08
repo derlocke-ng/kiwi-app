@@ -1,5 +1,13 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.material3.IconButton
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -254,113 +262,94 @@ fun HomeScreen(
     onApplyAll: ((List<String>) -> Unit)? = null,
     table: MachineTable? = null,
     onSite: (site: String) -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
-    var query by rememberSaveable { mutableStateOf("") }
     var applying by rememberSaveable { mutableStateOf(false) }
     val uris = LocalUriHandler.current
     Refreshing(seen, onRefresh) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Gutter, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.search)) },
-                leadingIcon = {
-                    Icon(painterResource(R.drawable.ic_search), contentDescription = null)
-                },
-                singleLine = true,
-                shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-            )
+            // as F-Droid's Discover: a plain top bar with the search beside the title, then rows
+            Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Destination.Home.label), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
+            }
             Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
             val network = seen.network
-            if (network == null) {
-                if (seen.problem == null && !seen.loading) NothingYet()
-                return@Column
-            }
-            val q = query.trim()
-            val machines = network.machines.filter { m ->
-                q.isEmpty() || m.name.contains(q, true) || m.role.contains(q, true) || m.modules.any { it.contains(q, true) }
-            }
-            val services = network.services.filter { q.isEmpty() || it.address.contains(q, true) || it.machine.contains(q, true) }
-
-            if (q.isEmpty()) {
-                seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
-                Summary(seen, title)
-                val changed = network.changed
-                if (changed.isNotEmpty() && onApplyAll != null) {
-                    if (applying) {
-                        ConfirmAction(R.string.confirm_apply_all, changed.joinToString(", "), onYes = { applying = false; onApplyAll(changed) }, onNo = { applying = false })
-                    }
-                    Box(Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
-                        WideCard(
-                            state = State.Warn,
-                            letter = changed.size.toString(),
-                            title = stringResource(R.string.not_applied),
-                            text = stringResource(R.string.not_applied_what, changed.joinToString(", ")),
-                            trailing = null,
-                        ) { applying = true }
-                    }
-                }
-            }
-
-            val wanting = machines.filter(seen::needsALook)
-            if (wanting.isNotEmpty()) {
-                Heading(R.string.needs_a_look)
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    wanting.forEach { m ->
-                        WideCard(
-                            state = seen.stateOf(m),
-                            letter = m.name,
-                            title = m.name,
-                            text = seen.troubleOf(m).firstOrNull() ?: stringResource(seen.stateOf(m).label()),
-                        ) { onMachine(m.name) }
-                    }
-                }
-            }
-            // many machines at several sites: a card per site (the page's table), else a card per machine
-            val groups = table?.groups.orEmpty().filter { it.machines.isNotEmpty() || it.desktops.isNotEmpty() }
-            if (q.isEmpty() && groups.size > 1) {
-                Heading(R.string.sites) { onAll(Destination.Machines) }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = Gutter),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(groups, key = { i, g -> "site $i ${g.site}" }) { _, g ->
-                        val name = if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site
-                        SiteCard(name, g, onClick = { onSite(if (g.masters) "role:master" else "site:" + slugOf(g.site)) })
-                    }
-                }
-            } else if (machines.isNotEmpty()) {
-                Heading(Destination.Machines.label) { onAll(Destination.Machines) }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = Gutter),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(machines, key = { it.name }) { m -> MachineCard(m, seen.stateOf(m)) { onMachine(m.name) } }
-                }
-            }
-            if (services.isNotEmpty()) {
-                Heading(Destination.Services.label) { onAll(Destination.Services) }
-                // two beside each other; all of them when searched for, else the first few
-                val shown = if (q.isEmpty()) services.take(6) else services
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    shown.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { s -> ServiceTile(s, Modifier.weight(1f)) { uris.openUri("https://" + s.address) } }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+            AnimatedContent(
+                targetState = network == null,
+                transitionSpec = { fadeIn(tween(500, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(500, easing = FastOutSlowInEasing)) using SizeTransform() },
+                label = "home",
+            ) { nothingYet ->
+                if (nothingYet || network == null) {
+                    // read for the first time: rows that shimmer, as F-Droid's; nothing to read: said
+                    if (seen.problem == null) {
+                        Column(Modifier.padding(top = 8.dp)) {
+                            CarouselSkeleton(stringResource(R.string.sites))
+                            CarouselSkeleton(stringResource(Destination.Services.label))
                         }
                     }
+                    return@AnimatedContent
+                }
+                Column {
+                    seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
+                    Summary(seen, title)
+                    val changed = network.changed
+                    if (changed.isNotEmpty() && onApplyAll != null) {
+                        if (applying) {
+                            ConfirmAction(R.string.confirm_apply_all, changed.joinToString(", "), onYes = { applying = false; onApplyAll(changed) }, onNo = { applying = false })
+                        }
+                        Box(Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
+                            WideCard(
+                                state = State.Warn,
+                                letter = changed.size.toString(),
+                                title = stringResource(R.string.not_applied),
+                                text = stringResource(R.string.not_applied_what, changed.joinToString(", ")),
+                                trailing = null,
+                            ) { applying = true }
+                        }
+                    }
+                    val wanting = network.machines.filter(seen::needsALook)
+                    if (wanting.isNotEmpty()) {
+                        Heading(R.string.needs_a_look)
+                        Column(Modifier.padding(horizontal = Gutter).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            wanting.forEach { m ->
+                                WideCard(
+                                    state = seen.stateOf(m),
+                                    letter = m.name,
+                                    title = m.name,
+                                    text = seen.troubleOf(m).firstOrNull() ?: stringResource(seen.stateOf(m).label()),
+                                ) { onMachine(m.name) }
+                            }
+                        }
+                    }
+                    // many machines at several sites: a card per site (the page's table), else a tile per machine
+                    val groups = table?.groups.orEmpty().filter { it.machines.isNotEmpty() || it.desktops.isNotEmpty() }
+                    if (groups.size > 1) {
+                        Carousel(stringResource(R.string.sites), { onAll(Destination.Machines) }) {
+                            itemsIndexed(groups, key = { i, g -> "site $i ${g.site}" }) { _, g ->
+                                val name = if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site
+                                SiteCard(name, g, onClick = { onSite(if (g.masters) "role:master" else "site:" + slugOf(g.site)) })
+                            }
+                        }
+                    } else if (network.machines.isNotEmpty()) {
+                        Carousel(stringResource(Destination.Machines.label), { onAll(Destination.Machines) }) {
+                            itemsIndexed(network.machines, key = { i, m -> "m $i ${m.name}" }) { _, m -> Tile(m.name, seen.stateOf(m), { onMachine(m.name) }) }
+                        }
+                    }
+                    val services = network.services.distinctBy { it.address }
+                    if (services.isNotEmpty()) {
+                        Carousel(stringResource(Destination.Services.label), { onAll(Destination.Services) }) {
+                            itemsIndexed(services, key = { i, sv -> "s $i ${sv.address}" }) { _, sv ->
+                                val owner = network.machines.firstOrNull { it.name == sv.machine }
+                                Tile(sv.name(), owner?.let { seen.stateOf(it) } ?: State.Unknown, { uris.openUri("https://" + sv.address) })
+                            }
+                        }
+                    }
+                    if (network.machines.isEmpty() && services.isEmpty()) NothingYet()
                 }
             }
-            if (machines.isEmpty() && services.isEmpty()) NothingYet()
         }
     }
 }
@@ -719,6 +708,15 @@ fun MachineScreen(
                 return@Column
             }
             // the main actions, right under the header; a machine still on its way is set up on the control page
+            val changed = seen.network?.changed?.contains(name) == true
+            if (changed && onRun != null && machine.phase !in FRESH) {
+                Text(
+                    stringResource(R.string.changes_wait, name),
+                    Modifier.padding(start = Gutter, end = Gutter, top = 12.dp),
+                    color = State.Warn.tone().color,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
             if (onRun != null && machine.phase !in FRESH) {
                 // what the last look asks for first: a disk that waits to be unlocked, a machine that does not answer
                 val locked = seen.troubleOf(machine).any { "disk is locked" in it.lowercase() }
@@ -740,7 +738,8 @@ fun MachineScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply)) }
+                    // Apply is the main button only when something waits to be applied (the control node's `changed`)
+                    if (changed) Button(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply)) }
                     OutlinedButton(onClick = { onRun("plan") }, enabled = !starting) { Text(stringResource(R.string.preview)) }
                     OutlinedButton(onClick = { onRun("status") }, enabled = !starting) { Text(stringResource(R.string.check)) }
                     if (onSettings != null) OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
@@ -748,6 +747,7 @@ fun MachineScreen(
                     if (machine.role == "node") OutlinedButton(onClick = { onRun("mtu") }, enabled = !starting) { Text(stringResource(R.string.measure_mtu)) }
                     TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.reboot)) }
                     TextButton(onClick = { asking = "poweroff" }, enabled = !starting) { Text(stringResource(R.string.switch_off)) }
+                    if (!changed) TextButton(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply_again)) }
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }

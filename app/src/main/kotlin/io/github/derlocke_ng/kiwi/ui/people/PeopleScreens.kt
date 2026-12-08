@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui.people
 
+import io.github.derlocke_ng.kiwi.ui.VpnCard
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Icon
@@ -115,16 +116,7 @@ fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}, on
         Way(Icons.Filled.Build, R.string.start_run, R.string.start_run_what, onRun)
         Way(Icons.Filled.Home, R.string.start_use, R.string.start_use_what, onUse)
         // away from home the network is reached only over its VPN: before anything else
-        OutlinedCard(onClick = onVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Icon(Icons.Filled.Lock, contentDescription = null)
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.vpn), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(if (vpnOn) R.string.vpn_on else R.string.start_vpn_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
-        }
+        VpnCard(onVpn, vpnOn)
     }
 }
 

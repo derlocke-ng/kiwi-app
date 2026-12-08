@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi
 
 import android.Manifest
+import android.content.Context
 import android.app.Application
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -48,6 +49,12 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.SetupRefused
+import io.github.derlocke_ng.kiwi.core.FirstRun
+import io.github.derlocke_ng.kiwi.core.HosterSignIn
+import io.github.derlocke_ng.kiwi.core.Made
+import io.github.derlocke_ng.kiwi.core.SetupForm
+import io.github.derlocke_ng.kiwi.core.Starter
 import kotlinx.coroutines.delay
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
@@ -109,6 +116,23 @@ sealed interface Session {
         val problem: Problem? = null,
     ) : Session
 }
+
+/**
+ * A network made from the phone (kiwi-server's starter): the first machine found, its questions,
+ * then what it made. [compare] is its certificate's start to compare with its screen, where its
+ * QR code gave none.
+ */
+data class FirstRunState(
+    val starter: Starter? = null,
+    val compare: String? = null,
+    val form: SetupForm? = null,
+    val busy: Boolean = false,
+    val problem: Problem? = null,
+    val detail: String? = null,
+    val wrong: Map<String, String> = emptyMap(),
+    val made: Made? = null,
+    val hoster: HosterSignIn? = null,
+)
 
 /** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
 enum class JoinStep { Vpn, Join, OwnPlace }
@@ -1120,6 +1144,152 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 delay(3000)
             }
         }
+    }
+
+    private val searches = app.getSharedPreferences("search", Context.MODE_PRIVATE)
+
+    /** The searches of before, newest first, ten at most; only on this phone. */
+    var recentSearches: List<String> by mutableStateOf(searches.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() })
+        private set
+
+    fun searched(query: String) {
+        val q = query.trim()
+        if (q.length < 2) return
+        recentSearches = (listOf(q) + recentSearches.filter { !it.equals(q, true) }).take(10)
+        searches.edit().putString("recent", recentSearches.joinToString("\n")).apply()
+    }
+
+    fun clearSearches() {
+        recentSearches = emptyList()
+        searches.edit().remove("recent").apply()
+    }
+
+    var firstRun: FirstRunState by mutableStateOf(FirstRunState())
+        private set
+
+    /** What first run made and the key for it, until the recovery key was seen; then the phone keeps it. */
+    private var madeKey: AgeKey? = null
+    private var madePassword: String? = null
+    private var madeName: String = ""
+
+    private fun starterApi(): ControlApi? = firstRun.starter?.let { ControlApi(it.url, null, pin = it.pin) }
+
+    /** The first machine, by its QR code or its address: with a sum its page is read; without one, the sum is shown to compare. */
+    fun firstRunAt(text: String) {
+        val starter = try {
+            Starter.parse(text)
+        } catch (e: KiwiException) {
+            firstRun = FirstRunState(problem = e.problem)
+            return
+        }
+        firstRun = FirstRunState(starter = starter, busy = true)
+        viewModelScope.launch {
+            if (starter.pin != null) {
+                readFirstRun()
+            } else {
+                firstRun = try {
+                    val sum = io { ControlApi(starter.url, null).certificateSha256() }
+                    firstRun.copy(busy = false, compare = sum.take(8).joinToString(":") { "%02X".format(it) }, starter = Starter(starter.url, sum))
+                } catch (e: KiwiException) {
+                    FirstRunState(problem = e.told(), detail = e.detail)
+                }
+            }
+        }
+    }
+
+    /** The owner compared the sum with the machine's screen: it is the one. */
+    fun firstRunSame(same: Boolean) {
+        if (!same) {
+            firstRun = FirstRunState(problem = Problem.NotAStarter)
+            return
+        }
+        firstRun = firstRun.copy(compare = null, busy = true)
+        viewModelScope.launch { readFirstRun() }
+    }
+
+    private suspend fun readFirstRun() {
+        val api = starterApi() ?: return
+        firstRun = try {
+            firstRun.copy(busy = false, form = io { FirstRun.read(api) }, problem = null, detail = null)
+        } catch (e: KiwiException) {
+            firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+        }
+    }
+
+    /** Sign in at the hoster for the master; the page there is opened in the browser, and its account's servers listed. */
+    fun firstRunHoster(code: String, hoster: String, open: (url: String) -> Unit) {
+        val api = starterApi() ?: return
+        firstRun = firstRun.copy(busy = true, problem = null)
+        viewModelScope.launch {
+            try {
+                var signIn = io { FirstRun.hoster(api, code, hoster) }
+                firstRun = firstRun.copy(busy = false, hoster = signIn)
+                if (signIn.url.isNotEmpty()) open(signIn.url)
+                // followed until the servers are listed or it failed; a quarter of an hour at most
+                repeat(300) {
+                    if (signIn.state in setOf("listed", "failed") || firstRun.made != null) return@launch
+                    delay(3000)
+                    signIn = io { FirstRun.hosterState(api, signIn.handle) }
+                    firstRun = firstRun.copy(hoster = signIn)
+                }
+            } catch (e: KiwiException) {
+                firstRun = firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */
+    fun firstRunMake(code: String, answers: Map<String, String>, password: String, name: String, phonePassword: String?) {
+        val api = starterApi() ?: return
+        if (firstRun.busy) return
+        firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
+        viewModelScope.launch {
+            // the key of the kind the answers chose for the secret store: classic unless hybrid was chosen
+            val combined = answers["store_keys"] == "combined"
+            val key = AgeKey.new(combined)
+            firstRun = try {
+                val made = io { FirstRun.make(api, code, answers, password, name, key, firstRun.hoster?.handle) }
+                madeKey = key
+                madePassword = phonePassword
+                madeName = name
+                firstRun.copy(busy = false, made = made)
+            } catch (e: SetupRefused) {
+                firstRun.copy(busy = false, wrong = e.wrong, problem = Problem.Refused, detail = e.said)
+            } catch (e: KiwiException) {
+                firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /**
+     * The recovery key is written down: the phone keeps its membership (at the first machine,
+     * by its certificate's sum, until its page moves onto the VPN) and is logged in.
+     */
+    fun firstRunDone() {
+        val made = firstRun.made ?: return
+        val starter = firstRun.starter ?: return
+        val key = madeKey ?: return
+        viewModelScope.launch {
+            val pin = starter.pin?.let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+            val me = Membership(starter.url, madeName, "", made.ca.orEmpty(), pin)
+            try {
+                io { phone.keep(me, key, madePassword) }
+            } catch (e: KiwiException) {
+                firstRun = firstRun.copy(problem = e.told(), detail = e.detail)
+                return@launch
+            }
+            val locks = runCatching { io { phone.locks() } }.getOrDefault(emptySet())
+            val api = ControlApi(starter.url, null, made.token, pin = starter.pin)
+            session = if (made.token != null) Session.In(me, api, key, locks) else Session.Locked(me, locks)
+            madeKey = null
+            madePassword = null
+            firstRun = FirstRunState()
+            refresh()
+        }
+    }
+
+    fun firstRunAgain() {
+        firstRun = FirstRunState()
     }
 
     /** A link handed to the app (kiwi://…): offered on Join as controller while the phone is in no network. */

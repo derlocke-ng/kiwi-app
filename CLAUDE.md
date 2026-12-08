@@ -117,7 +117,14 @@ do, from a phone. It is a front end for the network's control node, not a second
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
   A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.
-- Home in the manner of F-Droid's Discover: horizontal rows of cards, a search field at the top.
+- Home in the manner of F-Droid's Discover: a plain top bar with search beside the title, then
+  rows of tiles (a title and a round arrow to all of it), skeletons that shimmer while nothing is
+  read yet. Search is its own screen: results while typing, recent searches. A machine's page
+  shows Apply as its main button only when the control node lists it as `changed`.
+- A network can be made from the phone: the first machine (the starter stick) asks its questions
+  through `/api/setup` (kiwi-server 564), pinned to the certificate its screen's QR code names
+  (`#fp=`); the phone is its first controller, at the first machine's address until the page
+  moves onto the VPN.
   Detail pages have a big header and the main actions right under it.
 - Short texts. The owner finds long ones tiring.
 - Keep the project's words: master, node, control node, machine, network, apply, module,

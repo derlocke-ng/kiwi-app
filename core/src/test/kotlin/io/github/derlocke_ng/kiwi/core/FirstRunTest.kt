@@ -1,0 +1,117 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Base64
+
+class FirstRunTest {
+    // as kiwi-server's setup.questions gives them, shortened
+    private val form = """
+        {"found": {}, "code_state": "waiting", "starter": true, "this_machine": {"name": "papaya", "address": "192.168.1.30"},
+         "free": {"addresses": ["192.168.1.31"], "names": ["sorbet"]},
+         "steps": [
+          {"step": "Before you start", "id": "start", "intro": "You need three things.", "notes": ["A master."],
+           "questions": [{"id": "domain", "label": "Name ending", "default": "home", "advanced": true},
+                         {"id": "store_keys", "label": "Keys of the secret store", "type": "choice", "default": "classic", "advanced": true,
+                          "options": [{"value": "classic", "label": "Classic"}, {"value": "combined", "label": "Hybrid"}]}]},
+          {"step": "The master", "id": "master", "intro": "Where does it run?",
+           "questions": [{"id": "master_where", "label": "Where it runs", "type": "choice", "default": "netcup",
+                          "options": [{"value": "netcup", "label": "netcup"}, {"value": "vps", "label": "Another"}, {"value": "later", "label": "Later"}]},
+                         {"id": "master_address", "label": "Its address", "required": true, "when": "master_where in netcup,vps,home"},
+                         {"id": "exit_peer", "label": "Server public key", "required": true, "when": "exit == 'custom'"}]},
+          {"step": "At home", "id": "home", "intro": "This machine is the first.",
+           "questions": [{"id": "nodes", "label": "Machines at home", "type": "machines", "default": [],
+                          "fields": [{"id": "preset", "label": "What it does", "type": "choice", "default": "cloud"}]}]}]}
+    """
+
+    @Test
+    fun `the first machine's QR code is read, with its certificate's sum`() {
+        val sum = ByteArray(32) { it.toByte() }
+        val fp = Base64.getUrlEncoder().withoutPadding().encodeToString(sum)
+        val starter = Starter.parse("https://192.168.1.30/#fp=$fp")
+        assertEquals("https://192.168.1.30", starter.url)
+        assertArrayEquals(sum, starter.pin)
+        // typed: no sum, it is compared by eye
+        assertEquals("https://kiwi.local", Starter.parse("kiwi.local").url)
+        assertNull(Starter.parse("kiwi.local").pin)
+        for (bad in listOf("", "https://x/#fp=***", "https://x/#fp=AAAA", "a b")) {
+            assertEquals(bad, Problem.NotAStarter, assertThrows(KiwiException::class.java) { Starter.parse(bad) }.problem)
+        }
+    }
+
+    @Test
+    fun `the conditions of the questions hold as kiwi-server's do`() {
+        val a = mapOf("master_where" to "netcup", "exit" to "riseup")
+        assertTrue(When.holds("", a))
+        assertTrue(When.holds("master_where in netcup,vps,home", a))
+        assertFalse(When.holds("master_where in vps,home", a))
+        assertFalse(When.holds("exit == 'custom'", a))
+        assertTrue(When.holds("exit != 'custom'", a))
+        assertTrue(When.holds("master_where not in vps", a))
+        // not understood: asked
+        assertTrue(When.holds("something odd", a))
+    }
+
+    @Test
+    fun `a network is made from the phone, the phone its first controller`() {
+        FakeControlNode().use { node ->
+            node.setupForm = form
+            // the first machine's own certificate, as its QR code gives it
+            val pin = ControlApi(node.url, null).certificateSha256()
+            val api = ControlApi(node.url, null, pin = pin)
+            val read = FirstRun.read(api)
+            assertEquals(listOf("start", "master", "home"), read.steps.map { it.id })
+            assertTrue(read.starter)
+            assertNull(read.locked)
+            val where = read.steps[1].questions
+            assertTrue(where[1].asked(mapOf("master_where" to "netcup")))
+            assertFalse(where[1].asked(mapOf("master_where" to "later")))
+            assertEquals("cloud", read.steps[2].questions[0].fields[0].defaultText)
+
+            val key = AgeKey.new()
+            val wrong = assertThrows(SetupRefused::class.java) {
+                FirstRun.make(api, "0000-0000", mapOf("master_where" to "later"), "a long password", "pixel", key)
+            }
+            assertEquals("Not this machine's setup code.", wrong.wrong["code"])
+
+            val made = FirstRun.make(api, "abcd-1234", mapOf("master_where" to "later"), "a long password", "pixel", key)
+            assertEquals("AGE-SECRET-KEY-1RECOVERYFORTHETEST", made.recoveryKey)
+            assertEquals("https://control.kiwi.home", made.controlUrl)
+            assertFalse(made.toString().contains("RECOVERY"))
+            assertEquals(key.public, node.controllers["pixel"])
+            // its token works there at once
+            api.token = made.token
+            assertEquals(200, api.call("GET", "/api/fleet/revision").status)
+            // done: asked again, it says so
+            assertEquals(Problem.SetUpAlready, assertThrows(KiwiException::class.java) { FirstRun.read(api) }.problem)
+        }
+    }
+
+    @Test
+    fun `another certificate than the screen's is not talked to`() {
+        FakeControlNode().use { node ->
+            node.setupForm = form
+            val api = ControlApi(node.url, null, pin = ByteArray(32))
+            assertThrows(KiwiException::class.java) { FirstRun.read(api) }
+        }
+    }
+
+    @Test
+    fun `a pinned membership logs in at the first machine`() {
+        FakeControlNode().use { node ->
+            node.setupForm = form
+            val pin = ControlApi(node.url, null).certificateSha256()
+            val key = AgeKey.new()
+            FirstRun.make(ControlApi(node.url, null, pin = pin), "abcd-1234", emptyMap(), "a long password", "pixel", key)
+            val me = Membership(node.url, "pixel", "", "", Base64.getUrlEncoder().withoutPadding().encodeToString(pin))
+            assertEquals(200, Controller.login(me, key).call("GET", "/api/fleet/revision").status)
+        }
+    }
+}

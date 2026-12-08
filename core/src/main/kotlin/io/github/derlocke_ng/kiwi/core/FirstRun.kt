@@ -1,0 +1,192 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.Base64
+
+/**
+ * A first machine waiting for its first run (kiwi-server's starter): where its page is, and the
+ * SHA-256 of its own certificate when its screen's QR code gave it (`https://ADDR/#fp=<base64url>`).
+ */
+class Starter(val url: String, val pin: ByteArray?) {
+    override fun toString(): String = "Starter($url${if (pin != null) ", pinned" else ""})"
+
+    companion object {
+        /** The QR code on its screen, or an address typed (kiwi.local, 192.168.1.30). */
+        fun parse(text: String): Starter {
+            val t = text.trim()
+            val url = t.substringBefore('#').let { if (it.contains("://")) it else "https://$it" }.trimEnd('/')
+            if (!url.startsWith("https://") || url.length <= 8 || url.any { it.isWhitespace() }) throw KiwiException(Problem.NotAStarter)
+            val fp = t.substringAfter('#', "").split('&').firstOrNull { it.startsWith("fp=") }?.removePrefix("fp=")
+            val pin = fp?.let {
+                try {
+                    Base64.getUrlDecoder().decode(it)
+                } catch (e: IllegalArgumentException) {
+                    throw KiwiException(Problem.NotAStarter, e)
+                }
+            }
+            if (pin != null && pin.size != 32) throw KiwiException(Problem.NotAStarter)
+            return Starter(url, pin)
+        }
+    }
+}
+
+/** One question of the first run, as kiwi-server's setup.questions has it. */
+data class Question(
+    val id: String,
+    val label: String,
+    val help: String,
+    /** text (none given), choice, lookup, machines */
+    val type: String,
+    val default: JsonElement,
+    val options: List<Choice>,
+    val advanced: Boolean,
+    val required: Boolean,
+    val secret: Boolean,
+    /** When it is asked: `x == 'y'` or `x in a,b,c`; empty: always. */
+    val whenText: String,
+    /** A machines list: the fields of each machine. */
+    val fields: List<Question> = emptyList(),
+) {
+    /** Whether it is asked with these [answers] (what is not answered counts as its default). */
+    fun asked(answers: Map<String, String>): Boolean = When.holds(whenText, answers)
+
+    /** Its default as text. */
+    val defaultText: String get() = (default as? JsonPrimitive)?.content ?: ""
+
+    override fun toString(): String = "Question($id)"
+}
+
+/** One step of the first run: its title, what it says first, its questions. */
+data class SetupStep(val id: String, val title: String, val intro: String, val notes: List<String>, val questions: List<Question>)
+
+/** What a first machine asks: its steps, whether its setup code is open, and what it found of itself. */
+data class SetupForm(val steps: List<SetupStep>, val locked: Long?, val starter: Boolean, val thisMachine: String?)
+
+/** What the first run made: the recovery key (shown once), a token for this phone, the network; or what went wrong after. */
+class Made(val recoveryKey: String, val token: String?, val domain: String?, val controlUrl: String?, val ca: String?, val error: String) {
+    override fun toString(): String = "Made($domain)"
+}
+
+/** The conditions of kiwi-server's questions: `x == 'y'`, `x != 'y'`, `x in a,b,c`. */
+object When {
+    fun holds(text: String, answers: Map<String, String>): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return true
+        Regex("""^(\w+)\s*(==|!=)\s*'([^']*)'$""").find(t)?.let { m ->
+            val (key, op, value) = m.destructured
+            return (answers[key].orEmpty() == value) == (op == "==")
+        }
+        Regex("""^(\w+)\s+(not in|in)\s+(.+)$""").find(t)?.let { m ->
+            val (key, op, list) = m.destructured
+            val inside = answers[key].orEmpty() in list.split(',').map { it.trim() }
+            return inside == (op == "in")
+        }
+        // a condition not understood: asked, so nothing that may be needed is left out
+        return true
+    }
+}
+
+/**
+ * The first run of a network from the phone (kiwi-server's `/api/setup`): the questions, and the
+ * network made with this phone as its first controller. Nothing needs a login: only the first
+ * machine's setup code, from its screen, opens it.
+ */
+object FirstRun {
+    fun read(api: ControlApi): SetupForm {
+        val j = answered(api.call("GET", "/api/setup"))
+        val state = j["code_state"]
+        val locked = (state as? JsonObject)?.let { (it["locked_until"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() }
+        return SetupForm(
+            steps = j.objects("steps").map { s ->
+                SetupStep(s.text("id").orEmpty(), s.text("step").orEmpty(), s.text("intro").orEmpty(), s.texts("notes"), s.objects("questions").map(::question))
+            },
+            locked = locked,
+            starter = j.flag("starter"),
+            // the machine it runs on, as "papaya · 192.168.1.30"
+            thisMachine = (j["this_machine"] as? JsonObject)?.let { m -> listOfNotNull(m.text("name"), m.text("address")).filter { it.isNotEmpty() }.joinToString(" · ") },
+        )
+    }
+
+    private fun question(q: JsonObject): Question = Question(
+        id = q.text("id").orEmpty(),
+        label = q.text("label").orEmpty(),
+        help = q.text("help").orEmpty(),
+        type = q.text("type") ?: "text",
+        default = q["default"] ?: JsonNull,
+        options = q.objects("options").map { Choice(it.text("value").orEmpty(), it.text("label").orEmpty(), it.text("help").orEmpty()) },
+        advanced = q.flag("advanced"),
+        required = q.flag("required"),
+        secret = q.flag("secret"),
+        whenText = q.text("when").orEmpty(),
+        fields = q.objects("fields").map(::question),
+    )
+
+    /**
+     * Make the network: [answers] as the questions' ids have them (a machines list as JSON),
+     * [password] for the control page, this phone as the first controller under [name] with [key]
+     * (of the kind the answers chose for the secret store). The recovery key comes back once.
+     */
+    fun make(api: ControlApi, code: String, answers: Map<String, String>, password: String, name: String, key: AgeKey, hoster: String? = null): Made {
+        if (!isControllerName(name)) throw KiwiException(Problem.BadName)
+        val body = JsonObject(
+            mapOf(
+                "code" to JsonPrimitive(code.trim()),
+                "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }),
+                "password" to JsonPrimitive(password),
+                "controller" to JsonObject(mapOf("name" to JsonPrimitive(name), "key" to JsonPrimitive(key.public))),
+            ) + (hoster?.takeIf { it.isNotEmpty() }?.let { mapOf("hoster" to JsonPrimitive(it)) } ?: emptyMap()),
+        )
+        val answer = api.call("POST", "/api/setup", body)
+        if (answer.status == 400) throw SetupRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
+        val j = answered(answer)
+        val recovery = j.text("recovery_key")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+        val network = j["network"] as? JsonObject
+        return Made(
+            recoveryKey = recovery,
+            token = j.text("token")?.takeIf { it.isNotEmpty() },
+            domain = network?.text("domain"),
+            controlUrl = network?.text("control_url"),
+            ca = network?.text("ca"),
+            error = j.text("error").orEmpty(),
+        )
+    }
+
+    /** Sign in at the hoster for the master: where to sign in and the code to type there. */
+    fun hoster(api: ControlApi, code: String, hoster: String): HosterSignIn = signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster))))))
+
+    /** How the sign-in at the hoster stands, with the account's servers once listed. */
+    fun hosterState(api: ControlApi, handle: String): HosterSignIn {
+        if (!Regex("[A-Za-z0-9_-]{1,80}").matches(handle)) throw KiwiException(Problem.BadAnswer)
+        return signIn(answered(api.call("GET", "/api/setup/hoster/$handle")))
+    }
+
+    private fun signIn(j: JsonObject) = HosterSignIn(
+        handle = j.text("handle").orEmpty(),
+        state = j.text("state").orEmpty(),
+        url = j.text("url").orEmpty(),
+        userCode = j.text("user_code").orEmpty(),
+        error = j.text("error").orEmpty(),
+        servers = j.objects("servers").map { HosterServer(it.text("id").orEmpty(), it.text("name").orEmpty(), it.text("address").orEmpty()) },
+    )
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
+        // the first run is done, or the machine is being taken into a network
+        409 -> throw KiwiException(Problem.SetUpAlready, said = answer.text("error"))
+        429 -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}
+
+/** A sign-in at the hoster (netcup), as the first machine follows it. */
+data class HosterSignIn(val handle: String, val state: String, val url: String, val userCode: String, val error: String, val servers: List<HosterServer>)
+
+data class HosterServer(val id: String, val name: String, val address: String)
+
+/** The answers were refused: what is wrong with each, by question id (`code` for the setup code). */
+class SetupRefused(val said: String, val wrong: Map<String, String>) : Exception(said)

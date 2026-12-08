@@ -73,6 +73,23 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /**
+     * Keep a membership made elsewhere than by an invite: a network this phone made itself (its
+     * first run), with the [key] it made for it. With a [password] the key rests under it, without
+     * one under the screen lock.
+     */
+    fun keep(me: Membership, key: AgeKey, password: String? = null) {
+        val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
+        check(lock, password)
+        write(Kept(me, mapOf(lock to wrap(lock, key, password))))
+    }
+
+    /** The membership moves (the first machine's page went onto the VPN): its address, its CA, no pin. Its locks stay. */
+    fun moved(me: Membership) {
+        val kept = read() ?: throw KiwiException(Problem.KeyLost)
+        write(Kept(me, kept.locks))
+    }
+
+    /**
      * Open the key by one of its locks. [Problem.Locked] until the owner was asked, for the
      * locks that ask; [Problem.WrongPassword] for the one that does not.
      */
@@ -127,7 +144,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
             Lock.entries.first { it.name.lowercase() == name } to Base64.getDecoder().decode((wrapped as JsonPrimitive).content)
         }
         require(locks.isNotEmpty())
-        Kept(Membership(text("url"), text("name"), text("store"), text("ca")), locks)
+        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin")), locks)
     } catch (e: Exception) {
         null
     }
@@ -137,7 +154,10 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         val locks = kept.locks.entries.associate { (lock, wrapped) ->
             lock.name.lowercase() to JsonPrimitive(Base64.getEncoder().encodeToString(wrapped))
         }
-        val json = JsonObject(jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) + ("locks" to JsonObject(locks)))
+        val json = JsonObject(
+            jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) +
+                (me.pin?.let { mapOf("pin" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)),
+        )
         try {
             val tmp = File(file.path + ".new")
             tmp.writeText(json.toString())

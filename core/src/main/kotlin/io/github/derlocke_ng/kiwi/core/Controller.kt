@@ -9,8 +9,14 @@ import java.util.Base64
  */
 data class Fleet(val url: String, val caPem: String, val store: String, val combined: Boolean = false)
 
-/** This phone as a controller of a fleet. Nothing here is secret. */
-data class Membership(val url: String, val name: String, val store: String, val caPem: String)
+/**
+ * This phone as a controller of a network. Nothing here is secret. Right after a first run
+ * from the phone, until the first machine's page moves onto the VPN, [url] is that machine's
+ * address and [pin] the SHA-256 of its own certificate (base64url); then the control node's.
+ */
+data class Membership(val url: String, val name: String, val store: String, val caPem: String, val pin: String? = null) {
+    val pinBytes: ByteArray? get() = pin?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
+}
 
 object Controller {
     /**
@@ -47,7 +53,7 @@ object Controller {
 
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup()): ControlApi {
-        val api = ControlApi(membership.url, membership.caPem, lookup = lookup)
+        val api = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
         val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to membership.name))
         val challenge = answer.text("challenge")
         if (answer.status != 200 || challenge == null) throw KiwiException(Problem.UnknownController)

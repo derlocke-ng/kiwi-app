@@ -18,6 +18,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,7 +42,7 @@ const val ETCHDROID_URL = "https://f-droid.org/packages/eu.depau.etchdroid/"
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit) {
+fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit, onFirstRun: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -47,7 +55,9 @@ fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit) {
         }
         Step(R.string.new_boot, R.string.new_boot_what)
         Step(R.string.new_page, R.string.new_page_what) {
-            Button(onClick = { onOpen("https://kiwi.local/") }) { Text(stringResource(R.string.new_open)) }
+            // asked here, natively; or on its page in the browser
+            Button(onClick = onFirstRun) { Text(stringResource(R.string.new_scan)) }
+            OutlinedButton(onClick = { onOpen("https://kiwi.local/") }) { Text(stringResource(R.string.new_open)) }
         }
         Step(R.string.new_join, R.string.new_join_what) {
             Button(onClick = onJoin) { Text(stringResource(R.string.start_run)) }
@@ -63,6 +73,21 @@ private fun Step(@StringRes title: Int, @StringRes what: Int, buttons: (@Composa
             Text(stringResource(title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(what))
             if (buttons != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+        }
+    }
+}
+
+/** The phone's VPN as a card of its own, on the start screens: on, or how to get it. */
+@Composable
+fun VpnCard(onVpn: () -> Unit, vpnOn: Boolean) {
+    OutlinedCard(onClick = onVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(Icons.Filled.Lock, contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.vpn), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (vpnOn) R.string.vpn_on else R.string.start_vpn_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }
