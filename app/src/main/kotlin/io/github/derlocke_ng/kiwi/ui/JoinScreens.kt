@@ -231,8 +231,26 @@ fun LockedScreen(
     onForget: () -> Unit,
     onVpn: () -> Unit = {},
     vpnOn: Boolean = false,
+    repin: String? = null,
+    onRepinLook: () -> Unit = {},
+    onRepinSame: (Boolean) -> Unit = {},
 ) {
     val activity = LocalActivity.current as? FragmentActivity
+    // the first machine made a new certificate (its page restarted): compared with its screen again
+    if (repin != null) {
+        AlertDialog(
+            onDismissRequest = { onRepinSame(false) },
+            title = { Text(stringResource(R.string.first_compare)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.first_compare_what))
+                    Text(repin, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            },
+            confirmButton = { TextButton(onClick = { onRepinSame(true) }) { Text(stringResource(R.string.first_same)) } },
+            dismissButton = { TextButton(onClick = { onRepinSame(false) }) { Text(stringResource(R.string.first_not_same)) } },
+        )
+    }
     val title = stringResource(R.string.unlock_title)
     val subtitle = stringResource(R.string.unlock_what)
     val cancel = stringResource(R.string.cancel)
@@ -260,6 +278,9 @@ fun LockedScreen(
                     }
                 }
                 Trouble(state.problem, state.detail)
+                if (state.membership.pin != null && state.problem == Problem.NotTrusted) {
+                    OutlinedButton(onClick = onRepinLook, enabled = !state.busy) { Text(stringResource(R.string.repin)) }
+                }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (Lock.Password in state.locks) {
                     OutlinedTextField(

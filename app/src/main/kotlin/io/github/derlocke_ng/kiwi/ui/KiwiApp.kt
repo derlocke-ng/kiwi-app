@@ -181,6 +181,9 @@ fun KiwiApp(model: SessionViewModel) {
                 model::forget,
                 { vpnOpen = true },
                 vpnOn = vpn?.seen?.on == true,
+                repin = model.repin,
+                onRepinLook = { onLocalNetwork { model.repinLook() } },
+                onRepinSame = model::repinSame,
             )
         }
         is Session.In -> Fleet(session, model, vpn)
