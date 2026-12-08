@@ -80,8 +80,8 @@ class PicturesTest {
     @Before
     fun onlyWhenAsked() = assumeTrue(System.getProperty("kiwi.pictures") == "true")
 
-    private fun machine(name: String, role: String, target: String, modules: List<String>, sites: List<String>, next: String = "", site: String = "home") =
-        Machine(name, "$name.home", role, target, if (next.isEmpty()) "applied" else "install", next, modules, sites.map { "$it.$name.home" }, setOf("control.$name.home", "pihole.$name.home"), emptyList(), emptyList(), site)
+    private fun machine(name: String, role: String, target: String, modules: List<String>, sites: List<String>, next: String = "", site: String = "home", standbyOf: String = "") =
+        Machine(name, "$name.home", role, target, if (next.isEmpty()) "applied" else "install", next, modules, sites.map { "$it.$name.home" }, setOf("control.$name.home", "pihole.$name.home"), emptyList(), emptyList(), site, standbyOf)
 
     private val network = Network(
         "home",
@@ -90,6 +90,7 @@ class PicturesTest {
             machine("papaya", "node", "ucore", listOf("cloud", "vault", "paperless", "backup"), listOf("cloud", "vault", "paperless")),
             machine("sorbet", "node", "ucore", listOf("media", "downloader"), listOf("media", "downloads")),
             machine("lab1", "bare", "coreos", emptyList(), emptyList(), next = "write the ISO to a stick", site = "office"),
+            machine("gate-b", "node", "debian", listOf("vpn-server"), emptyList(), standbyOf = "gate"),
         ),
         listOf("papaya", "sorbet"),
     )
