@@ -3,8 +3,24 @@ package io.github.derlocke_ng.kiwi.core
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The phones and laptops on the network's VPN, and the groups a new one may go into. */
-data class DeviceList(val devices: List<String>, val groups: List<String>, val defaultGroup: String)
+/**
+ * What the Devices page shows of a device: its address, group, the master it connects to and
+ * that master's site, whether only the network goes through it, its address on each master,
+ * whether it made its own key. Never a key or a config.
+ */
+data class DeviceRow(
+    val name: String,
+    val address: String,
+    val group: String,
+    val master: String,
+    val site: String,
+    val split: Boolean,
+    val places: List<Pair<String, String>>,
+    val ownKey: Boolean,
+)
+
+/** The phones and laptops on the VPN, the groups a new one may go into, and the page's rows of them (kiwi-server 0.2 and newer; else empty). */
+data class DeviceList(val devices: List<String>, val groups: List<String>, val defaultGroup: String, val rows: List<DeviceRow> = emptyList())
 
 /**
  * A device as the control node hands it to the app that carries its VPN: its config (with its
@@ -25,7 +41,20 @@ fun isDeviceName(name: String): Boolean = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9
 object Devices {
     fun list(api: ControlApi): DeviceList {
         val json = answered(api.call("GET", "/api/devices"))
-        return DeviceList(json.texts("devices"), json.texts("groups"), json.text("default_group").orEmpty())
+        val rows = json.objects("rows").mapNotNull { r ->
+            val name = r.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            DeviceRow(
+                name = name,
+                address = r.text("address").orEmpty(),
+                group = r.text("group").orEmpty(),
+                master = r.text("master").orEmpty(),
+                site = r.text("site").orEmpty(),
+                split = r.flag("split"),
+                places = r.objects("places").mapNotNull { p -> p.text("master")?.let { it to p.text("address").orEmpty() } },
+                ownKey = r.flag("own_key"),
+            )
+        }
+        return DeviceList(json.texts("devices"), json.texts("groups"), json.text("default_group").orEmpty(), rows)
     }
 
     /**

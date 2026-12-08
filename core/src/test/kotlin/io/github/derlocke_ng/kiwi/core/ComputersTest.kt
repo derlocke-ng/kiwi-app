@@ -16,11 +16,11 @@ class ComputersTest {
     fun `people's computers are read, ordered and given a join code`() {
         FakeControlNode().use { node ->
             node.clients = """{"clients": [
-                {"name": "annas-laptop", "state": "on", "seen": 1795000000, "facts": {"os": "Fedora Silverblue 43", "agent": "14"}, "box_of": null, "kind": "managed"},
+                {"name": "annas-laptop", "state": "on", "seen": 1795000000, "facts": {"os": "Fedora Silverblue 43", "agent": "14"}, "box_of": null, "kind": "managed", "where": "office"},
                 {"name": "ben-pc", "state": "never", "seen": null, "facts": {}, "box_of": null, "kind": ""}]}"""
             val api = loggedIn(node)
             assertEquals(
-                listOf(Computer("annas-laptop", "on", 1795000000L, "Fedora Silverblue 43", "14", true, ""), Computer("ben-pc", "never", null, "", "", false, "")),
+                listOf(Computer("annas-laptop", "on", 1795000000L, "Fedora Silverblue 43", "14", true, "", "office"), Computer("ben-pc", "never", null, "", "", false, "")),
                 Computers.read(api),
             )
             Computers.order(api, "annas-laptop", "update")

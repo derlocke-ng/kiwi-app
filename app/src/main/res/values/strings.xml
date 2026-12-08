@@ -271,6 +271,7 @@
     <string name="devices_what">Phones and laptops on the VPN</string>
     <string name="devices_none">No phone or laptop on the VPN yet.</string>
     <string name="devices_add">Add a phone or laptop</string>
+    <string name="devices_find">A name, or the start of an address</string>
     <string name="devices_name">Its name</string>
     <string name="devices_name_how">Small letters, digits and dashes, like annas-phone.</string>
     <string name="devices_add_it">Add it</string>
