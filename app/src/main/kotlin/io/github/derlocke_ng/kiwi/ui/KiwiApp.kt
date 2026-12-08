@@ -321,7 +321,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     AddMachineScreen(
                         model.machineForm, model.machineAdded, model.adding, model.machineWrong, model.machineProblem, model.machineHoster,
                         onRead = model::readMachineForm,
-                        onAdd = model::addMachine,
+                        onAdd = { kind, way, fields, apps, checks -> model.addMachine(kind, way, fields, apps, checks) },
                         onHoster = { provider -> model.machineHosterLogin(provider) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
@@ -387,7 +387,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStopFetch = model::stopMediaFetch,
                         onRebuild = { navController.navigate("${Destination.Machines.route}/$name/rebuild") },
                         // the machine the control page runs on cannot remove itself
-                        seenHere = model.seen.network?.machines?.firstOrNull { it.name == name }?.modules?.contains("control") == true,
+                        seenHere = model.seen.network?.machines?.firstOrNull { it.name == name }?.modules?.contains("control") != false,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/rebuild") { entry ->

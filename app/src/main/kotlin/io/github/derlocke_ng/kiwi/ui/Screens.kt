@@ -882,7 +882,7 @@ fun MachineScreen(
                 }
             }
             // its install media: made on the control node, fetched to the phone for a stick or an SD card
-            if (onMedia != null && media != null && (media.state != "none" || machine.phase != "applied")) {
+            if (onMedia != null && media != null && media.state !in setOf("absent", "unknown") && (media.state != "none" || machine.phase != "applied")) {
                 Heading(R.string.media)
                 Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(

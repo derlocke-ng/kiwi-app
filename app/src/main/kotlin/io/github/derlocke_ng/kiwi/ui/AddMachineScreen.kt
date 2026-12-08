@@ -70,7 +70,7 @@ fun AddMachineScreen(
     problem: Pair<Problem, String?>?,
     hoster: HosterSignIn?,
     onRead: () -> Unit,
-    onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>) -> Unit,
+    onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>, checks: Map<String, Boolean>) -> Unit,
     onHoster: (provider: String) -> Unit,
     onStep: (StepAction, String) -> Unit,
     onPage: (String) -> Unit,
@@ -85,6 +85,12 @@ fun AddMachineScreen(
         if (added != null) {
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
             if (added.joinCode.isNotEmpty()) {
+                // a code shown once: kept out of screenshots
+                val window = androidx.activity.compose.LocalActivity.current?.window
+                androidx.compose.runtime.DisposableEffect(window) {
+                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+                }
                 Text(stringResource(R.string.add_enrol_how))
                 Card(Modifier.fillMaxWidth()) { Text(added.joinCode, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineSmall) }
             }
@@ -136,7 +142,7 @@ private fun WayForm(
     wrong: Map<String, String>,
     problem: Pair<Problem, String?>?,
     hoster: HosterSignIn?,
-    onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>) -> Unit,
+    onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>, checks: Map<String, Boolean>) -> Unit,
     onHoster: (String) -> Unit,
 ) {
     // a password is never kept with the screen's state; the rest starts as the page's defaults
@@ -158,8 +164,10 @@ private fun WayForm(
     Button(
         onClick = {
             val apps = way.fields.filter { it.type == "apps" }.associate { it.name to values[it.name].orEmpty().split(',').filter { a -> a.isNotBlank() } }
-            val fields = way.fields.filter { it.type != "apps" }.associate { it.name to values[it.name].orEmpty() }.filterValues { it.isNotEmpty() }
-            onAdd(kind, way, fields, apps)
+            val fields = way.fields.filter { it.type != "apps" && it.type != "check" }.associate { it.name to values[it.name].orEmpty() }.filterValues { it.isNotEmpty() }
+            // every check sent as true or false, so one turned off is off and not the server's default
+            val checks = way.fields.filter { it.type == "check" }.associate { it.name to (values[it.name] in setOf("true", "1", "on")) }
+            onAdd(kind, way, fields, apps, checks)
         },
         enabled = !busy && !missing,
     ) { Text(stringResource(R.string.add_do)) }
