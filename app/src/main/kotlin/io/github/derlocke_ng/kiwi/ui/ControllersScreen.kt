@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.ControllersView
+import io.github.derlocke_ng.kiwi.core.InviteOut
 
 /**
  * The computers that manage the network, as the control page's Controllers: each with Remove,
@@ -46,6 +47,8 @@ fun ControllersScreen(
     busy: Boolean,
     onRead: () -> Unit,
     onRemove: (name: String) -> Unit,
+    invites: List<InviteOut> = emptyList(),
+    onWithdraw: (id: String) -> Unit = {},
     onRun: (action: String, host: String, ring: String) -> Unit,
 ) {
     val rows = view
@@ -98,6 +101,25 @@ fun ControllersScreen(
                         null
                     },
                 )
+            }
+            // the invites that are out: for whom, until when; withdrawn here (never their code)
+            if (invites.isNotEmpty()) {
+                Heading(R.string.invites_out)
+                invites.forEach { i ->
+                    ListItem(
+                        headlineContent = { Text(i.forWhom.ifEmpty { stringResource(R.string.invite_anyone) }) },
+                        supportingContent = {
+                            Text(
+                                listOfNotNull(
+                                    stringResource(if (i.phone) R.string.invite_phone else R.string.invite_computer),
+                                    i.by.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.invite_by, it) },
+                                    i.expires?.let { stringResource(R.string.invite_until, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it * 1000))) },
+                                ).joinToString(" · "),
+                            )
+                        },
+                        trailingContent = { TextButton(onClick = { onWithdraw(i.id) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
+                    )
+                }
             }
             Heading(R.string.lost_or_stolen)
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

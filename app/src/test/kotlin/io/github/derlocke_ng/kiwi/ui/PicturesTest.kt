@@ -48,6 +48,10 @@ import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.LinkedNetwork
+import io.github.derlocke_ng.kiwi.core.AddChoices
+import io.github.derlocke_ng.kiwi.core.AddGroup
+import io.github.derlocke_ng.kiwi.core.AddKind
+import io.github.derlocke_ng.kiwi.core.InviteOut
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.Standby
 import io.github.derlocke_ng.kiwi.core.Trouble
@@ -268,6 +272,19 @@ class PicturesTest {
         )
     }
 
+    private val addChoices = AddChoices(
+        listOf(AddKind("phone", "Smartphone", "Its VPN; with the Kiwi app it may manage the network too. One QR code."), AddKind("pc", "PC or laptop", "A desktop with Kiwi Agent, a managed desktop, or only its VPN.")),
+        listOf(AddKind("desktop", "Desktop", ""), AddKind("managed", "Managed desktop", ""), AddKind("vpn", "Only its VPN", "")),
+        listOf(AddGroup("admins", "every app and the admin pages", true, false), AddGroup("family", "every app", false, true), AddGroup("guests", "cloud.papaya", false, false)),
+        "family", true,
+    )
+
+    @Test
+    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _ -> }, {}) }
+
+    @Test
+    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _ -> }, {}) }
+
     @Test
     @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun controllers() = picture("controllers") {
@@ -285,7 +302,9 @@ class PicturesTest {
                     listOf(RingRotation("house", listOf("papaya"), true, null), RingRotation("attic", emptyList(), false, "2026-11-20T08:00:00")),
                 ),
             ).let { Shown(value = it) },
-            "old-laptop", false, {}, {}, { _, _, _ -> },
+            "old-laptop", false, {}, {},
+            invites = listOf(InviteOut("a1", "annas-phone", "pixel", 1795000000L, 1795000900L, true)),
+            onRun = { _, _, _ -> },
         )
     }
 

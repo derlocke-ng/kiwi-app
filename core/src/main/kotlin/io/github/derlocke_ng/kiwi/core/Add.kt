@@ -1,0 +1,90 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** One choice of what is added: its kind (phone, pc; desktop, managed, vpn), its name and one line. */
+data class AddKind(val kind: String, val title: String, val text: String)
+
+/** A group a new device may go into: what it may reach, in the Access rules' words; [admin]: it opens the admin pages (only such may manage). */
+data class AddGroup(val name: String, val says: String, val admin: Boolean, val default: Boolean)
+
+/** What Add offers (kiwi-server 563): the kinds, a PC's ways, the groups; [vpn]: the network has a master. */
+data class AddChoices(val kinds: List<AddKind>, val pcWays: List<AddKind>, val groups: List<AddGroup>, val defaultGroup: String, val vpn: Boolean)
+
+/**
+ * What Add gave, shown once: a phone's one code ([link], [until]), a device's VPN config ([config];
+ * its QR code needs none when the config has the device's own key), a desktop's enrolment code
+ * ([joinCode]), a controller invite for Kiwi Server ([invite]).
+ */
+class Added(val link: String, val until: Long?, val config: String, val joinCode: String, val invite: String, val ownKey: Boolean) {
+    override fun toString(): String = "Added(…)"
+}
+
+/** An invite that is out: for whom, by whom, until when; [phone]: a phone's code with its one-time VPN. Never its code. */
+data class InviteOut(val id: String, val forWhom: String, val by: String, val made: Long?, val expires: Long?, val phone: Boolean)
+
+/** One Add for whatever comes into the network, as the control page has it (`/api/add`, `/api/invites`). */
+object Add {
+    fun choices(api: ControlApi): AddChoices {
+        val j = answered(api.call("GET", "/api/add"))
+        fun kinds(key: String) = j.objects(key).mapNotNull { k -> k.text("kind")?.takeIf { it.isNotEmpty() }?.let { AddKind(it, k.text("title").orEmpty(), k.text("text").orEmpty()) } }
+        return AddChoices(
+            kinds = kinds("kinds"),
+            pcWays = kinds("pc_ways"),
+            groups = j.objects("groups").mapNotNull { g ->
+                g.text("name")?.takeIf { it.isNotEmpty() }?.let { AddGroup(it, g.text("says").orEmpty(), g.flag("admin"), g.flag("default")) }
+            },
+            defaultGroup = j.text("default_group").orEmpty(),
+            vpn = j.flag("vpn"),
+        )
+    }
+
+    /** Add it: [kind] phone, desktop, managed or vpn; [manage] for a controller; [everything] through the VPN (the app's default). */
+    fun add(api: ControlApi, kind: String, name: String, group: String, manage: Boolean, everything: Boolean = true): Added {
+        if (kind !in setOf("phone", "desktop", "managed", "vpn")) throw KiwiException(Problem.BadAnswer)
+        if (!isDeviceName(name) || name.endsWith("-join")) throw KiwiException(Problem.BadName)
+        val body = JsonObject(
+            mapOf(
+                "kind" to JsonPrimitive(kind),
+                "name" to JsonPrimitive(name),
+                "group" to JsonPrimitive(group),
+                "manage" to JsonPrimitive(manage),
+                "traffic" to JsonPrimitive(if (everything) "everything" else "network"),
+            ),
+        )
+        val answer = api.call("POST", "/api/add", body)
+        if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
+        val j = answered(answer)
+        return Added(
+            link = j.text("link").orEmpty(),
+            until = (j["until"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong(),
+            config = j.text("config").orEmpty(),
+            joinCode = j.text("join_code").orEmpty(),
+            invite = j.text("invite").orEmpty(),
+            ownKey = j.text("config")?.isNotEmpty() == true && j.text("qr").isNullOrEmpty(),
+        )
+    }
+
+    fun invites(api: ControlApi): List<InviteOut> = answered(api.call("GET", "/api/invites")).objects("invites").mapNotNull { i ->
+        val id = i.text("id")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        InviteOut(id, i.text("for").orEmpty(), i.text("by").orEmpty(), i.seconds("made"), i.seconds("expires"), i.flag("phone"))
+    }
+
+    /** Withdraw an invite that is out: it no longer works. Returns those still out. */
+    fun withdraw(api: ControlApi, id: String): List<InviteOut> {
+        if (!Regex("[A-Za-z0-9_-]{1,64}").matches(id)) throw KiwiException(Problem.BadAnswer)
+        answered(api.call("DELETE", "/api/invites/$id"))
+        return invites(api)
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}
+
+/** A time in seconds since 1970, as a number or a text of one. */
+private fun JsonObject.seconds(key: String): Long? = (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong()

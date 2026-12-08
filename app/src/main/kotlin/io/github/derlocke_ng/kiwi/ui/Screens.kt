@@ -1,5 +1,9 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.togetherWith
@@ -265,6 +269,7 @@ fun HomeScreen(
     onSite: (site: String) -> Unit = {},
     onSearch: () -> Unit = {},
     onUpdateAll: (() -> Unit)? = null,
+    onAdd: ((what: String) -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -276,6 +281,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Destination.Home.label), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
                 IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
+                if (onAdd != null) AddMenu(onAdd)
             }
             Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
             val network = seen.network
@@ -773,11 +779,17 @@ fun MachineScreen(
                     OutlinedButton(onClick = { onRun("plan") }, enabled = !starting) { Text(stringResource(R.string.preview)) }
                     OutlinedButton(onClick = { onRun("status") }, enabled = !starting) { Text(stringResource(R.string.check)) }
                     if (onSettings != null) OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
-                    // a node's tunnel to its master: whether its MTU fits; changes nothing
-                    if (machine.role == "node") OutlinedButton(onClick = { onRun("mtu") }, enabled = !starting) { Text(stringResource(R.string.measure_mtu)) }
-                    TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.reboot)) }
-                    TextButton(onClick = { asking = "poweroff" }, enabled = !starting) { Text(stringResource(R.string.switch_off)) }
-                    if (!changed) TextButton(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply_again)) }
+                    // the rarer ones in its ⋮ menu: Apply again, Reboot, Power off, the MTU of a node's tunnel
+                    Box {
+                        var more by remember { mutableStateOf(false) }
+                        IconButton(onClick = { more = true }, enabled = !starting) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_actions)) }
+                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            if (!changed) DropdownMenuItem(text = { Text(stringResource(R.string.apply_again)) }, onClick = { more = false; asking = "apply" })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.reboot)) }, onClick = { more = false; asking = "reboot" })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.switch_off)) }, onClick = { more = false; asking = "poweroff" })
+                            if (machine.role == "node") DropdownMenuItem(text = { Text(stringResource(R.string.measure_mtu)) }, onClick = { more = false; onRun("mtu") })
+                        }
+                    }
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
@@ -1185,6 +1197,35 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
         ) {
             if (dot != null) Dot(dot)
             Text(text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The + in the corner: one menu of what can be added, each with one line. */
+@Composable
+fun AddMenu(onAdd: (what: String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_title)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                Triple("device", R.string.menu_phone_pc, R.string.menu_phone_pc_what),
+                Triple("controller", R.string.menu_controller, R.string.menu_controller_what),
+                Triple("machine", R.string.menu_machine, R.string.menu_machine_what),
+                Triple("app", R.string.menu_app, R.string.menu_app_what),
+                Triple("account", R.string.menu_account, R.string.menu_account_what),
+                Triple("linked", R.string.menu_linked, R.string.menu_linked_what),
+            ).forEach { (what, title, line) ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(title))
+                            Text(stringResource(line), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    onClick = { open = false; onAdd(what) },
+                )
+            }
         }
     }
 }
