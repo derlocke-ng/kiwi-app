@@ -80,7 +80,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   kiwi-server's pull request 558), asked in the page's own words; the job installs exactly the
   updates shown (`at`). More has Controllers (`/api/controllers`): the computers that manage the
   network, Remove for any but this phone, and the page's steps for one lost or stolen (the
-  `rotate` and `rotate-seed` jobs).
+  `rotate`, `rotate-seed` and `rotate-ring` jobs, with how far each has come and "Leave X out").
+  A machine's page also has Switch off, and Measure the MTU on a node.
 
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link

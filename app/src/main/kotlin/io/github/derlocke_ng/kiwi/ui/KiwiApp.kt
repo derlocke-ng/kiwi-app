@@ -249,8 +249,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 }
                 composable("${Destination.More.route}/controllers") {
-                    ControllersScreen(model.controllers, model.controllerRemoved, model.starting, model::readControllers, model::removeController) { action ->
-                        model.run(action, emptyList(), toJob)
+                    ControllersScreen(model.controllers, model.controllerRemoved, model.starting, model::readControllers, model::removeController) { action, host, ring ->
+                        // "Leave X out": the same job with the machine named, as the page's forms
+                        model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
                     }
                 }
                 composable("${Destination.More.route}/disks") {

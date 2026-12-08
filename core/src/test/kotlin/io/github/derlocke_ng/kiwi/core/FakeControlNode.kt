@@ -164,6 +164,9 @@ class FakeControlNode(
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
 
+    /** What `GET /api/controllers` says of the keys being replaced (`rotation`), as JSON; null: an older node. */
+    var rotation: String? = null
+
     /** What `GET /api/hosts/{name}/firmware` offers, by machine: the `firmware` object as JSON. */
     val firmware = mutableMapOf<String, String>()
 
@@ -479,7 +482,7 @@ class FakeControlNode(
                                 },
                             ),
                         )
-                        if (name.isNotEmpty()) put("removed", name)
+                        if (name.isNotEmpty()) put("removed", name) else rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
                     }.toString()
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
