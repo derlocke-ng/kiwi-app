@@ -110,8 +110,10 @@ data class Followed(
     val state: String = "",
     val problem: Problem? = null,
     val detail: String? = null,
+    /** The problem is the connection's, for a moment: it is asked again. */
+    val passing: Boolean = false,
 ) {
-    val ended: Boolean get() = state in Jobs.ENDED || problem != null
+    val ended: Boolean get() = state in Jobs.ENDED || (problem != null && !passing)
 }
 
 /** Something asked of the control node for one screen. */
@@ -128,6 +130,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         const val LOCAL_NETWORK_SINCE = 37
 
         private const val FOLLOW_MS = 1500L
+
+        /** What a connection says for a moment: a job's log is asked for again after it. */
+        private val PASSING = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.BadAnswer)
 
         /** What of a job's log the screen keeps: the end of a long one. */
         private const val LOG_KEPT = 200_000
@@ -276,17 +281,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Read the settings of [host], or of every machine. */
+    private var settingsRead: kotlinx.coroutines.Job? = null
+
+    /** The settings screen's machine (null: every machine): a read for another one is dropped. */
+    private var settingsHost: String? = null
+
     fun readSettings(host: String?) {
         val now = session as? Session.In ?: return
-        if (settings.loading) return
+        if (settings.loading && settingsHost == host) return
+        settingsRead?.cancel()
+        settingsHost = host
         settings = Shown(loading = true, value = settings.value?.takeIf { it.host == host })
         saved = null
-        viewModelScope.launch {
-            settings = try {
+        settingsRead = viewModelScope.launch {
+            val read = try {
                 Shown(value = io { Settings.read(now.api, host) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else settings.copy(loading = false, problem = e.told(), detail = e.detail)
             }
+            if (settingsHost == host) settings = read
         }
     }
 
@@ -475,8 +488,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** An invite for another computer that manages the network: its link, with its QR code, shown once. */
+    private var inviting = false
+
     fun inviteController(title: String, text: String, note: String) {
         val now = session as? Session.In ?: return
+        if (inviting || shownOnce != null) return
+        inviting = true
         viewModelScope.launch {
             try {
                 val link = io { Computers.invite(now.api) }
@@ -484,6 +501,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 shownOnce = ShownOnce(title, link, text, note)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            } finally {
+                inviting = false
             }
         }
     }
@@ -551,22 +570,34 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         following = viewModelScope.launch {
             try {
                 followed = followed?.copy(job = io { Jobs.get(now.api, id) })
+                var wait = FOLLOW_MS
                 while (true) {
                     val at = followed ?: return@launch
-                    val piece = io { Jobs.log(now.api, id, at.offset) }
-                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state)
+                    val piece = try {
+                        io { Jobs.log(now.api, id, at.offset) }
+                    } catch (e: KiwiException) {
+                        // the connection, for a moment: said, and asked again a little later
+                        if (e.problem !in PASSING) throw e
+                        followed = at.copy(problem = e.told(), detail = e.detail, passing = true)
+                        kotlinx.coroutines.delay(wait)
+                        wait = (wait * 2).coerceAtMost(30_000L)
+                        continue
+                    }
+                    wait = FOLLOW_MS
+                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state, problem = null, detail = null, passing = false)
                     if (piece.state in Jobs.ENDED) break
                     kotlinx.coroutines.delay(FOLLOW_MS)
                 }
                 refresh()
             } catch (e: KiwiException) {
-                if (!loggedOut(now, e)) followed = followed?.copy(problem = e.told(), detail = e.detail)
+                if (!loggedOut(now, e)) followed = followed?.copy(problem = e.told(), detail = e.detail, passing = false)
             }
         }
     }
 
-    /** The job's screen closed. */
-    fun unfollow() {
+    /** The job's screen closed: only that job's following ends. */
+    fun unfollow(id: String) {
+        if (followed?.id != id) return
         following?.cancel()
         following = null
         followed = null
@@ -613,10 +644,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     /** Read one device's config, for its QR code. */
-    fun readDevice(name: String) = deviceAsk { api -> Devices.get(api, name) }
+    fun readDevice(name: String) = deviceAsk(name) { api -> Devices.get(api, name) }
 
     /** Change what goes through a device's VPN; its new config is shown. */
-    fun changeDevice(name: String, everything: Boolean) = deviceAsk { api -> Devices.through(api, name, split = !everything) }
+    fun changeDevice(name: String, everything: Boolean) = deviceAsk(name) { api -> Devices.through(api, name, split = !everything) }
 
     /** Take a device off the VPN: its key no longer works. [then] when it is done. */
     fun removeDevice(name: String, then: () -> Unit) {
@@ -626,30 +657,41 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 io { Devices.remove(now.api, name) }
-                device = Shown()
+                if (deviceName == name) device = Shown()
                 devices = devices.copy(value = devices.value?.let { it.copy(devices = it.devices - name) })
                 then()
             } catch (e: KiwiException) {
-                if (!loggedOut(now, e)) device = device.copy(loading = false, problem = e.told(), detail = e.detail)
+                if (!loggedOut(now, e) && deviceName == name) device = device.copy(loading = false, problem = e.told(), detail = e.detail)
             }
         }
     }
 
     /** The device's screen closed: its config goes. */
-    fun forgetDevice() {
+    fun forgetDevice(name: String) {
+        if (deviceName != name) return
+        deviceRead?.cancel()
+        deviceName = null
         device = Shown()
     }
 
-    private fun deviceAsk(ask: (ControlApi) -> DeviceInfo) {
+    private var deviceRead: kotlinx.coroutines.Job? = null
+
+    /** The device whose screen is open: what comes back for another one is dropped. */
+    private var deviceName: String? = null
+
+    private fun deviceAsk(name: String, ask: (ControlApi) -> DeviceInfo) {
         val now = session as? Session.In ?: return
-        if (device.loading) return
-        device = device.copy(loading = true, problem = null, detail = null)
-        viewModelScope.launch {
-            device = try {
+        if (device.loading && deviceName == name) return
+        deviceRead?.cancel()
+        deviceName = name
+        device = Shown(loading = true, value = device.value?.takeIf { it.name == name })
+        deviceRead = viewModelScope.launch {
+            val got = try {
                 Shown(value = io { ask(now.api) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else device.copy(loading = false, problem = e.told(), detail = e.detail)
             }
+            if (deviceName == name) device = got
         }
     }
 
@@ -662,7 +704,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             val info = runCatching { io { Devices.get(now.api, name) } }.getOrNull() ?: return@launch
-            if (session == now) to(info.config, info.sum)
+            if (stillIn(now)) to(info.config, info.sum)
         }
     }
 
@@ -846,7 +888,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (!inFront || listening?.isActive == true) return
         listening = viewModelScope.launch {
             var wait = 5_000L
-            while (session == now && inFront) {
+            while (stillIn(now) && inFront) {
                 var first = true
                 val stream = Changes(now.api).also { changes = it }
                 try {
@@ -875,7 +917,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         soon?.cancel()
         soon = viewModelScope.launch {
             kotlinx.coroutines.delay(800)
-            if (session != now) return@launch
+            if (!stillIn(now)) return@launch
             refresh(quiet = true)
             if (activity.value != null) readActivity()
         }
@@ -937,11 +979,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         logins = null
     }
 
+    /**
+     * Whether [now] is still the login in use: the same token, whatever else changed since (a
+     * lock set anew makes another Session.In of the same login).
+     */
+    private fun stillIn(now: Session.In): Boolean = (session as? Session.In)?.api === now.api
+
     /** A token that is no longer taken locks the app. Says whether that happened. */
     private fun loggedOut(now: Session.In, e: KiwiException): Boolean {
         if (e.problem != Problem.LoggedOut) return false
-        if (session == now) {
-            session = Session.Locked(now.membership, now.locks, problem = e.problem)
+        if (stillIn(now)) {
+            val current = session as Session.In
+            session = Session.Locked(current.membership, current.locks, problem = e.problem)
             forgetWhatWasRead()
         }
         return true
@@ -1066,7 +1115,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 val problem = if (now is Session.In && e.problem == Problem.NotANetwork) Problem.OldControlNode else e.told()
                 offered.copy(loading = false, problem = problem, detail = e.detail)
             }
-            if (session == now) offered = read
+            val same = when (now) {
+                is Session.In -> stillIn(now)
+                else -> session == now
+            }
+            offered = if (same) read else offered.copy(loading = false)
         }
     }
 

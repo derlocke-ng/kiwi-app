@@ -246,7 +246,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val name = entry.arguments?.getString("name").orEmpty()
                     LaunchedEffect(Unit) { if (model.access.value == null) model.readAccess() }
                     WhoScreen(model.access, name, model.accessBusy) { who ->
-                        model.changeAccess({ api -> Access.save(api, who) }) { navController.popBackStack() }
+                        model.changeAccess({ api -> Access.save(api, who) }) { navController.popIfOn(entry) }
                     }
                 }
                 composable("${Destination.More.route}/settings") {
@@ -257,7 +257,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity, toJob) }
                 // a job of the control node, followed; it belongs to no tab
                 composable("job/{id}") { entry ->
-                    JobScreen(model.followed, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow)
+                    JobScreen(model.followed?.takeIf { it.id == entry.arguments?.getString("id") }, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow)
                 }
                 composable(Destination.More.route) {
                     MoreScreen(
@@ -289,7 +289,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/accounts/erase/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
                     EraseScreen(name, model.erasePlan, model.accountBusy, { model.readErase(name) }) { parts ->
-                        model.erase(name, parts) { job -> navController.popBackStack(); toJob(job) }
+                        model.erase(name, parts) { job -> navController.popIfOn(entry); toJob(job) }
                     }
                 }
                 composable("${Destination.More.route}/devices") {
@@ -306,14 +306,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/devices/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    DisposableEffect(name) { onDispose { model.forgetDevice() } }
+                    DisposableEffect(name) { onDispose { model.forgetDevice(name) } }
                     DeviceScreen(
                         name = name,
                         device = model.device,
                         thisPhone = name == vpn?.seen?.name,
                         onRead = { model.readDevice(name) },
                         onThrough = { everything -> model.changeDevice(name, everything) },
-                        onRemove = { model.removeDevice(name) { navController.popBackStack() } },
+                        onRemove = { model.removeDevice(name) { navController.popIfOn(entry) } },
                     )
                 }
                 // the phone's VPN; here the control node can be asked to put the phone on it
@@ -366,6 +366,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         ) { open = null }
     }
     }
+}
+
+/** Back from [entry] once what it started is done: only if the owner is still on it. */
+private fun androidx.navigation.NavController.popIfOn(entry: androidx.navigation.NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
 
 /** A network by a name of it and its CA, for the VPN to know its sites by. */

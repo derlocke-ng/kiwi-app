@@ -114,6 +114,8 @@
     <string name="reach_all_what">Every machine, every service, every port.</string>
     <string name="reach_apps">Every app</string>
     <string name="reach_apps_what">The services people use, not the admin pages.</string>
+    <string name="reach_nodes">Every machine</string>
+    <string name="reach_nodes_what">All of each one, also those added later.</string>
     <string name="reach_whole">all of it</string>
     <string name="reach_some">what is ticked</string>
     <string name="reach_ports">Ports: %1$s</string>

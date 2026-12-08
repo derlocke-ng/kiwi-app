@@ -35,6 +35,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,9 +95,13 @@ fun VpnPane(
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
         if (answer.resultCode == Activity.RESULT_OK) vpn.switch(true) else vpn.declined()
     }
+    // what finishes after the pane is gone (a device made, a config taken) asks nothing any more:
+    // the owner switches it on here the next time
+    var here by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { here = false } }
     val switchOn = {
         val question = vpn.consent()
-        if (question == null) vpn.switch(true) else allow.launch(question)
+        if (question == null) vpn.switch(true) else if (here) allow.launch(question)
     }
     // on by itself: the phone is asked for a note to show (the service that watches says so), then whether the app may be its VPN
     val allowByItself = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -103,7 +109,7 @@ fun VpnPane(
     }
     val byItself = {
         val question = vpn.consent()
-        if (question == null) vpn.byItself(home) else allowByItself.launch(question)
+        if (question == null) vpn.byItself(home) else if (here) allowByItself.launch(question)
     }
     val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { byItself() }
     var scanning by rememberSaveable { mutableStateOf(false) }

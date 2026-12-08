@@ -55,8 +55,11 @@ class AccessTest {
         assertEquals(listOf("10.0.0.5", "nas.friends"), reach.other)
         assertEquals(listOf("apps", "papaya:22", "media.sorbet", "10.0.0.5", "nas.friends"), reach.list())
 
-        val whole = Reach.of(listOf("nodes"), machines)
-        assertEquals(listOf("papaya", "sorbet"), whole.list())
+        // every node stays every node, also the ones added later
+        val whole = Reach.of(listOf("nodes", "papaya:22"), machines)
+        assertTrue(whole.nodes)
+        assertEquals(listOf("nodes", "papaya:22"), whole.list())
+        assertEquals(listOf("nodes"), Reach.of(listOf("nodes", "cloud.papaya"), machines).list())
         assertEquals(listOf("all"), Reach.of(listOf("all", "papaya"), machines).list())
         val more = reach.copy(machines = reach.machines + ("papaya" to MachineReach(whole = true)))
         assertEquals(listOf("apps", "papaya", "media.sorbet", "10.0.0.5", "nas.friends"), more.list())

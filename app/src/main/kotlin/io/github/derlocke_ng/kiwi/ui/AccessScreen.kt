@@ -135,11 +135,13 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, onSave: (W
         Toggle(R.string.reach_all, R.string.reach_all_what, reach.all) { reach = reach.copy(all = it) }
         if (!reach.all) {
             Toggle(R.string.reach_apps, R.string.reach_apps_what, reach.apps) { reach = reach.copy(apps = it) }
+            Toggle(R.string.reach_nodes, R.string.reach_nodes_what, reach.nodes) { reach = reach.copy(nodes = it) }
             seen.machines.filter { !it.master }.forEach { m ->
-                val part = reach.machines[m.name] ?: MachineReach()
+                val own = reach.machines[m.name] ?: MachineReach()
+                val part = if (reach.nodes) own.copy(whole = true) else own
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = part.whole, enabled = !busy, onCheckedChange = { on ->
+                        Checkbox(checked = part.whole, enabled = !busy && !reach.nodes, onCheckedChange = { on ->
                             reach = reach.copy(machines = reach.machines + (m.name to part.copy(whole = on)))
                         })
                         Text(m.name, fontWeight = FontWeight.SemiBold)
@@ -180,7 +182,7 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, onSave: (W
         val now = who.copy(reach = reach.list(), peers = peers, internet = internet, admin = admin)
         Button(
             onClick = { onSave(now) },
-            enabled = !busy && (now.reach != who.reach || now.peers != who.peers || now.internet != who.internet || now.admin != who.admin),
+            enabled = !busy && (now.reach.toSet() != who.reach.toSet() || now.peers != who.peers || now.internet != who.internet || now.admin != who.admin),
             modifier = Modifier.padding(16.dp),
         ) {
             Text(stringResource(R.string.save))
