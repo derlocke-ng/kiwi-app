@@ -144,7 +144,7 @@ fun DevicesScreen(
                         )
                     }
                     val shown = list.rows.filter { r -> find.isEmpty() || r.name.contains(find, true) || r.address.startsWith(find) || r.places.any { it.second.startsWith(find) } }
-                    val sites = shown.groupBy { it.site }.toSortedMap(compareBy { it.lowercase() })
+                    val sites = shown.groupBy { it.site }.toSortedMap(compareBy<String> { it.lowercase() }.thenBy { it })
                     val split = stringResource(R.string.vpn_network)
                     val everything = stringResource(R.string.vpn_everything)
                     sites.forEach { (site, rows) ->

@@ -20,6 +20,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +74,14 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
     DisposableEffect(id) { onDispose { onLeave(id) } }
     val log = rememberScrollState()
     // with the log as it grows: to its end, unless the owner scrolled up to read
+    var following by remember { mutableStateOf(true) }
+    // the owner's own scrolling says whether to follow: at the end it does, above it does not
     LaunchedEffect(log) {
-        var bottom = true
-        snapshotFlow { log.value to log.maxValue }.collect { (at, end) ->
-            if (bottom && at < end) log.scrollTo(end) else bottom = at >= end - 8
-        }
+        snapshotFlow { log.isScrollInProgress to log.value }.collect { (moving, at) -> if (moving) following = at >= log.maxValue - 24 }
+    }
+    // a new piece of the log: to its end, while following
+    LaunchedEffect(log) {
+        snapshotFlow { log.maxValue }.collect { end -> if (following && !log.isScrollInProgress) runCatching { log.scrollTo(end) } }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val job = followed?.takeIf { it.id == id }?.job

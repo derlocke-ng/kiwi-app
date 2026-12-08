@@ -199,14 +199,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     HomeScreen(
                         model.seen, session.membership.url.removePrefix("https://"), { model.refresh() }, toMachine, toTab, model::haveIt,
                         onApplyAll = { names -> model.run("apply", names, toJob) },
-                        table = model.table.value?.takeIf { model.tableQuery.isEmpty() },
+                        table = model.overview,
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
                     )
                 }
-                composable(Destination.Services.route) { ServicesScreen(model.seen, { model.refresh() }, model.table.value?.takeIf { model.tableQuery.isEmpty() }) }
+                composable(Destination.Services.route) { ServicesScreen(model.seen, { model.refresh() }, model.overview) }
                 composable(Destination.Machines.route) {
                     MachinesScreen(
-                        model.seen, { model.refresh() }, toMachine,
+                        model.seen, { model.refreshTable() }, toMachine,
                         table = model.table.takeUnless { model.noTable }, tableQuery = model.tableQuery, onQuery = model::query,
                         onDesktop = { navController.navigate("${Destination.More.route}/computers") },
                     )

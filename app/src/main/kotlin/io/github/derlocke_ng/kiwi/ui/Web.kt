@@ -237,7 +237,6 @@ fun Web(
             // the page's view stays where it is, under the failure: taken out and put back, Android refuses it
             Box(Modifier.fillMaxSize().clipToBounds()) {
                 AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift) })
-            }
             if (problem != null) {
                 Column(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(24.dp),
@@ -252,6 +251,7 @@ fun Web(
                     )
                     Button(onClick = { context.openOutside(at) }) { Text(stringResource(R.string.in_browser)) }
                 }
+            }
             }
         }
     }
@@ -298,8 +298,9 @@ private fun newWebView(
                     ofNetwork(to.host.orEmpty()) -> false.also { onPage(to.toString()) }
                     else -> true.also { if (!context.openOutside(to.toString())) onFailed(to.toString(), false) }
                 }
-                // a plain page, mail, a phone number, another app's link: for the phone to open
-                else -> true.also { context.openOutside(to.toString()) }
+                // a plain page, mail, a phone number, another app's link: for the phone to open, when the
+                // owner followed it; a frame of the page or a redirect is not let anywhere
+                else -> true.also { if (request.isForMainFrame && request.hasGesture()) context.openOutside(to.toString()) }
             }
         }
 

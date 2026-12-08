@@ -469,7 +469,7 @@ fun MachinesScreen(
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table, tableQuery, onRefresh, onMachine, onQuery, onDesktop)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -504,8 +504,8 @@ fun MachinesScreen(
             if (machines.isEmpty() && seen.problem == null && !seen.loading) item { NothingYet() }
             // as the control page: the masters first, the network's middle; then each site; in each
             // the worst first, a standby after its master
-            val groups = machines.groupBy { if (it.isMaster) "" else it.site }
-                .toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it != "home" }.thenBy { it.lowercase() })
+            val groups = machines.groupBy { if (it.isMaster) "" else it.site.ifEmpty { "home" } }
+                .toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it != "home" }.thenBy { it.lowercase() }.thenBy { it })
             groups.forEach { (site, group) ->
                 val here = group.sortedWith(compareBy<Machine>({ WORST.indexOf(seen.stateOf(it)) }, { it.standbyOf.isNotEmpty() }, { it.name }))
                 if (groups.size > 1) {
@@ -573,8 +573,8 @@ fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = nul
             // by where each one's machine stands: the page's table where there is one, else the written site
             val machines = seen.network?.machines.orEmpty().associateBy { it.name }
             val placed = table?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
-            val siteOf = { s: Service -> placed[s.machine] ?: machines[s.machine]?.let { if (it.isMaster) "" else it.site } ?: "" }
-            val groups = services.groupBy(siteOf).toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it.lowercase() })
+            val siteOf = { s: Service -> placed[s.machine] ?: machines[s.machine]?.let { if (it.isMaster) "" else it.site.ifEmpty { "home" } } ?: "home" }
+            val groups = services.groupBy(siteOf).toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it.lowercase() }.thenBy { it })
             groups.forEach { (site, here) ->
                 if (groups.size > 1) {
                     item(key = "site $site") {

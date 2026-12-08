@@ -124,6 +124,8 @@ class KiwiVpn(private val app: Context) {
                 // a new config keeps what the owner set: on or off, and on by itself
                 VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home)
             }
+            // the key it was made with is in the config now
+            if (taken) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
             then(taken)
         }
     }
@@ -142,6 +144,18 @@ class KiwiVpn(private val app: Context) {
             take(config, now.name, sum)
         }
     }
+
+    /**
+     * The key to send for the device [name]: one made before for it and not used yet (its answer
+     * was lost, say), or a new one, kept before it leaves for its public half. Blocks.
+     */
+    fun keyFor(name: String): String {
+        store.readPending()?.let { (forName, key) -> if (forName == name) return key }
+        return WireKey.newPrivate().also { store.writePending(name, it) }
+    }
+
+    /** The key made for [name] and not used yet, or null. Blocks. */
+    fun pendingFor(name: String): String? = store.readPending()?.takeIf { it.first == name }?.second
 
     /** [config] with this phone's own private key where it has none, from what is kept. */
     private fun mine(config: String, kept: VpnKept?): String =
