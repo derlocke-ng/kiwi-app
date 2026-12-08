@@ -321,6 +321,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onComputers = { navController.navigate("${Destination.More.route}/computers") },
                         onDisks = { navController.navigate("${Destination.More.route}/disks") },
                         onInvite = { model.inviteController(inviteTitle, inviteText, inviteNote) },
+                        store = model.storeKeys,
+                        onReadStore = model::readStore,
+                        onDeleteOldStore = model::deleteOldStore,
                     )
                 }
                 composable("${Destination.More.route}/accounts") {

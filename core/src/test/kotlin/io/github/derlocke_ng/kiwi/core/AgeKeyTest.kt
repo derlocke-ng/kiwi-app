@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -15,6 +16,29 @@ class AgeKeyTest {
         assertTrue(Regex("age1[0-9a-z]{58}").matches(key.public))
         assertTrue(key.secret.startsWith("AGE-SECRET-KEY-1"))
         assertEquals(key.public, AgeKey.of(key.secret).public)
+    }
+
+    @Test
+    fun aCombinedKeyLooksLikeAges() {
+        val key = AgeKey.new(combined = true)
+        assertTrue(key.combined)
+        assertTrue(Regex("age1pq1[0-9a-z]{1952}").matches(key.public))
+        assertTrue(key.secret.startsWith("AGE-SECRET-KEY-PQ-1"))
+        assertEquals(key.public, AgeKey.of(key.secret).public)
+        assertFalse(AgeKey.new().combined)
+        assertFalse(key.toString().contains("SECRET"))
+    }
+
+    /** Made with age 1.4.0 (`age-keygen -pq`, `age -a -r`): age and the phone agree on combined keys. */
+    @Test
+    fun opensWhatAgeMadeForACombinedKey() {
+        fun res(name: String) = javaClass.getResource("/age-combined/$name")!!.readText()
+        val key = AgeKey.of(res("secret.txt"))
+        assertTrue(key.combined)
+        assertEquals(res("public.txt").trim(), key.public)
+        assertEquals("token-for-the-test", key.open(res("token.age").toByteArray()).decodeToString().trim())
+        assertEquals(Problem.WrongKey, assertThrows(KiwiException::class.java) { AgeKey.new(combined = true).open(res("token.age").toByteArray()) }.problem)
+        assertEquals(Problem.WrongKey, assertThrows(KiwiException::class.java) { AgeKey.new().open(res("token.age").toByteArray()) }.problem)
     }
 
     @Test

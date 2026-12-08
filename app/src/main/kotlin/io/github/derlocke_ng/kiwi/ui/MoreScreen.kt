@@ -21,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
+import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Lock
+import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 import io.github.derlocke_ng.kiwi.core.MIN_PASSWORD
 
@@ -58,7 +61,13 @@ fun MoreScreen(
     onComputers: (() -> Unit)? = null,
     onInvite: (() -> Unit)? = null,
     onDisks: (() -> Unit)? = null,
+    store: Shown<StoreKeys> = Shown(),
+    onReadStore: () -> Unit = {},
+    onDeleteOldStore: () -> Unit = {},
 ) {
+    LaunchedEffect(Unit) { onReadStore() }
+    var deletingOld by rememberSaveable { mutableStateOf(false) }
+    if (deletingOld) ConfirmAction(R.string.store_delete_old_ask, onYes = { deletingOld = false; onDeleteOldStore() }, onNo = { deletingOld = false })
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
     var newPassword by rememberSaveable { mutableStateOf(false) }
@@ -214,6 +223,21 @@ fun MoreScreen(
                 },
             )
         }
+        store.value?.let { keys ->
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.store_keys)) },
+                supportingContent = { Text(stringResource(if (keys.combined) R.string.store_keys_combined else R.string.store_keys_classic)) },
+            )
+            if (keys.old.isNotEmpty()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.store_old)) },
+                    trailingContent = {
+                        TextButton(onClick = { deletingOld = true }, enabled = !store.loading) { Text(stringResource(R.string.store_delete_old)) }
+                    },
+                )
+            }
+        }
+        Trouble(store.problem, store.detail, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Trouble(state.problem, null, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         OutlinedButton(onClick = onLock, modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.lock_now))

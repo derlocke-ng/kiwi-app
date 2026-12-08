@@ -40,6 +40,8 @@ import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Snapshots
 import io.github.derlocke_ng.kiwi.core.DiskOpens
+import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.Unlock
 import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Computer
@@ -239,6 +241,41 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Who opens whom: how each machine's disk opens. */
     var disks: Shown<List<DiskOpens>> by mutableStateOf(Shown())
         private set
+
+    /** The store's keys (classic or combined) and what is kept from before a move, as Controllers on the page says. */
+    var storeKeys: Shown<StoreKeys> by mutableStateOf(Shown())
+        private set
+
+    fun readStore() {
+        val now = session as? Session.In ?: return
+        if (storeKeys.loading) return
+        storeKeys = storeKeys.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Store.read(now.api) })
+            } catch (e: KiwiException) {
+                // an older control node says nothing of its keys: nothing is shown
+                if (loggedOut(now, e) || e.problem == Problem.OldControlNode) Shown() else storeKeys.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) storeKeys = read
+        }
+    }
+
+    /** The store as it was before the move to combined keys, deleted on the control node. */
+    fun deleteOldStore() {
+        val now = session as? Session.In ?: return
+        if (storeKeys.loading) return
+        storeKeys = storeKeys.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                io { Store.deleteOld(now.api) }
+                Shown(value = io { Store.read(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else storeKeys.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) storeKeys = read
+        }
+    }
 
     fun readDisks() {
         val now = session as? Session.In ?: return
@@ -1150,6 +1187,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         erasePlan = Shown()
         snapshots = Shown()
         disks = Shown()
+        storeKeys = Shown()
         shownOnce = null
         settings = Shown()
         saved = null

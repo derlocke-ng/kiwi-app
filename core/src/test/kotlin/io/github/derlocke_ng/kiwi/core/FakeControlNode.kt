@@ -4,10 +4,13 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import kage.Age
+import kage.crypto.mlkem.MlKem768X25519Recipient
 import kage.crypto.x25519.X25519Recipient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
@@ -157,6 +160,12 @@ class FakeControlNode(
     var registry = "{}"
     var lead: String? = null
     val controllers = mutableMapOf<String, String>()
+
+    /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
+    var combined = false
+
+    /** The store's files from before a move to combined keys, still kept (`GET /api/store`). */
+    val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
     private val tokens = mutableMapOf<String, String>()
     private var invite: String? = null
@@ -176,11 +185,16 @@ class FakeControlNode(
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
             when ("${x.requestMethod} ${x.requestURI.path}") {
                 "GET /api/ca" ->
-                    if (shownCa == null) x.send(404, "error" to "no CA yet") else x.send(200, "ca" to shownCa, "store" to "0123456789abcdef")
+                    if (shownCa == null) {
+                        x.send(404, "error" to "no CA yet")
+                    } else {
+                        x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
+                    }
                 "POST /api/join" -> {
                     var name = text("name")
                     val ok = invite != null && text("code") == invite &&
-                        Regex("[a-z0-9][a-z0-9-]{0,27}").matches(name) && Regex("age1[0-9a-z]{58}").matches(text("key")) &&
+                        Regex("[a-z0-9][a-z0-9-]{0,27}").matches(name) &&
+                        Regex(if (combined) "age1pq1[0-9a-z]{1952}" else "age1[0-9a-z]{58}").matches(text("key")) &&
                         text("key") !in controllers.values
                     if (!ok) {
                         x.send(403, "error" to "refused")
@@ -201,7 +215,8 @@ class FakeControlNode(
                         val token = "token-${tokens.size}-${System.nanoTime()}"
                         tokens[token] = text("name")
                         val out = ByteArrayOutputStream()
-                        Age.encryptStream(listOf(X25519Recipient.decode(key)), ByteArrayInputStream(token.toByteArray()), out, false)
+                        val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
+                        Age.encryptStream(listOf(to), ByteArrayInputStream(token.toByteArray()), out, false)
                         x.send(200, "challenge" to Base64.getEncoder().encodeToString(out.toByteArray()))
                     }
                 }
@@ -347,6 +362,20 @@ class FakeControlNode(
                         x.responseHeaders.add("Content-Type", "text/event-stream")
                         x.sendResponseHeaders(200, 0)
                         x.responseBody.use { it.write(events.toByteArray()) }
+                    }
+                }
+                "GET /api/store", "POST /api/store/delete-old" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" ->
+                            x.sendText(200, """{"keys": "${if (combined) "combined" else "classic"}", "old": [${oldStore.joinToString { "\"$it\"" }}]}""")
+                        else -> {
+                            val gone = oldStore.toList()
+                            oldStore.clear()
+                            x.sendText(200, """{"deleted": [${gone.joinToString { "\"$it\"" }}]}""")
+                        }
                     }
                 }
                 "POST /api/v1/ack" -> {
