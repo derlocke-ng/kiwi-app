@@ -44,6 +44,9 @@ import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.Controllers
 import io.github.derlocke_ng.kiwi.core.Firmware
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.MoveChoice
+import io.github.derlocke_ng.kiwi.core.MovePlan
+import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
 import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.Unlock
@@ -267,6 +270,68 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A machine's parts, where they can go and what is kept ready elsewhere: (its name, what was read; null from an older node). */
+    var moves: Pair<String, MoveChoice?>? by mutableStateOf(null)
+        private set
+    private var movesRead: kotlinx.coroutines.Job? = null
+
+    fun readMoves(host: String) {
+        val now = session as? Session.In ?: return
+        movesRead?.cancel()
+        if (moves?.first != host) moves = null
+        movesRead = viewModelScope.launch {
+            val read = try {
+                io { Moves.choice(now.api, host) }
+            } catch (e: KiwiException) {
+                loggedOut(now, e)
+                null
+            }
+            if (stillIn(now)) moves = host to read
+        }
+    }
+
+    /** What a move would do, asked before it is done. */
+    var movePlan: Shown<MovePlan> by mutableStateOf(Shown())
+        private set
+    private var movePlanRead: kotlinx.coroutines.Job? = null
+
+    fun readMovePlan(host: String, part: String, to: String, gone: Boolean) {
+        val now = session as? Session.In ?: return
+        movePlanRead?.cancel()
+        movePlan = Shown(loading = true)
+        movePlanRead = viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Moves.plan(now.api, host, part, to, gone) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else Shown(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) movePlan = read
+        }
+    }
+
+    /** The plan goes when the choice changes or its screen closes. */
+    fun forgetMovePlan() {
+        movePlanRead?.cancel()
+        movePlan = Shown()
+    }
+
+    /** Keep it ready: [to] keeps [part] of [host] ready, then both are applied; the job is followed. */
+    fun keepReady(host: String, part: String, to: String, then: (id: String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (starting) return
+        starting = true
+        startProblem = null
+        viewModelScope.launch {
+            try {
+                then(io { Moves.keepReady(now.api, host, part, to) })
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            } finally {
+                starting = false
+            }
+        }
+    }
+
     /** The computers that manage the network (the page's Controllers), and the one just removed. */
     var controllers: Shown<ControllersView> by mutableStateOf(Shown())
         private set
@@ -277,6 +342,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val now = session as? Session.In ?: return
         if (controllers.loading) return
         controllers = controllers.copy(loading = true, problem = null, detail = null)
+        controllerRemoved = null
         viewModelScope.launch {
             val read = try {
                 Shown(value = io { Controllers.read(now.api) })
@@ -329,11 +395,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (storeKeys.loading) return
         storeKeys = storeKeys.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
+            var deleted = false
             val read = try {
                 io { Store.deleteOld(now.api) }
+                deleted = true
                 Shown(value = io { Store.read(now.api) })
             } catch (e: KiwiException) {
-                if (loggedOut(now, e)) Shown() else storeKeys.copy(loading = false, problem = e.told(), detail = e.detail)
+                // deleted, but not read again: what was kept is gone all the same
+                if (loggedOut(now, e)) Shown() else storeKeys.copy(loading = false, problem = e.told(), detail = e.detail,
+                    value = storeKeys.value?.let { if (deleted) it.copy(old = emptyList()) else it })
             }
             if (stillIn(now)) storeKeys = read
         }
@@ -701,6 +771,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (starting) return
         starting = true
         startProblem = null
+        // the firmware updates shown are being installed: the machine's page asks fwupd's list again
+        if (action.startsWith("firmware") && firmware?.first in hosts) firmware = null
         viewModelScope.launch {
             try {
                 then(io { Jobs.start(now.api, action, hosts, at, module) })
@@ -1254,6 +1326,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firmware = null
         controllers = Shown()
         controllerRemoved = null
+        movesRead?.cancel()
+        moves = null
+        movePlanRead?.cancel()
+        movePlan = Shown()
         shownOnce = null
         settings = Shown()
         saved = null

@@ -224,7 +224,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         seen = model.seen,
                         name = name,
                         logins = model.logins?.takeIf { it.first == name }?.second,
-                        onRefresh = { model.refresh() },
+                        // a pull reads the firmware offer and the parts' ways again too
+                        onRefresh = { model.refresh(); model.readFirmware(name); model.readMoves(name) },
                         onLogins = { show -> if (show) model.showLogins(name) else model.hideLogins() },
                         onRun = { action -> model.run(action, listOf(name), toJob) },
                         starting = model.starting,
@@ -236,6 +237,20 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onFirmware = { now, only -> model.run(if (now) "firmware-now" else "firmware", listOf(name), only, "", toJob) },
                         onRunPart = { action, part -> model.run(action, listOf(name), "", part, toJob) },
                         onDisks = { navController.navigate("${Destination.More.route}/disks") },
+                        moves = model.moves?.takeIf { it.first == name }?.second,
+                        onReadMoves = { model.readMoves(name) },
+                        onMove = { navController.navigate("${Destination.Machines.route}/$name/move") },
+                    )
+                }
+                composable("${Destination.Machines.route}/{name}/move") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    MoveScreen(
+                        name, model.moves?.takeIf { it.first == name }?.second, model.movePlan, model.starting,
+                        onRead = { model.readMoves(name) },
+                        onPlan = { part, to, gone -> model.readMovePlan(name, part, to, gone) },
+                        onForget = model::forgetMovePlan,
+                        onMove = { part, to, gone -> model.run(if (gone) "move-gone" else "move", listOf(name, to), "", part) { job -> navController.popIfOn(entry); toJob(job) } },
+                        onKeepReady = { part, to -> model.keepReady(name, part, to) { job -> navController.popIfOn(entry); toJob(job) } },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/snapshots") { entry ->

@@ -57,6 +57,8 @@ fun actionLabel(action: String): Int? = when (action) {
     "firmware" -> R.string.job_firmware
     "firmware-now" -> R.string.job_firmware_now
     "mtu" -> R.string.job_mtu
+    "move", "move-gone" -> R.string.job_move
+    "switch" -> R.string.job_switch
     "rotate" -> R.string.job_rotate
     "rotate-seed" -> R.string.job_rotate_seed
     "rotate-ring" -> R.string.job_rotate_ring
