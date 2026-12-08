@@ -76,6 +76,7 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Container
+import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
@@ -125,6 +126,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onMachine: (String) -> Unit,
     onAll: (Destination) -> Unit,
+    onHaveIt: (key: String) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val uris = LocalUriHandler.current
@@ -159,7 +161,10 @@ fun HomeScreen(
             }
             val services = network.services.filter { q.isEmpty() || it.address.contains(q, true) || it.machine.contains(q, true) }
 
-            if (q.isEmpty()) Summary(seen, title)
+            if (q.isEmpty()) {
+                seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
+                Summary(seen, title)
+            }
 
             val wanting = machines.filter(seen::needsALook)
             if (wanting.isNotEmpty()) {
@@ -198,6 +203,28 @@ fun HomeScreen(
                 }
             }
             if (machines.isEmpty() && services.isEmpty()) NothingYet()
+        }
+    }
+}
+
+/** An emergency the control node told: until someone says "I have it", every 15 minutes again. */
+@Composable
+private fun EmergencyCard(emergency: Emergency, onHaveIt: (String) -> Unit) {
+    val tone = State.Bad.tone()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.emergency), style = MaterialTheme.typography.labelLarge)
+            Text(emergency.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (emergency.by.isEmpty()) {
+                Text(stringResource(R.string.emergency_told), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { onHaveIt(emergency.key) }) { Text(stringResource(R.string.have_it)) }
+            } else {
+                Text(stringResource(R.string.emergency_has_it, emergency.by), style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

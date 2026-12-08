@@ -25,6 +25,7 @@ import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.DeviceList
+import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.Entry
 import io.github.derlocke_ng.kiwi.core.GameServer
 import io.github.derlocke_ng.kiwi.core.Health
@@ -100,6 +101,7 @@ class PicturesTest {
             "sorbet" to Health("sorbet", State.Down, listOf("unreachable: connection timed out"), emptyList()),
         ),
         null,
+        listOf(Emergency("machine:sorbet", "sorbet does not answer, and it runs the network's DNS.", 1795000000L, "")),
     )
     private val seen = Seen(network = network, look = look)
 

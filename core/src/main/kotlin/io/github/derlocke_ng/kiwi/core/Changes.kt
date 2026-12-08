@@ -1,0 +1,66 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import okhttp3.Call
+
+/**
+ * What the control node says changed (`/api/v1/events`): a mark at once, and a new one whenever
+ * something a page shows changed. The app then reads again what it shows; nothing comes with
+ * the mark. One stream at a time; [close] ends it from another thread.
+ */
+class Changes(private val api: ControlApi) : AutoCloseable {
+    @Volatile
+    private var call: Call? = null
+
+    @Volatile
+    private var closed = false
+
+    /** Blocks until the stream ends; [onChange] with each mark. The login ended: [Problem.LoggedOut]. */
+    fun watch(onChange: (mark: String) -> Unit) {
+        var event = ""
+        var data = ""
+        api.stream("/api/v1/events", { call = it; if (closed) it.cancel() }) { line ->
+            when {
+                line.startsWith("event:") -> event = line.removePrefix("event:").trim()
+                line.startsWith("data:") -> data += line.removePrefix("data:").trim()
+                line.isEmpty() -> {
+                    when (event) {
+                        "change" -> onChange(markOf(data))
+                        "gone" -> throw KiwiException(Problem.LoggedOut)
+                    }
+                    event = ""
+                    data = ""
+                }
+            }
+            !closed
+        }
+    }
+
+    override fun close() {
+        closed = true
+        call?.cancel()
+    }
+
+    private fun markOf(data: String): String = try {
+        ((Json.parseToJsonElement(data).jsonObject["mark"]) as? JsonPrimitive)?.content.orEmpty()
+    } catch (e: Exception) {
+        data
+    }
+}
+
+/** An emergency the control node told and nobody has taken yet ([by] empty), or someone has. [since] in seconds since 1970. */
+data class Emergency(val key: String, val text: String, val since: Long?, val by: String)
+
+/** "I have it": the emergency is told no more; Activity says who. */
+fun haveIt(api: ControlApi, key: String) {
+    val answer = api.call("POST", "/api/v1/ack", JsonObject(mapOf("key" to JsonPrimitive(key))))
+    when (answer.status) {
+        200 -> Unit
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> throw KiwiException(Problem.OldControlNode)
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}

@@ -58,7 +58,7 @@ data class Health(
 )
 
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
-data class Look(val at: Long?, val health: Map<String, Health>, val error: String?) {
+data class Look(val at: Long?, val health: Map<String, Health>, val error: String?, val emergencies: List<Emergency> = emptyList()) {
     fun stateOf(machine: String): State = health[machine]?.state ?: State.Unknown
 }
 
@@ -121,7 +121,11 @@ object Reading {
             )
         }
         val at = (json["time"] as? JsonPrimitive)?.doubleOrNull?.toLong()
-        return Look(at, health.associateBy { it.machine }, json.text("error"))
+        val emergencies = json.objects("emergencies").mapNotNull { e ->
+            val key = e.text("key")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            Emergency(key, e.text("text").orEmpty().ifEmpty { key }, (e["since"] as? JsonPrimitive)?.doubleOrNull?.toLong()?.takeIf { it > 0 }, e.text("by").orEmpty())
+        }
+        return Look(at, health.associateBy { it.machine }, json.text("error"), emergencies)
     }
 
     /** The newest tasks and who did what (`GET /api/activity`). */

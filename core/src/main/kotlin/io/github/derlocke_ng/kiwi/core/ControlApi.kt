@@ -74,16 +74,55 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
                 return Answer(response.code, json, response.header("Location"))
             }
         } catch (e: IOException) {
-            // every address of the name is tried; the last failure is thrown, the others ride along.
-            // A server that answered with the wrong certificate says more than an address where nothing is.
-            val all = listOf<Throwable>(e) + e.suppressed
-            val untrusted = all.firstOrNull { it is SSLException }
-            throw when {
-                untrusted != null -> KiwiException(Problem.NotTrusted, untrusted)
-                e is BlankAddressException -> KiwiException(Problem.BlankAddress, e)
-                e is UnknownHostException -> KiwiException(Problem.NoName, e)
-                else -> KiwiException(Problem.NoAnswer, e)
+            throw told(e)
+        }
+    }
+
+    /**
+     * A stream of the control node's (server-sent events at [path]): each line to [onLine]
+     * until it says stop, the stream ends, or [stopper] is cancelled from elsewhere. Blocks.
+     */
+    fun stream(path: String, stopper: (okhttp3.Call) -> Unit, onLine: (String) -> Boolean) {
+        val request = Request.Builder()
+            .url(base + path)
+            .header("Accept", "text/event-stream")
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        // quiet for a while is normal: the control node says something every 20 seconds
+        val call = client.newBuilder().readTimeout(90, TimeUnit.SECONDS).build().newCall(request)
+        stopper(call)
+        try {
+            call.execute().use { response ->
+                when (response.code) {
+                    200 -> Unit
+                    401, 403 -> throw KiwiException(Problem.LoggedOut)
+                    404, 405 -> throw KiwiException(Problem.OldControlNode)
+                    else -> throw KiwiException(Problem.BadAnswer)
+                }
+                val source = response.body.source()
+                while (true) {
+                    val line = source.readUtf8Line() ?: break
+                    if (!onLine(line)) break
+                }
             }
+        } catch (e: IOException) {
+            if (call.isCanceled()) return
+            throw told(e)
+        }
+    }
+
+    /**
+     * Every address of the name is tried; the last failure is thrown, the others ride along.
+     * A server that answered with the wrong certificate says more than an address where nothing is.
+     */
+    private fun told(e: IOException): KiwiException {
+        val all = listOf<Throwable>(e) + e.suppressed
+        val untrusted = all.firstOrNull { it is SSLException }
+        return when {
+            untrusted != null -> KiwiException(Problem.NotTrusted, untrusted)
+            e is BlankAddressException -> KiwiException(Problem.BlankAddress, e)
+            e is UnknownHostException -> KiwiException(Problem.NoName, e)
+            else -> KiwiException(Problem.NoAnswer, e)
         }
     }
 
