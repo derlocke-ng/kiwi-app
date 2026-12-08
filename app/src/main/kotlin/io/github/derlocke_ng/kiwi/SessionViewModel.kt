@@ -204,10 +204,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 shownOnce = io {
                     when (op) {
-                        is AccountOp.Accept -> Accounts.accept(now.api, op.hint)
-                        is AccountOp.Deny -> Accounts.deny(now.api, op.hint)
-                        is AccountOp.Withdraw -> Accounts.withdraw(now.api, op.hint)
-                        is AccountOp.Invite -> Accounts.invite(now.api, op.note, op.uses, op.days)
+                        is AccountOp.Accept -> Accounts.accept(now.api, op.hint, op.jabber)
+                        is AccountOp.Deny -> Accounts.deny(now.api, op.hint, op.jabber)
+                        is AccountOp.Withdraw -> Accounts.withdraw(now.api, op.hint, op.jabber)
+                        is AccountOp.Invite -> Accounts.invite(now.api, op.note, op.uses, op.days, op.jabber)
                         is AccountOp.Create -> Accounts.create(now.api, op.name)
                         is AccountOp.Link -> Accounts.link(now.api, op.name)
                         is AccountOp.Delete -> Accounts.delete(now.api, op.name)

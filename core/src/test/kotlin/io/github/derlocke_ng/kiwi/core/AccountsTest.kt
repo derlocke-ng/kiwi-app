@@ -25,7 +25,9 @@ class AccountsTest {
          "invites": [{"hint": "GH", "note": "for Clara", "used": 0, "uses": 1, "until": 1796000000.5, "live": true},
                      {"hint": "XY", "note": "", "used": 2, "uses": 2, "until": 1790000000, "live": false}],
          "waiting": [{"hint": "r1", "name": "dora", "why": "Ben's sister", "at": 1795000000, "state": "waiting"}],
-         "jabber": null, "error": null}
+         "jabber": {"waiting": [{"hint": "j1", "name": "eve", "why": "a friend", "at": 1795000100, "state": "waiting"}],
+                    "invites": [{"hint": "JK", "note": "", "used": 1, "uses": 3, "live": true}]},
+         "error": null}
     """
 
     @Test
@@ -39,6 +41,7 @@ class AccountsTest {
             assertFalse(seen.invites[1].live)
             assertEquals(listOf(Request("r1", "dora", "Ben's sister", 1795000000L)), seen.waiting)
             assertNull(seen.error)
+            assertEquals(JabberView(listOf(Request("j1", "eve", "a friend", 1795000100L)), listOf(InviteCode("JK", "", 1, 3, null, true))), seen.jabber)
         }
     }
 
@@ -61,6 +64,11 @@ class AccountsTest {
             Accounts.member(api, "admins", "ben", true)
             Accounts.member(api, "computers", "anna", false)
             Accounts.delete(api, "dora")
+            assertEquals("ABCD-EFGH", Accounts.invite(api, "", 3, 30, jabber = true)!!.value)
+            Accounts.accept(api, "j1", jabber = true)
+            assertEquals(listOf("jabber-invite", "jabber-accept"), node.accountOps.takeLast(2).map { it[0] })
+            node.accountOps.removeAt(node.accountOps.size - 1)
+            node.accountOps.removeAt(node.accountOps.size - 1)
             assertEquals(
                 listOf("invite", "accept r1", "deny r2", "revoke GH", "create clara", "link anna", "admins ben on", "computers anna off", "delete dora"),
                 node.accountOps.map { (listOf(it[0]) + it.subList(1, 4).filter { p -> p.isNotEmpty() }).joinToString(" ") }.map { it.replace(" for Clara", "") },
