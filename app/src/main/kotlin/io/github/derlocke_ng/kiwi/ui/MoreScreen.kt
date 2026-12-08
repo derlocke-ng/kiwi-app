@@ -61,6 +61,7 @@ fun MoreScreen(
     onComputers: (() -> Unit)? = null,
     onInvite: (() -> Unit)? = null,
     onDisks: (() -> Unit)? = null,
+    onControllers: (() -> Unit)? = null,
     store: Shown<StoreKeys> = Shown(),
     onReadStore: () -> Unit = {},
     onDeleteOldStore: () -> Unit = {},
@@ -158,6 +159,14 @@ fun MoreScreen(
                 supportingContent = { Text(stringResource(R.string.accounts_what)) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onAccounts),
+            )
+        }
+        if (onControllers != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.controllers)) },
+                supportingContent = { Text(stringResource(R.string.controllers_short)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onControllers),
             )
         }
         if (onDevices != null) {

@@ -76,6 +76,12 @@ do, from a phone. It is a front end for the network's control node, not a second
   page's (`state:` `site:` `part:` `role:`, a part of a name). An older control node: the app
   groups the machines itself, masters first, then by written site.
 
+  A machine's page offers the firmware updates fwupd has for it (`GET /api/hosts/{name}/firmware`,
+  kiwi-server's pull request 558), asked in the page's own words; the job installs exactly the
+  updates shown (`at`). More has Controllers (`/api/controllers`): the computers that manage the
+  network, Remove for any but this phone, and the page's steps for one lost or stolen (the
+  `rotate` and `rotate-seed` jobs).
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.

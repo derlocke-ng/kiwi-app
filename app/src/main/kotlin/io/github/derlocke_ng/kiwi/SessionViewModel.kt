@@ -40,6 +40,10 @@ import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Snapshots
 import io.github.derlocke_ng.kiwi.core.DiskOpens
+import io.github.derlocke_ng.kiwi.core.ControllerRow
+import io.github.derlocke_ng.kiwi.core.Controllers
+import io.github.derlocke_ng.kiwi.core.Firmware
+import io.github.derlocke_ng.kiwi.core.FirmwareOffer
 import io.github.derlocke_ng.kiwi.core.Store
 import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.Unlock
@@ -241,6 +245,62 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Who opens whom: how each machine's disk opens. */
     var disks: Shown<List<DiskOpens>> by mutableStateOf(Shown())
         private set
+
+    /** The firmware updates fwupd offers on the machine whose page is open: (its name, the offer or null). */
+    var firmware: Pair<String, FirmwareOffer?>? by mutableStateOf(null)
+        private set
+    private var firmwareRead: kotlinx.coroutines.Job? = null
+
+    fun readFirmware(host: String) {
+        val now = session as? Session.In ?: return
+        firmwareRead?.cancel()
+        if (firmware?.first != host) firmware = null
+        firmwareRead = viewModelScope.launch {
+            // an offer that cannot be read is no offer: the machine's page says the rest
+            val offer = try {
+                io { Firmware.of(now.api, host) }
+            } catch (e: KiwiException) {
+                loggedOut(now, e)
+                null
+            }
+            if (stillIn(now)) firmware = host to offer
+        }
+    }
+
+    /** The computers that manage the network (the page's Controllers), and the one just removed. */
+    var controllers: Shown<List<ControllerRow>> by mutableStateOf(Shown())
+        private set
+    var controllerRemoved: String? by mutableStateOf(null)
+        private set
+
+    fun readControllers() {
+        val now = session as? Session.In ?: return
+        if (controllers.loading) return
+        controllers = controllers.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Controllers.list(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) controllers = read
+        }
+    }
+
+    fun removeController(name: String) {
+        val now = session as? Session.In ?: return
+        if (controllers.loading) return
+        controllers = controllers.copy(loading = true, problem = null, detail = null)
+        controllerRemoved = null
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Controllers.remove(now.api, name) }).also { if (stillIn(now)) controllerRemoved = name }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) controllers = read
+        }
+    }
 
     /** The store's keys (classic or combined) and what is kept from before a move, as Controllers on the page says. */
     var storeKeys: Shown<StoreKeys> by mutableStateOf(Shown())
@@ -1188,6 +1248,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         snapshots = Shown()
         disks = Shown()
         storeKeys = Shown()
+        firmwareRead?.cancel()
+        firmware = null
+        controllers = Shown()
+        controllerRemoved = null
         shownOnce = null
         settings = Shown()
         saved = null

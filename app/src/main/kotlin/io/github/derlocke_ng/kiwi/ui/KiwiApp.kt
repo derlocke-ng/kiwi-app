@@ -231,6 +231,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSettings = { navController.navigate("${Destination.Machines.route}/$name/settings") },
                         onService = { container, op -> model.run("service", listOf(name), op, container, toJob) },
                         onSnapshots = { navController.navigate("${Destination.Machines.route}/$name/snapshots") },
+                        firmware = model.firmware?.takeIf { it.first == name }?.second,
+                        onReadFirmware = { model.readFirmware(name) },
+                        onFirmware = { now, only -> model.run(if (now) "firmware-now" else "firmware", listOf(name), only, "", toJob) },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/snapshots") { entry ->
@@ -243,6 +246,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val name = entry.arguments?.getString("name").orEmpty()
                     SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }) { changes, apply ->
                         model.saveSettings(name, changes, apply, toJob)
+                    }
+                }
+                composable("${Destination.More.route}/controllers") {
+                    ControllersScreen(model.controllers, model.controllerRemoved, model.starting, model::readControllers, model::removeController) { action ->
+                        model.run(action, emptyList(), toJob)
                     }
                 }
                 composable("${Destination.More.route}/disks") {
@@ -320,6 +328,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onLinked = { navController.navigate("${Destination.More.route}/linked") },
                         onComputers = { navController.navigate("${Destination.More.route}/computers") },
                         onDisks = { navController.navigate("${Destination.More.route}/disks") },
+                        onControllers = { navController.navigate("${Destination.More.route}/controllers") },
                         onInvite = { model.inviteController(inviteTitle, inviteText, inviteNote) },
                         store = model.storeKeys,
                         onReadStore = model::readStore,

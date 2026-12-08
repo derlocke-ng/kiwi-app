@@ -54,6 +54,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,7 @@ import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
+import io.github.derlocke_ng.kiwi.core.FirmwareOffer
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.MachineTable
@@ -608,7 +610,22 @@ fun MachineScreen(
     onSettings: (() -> Unit)? = null,
     onService: ((name: String, op: String) -> Unit)? = null,
     onSnapshots: (() -> Unit)? = null,
+    firmware: FirmwareOffer? = null,
+    onReadFirmware: () -> Unit = {},
+    onFirmware: ((now: Boolean, only: String) -> Unit)? = null,
 ) {
+    LaunchedEffect(name) { onReadFirmware() }
+    // the firmware updates: asked first, in the page's own words, with the updates as shown
+    var askingFirmware by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    askingFirmware?.let { now ->
+        firmware?.let { f ->
+            ConfirmAction(
+                if (now) f.askNow else f.ask,
+                onYes = { askingFirmware = null; onFirmware?.invoke(now, f.only) },
+                onNo = { askingFirmware = null },
+            )
+        } ?: run { askingFirmware = null }
+    }
     // a container stopped, or everything brought back: asked first
     var askingService by rememberSaveable { mutableStateOf<String?>(null) }
     askingService?.let { what ->
@@ -692,6 +709,20 @@ fun MachineScreen(
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
             Lines(R.string.problems, seen.troubleOf(machine))
+            if (firmware != null && onFirmware != null && machine.phase !in FRESH) {
+                Heading(R.string.firmware)
+                Text(
+                    stringResource(R.string.firmware_offers, firmware.list) + " " + firmware.restart,
+                    Modifier.padding(horizontal = Gutter),
+                )
+                FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { askingFirmware = false }, enabled = !starting) { Text(stringResource(R.string.firmware_install)) }
+                    if (firmware.needsRestart) TextButton(onClick = { askingFirmware = true }, enabled = !starting) { Text(stringResource(R.string.firmware_install_now)) }
+                }
+                if (firmware.needsRestart && firmware.now.isNotEmpty()) {
+                    Text(firmware.now, Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             // on the VPN: one address, or one on each master in use
             Lines(
                 R.string.on_the_vpn,
