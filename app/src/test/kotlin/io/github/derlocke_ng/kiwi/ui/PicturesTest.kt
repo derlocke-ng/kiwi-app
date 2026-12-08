@@ -35,6 +35,9 @@ import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.Membership
+import io.github.derlocke_ng.kiwi.core.ModuleSource
+import io.github.derlocke_ng.kiwi.core.News
+import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Offer
 import io.github.derlocke_ng.kiwi.core.Problem
@@ -242,6 +245,22 @@ class PicturesTest {
 
     @Test
     fun who() = picture("who", dark = true) { WhoScreen(Shown(value = accessView), "family", false) {} }
+
+    @Test
+    fun sources() = picture("sources") {
+        SourcesScreen(
+            Shown(
+                value = SourcesView(
+                    listOf(
+                        ModuleSource("kiwi-modules", "https://github.com/example/kiwi-modules", "v0.150.0", "v0.150.0", "abc1234", listOf("cloud", "vault", "paperless", "media")),
+                        ModuleSource("mine", "https://git.example.org/me/mods", "main", "", "def5678", listOf("blog")),
+                    ),
+                    mapOf("kiwi-modules" to News("v0.151.0", "fff", null), "mine" to News("", "def5678", null)),
+                ),
+            ),
+            false, null, {}, {},
+        )
+    }
 
     @Test
     fun accounts() = picture("accounts") {

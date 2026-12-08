@@ -125,6 +125,11 @@ class FakeControlNode(
     var access = """{"master": "gate", "who": [], "machines": []}"""
     val accessPosted = mutableListOf<JsonObject>()
 
+    /** What `GET /api/modules` answers (with `?check=1`: [sourcesChecked]), and what `POST /api/modules` was asked. */
+    var sources = """{"sources": [], "news": {}}"""
+    var sourcesChecked = """{"sources": [], "news": {}}"""
+    val sourceOps = mutableListOf<List<String>>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -285,6 +290,19 @@ class FakeControlNode(
                             accessPosted += body
                             val names = (body["who"] as? JsonObject)?.keys.orEmpty() + listOfNotNull(text("new").takeIf { it.isNotEmpty() })
                             x.sendText(200, """{"saved": [${names.joinToString { "\"$it\"" }}]}""")
+                        }
+                    }
+                }
+                "GET /api/modules", "POST /api/modules" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" -> x.sendText(200, if ((x.requestURI.query ?: "").contains("check=1")) sourcesChecked else sources)
+                        text("op") == "remove" && text("name") == "nobody" -> x.send(400, "error" to "no module source called nobody")
+                        else -> {
+                            sourceOps += listOf(text("op"), text("url"), text("name"), text("ref"))
+                            x.send(200, "said" to "${text("op")}: done")
                         }
                     }
                 }
