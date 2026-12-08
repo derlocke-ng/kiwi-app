@@ -30,6 +30,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         leftAt = SystemClock.elapsedRealtime()
+        model.foreground(false)
     }
 
     override fun onStart() {
@@ -37,6 +38,7 @@ class MainActivity : FragmentActivity() {
         // out of sight for a while: locked again
         if (leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > LOCK_AFTER_MS) model.lock()
         leftAt = 0L
+        model.foreground(true)
     }
 
     companion object {

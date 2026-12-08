@@ -130,6 +130,10 @@ class FakeControlNode(
     var sourcesChecked = """{"sources": [], "news": {}}"""
     val sourceOps = mutableListOf<List<String>>()
 
+    /** What `/api/v1/events` sends, as it is, before the stream ends; and the emergencies taken (`/api/v1/ack`). */
+    var events = ""
+    val acked = mutableListOf<String>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -303,6 +307,27 @@ class FakeControlNode(
                         else -> {
                             sourceOps += listOf(text("op"), text("url"), text("name"), text("ref"))
                             x.send(200, "said" to "${text("op")}: done")
+                        }
+                    }
+                }
+                "GET /api/v1/events" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null) {
+                        x.send(401, "error" to "log in")
+                    } else {
+                        x.responseHeaders.add("Content-Type", "text/event-stream")
+                        x.sendResponseHeaders(200, 0)
+                        x.responseBody.use { it.write(events.toByteArray()) }
+                    }
+                }
+                "POST /api/v1/ack" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        !Regex("[a-z]+:[A-Za-z0-9._:-]{1,200}").matches(text("key")) -> x.send(400, "error" to "which emergency?")
+                        else -> {
+                            acked += text("key")
+                            x.sendText(200, """{"ok": true}""")
                         }
                     }
                 }

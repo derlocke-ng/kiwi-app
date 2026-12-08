@@ -32,6 +32,7 @@ import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Change
+import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Reading
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.Settings
@@ -647,19 +648,106 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Read the machines and the last look again. A token that is no longer taken locks the app. */
-    fun refresh() {
+    private var reading = false
+
+    /**
+     * Read the machines and the last look again. A token that is no longer taken locks the app.
+     * [quiet]: because the control node said something changed, not because the owner asked:
+     * no spinner, and a failure keeps what was shown.
+     */
+    fun refresh(quiet: Boolean = false) {
         val now = session as? Session.In ?: return
-        if (seen.loading) return
-        seen = seen.copy(loading = true, problem = null, detail = null)
+        if (reading) return
+        reading = true
+        if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             try {
                 seen = io {
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
+                watchChanges()
             } catch (e: KiwiException) {
-                if (!loggedOut(now, e)) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
+                if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
+            } finally {
+                reading = false
+            }
+        }
+    }
+
+    /** Whether the app is on the screen: only then are the control node's changes listened to. */
+    private var inFront = false
+    private var changes: Changes? = null
+    private var listening: kotlinx.coroutines.Job? = null
+    private var soon: kotlinx.coroutines.Job? = null
+
+    /** The app came to the screen, or left it. */
+    fun foreground(on: Boolean) {
+        inFront = on
+        if (on) watchChanges() else stopWatching()
+    }
+
+    /**
+     * While logged in and on the screen: listen to what the control node says changed, and read
+     * again what is shown, a moment after (changes come in bursts). A stream that breaks is
+     * opened again, a little later each time.
+     */
+    private fun watchChanges() {
+        val now = session as? Session.In ?: return
+        if (!inFront || listening?.isActive == true) return
+        listening = viewModelScope.launch {
+            var wait = 5_000L
+            while (session == now && inFront) {
+                var first = true
+                val stream = Changes(now.api).also { changes = it }
+                try {
+                    io {
+                        stream.watch {
+                            // the first mark is the one it starts with: nothing changed yet
+                            if (first) first = false else viewModelScope.launch { changed(now) }
+                        }
+                    }
+                    wait = 5_000L
+                } catch (e: KiwiException) {
+                    if (e.problem == Problem.LoggedOut) {
+                        loggedOut(now, e)
+                        return@launch
+                    }
+                    // an older control node has no stream: nothing to listen to
+                    if (e.problem == Problem.OldControlNode) return@launch
+                }
+                kotlinx.coroutines.delay(wait)
+                wait = (wait * 2).coerceAtMost(60_000L)
+            }
+        }
+    }
+
+    private fun changed(now: Session.In) {
+        soon?.cancel()
+        soon = viewModelScope.launch {
+            kotlinx.coroutines.delay(800)
+            if (session != now) return@launch
+            refresh(quiet = true)
+            if (activity.value != null) readActivity()
+        }
+    }
+
+    private fun stopWatching() {
+        changes?.close()
+        changes = null
+        listening?.cancel()
+        listening = null
+    }
+
+    /** "I have it": the emergency is told no more, and the look read again. */
+    fun haveIt(key: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.haveIt(now.api, key) }
+                refresh()
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
             }
         }
     }
@@ -725,6 +813,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         offered = Shown()
         following?.cancel()
         followed = null
+        stopWatching()
         logins = null
     }
 

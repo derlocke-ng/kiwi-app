@@ -56,6 +56,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   Module sources (`/api/modules`): each at its version, a look for newer ones, update, add,
   remove.
 
+  While the app is on the screen it listens to `/api/v1/events` and reads Home again when the
+  control node says something changed. An emergency (`emergencies` in `/api/status`) is shown on
+  Home with "I have it" (`POST /api/v1/ack`).
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.
