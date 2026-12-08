@@ -1,0 +1,151 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+
+/** A choice of a field: what is stored, what it is called, and a line on it. */
+data class Choice(val value: String, val label: String, val help: String = "")
+
+/**
+ * A setting as the control page's form has it (kiwi-server's form.py). [value] is what is set
+ * here, as text; null where nothing is, and then [inherited] counts. A secret says only
+ * whether it is [set]. A module list is in [modules] and [inheritedModules].
+ */
+data class Field(
+    val name: String,
+    val type: String,
+    val label: String,
+    val help: String,
+    val placeholder: String,
+    val choices: List<Choice>,
+    val value: String?,
+    val inherited: String?,
+    val secret: Boolean,
+    val set: Boolean,
+    val more: Boolean,
+    val modules: List<String>? = null,
+    val inheritedModules: List<String>? = null,
+) {
+    /** What counts now: what is set here, or what is inherited. */
+    val shown: String get() = value ?: inherited.orEmpty()
+
+    /** A field the app can change: everything but a nested block, which stays the control page's. */
+    val editable: Boolean get() = type != "object"
+
+    /** Whether it is many lines of text. */
+    val multiline: Boolean get() = type in setOf("lines", "map", "text", "object")
+}
+
+/** A group of settings, as the page shows it: the everyday ones first, [advanced] tucked away. */
+data class Group(val id: String, val title: String, val help: String, val advanced: Boolean, val fields: List<Field>)
+
+/** The settings of one machine ([host]) or, with null, of every machine. */
+data class SettingsForm(val host: String?, val groups: List<Group>)
+
+/** What saving said: how many settings were written, the job that applies them, and what was wrong (then nothing was saved). */
+data class Saved(val saved: Int, val job: String?, val error: String?, val wrong: Map<String, String>)
+
+/** A field changed in the app: text, yes or no, a module list; or a secret cleared. */
+sealed interface Change {
+    data class Text(val text: String) : Change
+    data class Yes(val on: Boolean) : Change
+    data class Modules(val names: List<String>) : Change
+    data object Clear : Change
+}
+
+/**
+ * The control page's settings, read and saved through `/api/settings` (kiwi-server 2.213.0 and
+ * newer). The control node checks every value and writes only what changed: the app only shows
+ * the form and hands over what the owner typed.
+ */
+object Settings {
+    fun read(api: ControlApi, host: String?): SettingsForm {
+        if (host != null && !isControllerName(host)) throw KiwiException(Problem.BadName)
+        val j = answered(api.call("GET", "/api/settings" + (host?.let { "?host=$it" } ?: "")))
+        return SettingsForm(
+            host = j.text("host"),
+            groups = j.objects("groups").map { g ->
+                Group(
+                    id = g.text("id").orEmpty(),
+                    title = g.text("title").orEmpty(),
+                    help = g.text("help").orEmpty(),
+                    advanced = g.flag("advanced"),
+                    fields = g.objects("fields").mapNotNull { field(it) },
+                )
+            }.filter { it.fields.isNotEmpty() },
+        )
+    }
+
+    /** Save [changes] (by field name); with [apply], the control node applies them as a job. */
+    fun save(api: ControlApi, host: String?, changes: Map<String, Change>, apply: Boolean): Saved {
+        val values = changes.filterValues { it != Change.Clear }.mapValues { (_, c) ->
+            when (c) {
+                is Change.Text -> JsonPrimitive(c.text)
+                is Change.Yes -> JsonPrimitive(c.on)
+                is Change.Modules -> JsonArray(c.names.map { JsonPrimitive(it) })
+                Change.Clear -> JsonNull
+            }
+        }
+        val body = JsonObject(
+            mapOf(
+                "host" to (host?.let { JsonPrimitive(it) } ?: JsonNull),
+                "values" to JsonObject(values),
+                "clear" to JsonArray(changes.filterValues { it == Change.Clear }.keys.map { JsonPrimitive(it) }),
+                "apply" to JsonPrimitive(apply),
+            ),
+        )
+        val answer = api.call("POST", "/api/settings", body)
+        if (answer.status == 400) {
+            val wrong = (answer.json["wrong"] as? JsonObject).orEmpty().mapValues { (_, v) -> (v as? JsonPrimitive)?.content.orEmpty() }
+            return Saved(0, null, answer.text("error"), wrong.ifEmpty { mapOf("" to answer.text("error").orEmpty()) })
+        }
+        val j = answered(answer)
+        return Saved((j["saved"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap())
+    }
+
+    private fun field(f: JsonObject): Field? {
+        val name = f.text("name")?.takeIf { it.isNotEmpty() } ?: return null
+        val type = f.text("type").orEmpty()
+        val modules = type == "modules"
+        return Field(
+            name = name,
+            type = type,
+            label = f.text("label").orEmpty().ifEmpty { name },
+            help = f.text("help").orEmpty(),
+            placeholder = f.text("placeholder").orEmpty(),
+            choices = f.objects("options").mapNotNull { o -> o.text("value")?.let { Choice(it, o.text("label").orEmpty().ifEmpty { it }, o.text("help").orEmpty()) } },
+            value = if (modules) null else textOf(type, f["value"]),
+            inherited = if (modules) null else textOf(type, f["inherited"]),
+            secret = f.flag("secret"),
+            set = f.flag("set"),
+            more = f.flag("more"),
+            modules = if (modules) (f["value"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
+            inheritedModules = if (modules) (f["inherited"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
+        )
+    }
+
+    /** A value as text, as the page's form writes it (form.to_text): null where nothing is. */
+    internal fun textOf(type: String, value: JsonElement?): String? = when (value) {
+        null, JsonNull -> null
+        is JsonPrimitive -> when {
+            type == "bool" -> value.booleanOrNull?.let { if (it) "yes" else "no" } ?: value.content
+            else -> value.content
+        }
+        is JsonArray -> value.joinToString(if (type == "lines") "\n" else " ") { (it as? JsonPrimitive)?.content ?: it.toString() }
+        is JsonObject -> if (type == "map") value.entries.joinToString("\n") { (k, v) -> "$k=" + ((v as? JsonPrimitive)?.content ?: v.toString()) } else value.toString()
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        405 -> throw KiwiException(Problem.OldControlNode)
+        404 -> throw if (answer.text("error") == null) KiwiException(Problem.OldControlNode) else KiwiException(Problem.Refused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+
+    private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true
+}

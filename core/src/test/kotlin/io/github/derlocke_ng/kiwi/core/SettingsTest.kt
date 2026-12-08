@@ -1,0 +1,131 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsTest {
+    private fun problem(block: () -> Unit): KiwiException = assertThrows(KiwiException::class.java) { block() }
+
+    private fun loggedIn(node: FakeControlNode): ControlApi {
+        val invite = Invite.parse(node.newInvite())
+        val key = AgeKey.new()
+        return Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+    }
+
+    // as kiwi-server's /api/settings gives one machine's form, shortened
+    private val form = """
+        {"host": "papaya", "groups": [
+          {"id": "role", "title": "What it does", "help": "", "kind": "role", "advanced": false, "fields": [
+            {"path": ["node", "modules"], "name": "node.modules", "type": "modules", "label": "Its parts", "help": "What runs on it.",
+             "options": [{"value": "cloud", "label": "Nextcloud", "help": "Files"}, {"value": "vault", "label": "Vaultwarden"}],
+             "placeholder": "", "value": ["cloud"], "inherited": ["cloud", "vault"], "secret": false, "set": true, "more": false}]},
+          {"id": "base:Network", "title": "Network", "help": "", "kind": "base", "advanced": false, "fields": [
+            {"name": "network.address", "type": "string", "label": "Fixed address", "help": "", "options": [], "placeholder": "192.168.2.61/24",
+             "value": null, "inherited": null, "secret": false, "set": false, "more": false},
+            {"name": "network.dns", "type": "list", "label": "Name servers", "help": "", "options": [], "placeholder": "",
+             "value": ["1.1.1.1", "9.9.9.9"], "inherited": null, "secret": false, "set": true, "more": false},
+            {"name": "updates.enabled", "type": "bool", "label": "Updates", "help": "", "options": [], "placeholder": "",
+             "value": null, "inherited": true, "secret": false, "set": false, "more": false},
+            {"name": "updates.days", "type": "enum", "label": "Day", "help": "", "options": [{"value": "Sun", "label": "Sunday"}], "placeholder": "",
+             "value": "Sun", "inherited": "Sat", "secret": false, "set": true, "more": true},
+            {"name": "env", "type": "map", "label": "Environment", "help": "", "options": [], "placeholder": "",
+             "value": {"A": "1", "B": "two"}, "inherited": null, "secret": false, "set": true, "more": true},
+            {"name": "admin.password", "type": "secret", "label": "Password", "help": "", "options": [], "placeholder": "",
+             "value": null, "inherited": null, "secret": true, "set": true, "more": false}]},
+          {"id": "base:Empty", "title": "Empty", "help": "", "kind": "base", "advanced": true, "fields": []}]}
+    """
+
+    @Test
+    fun `a machine's settings are read as the page's form has them`() {
+        FakeControlNode().use { node ->
+            node.settings = form
+            val read = Settings.read(loggedIn(node), "papaya")
+            assertEquals("papaya", read.host)
+            // a group without a field is no group
+            assertEquals(listOf("What it does", "Network"), read.groups.map { it.title })
+            val modules = read.groups[0].fields[0]
+            assertEquals(listOf("cloud"), modules.modules)
+            assertEquals(listOf("cloud", "vault"), modules.inheritedModules)
+            assertEquals(Choice("cloud", "Nextcloud", "Files"), modules.choices[0])
+            val net = read.groups[1].fields.associateBy { it.name }
+            assertNull(net.getValue("network.address").value)
+            assertEquals("192.168.2.61/24", net.getValue("network.address").placeholder)
+            assertEquals("1.1.1.1 9.9.9.9", net.getValue("network.dns").value)
+            assertEquals("yes", net.getValue("updates.enabled").shown)
+            assertEquals("Sun", net.getValue("updates.days").value)
+            assertTrue(net.getValue("updates.days").more)
+            assertEquals("A=1\nB=two", net.getValue("env").value)
+            assertTrue(net.getValue("env").multiline)
+            val secret = net.getValue("admin.password")
+            assertTrue(secret.secret && secret.set)
+            assertNull(secret.value)
+        }
+    }
+
+    @Test
+    fun `what changed is handed over as the control node takes it`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val saved = Settings.save(
+                api, "papaya",
+                mapOf(
+                    "network.dns" to Change.Text("9.9.9.9"),
+                    "updates.enabled" to Change.Yes(false),
+                    "node.modules" to Change.Modules(listOf("cloud", "vault")),
+                    "admin.password" to Change.Clear,
+                ),
+                apply = true,
+            )
+            assertEquals(Saved(3, "20261208-100000-abc123", null, emptyMap()), saved)
+            val body = node.settingsPosted.last()
+            assertEquals(JsonPrimitive("papaya"), body["host"])
+            assertEquals(
+                JsonObject(
+                    mapOf(
+                        "network.dns" to JsonPrimitive("9.9.9.9"),
+                        "updates.enabled" to JsonPrimitive(false),
+                        "node.modules" to JsonArray(listOf(JsonPrimitive("cloud"), JsonPrimitive("vault"))),
+                    ),
+                ),
+                body["values"],
+            )
+            assertEquals(JsonArray(listOf(JsonPrimitive("admin.password"))), body["clear"])
+
+            // every machine's, without applying
+            assertNull(Settings.save(api, null, mapOf("network.dns" to Change.Text("")), apply = false).job)
+            assertEquals(JsonNull, node.settingsPosted.last()["host"])
+        }
+    }
+
+    @Test
+    fun `a wrong value is said by its field, and nothing is saved`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val saved = Settings.save(api, "papaya", mapOf("network.address" to Change.Text("wrong")), apply = true)
+            assertEquals(0, saved.saved)
+            assertNull(saved.job)
+            assertEquals(mapOf("network.address" to "not an address"), saved.wrong)
+            assertEquals("no such host: nobody", problem { Settings.read(api, "nobody") }.detail)
+            assertEquals(Problem.BadName, problem { Settings.read(api, "../x") }.problem)
+        }
+        FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Settings.read(loggedIn(node), null) }.problem) }
+    }
+
+    @Test
+    fun `values are written as text as the page writes them`() {
+        assertEquals("a b", Settings.textOf("list", JsonArray(listOf(JsonPrimitive("a"), JsonPrimitive("b")))))
+        assertEquals("a\nb", Settings.textOf("lines", JsonArray(listOf(JsonPrimitive("a"), JsonPrimitive("b")))))
+        assertEquals("no", Settings.textOf("bool", JsonPrimitive(false)))
+        assertEquals("8", Settings.textOf("int", JsonPrimitive(8)))
+        assertNull(Settings.textOf("string", JsonNull))
+        assertFalse(Field("x", "object", "", "", "", emptyList(), "{}", null, false, true, false).editable)
+    }
+}

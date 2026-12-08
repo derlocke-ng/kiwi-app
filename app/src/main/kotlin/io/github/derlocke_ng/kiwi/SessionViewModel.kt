@@ -29,7 +29,11 @@ import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Reading
+import io.github.derlocke_ng.kiwi.core.Saved
+import io.github.derlocke_ng.kiwi.core.Settings
+import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.ShownOnce
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Visit
@@ -209,6 +213,55 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shownOnceSeen() {
         shownOnce = null
+    }
+
+    /** The settings of the machine (or of every machine) whose screen is open. */
+    var settings: Shown<SettingsForm> by mutableStateOf(Shown())
+        private set
+
+    /** What the last save said, for the settings' screen. */
+    var saved: Saved? by mutableStateOf(null)
+        private set
+
+    var settingsBusy: Boolean by mutableStateOf(false)
+        private set
+
+    /** Read the settings of [host], or of every machine. */
+    fun readSettings(host: String?) {
+        val now = session as? Session.In ?: return
+        if (settings.loading) return
+        settings = Shown(loading = true, value = settings.value?.takeIf { it.host == host })
+        saved = null
+        viewModelScope.launch {
+            settings = try {
+                Shown(value = io { Settings.read(now.api, host) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else settings.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Save what changed; with [apply] the job that applies it is followed ([toJob]). */
+    fun saveSettings(host: String?, changes: Map<String, Change>, apply: Boolean, toJob: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (settingsBusy || changes.isEmpty()) return
+        settingsBusy = true
+        saved = null
+        viewModelScope.launch {
+            try {
+                val done = io { Settings.save(now.api, host, changes, apply) }
+                saved = done
+                settingsBusy = false
+                if (done.wrong.isEmpty()) {
+                    readSettings(host)
+                    saved = done
+                    done.job?.let(toJob)
+                }
+            } catch (e: KiwiException) {
+                settingsBusy = false
+                if (!loggedOut(now, e)) settings = settings.copy(problem = e.told(), detail = e.detail)
+            }
+        }
     }
 
     /** The job a screen follows, while it is open. */
@@ -570,6 +623,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         device = Shown()
         accounts = Shown()
         shownOnce = null
+        settings = Shown()
+        saved = null
         offered = Shown()
         following?.cancel()
         followed = null
