@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -25,6 +26,18 @@ class MainActivity : FragmentActivity() {
                 KiwiApp(model)
             }
         }
+        if (savedInstanceState == null) takeLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeLink(intent)
+    }
+
+    /** A kiwi:// link (a controller invite, a phone's one code) is handed to joining; nothing else is read from it. */
+    private fun takeLink(intent: Intent?) {
+        val data = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
+        if (data.startsWith("kiwi://")) model.offerLink(data)
     }
 
     override fun onStop() {

@@ -1122,6 +1122,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A link handed to the app (kiwi://…): offered on Join as controller while the phone is in no network. */
+    var offeredLink: String? by mutableStateOf(null)
+        private set
+
+    fun offerLink(link: String) {
+        if (runCatching { Invite.parse(link) }.isSuccess) offeredLink = link
+    }
+
+    fun linkTaken() {
+        offeredLink = null
+    }
+
     /** The owner said no when the system asked whether the app may be the phone's VPN, to join with a phone's code. */
     fun vpnDeclined() {
         if ((session as? Session.Out)?.busy == true) return

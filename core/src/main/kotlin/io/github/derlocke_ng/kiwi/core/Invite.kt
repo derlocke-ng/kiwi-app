@@ -41,7 +41,8 @@ class Invite(
         private const val MOST = 16 * 1024
 
         fun parse(link: String): Invite {
-            val text = link.trim()
+            // the control page's "Open in Kiwi app" link is the same code under the app's own scheme
+            val text = link.trim().let { if (it.startsWith("kiwi://")) "https://" + it.removePrefix("kiwi://") else it }
             val at = text.indexOf("#join=")
             if (at < 0) throw KiwiException(Problem.NotAnInvite)
             val url = text.substring(0, at).trimEnd('/')
