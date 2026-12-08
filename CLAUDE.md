@@ -160,7 +160,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   moves onto the VPN. Then Home shows the control page's setup steps (`/api/steps`, kiwi-server
   567: its words and buttons as given); when the first machine's page moves (`moves_to`), the
   phone logs in there with its key and keeps that address.
-  Detail pages have a big header and the main actions right under it.
+  Detail pages have a big header and the main actions right under it. A machine's page has
+  Kiwi Server's tabs: Overview, Services (open one, its logins, its containers), Settings,
+  Backups (with its apps kept ready or moved), Audit log; Settings and the Audit log are pages
+  of their own.
 - Short texts. The owner finds long ones tiring.
 - Keep the project's words: master, node, control node, machine, network, apply, module,
   module source, app. Never use friendlier synonyms. One name per thing, the same as the control

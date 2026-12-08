@@ -687,6 +687,7 @@ fun MachineScreen(
     onRebuild: (() -> Unit)? = null,
     seenHere: Boolean = false,
     onHistory: (() -> Unit)? = null,
+    firstTab: Int = 0,
 ) {
     LaunchedEffect(name) { onReadMedia() }
     LaunchedEffect(name) { onReadMoves() }
@@ -836,7 +837,22 @@ fun MachineScreen(
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
+            // Kiwi Server's tabs (and the control page's): Overview, Services, Settings, Backups, Audit log;
+            // Settings and the Audit log are pages of their own here
+            var tab by rememberSaveable(name) { mutableStateOf(firstTab) }
+            androidx.compose.material3.SecondaryScrollableTabRow(selectedTabIndex = tab, edgePadding = Gutter) {
+                listOf(
+                    R.string.tab_overview to { tab = 0 },
+                    R.string.nav_services to { tab = 1 },
+                    R.string.settings to { onSettings?.invoke() ?: Unit },
+                    R.string.backups to { tab = 3 },
+                    R.string.audit_log to { onHistory?.invoke() ?: Unit },
+                ).forEachIndexed { i, (label, go) ->
+                    androidx.compose.material3.Tab(selected = tab == i, onClick = go, text = { Text(stringResource(label)) })
+                }
+            }
             // the last look's problems with the page's hint and buttons; the fleet's own errors and warnings around them
+            if (tab == 0) {
             val troubles = seen.look?.health?.get(name)?.let { h -> h.troubles.ifEmpty { h.problems.map { Trouble(it, "", emptyList()) } } }.orEmpty()
             Problems(
                 machine.errors.map { Trouble(it, "", emptyList()) } + troubles + machine.warnings.map { Trouble(it, "", emptyList()) },
@@ -907,10 +923,39 @@ fun MachineScreen(
             )
             Lines(R.string.next, listOf(machine.next).filter { it.isNotBlank() })
             Lines(R.string.notes, seen.look?.health?.get(name)?.notes.orEmpty())
+            if (machine.modules.isNotEmpty()) {
+                Heading(R.string.modules)
+                FlowRow(
+                    Modifier.padding(horizontal = Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    machine.modules.forEach { Pill(it, MaterialTheme.colorScheme.surfaceContainerHighest) }
+                }
+            }
+            }
             val health = seen.look?.health?.get(name)
+            // Services: open one, its logins, its containers
+            if (tab == 1) {
+            if (machine.sites.isNotEmpty()) {
+                Heading(Destination.Services.label)
+                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    machine.sites.forEach { site ->
+                        ServiceTile(Service(site, name, site in machine.adminSites), Modifier.fillMaxWidth(), address = true) {
+                            uris.openUri("https://$site")
+                        }
+                    }
+                }
+                Heading(R.string.logins)
+                Logins(logins, onLogins)
+            }
             if (onService != null && health != null) {
                 Containers(health.containers, health.units, enabled = !starting, onService = onService, onStop = { askingService = "stop $it" })
             }
+            if (health == null && machine.sites.isEmpty()) NothingYet()
+            }
+            // Backups: its backups, and its apps kept ready on another machine or moved
+            if (tab == 3) {
             if (onRun != null && machine.phase !in FRESH) {
                 Heading(R.string.backups)
                 // as the control page's Backups: saved and brought back only where the backup part is
@@ -961,37 +1006,6 @@ fun MachineScreen(
                     OutlinedButton(onClick = onMove, modifier = Modifier.padding(horizontal = Gutter, vertical = 8.dp)) { Text(stringResource(R.string.move_a_part)) }
                 }
             }
-            if (machine.modules.isNotEmpty()) {
-                Heading(R.string.modules)
-                FlowRow(
-                    Modifier.padding(horizontal = Gutter),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    machine.modules.forEach { Pill(it, MaterialTheme.colorScheme.surfaceContainerHighest) }
-                }
-            }
-            if (machine.sites.isNotEmpty()) {
-                Heading(Destination.Services.label)
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    machine.sites.forEach { site ->
-                        ServiceTile(Service(site, name, site in machine.adminSites), Modifier.fillMaxWidth(), address = true) {
-                            uris.openUri("https://$site")
-                        }
-                    }
-                }
-                Heading(R.string.logins)
-                Logins(logins, onLogins)
-            }
-            // the page's Audit log tab: what was done to it and what it did, day by day
-            if (onHistory != null) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.audit_log)) },
-                    supportingContent = { Text(stringResource(R.string.audit_log_what, name)) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(top = 16.dp).clickable(onClick = onHistory),
-                )
             }
         }
     }
