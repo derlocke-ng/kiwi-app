@@ -51,6 +51,7 @@ import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.core.AddGroup
 import io.github.derlocke_ng.kiwi.core.AddKind
+import io.github.derlocke_ng.kiwi.core.DesktopInstall
 import io.github.derlocke_ng.kiwi.MediaFetch
 import io.github.derlocke_ng.kiwi.core.MediaInfo
 import io.github.derlocke_ng.kiwi.core.Hoster
@@ -316,6 +317,16 @@ class PicturesTest {
             media = MediaInfo("ready", 1_073_741_824, "iso", "papaya.iso", "ab"),
             fetch = MediaFetch("papaya", "papaya.iso", 412_000_000, 1_073_741_824, "running"),
             onMedia = {}, onFetch = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun desktop() = picture("desktop") {
+        DesktopScreen(
+            "annas-laptop",
+            Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "auto", true, "", "", "", "home", true, "", false, listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
+            emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
         )
     }
 

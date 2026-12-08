@@ -49,6 +49,8 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.DesktopInstalls
+import io.github.derlocke_ng.kiwi.core.DesktopInstall
 import io.github.derlocke_ng.kiwi.core.sha256Of
 import io.github.derlocke_ng.kiwi.core.Provision
 import io.github.derlocke_ng.kiwi.core.MediaInfo
@@ -538,25 +540,67 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     var media: Pair<String, MediaInfo?>? by mutableStateOf(null)
         private set
 
-    fun readMedia(name: String) {
+    fun readMedia(name: String, desktop: Boolean = false) {
         val now = session as? Session.In ?: return
-        if (media?.first != name) media = null
+        val key = mediaKey(name, desktop)
+        if (media?.first != key) media = null
         viewModelScope.launch {
-            val read = runCatching { io { Provision.media(now.api, name) } }.getOrNull()
-            if (stillIn(now)) media = name to read
+            val read = runCatching { io { Provision.media(now.api, name, desktop) } }.getOrNull()
+            if (stillIn(now)) media = key to read
         }
     }
 
-    fun makeMedia(name: String, make: Boolean, then: (id: String) -> Unit) {
+    /** A machine's media by its name, a desktop's by "desktop:" and its name: the two may share a name. */
+    fun mediaKey(name: String, desktop: Boolean) = if (desktop) "desktop:$name" else name
+
+    fun makeMedia(name: String, make: Boolean, then: (id: String) -> Unit, desktop: Boolean = false) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             try {
-                val job = io { Provision.mediaDo(now.api, name, make) }
-                readMedia(name)
+                val job = io { Provision.mediaDo(now.api, name, make, desktop) }
+                readMedia(name, desktop)
                 if (job != null) then(job)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             }
+        }
+    }
+
+    /** A desktop's install settings, for its page. */
+    var desktopInstall: Pair<String, Shown<DesktopInstall>>? by mutableStateOf(null)
+        private set
+    var desktopWrong: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    fun readDesktopInstall(name: String) {
+        val now = session as? Session.In ?: return
+        desktopWrong = emptyMap()
+        desktopInstall = name to Shown(loading = true, value = desktopInstall?.takeIf { it.first == name }?.second?.value)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { DesktopInstalls.read(now.api, name) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else Shown(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now) && desktopInstall?.first == name) desktopInstall = name to read
+        }
+    }
+
+    fun saveDesktopInstall(name: String, changes: Map<String, String>, network: Triple<String, String, String>?, dhcp: Boolean?, wifiSsid: String?, wifiPassword: String, noWifi: Boolean) {
+        val now = session as? Session.In ?: return
+        val before = desktopInstall?.takeIf { it.first == name }?.second ?: return
+        desktopWrong = emptyMap()
+        desktopInstall = name to before.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { DesktopInstalls.save(now.api, name, changes, network, dhcp, wifiSsid, wifiPassword, noWifi) })
+            } catch (e: FormRefused) {
+                desktopWrong = e.wrong
+                before.copy(loading = false, problem = Problem.Refused, detail = e.said)
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else before.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now) && desktopInstall?.first == name) desktopInstall = name to read
         }
     }
 
@@ -571,13 +615,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * Fetch a machine's install media into the phone's Downloads, from where it stopped before;
      * its SHA-256 checked against the control node's before it is shown there.
      */
-    fun fetchMedia(name: String) {
+    fun fetchMedia(name: String, desktop: Boolean = false) {
         val now = session as? Session.In ?: return
         if (fetching?.isActive == true) return
         stopFetch = false
         fetching = viewModelScope.launch {
             val info = try {
-                io { Provision.media(now.api, name) }
+                io { Provision.media(now.api, name, desktop) }
             } catch (e: KiwiException) {
                 mediaFetch = MediaFetch(name, "", 0, 0, "failed", e.told())
                 return@launch
@@ -587,14 +631,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val file = info.file.ifEmpty { "$name.${info.kind.ifEmpty { "iso" }}" }
-            mediaFetch = MediaFetch(name, file, 0, info.size ?: 0, "running")
+            mediaFetch = MediaFetch(mediaKey(name, desktop), file, 0, info.size ?: 0, "running")
             val resolver = getApplication<Application>().contentResolver
-            val key = "$name ${info.sha256}"
+            val key = "${mediaKey(name, desktop)} ${info.sha256}"
             try {
                 val (uri, from) = io { downloadTarget(resolver, key, file) }
                 val got = io {
                     now.api.download(
-                        Provision.mediaPath(name, false), from,
+                        Provision.mediaPath(name, desktop), from,
                         open = { append -> resolver.openOutputStream(uri, if (append) "wa" else "wt") ?: throw KiwiException(Problem.Unexpected) },
                         onProgress = { done, total ->
                             fetched.edit().putLong("$key done", done).apply()
