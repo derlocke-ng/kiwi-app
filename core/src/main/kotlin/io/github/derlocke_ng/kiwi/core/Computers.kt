@@ -8,7 +8,17 @@ import kotlinx.serialization.json.doubleOrNull
  * A person's computer the network looks after (a client): whether its agent reports now ("on"),
  * did once ("away") or never; when it last did; what it runs; whether the network manages it.
  */
-data class Computer(val name: String, val state: String, val seen: Long?, val os: String, val agent: String, val managed: Boolean, val boxOf: String)
+data class Computer(
+    val name: String,
+    val state: String,
+    val seen: Long?,
+    val os: String,
+    val agent: String,
+    val managed: Boolean,
+    val boxOf: String,
+    /** The site it reports from, as the Machines page places it, or "elsewhere"; empty from an older control node. */
+    val where: String = "",
+)
 
 /** People's computers through `/api/clients`, `/api/orders` and `/api/client/invite`. */
 object Computers {
@@ -25,6 +35,7 @@ object Computers {
                 agent = facts.text("agent").orEmpty(),
                 managed = c.text("kind") == "managed",
                 boxOf = c.text("box_of").orEmpty(),
+                where = c.text("where").orEmpty(),
             )
         }
     }

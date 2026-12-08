@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -84,17 +86,11 @@ fun DevicesScreen(
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.devices)) }
             Trouble(devices.problem, devices.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             val list = devices.value
-            if (list != null) {
-                if (list.devices.isEmpty()) Text(stringResource(R.string.devices_none), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                list.devices.forEach { device ->
-                    ListItem(
-                        headlineContent = { Text(device) },
-                        supportingContent = if (device == thisPhone) ({ Text(stringResource(R.string.this_phone)) }) else null,
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                        modifier = Modifier.clickable { onDevice(device) },
-                    )
-                }
-            }
+            // adding comes first: with many devices the list is long
+            var adding by rememberSaveable { mutableStateOf(false) }
+            if (!adding) {
+                OutlinedButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Text(stringResource(R.string.devices_add)) }
+            } else {
             Heading(R.string.devices_add)
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val taken = name in list?.devices.orEmpty()
@@ -124,6 +120,61 @@ fun DevicesScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(stringResource(R.string.devices_add_it))
+            }
+            }
+            if (list != null) {
+                if (list.devices.isEmpty()) Text(stringResource(R.string.devices_none), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (list.rows.isEmpty()) {
+                    // an older control node: names only
+                    list.devices.forEach { device ->
+                        ListItem(
+                            headlineContent = { Text(device) },
+                            supportingContent = if (device == thisPhone) ({ Text(stringResource(R.string.this_phone)) }) else null,
+                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                            modifier = Modifier.clickable { onDevice(device) },
+                        )
+                    }
+                } else {
+                    // as the Devices page: by the site of the master each connects to, then by group
+                    var find by rememberSaveable { mutableStateOf("") }
+                    if (list.rows.size > 8) {
+                        OutlinedTextField(
+                            find, { find = it.trim() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            label = { Text(stringResource(R.string.devices_find)) }, singleLine = true,
+                        )
+                    }
+                    val shown = list.rows.filter { r -> find.isEmpty() || r.name.contains(find, true) || r.address.startsWith(find) || r.places.any { it.second.startsWith(find) } }
+                    val sites = shown.groupBy { it.site }.toSortedMap(compareBy { it.lowercase() })
+                    val split = stringResource(R.string.vpn_network)
+                    val everything = stringResource(R.string.vpn_everything)
+                    sites.forEach { (site, rows) ->
+                        if (sites.size > 1) {
+                            Text(
+                                stringResource(R.string.site_of, site.ifEmpty { "?" }, rows.size),
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        rows.sortedWith(compareBy({ it.group.ifEmpty { "~" } }, { it.name })).forEach { r ->
+                            ListItem(
+                                headlineContent = { Text(r.name) },
+                                supportingContent = {
+                                    Text(
+                                        listOfNotNull(
+                                            stringResource(R.string.this_phone).takeIf { r.name == thisPhone },
+                                            r.group.takeIf { it.isNotEmpty() },
+                                            (r.places.takeIf { it.size > 1 }?.joinToString(", ") { it.second } ?: r.address).takeIf { it.isNotEmpty() },
+                                            if (r.split) split else everything,
+                                        ).joinToString(" · "),
+                                    )
+                                },
+                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                modifier = Modifier.clickable { onDevice(r.name) },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

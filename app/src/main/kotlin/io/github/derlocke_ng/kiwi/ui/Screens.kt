@@ -214,7 +214,8 @@ private fun TableScreen(
                     ListItem(
                         headlineContent = { Text(d.name) },
                         supportingContent = {
-                            Text(stringResource(when (d.state) { "on" -> R.string.computer_on; "away" -> R.string.desktop_away; else -> R.string.computer_never }))
+                            // the page's words: on, away, not joined, or – where nothing is known
+                            Text(when (d.state) { "on" -> stringResource(R.string.computer_on); "away" -> stringResource(R.string.desktop_away); "not joined" -> stringResource(R.string.computer_never); else -> d.state })
                         },
                         leadingContent = { Dot(if (d.state == "on") State.Ok else State.Unknown) },
                         modifier = Modifier.clickable(onClick = onDesktop),

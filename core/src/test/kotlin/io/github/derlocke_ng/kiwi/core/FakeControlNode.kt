@@ -105,6 +105,7 @@ class FakeControlNode(
 
     /** The config of a device whose everything goes through the VPN; and whether `/api/devices/<name>` is there yet. */
     var deviceConfigFull = ""
+    var deviceRows = "[]"
     var devicesByName = true
     var groups = """["family", "guests"]"""
 
@@ -233,7 +234,7 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" ->
-                            x.sendText(200, """{"devices": [${devices.keys.sorted().joinToString { "\"$it\"" }}], "groups": $groups, "default_group": "family"}""")
+                            x.sendText(200, """{"devices": [${devices.keys.sorted().joinToString { "\"$it\"" }}], "groups": $groups, "default_group": "family", "rows": $deviceRows}""")
                         !Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(name) ->
                             x.send(400, "error" to "a name for the device: lowercase letters, digits and dashes, like annas-phone")
                         name in devices -> x.send(409, "error" to "a device called $name exists already")

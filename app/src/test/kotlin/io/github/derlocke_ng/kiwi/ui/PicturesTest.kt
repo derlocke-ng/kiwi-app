@@ -29,6 +29,7 @@ import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.DeviceList
+import io.github.derlocke_ng.kiwi.core.DeviceRow
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.Entry
 import io.github.derlocke_ng.kiwi.core.ErasePlan
@@ -385,7 +386,20 @@ class PicturesTest {
 
     @Test
     fun devices() = picture("devices") {
-        DevicesScreen(Shown(value = DeviceList(listOf("annas-phone", "laptop", "pixel"), listOf("family", "guests"), "family")), "pixel", false, {}, { _, _, _ -> }, {})
+        DevicesScreen(
+            Shown(
+                value = DeviceList(
+                    listOf("annas-phone", "laptop", "pixel", "ben-phone"), listOf("family", "guests"), "family",
+                    listOf(
+                        DeviceRow("annas-phone", "10.8.5.2", "family", "gate", "home", true, emptyList(), true),
+                        DeviceRow("pixel", "10.8.5.3", "family", "gate", "home", true, listOf("gate" to "10.8.5.3", "gate-b" to "10.9.5.3"), true),
+                        DeviceRow("laptop", "10.8.9.2", "guests", "gate", "home", false, emptyList(), false),
+                        DeviceRow("ben-phone", "10.20.5.2", "family", "cloud-gate", "office", true, emptyList(), false),
+                    ),
+                ),
+            ),
+            "pixel", false, {}, { _, _, _ -> }, {},
+        )
     }
 
     @Test

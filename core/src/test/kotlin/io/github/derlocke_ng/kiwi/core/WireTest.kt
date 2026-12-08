@@ -187,6 +187,13 @@ class DevicesTest {
             node.deviceConfigFull = "[Interface]\n... everything"
             val api = loggedIn(node)
             assertEquals(DeviceList(emptyList(), listOf("family", "guests"), "family"), Devices.list(api))
+            node.deviceRows = """[{"name": "annas-phone", "address": "10.8.5.2", "group": "family", "master": "gate", "site": "home", "split": true,
+                "places": [{"master": "gate", "address": "10.8.5.2"}, {"master": "gate-b", "address": "10.9.5.2"}], "internet": null, "own_key": true}]"""
+            assertEquals(
+                listOf(DeviceRow("annas-phone", "10.8.5.2", "family", "gate", "home", true, listOf("gate" to "10.8.5.2", "gate-b" to "10.9.5.2"), true)),
+                Devices.list(api).rows,
+            )
+            node.deviceRows = "[]"
             assertEquals(node.deviceConfig, Devices.add(api, "pixel", "family"))
             assertEquals(node.deviceConfigFull, Devices.add(api, "tablet", split = false))
             assertEquals(listOf("pixel", "tablet"), Devices.list(api).devices)

@@ -58,7 +58,19 @@ fun ComputersScreen(
             said?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             val list = computers.value ?: return@Column
             if (list.isEmpty()) Text(stringResource(R.string.computers_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            list.forEach { c ->
+            // where each one reports from, as the Machines page places it: by site, elsewhere last
+            val bySite = list.groupBy { it.where }.toSortedMap(compareBy<String>({ it == "elsewhere" }, { it.lowercase() }))
+            val elsewhere = stringResource(R.string.elsewhere)
+            bySite.forEach { (site, here) ->
+            if (bySite.size > 1 || site == "elsewhere") {
+                Text(
+                    stringResource(R.string.site_of, if (site == "elsewhere") elsewhere else site.ifEmpty { "?" }, here.size),
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            here.forEach { c ->
                 Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,6 +103,7 @@ fun ComputersScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
