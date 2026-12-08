@@ -76,7 +76,19 @@ fun DevicesScreen(
     onRead: () -> Unit,
     onAdd: (name: String, group: String, everything: Boolean) -> Unit,
     onDevice: (name: String) -> Unit,
+    onThrough: ((name: String, everything: Boolean) -> Unit)? = null,
+    onRemove: ((name: String) -> Unit)? = null,
 ) {
+    // a ⋮ entry that asks first: "what|name|split"
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    asking?.let { what ->
+        val (op, name, split) = what.split('|').let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
+        ConfirmAction(
+            if (op == "remove") stringResource(R.string.device_remove_confirm, name) else stringResource(if (split == "true") R.string.device_to_full_ask else R.string.device_to_split_ask, name),
+            onYes = { asking = null; if (op == "remove") onRemove?.invoke(name) else onThrough?.invoke(name, split == "true") },
+            onNo = { asking = null },
+        )
+    }
     LaunchedEffect(Unit) { onRead() }
     var name by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable(devices.value?.defaultGroup) { mutableStateOf(devices.value?.defaultGroup.orEmpty()) }
@@ -170,7 +182,18 @@ fun DevicesScreen(
                                         ).joinToString(" · "),
                                     )
                                 },
-                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                // the control page's ⋮ for a device: its QR code, the other tunnel, Remove
+                                trailingContent = {
+                                    RowMenu(
+                                        listOfNotNull(
+                                            stringResource(R.string.device_show_qr) to { onDevice(r.name) },
+                                            // this phone's own tunnel is changed on its VPN screen, which takes the new config
+                                            onThrough?.takeIf { r.name != thisPhone }?.let { stringResource(if (r.split) R.string.device_to_full else R.string.device_to_split) to { asking = "through|${r.name}|${r.split}" } },
+                                            onRemove?.let { stringResource(R.string.device_remove_ask_label) to { asking = "remove|${r.name}|" } },
+                                        ),
+                                        enabled = !busy,
+                                    )
+                                },
                                 modifier = Modifier.clickable { onDevice(r.name) },
                             )
                         }

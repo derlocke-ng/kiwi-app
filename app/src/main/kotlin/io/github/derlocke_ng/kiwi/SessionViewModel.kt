@@ -1782,6 +1782,23 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A machine's first install's steps again, for one that is lost or was replaced: (its name, them). */
+    var rebuild: Pair<String, Shown<List<SetupCard>>>? by mutableStateOf(null)
+        private set
+
+    fun readRebuild(name: String) {
+        val now = session as? Session.In ?: return
+        rebuild = name to Shown(loading = true)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Steps.read(now.api, name) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else Shown(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now) && rebuild?.first == name) rebuild = name to read
+        }
+    }
+
     /** The machines still to set up (the control page's Home cards, `/api/steps`). */
     var steps: List<SetupCard> by mutableStateOf(emptyList())
         private set

@@ -687,4 +687,14 @@
     <string name="media_fetched">%1$s is in Downloads, its sum checked.</string>
     <string name="media_stop">Stop</string>
     <string name="media_what">Write it to a USB stick (an image: to the SD card) with EtchDroid, then start the machine from it.</string>
+    <string name="device_show_qr">Show QR code</string>
+    <string name="device_to_full">Change to full tunnel…</string>
+    <string name="device_to_split">Change to split tunnel…</string>
+    <string name="device_remove_ask_label">Remove…</string>
+    <string name="device_remove_confirm">Remove %1$s from the VPN? Its key stops working.</string>
+    <string name="device_to_full_ask">Change %1$s to full tunnel? Everything goes through the VPN; it takes its new config.</string>
+    <string name="device_to_split_ask">Change %1$s to split tunnel? Only the network goes through the VPN; it takes its new config.</string>
+    <string name="rebuild">Rebuild</string>
+    <string name="rebuild_what">For a machine that is lost or was replaced: installed anew, under the same name.</string>
+    <string name="confirm_remove_machine">Remove %1$s from the network for good?</string>
 </resources>

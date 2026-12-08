@@ -38,8 +38,10 @@ data class SetupCard(
 
 object Steps {
     /** `GET /api/steps`: the machines still to set up, the master first. An older control node: none. */
-    fun read(api: ControlApi): List<SetupCard> {
-        val answer = api.call("GET", "/api/steps")
+    fun read(api: ControlApi, machine: String? = null): List<SetupCard> {
+        if (machine != null && !isDeviceName(machine)) throw KiwiException(Problem.BadName)
+        // one machine's card; on one that is set up, its first install's steps again (lost or replaced)
+        val answer = api.call("GET", "/api/steps" + (machine?.let { "?machine=$it" } ?: ""))
         val j = when (answer.status) {
             200 -> answer.json
             401, 403 -> throw KiwiException(Problem.LoggedOut)

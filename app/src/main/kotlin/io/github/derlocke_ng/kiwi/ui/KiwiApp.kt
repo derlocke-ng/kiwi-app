@@ -380,6 +380,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onMedia = { make -> model.makeMedia(name, make, toJob) },
                         onFetch = { model.fetchMedia(name) },
                         onStopFetch = model::stopMediaFetch,
+                        onRebuild = { navController.navigate("${Destination.Machines.route}/$name/rebuild") },
+                        // the machine the control page runs on cannot remove itself
+                        seenHere = model.seen.network?.machines?.firstOrNull { it.name == name }?.modules?.contains("control") == true,
+                    )
+                }
+                composable("${Destination.Machines.route}/{name}/rebuild") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    RebuildScreen(
+                        name, model.rebuild?.takeIf { it.first == name }?.second, { model.readRebuild(name) },
+                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/move") { entry ->
@@ -519,6 +530,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             model.addDevice(name, group, everything) { navController.navigate("${Destination.More.route}/devices/$it") }
                         },
                         onDevice = { navController.navigate("${Destination.More.route}/devices/$it") },
+                        // its ⋮: the other tunnel (the device's screen shows its new config), Remove
+                        onThrough = { name, toFull -> model.changeDevice(name, toFull); navController.navigate("${Destination.More.route}/devices/$name") },
+                        onRemove = { name -> model.removeDevice(name) { model.readDevices() } },
                     )
                 }
                 composable("${Destination.More.route}/devices/{name}") { entry ->

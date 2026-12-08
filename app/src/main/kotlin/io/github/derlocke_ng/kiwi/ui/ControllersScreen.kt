@@ -96,7 +96,7 @@ fun ControllersScreen(
                     headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) },
                     supportingContent = (if (c.me) stringResource(R.string.this_phone) else c.words).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                     trailingContent = if (c.removable) {
-                        { TextButton(onClick = { removing = c.name }, enabled = !busy && !rows.loading) { Text(stringResource(R.string.remove)) } }
+                        { RowMenu(listOf(stringResource(R.string.remove) + "…" to { removing = c.name }), enabled = !busy && !rows.loading) }
                     } else {
                         null
                     },
