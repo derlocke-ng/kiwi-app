@@ -409,6 +409,7 @@ fun MachineScreen(
     starting: Boolean = false,
     onSettings: (() -> Unit)? = null,
     onService: ((name: String, op: String) -> Unit)? = null,
+    onSnapshots: (() -> Unit)? = null,
 ) {
     // a container stopped, or everything brought back: asked first
     var askingService by rememberSaveable { mutableStateOf<String?>(null) }
@@ -506,6 +507,7 @@ fun MachineScreen(
                     Text(stringResource(R.string.backups_what), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onRun("save") }, enabled = !starting) { Text(stringResource(R.string.save_now)) }
+                        if (onSnapshots != null) OutlinedButton(onClick = onSnapshots) { Text(stringResource(R.string.bring_something_back)) }
                         TextButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
                     }
                 } else {
