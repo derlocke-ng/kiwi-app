@@ -127,8 +127,10 @@ fun HomeScreen(
     onMachine: (String) -> Unit,
     onAll: (Destination) -> Unit,
     onHaveIt: (key: String) -> Unit = {},
+    onApplyAll: ((List<String>) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var applying by rememberSaveable { mutableStateOf(false) }
     val uris = LocalUriHandler.current
     Refreshing(seen, onRefresh) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -164,6 +166,21 @@ fun HomeScreen(
             if (q.isEmpty()) {
                 seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
                 Summary(seen, title)
+                val changed = network.changed
+                if (changed.isNotEmpty() && onApplyAll != null) {
+                    if (applying) {
+                        ConfirmAction(R.string.confirm_apply_all, changed.joinToString(", "), onYes = { applying = false; onApplyAll(changed) }, onNo = { applying = false })
+                    }
+                    Box(Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
+                        WideCard(
+                            state = State.Warn,
+                            letter = changed.size.toString(),
+                            title = stringResource(R.string.not_applied),
+                            text = stringResource(R.string.not_applied_what, changed.joinToString(", ")),
+                            trailing = null,
+                        ) { applying = true }
+                    }
+                }
             }
 
             val wanting = machines.filter(seen::needsALook)

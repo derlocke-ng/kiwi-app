@@ -89,6 +89,7 @@ class PicturesTest {
             machine("sorbet", "node", "ucore", listOf("media", "downloader"), listOf("media", "downloads")),
             machine("lab1", "bare", "coreos", emptyList(), emptyList(), next = "write the ISO to a stick"),
         ),
+        listOf("papaya", "sorbet"),
     )
     private val look = Look(
         1795000000L,
@@ -128,7 +129,7 @@ class PicturesTest {
     private val membership = Membership("https://control.gate.home", "pixel", "0123", "")
 
     @Test
-    fun home() = picture("home") { HomeScreen(seen, "control.gate.home", {}, {}, {}) }
+    fun home() = picture("home") { HomeScreen(seen, "control.gate.home", {}, {}, {}, {}, {}) }
 
     @Test
     fun homeDark() = picture("home-dark", dark = true) { HomeScreen(seen, "control.gate.home", {}, {}, {}) }

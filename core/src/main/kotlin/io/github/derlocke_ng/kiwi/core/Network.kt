@@ -26,8 +26,12 @@ data class Machine(
 /** A web address a machine serves. */
 data class Service(val address: String, val machine: String, val admin: Boolean)
 
-/** The fleet as the control node lists it. */
-data class Network(val domain: String, val machines: List<Machine>) {
+/**
+ * The fleet as the control node lists it. [changed]: the machines whose changes a person still
+ * has to apply (their settings changed, a new kiwi-server release, something that reaches
+ * them); not those that keep themselves current.
+ */
+data class Network(val domain: String, val machines: List<Machine>, val changed: List<String> = emptyList()) {
     val services: List<Service>
         get() = machines.flatMap { m -> m.sites.map { Service(it, m.name, it in m.adminSites) } }
 }
@@ -94,7 +98,11 @@ object Reading {
                 warnings = h.texts("warnings"),
             )
         }
-        return Network(json.text("domain").orEmpty(), machines)
+        // a machine whose engine applies its whole role fetches what changed by itself (as the page's to_apply)
+        val own = json.objects("hosts").filter { ((it["engine"] as? JsonObject)?.get("whole") as? JsonPrimitive)?.content == "true" }
+            .mapNotNull { it.text("name") }.toSet()
+        val changed = json.texts("changed").filter { it !in own && isControllerName(it) }
+        return Network(json.text("domain").orEmpty(), machines, changed)
     }
 
     /** The last look at the machines (`GET /api/status`), or null when the control node has not looked yet. */

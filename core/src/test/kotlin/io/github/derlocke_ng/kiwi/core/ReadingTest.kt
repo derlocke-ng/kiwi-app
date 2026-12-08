@@ -19,12 +19,12 @@ class ReadingTest {
 
     // as `kiwi-server list --porcelain` prints it, shortened
     private val machines = """
-        {"fleet": "/fleet/fleet.yaml", "domain": "home", "mesh": "10.8.0.0/16", "groups": {},
+        {"fleet": "/fleet/fleet.yaml", "domain": "home", "mesh": "10.8.0.0/16", "groups": {}, "changed": ["gate", "sh3", "../x"],
          "hosts": [
           {"name": "gate", "hostname": "gate.home", "target": "debian", "role": "master", "phase": "applied",
            "next": "", "here": false, "applied": null, "modules": ["vpn-server", "control"],
            "sites": ["control.gate.home"], "admin_sites": ["control.gate.home"],
-           "status": {"script": true}, "updates": {"enabled": true, "days": ["Sun"]}, "errors": [], "warnings": []},
+           "status": {"script": true}, "updates": {"enabled": true, "days": ["Sun"]}, "errors": [], "warnings": [], "engine": {"whole": true}},
           {"name": "sh3", "hostname": "sh3.home", "target": "ucore", "role": "node", "phase": "install",
            "next": "write the ISO to a stick", "modules": ["cloud", "vault"],
            "sites": ["cloud.sh3.home", "vault.sh3.home"], "admin_sites": [],
@@ -54,6 +54,8 @@ class ReadingTest {
             val network = Reading.network(loggedIn(node))
             assertEquals("home", network.domain)
             assertEquals(listOf("gate", "sh3"), network.machines.map { it.name })
+            // gate keeps itself current; what is no machine's name is left out
+            assertEquals(listOf("sh3"), network.changed)
             val gate = network.machines[0]
             assertEquals("master", gate.role)
             assertEquals("debian", gate.target)
