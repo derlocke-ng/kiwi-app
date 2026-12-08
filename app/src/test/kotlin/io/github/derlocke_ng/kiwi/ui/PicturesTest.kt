@@ -3,6 +3,9 @@ package io.github.derlocke_ng.kiwi.ui
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.JoinStep
@@ -160,8 +163,27 @@ class PicturesTest {
     )
     private val seen = Seen(network = network, look = look)
 
-    private fun picture(name: String, dark: Boolean = false, content: @Composable () -> Unit) =
-        captureRoboImage("build/pictures/$name.png") { KiwiTheme(darkTheme = dark) { Surface { content() } } }
+    // only when pictures are asked for: the release build has no activity to draw them in
+    private val compose = if (System.getProperty("kiwi.pictures") == "true") createComposeRule() else null
+
+    @get:Rule
+    val rule: org.junit.rules.TestRule = compose ?: org.junit.rules.TestRule { base, _ -> base }
+
+    /**
+     * A picture with Compose's clock stopped: a spinner or a shimmer that animates for ever never
+     * lets a picture settle otherwise. A second of frames is played first, for what fades in.
+     */
+    private fun picture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        val compose = compose ?: return
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+                KiwiTheme(darkTheme = dark) { Surface { content() } }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().captureRoboImage("build/pictures/$name.png")
+    }
 
     private val logins = listOf(
         Login("Nextcloud", "https://cloud.papaya.home", "admin", "correct horse battery", ""),
@@ -334,7 +356,7 @@ class PicturesTest {
     @Test
     @Config(qualifiers = "w411dp-h1800dp-420dpi")
     fun linkNetwork() = picture("link-network") {
-        LinkNetworkScreen(false, Linked("kiwi2", "internal", listOf("kiwi2 is linked: apply both masters."), false), null, null, {}, { _, _ -> })
+        LinkNetworkScreen(false, Linked("kiwi2", "internal", listOf("kiwi2 is linked: apply both masters."), false), null, null, onShare = {}, onTake = { _, _ -> })
     }
 
     @Test

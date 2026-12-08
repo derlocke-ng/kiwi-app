@@ -53,12 +53,17 @@ import io.github.derlocke_ng.kiwi.ui.theme.tone
 /** A light that passes over what is still being read. */
 @Composable
 fun Modifier.shimmer(): Modifier {
-    val x by rememberInfiniteTransition(label = "shimmer").animateFloat(
-        initialValue = -400f,
-        targetValue = 1200f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = FastOutLinearInEasing)),
-        label = "shimmer",
-    )
+    // held still where nothing plays it (the pictures): an endless animation never lets a picture be taken
+    val x = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+        400f
+    } else {
+        rememberInfiniteTransition(label = "shimmer").animateFloat(
+            initialValue = -400f,
+            targetValue = 1200f,
+            animationSpec = infiniteRepeatable(tween(2000, easing = FastOutLinearInEasing)),
+            label = "shimmer",
+        ).value
+    }
     val light = MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
     return drawWithCache {
         val brush = Brush.linearGradient(listOf(Color.Transparent, light, Color.Transparent), Offset(x, 0f), Offset(x + size.width / 1.5f, size.height))

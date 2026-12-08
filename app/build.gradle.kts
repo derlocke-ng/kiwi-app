@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -57,6 +59,9 @@ android {
             all {
                 it.systemProperty("kiwi.pictures", providers.gradleProperty("pictures").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", "true")
+                // a picture whose animation never ends must not keep a JVM busy for hours
+                it.timeout.set(Duration.ofMinutes(25))
+                it.maxHeapSize = "2g"
             }
         }
     }
@@ -104,4 +109,6 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
+    // the empty activity the pictures are drawn in (the debug build only)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

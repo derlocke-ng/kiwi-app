@@ -59,6 +59,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="kiwi" />
             </intent-filter>
+            <!-- Shared into Kiwi: an invite or a phone's code, a VPN config, a network's link file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
 
         <service
@@ -68,6 +79,21 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Switches the phone's VPN on and off by the network the phone is on" />
+        </service>
+
+        <!-- Kiwi's VPN as a Quick Settings tile. -->
+        <service
+            android:name=".vpn.VpnTile"
+            android:exported="true"
+            android:icon="@drawable/ic_vpn_tile"
+            android:label="@string/vpn_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
         </service>
 
         <receiver

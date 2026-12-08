@@ -215,6 +215,11 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   the people's part and More. The config (it holds the phone's WireGuard key) rests sealed by
   an Android Keystore key that no lock of the owner's guards: the VPN is what leads to the
   control node, and comes up by itself.
+- **The Quick Settings tile** ("Kiwi VPN", `VpnTile`) turns it on and off; where it cannot
+  by itself (no config yet, Auto-connect, Android's consent, a phone that blocks everything
+  without it) it opens the VPN's screen.
+- **Shared into Kiwi** (the share sheet): a WireGuard config goes to the VPN's screen, a
+  controller invite to Join as controller, another network's link file to + → Linked network.
 - **Auto-connect**, where the owner sets it: on on mobile data and on any Wi-Fi that is not
   one of the network's sites, off at a site (`ByItself` in `core`). A site is where a machine
   of the network answers at an address inside that Wi-Fi with a certificate of the network's CA
