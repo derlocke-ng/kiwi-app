@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +44,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,6 +108,9 @@ private fun Machine.what(): String = listOf(role, target).filter { it.isNotEmpty
 private fun Service.name(): String = address.substringBefore('.')
 
 private val Gutter = 16.dp
+
+/** A machine's phases before it is set up: those are the control page's to lead through. */
+private val FRESH = setOf("enroll", "build", "install", "invalid", "bare")
 
 /**
  * Home: how the network is, in one card; what needs a look; then the machines and the services,
@@ -321,8 +326,19 @@ fun MachineScreen(
     logins: Shown<List<Login>>?,
     onRefresh: () -> Unit,
     onLogins: (show: Boolean) -> Unit,
+    onRun: ((action: String) -> Unit)? = null,
+    starting: Boolean = false,
 ) {
     val machine = seen.network?.machines?.firstOrNull { it.name == name }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    asking?.let { action ->
+        ConfirmAction(
+            if (action == "reboot") R.string.confirm_reboot else R.string.confirm_apply,
+            name,
+            onYes = { asking = null; onRun?.invoke(action) },
+            onNo = { asking = null },
+        )
+    }
     val uris = LocalUriHandler.current
     // the logins go when the page does
     DisposableEffect(name) { onDispose { onLogins(false) } }
@@ -349,6 +365,20 @@ fun MachineScreen(
             if (machine == null) {
                 NothingYet()
                 return@Column
+            }
+            // the main actions, right under the header; a machine still on its way is set up on the control page
+            if (onRun != null && machine.phase !in FRESH) {
+                FlowRow(
+                    Modifier.padding(horizontal = Gutter, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply)) }
+                    OutlinedButton(onClick = { onRun("plan") }, enabled = !starting) { Text(stringResource(R.string.preview)) }
+                    OutlinedButton(onClick = { onRun("status") }, enabled = !starting) { Text(stringResource(R.string.check)) }
+                    TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.restart)) }
+                }
+                if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
             Lines(R.string.problems, seen.troubleOf(machine))
             Lines(R.string.next, listOf(machine.next).filter { it.isNotBlank() })

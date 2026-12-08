@@ -14,6 +14,8 @@ import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceList
+import io.github.derlocke_ng.kiwi.core.Job
+import io.github.derlocke_ng.kiwi.core.Jobs
 import io.github.derlocke_ng.kiwi.core.Devices
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lock
@@ -77,6 +79,19 @@ data class Seen(
     val detail: String? = null,
 )
 
+/** A job of the control node, as its screen follows it: how it is, and its log so far. */
+data class Followed(
+    val id: String,
+    val job: Job? = null,
+    val text: String = "",
+    val offset: Long = 0,
+    val state: String = "",
+    val problem: Problem? = null,
+    val detail: String? = null,
+) {
+    val ended: Boolean get() = state in Jobs.ENDED || problem != null
+}
+
 /** Something asked of the control node for one screen. */
 data class Shown<T>(
     val loading: Boolean = false,
@@ -89,6 +104,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Android 17: the first to keep apps off the local network until the owner allows it. */
         const val LOCAL_NETWORK_SINCE = 37
+
+        private const val FOLLOW_MS = 1500L
+
+        /** What of a job's log the screen keeps: the end of a long one. */
+        private const val LOG_KEPT = 200_000
     }
 
     private val vault = KeystoreVault(app)
@@ -127,6 +147,70 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** The devices on the VPN and the groups a new one may go into, for the VPN's screen. */
     var devices: Shown<DeviceList> by mutableStateOf(Shown())
         private set
+
+    /** The job a screen follows, while it is open. */
+    var followed: Followed? by mutableStateOf(null)
+        private set
+
+    /** Whether a job is being started: one at a time. */
+    var starting: Boolean by mutableStateOf(false)
+        private set
+
+    /** What went wrong starting a job, for the screen it was started from. */
+    var startProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+
+    private var following: kotlinx.coroutines.Job? = null
+
+    /** Have the control node run [action] on [hosts]; [then] gets the job's name, to follow it. */
+    fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (starting) return
+        starting = true
+        startProblem = null
+        viewModelScope.launch {
+            try {
+                then(io { Jobs.start(now.api, action, hosts) })
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            } finally {
+                starting = false
+            }
+        }
+    }
+
+    fun startProblemSeen() {
+        startProblem = null
+    }
+
+    /** Follow a job's log until it ends; when it changed something, the machines are read again. */
+    fun follow(id: String) {
+        val now = session as? Session.In ?: return
+        following?.cancel()
+        followed = Followed(id)
+        following = viewModelScope.launch {
+            try {
+                followed = followed?.copy(job = io { Jobs.get(now.api, id) })
+                while (true) {
+                    val at = followed ?: return@launch
+                    val piece = io { Jobs.log(now.api, id, at.offset) }
+                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state)
+                    if (piece.state in Jobs.ENDED) break
+                    kotlinx.coroutines.delay(FOLLOW_MS)
+                }
+                refresh()
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) followed = followed?.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** The job's screen closed. */
+    fun unfollow() {
+        following?.cancel()
+        following = null
+        followed = null
+    }
 
     /** Ask the control node which groups a new device may go into. */
     fun readDevices() {
@@ -367,6 +451,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         activity = Shown()
         devices = Shown()
         offered = Shown()
+        following?.cancel()
+        followed = null
         logins = null
     }
 

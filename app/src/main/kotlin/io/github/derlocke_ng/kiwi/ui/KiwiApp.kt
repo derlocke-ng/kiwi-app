@@ -179,6 +179,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 .consumeWindowInsets(padding),
         ) {
             val toMachine = { name: String -> navController.navigate("${Destination.Machines.route}/$name") }
+            val toJob = { id: String -> navController.navigate("job/$id") }
+            // a job the control node did not start: said where it was asked for
+            model.startProblem?.let { (problem, detail) ->
+                AlertDialog(
+                    onDismissRequest = model::startProblemSeen,
+                    text = { Trouble(problem, detail) },
+                    confirmButton = { TextButton(onClick = model::startProblemSeen) { Text(stringResource(R.string.close)) } },
+                )
+            }
             NavHost(navController, startDestination = Destination.Home.route) {
                 composable(Destination.Home.route) {
                     HomeScreen(model.seen, session.membership.url.removePrefix("https://"), model::refresh, toMachine, toTab)
@@ -193,9 +202,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         logins = model.logins?.takeIf { it.first == name }?.second,
                         onRefresh = model::refresh,
                         onLogins = { show -> if (show) model.showLogins(name) else model.hideLogins() },
+                        onRun = { action -> model.run(action, listOf(name), toJob) },
+                        starting = model.starting,
                     )
                 }
-                composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity) }
+                composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity, toJob) }
+                // a job of the control node, followed; it belongs to no tab
+                composable("job/{id}") { entry ->
+                    JobScreen(model.followed, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow)
+                }
                 composable(Destination.More.route) {
                     MoreScreen(
                         state = session,
@@ -206,6 +221,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                        onUpdateAll = { model.run("update", emptyList(), toJob) },
+                        starting = model.starting,
                     )
                 }
                 // the phone's VPN; here the control node can be asked to put the phone on it

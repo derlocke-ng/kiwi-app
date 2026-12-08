@@ -1,0 +1,110 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.Followed
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.State
+
+/** What a job does, in the page's words: a verb for each action, and a plain name for what it is not known for. */
+@StringRes
+fun actionLabel(action: String): Int? = when (action) {
+    "apply" -> R.string.job_apply
+    "plan" -> R.string.job_plan
+    "update" -> R.string.job_update
+    "reboot" -> R.string.job_reboot
+    "poweroff" -> R.string.job_poweroff
+    "status" -> R.string.job_status
+    "check" -> R.string.job_check
+    "backup" -> R.string.job_backup
+    "save" -> R.string.job_save
+    "setup" -> R.string.job_setup
+    "restore" -> R.string.job_restore
+    "unlock" -> R.string.job_unlock
+    "wake" -> R.string.job_wake
+    "service" -> R.string.job_service
+    else -> null
+}
+
+@Composable
+fun actionText(action: String, hosts: List<String>): String =
+    listOf(actionLabel(action)?.let { stringResource(it) } ?: action, hosts.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" ")
+
+/** How a job is, in words and in a state's color. */
+fun jobState(state: String): Pair<Int, State> = when (state) {
+    "ok" -> R.string.job_ok to State.Ok
+    "failed" -> R.string.job_failed to State.Bad
+    "running" -> R.string.job_running to State.Warn
+    "waiting" -> R.string.job_waiting to State.Unknown
+    else -> R.string.job_waiting to State.Unknown
+}
+
+/** A job of the control node and its log, followed while the screen is open. */
+@Composable
+fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: () -> Unit) {
+    LaunchedEffect(id) { onFollow(id) }
+    DisposableEffect(id) { onDispose { onLeave() } }
+    val log = rememberScrollState()
+    // with the log as it grows: to its end, unless the owner scrolled up to read
+    LaunchedEffect(followed?.text?.length) { if (log.value >= log.maxValue - 200) log.scrollTo(log.maxValue) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        val job = followed?.job
+        Title(job?.let { actionText(it.action, it.machines) } ?: id)
+        val (word, state) = jobState(followed?.state.orEmpty())
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dot(state)
+            Text(
+                text = listOfNotNull(stringResource(word), job?.user?.takeIf { it.isNotEmpty() }, id).joinToString(" · "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
+        Card(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
+            SelectionContainer {
+                Text(
+                    text = followed?.text?.ifEmpty { null } ?: stringResource(R.string.job_no_log),
+                    modifier = Modifier.fillMaxSize().verticalScroll(log).horizontalScroll(rememberScrollState()).padding(12.dp),
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+/** An action asked for, before it runs: what it does, in a sentence, and Yes. */
+@Composable
+fun ConfirmAction(@StringRes question: Int, vararg args: Any, onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        text = { Text(stringResource(question, *args)) },
+        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
+}

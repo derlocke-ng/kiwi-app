@@ -47,7 +47,11 @@ fun MoreScreen(
     onPeople: () -> Unit,
     vpn: VpnSeen = VpnSeen(),
     onVpn: () -> Unit = {},
+    onUpdateAll: (() -> Unit)? = null,
+    starting: Boolean = false,
 ) {
+    var updating by rememberSaveable { mutableStateOf(false) }
+    if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
     val spare = state.locks.size > 1
@@ -68,6 +72,13 @@ fun MoreScreen(
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onActivity),
         )
+        if (onUpdateAll != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.job_update)) },
+                supportingContent = { Text(stringResource(R.string.update_all_what)) },
+                modifier = Modifier.clickable(enabled = !starting) { updating = true },
+            )
+        }
         ListItem(
             headlineContent = { Text(stringResource(R.string.vpn)) },
             supportingContent = { Text(stringResource(if (!vpn.has) R.string.vpn_none else if (vpn.on) R.string.vpn_on else R.string.vpn_off)) },

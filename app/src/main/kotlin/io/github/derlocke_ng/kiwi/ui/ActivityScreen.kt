@@ -30,7 +30,7 @@ import io.github.derlocke_ng.kiwi.core.Job
 /** Activity: the tasks the control node ran, and who did what. Read when the screen opens, and on a pull. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit) {
+fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit, onJob: (id: String) -> Unit = {}) {
     LaunchedEffect(Unit) { onRead() }
     PullToRefreshBox(isRefreshing = activity.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -44,7 +44,7 @@ fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit) {
             if (found != null) {
                 if (found.jobs.isEmpty() && found.entries.isEmpty()) item { NothingYet() }
                 if (found.jobs.isNotEmpty()) item { Part(R.string.activity_tasks) }
-                items(found.jobs, key = { "job-" + it.id }) { JobCard(it) }
+                items(found.jobs, key = { "job-" + it.id }) { JobCard(it) { onJob(it.id) } }
                 if (found.entries.isNotEmpty()) item { Part(R.string.activity_who) }
                 items(found.entries) { EntryCard(it) }
             }
@@ -58,18 +58,22 @@ private fun Part(title: Int) {
 }
 
 @Composable
-private fun JobCard(job: Job) {
-    Card(Modifier.fillMaxWidth()) {
+private fun JobCard(job: Job, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text((listOf(job.action) + job.machines).joinToString(" "), style = MaterialTheme.typography.titleMedium)
+                Text(actionText(job.action, job.machines), style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = listOf(job.user, whenOf(job.id)).filter { it.isNotEmpty() }.joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Text(job.state, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+            val (word, state) = jobState(job.state)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(state)
+                Text(stringResource(word), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
