@@ -1,0 +1,97 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.Computer
+import io.github.derlocke_ng.kiwi.core.State
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * People's computers the network looks after: whether each one's agent reports, what it runs;
+ * its system updated, its profile applied again, a join code for one that has not joined.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ComputersScreen(
+    computers: Shown<List<Computer>>,
+    busy: Boolean,
+    said: String?,
+    onRead: () -> Unit,
+    onOrder: (name: String, what: String) -> Unit,
+    onJoinCode: (name: String) -> Unit,
+) {
+    LaunchedEffect(Unit) { onRead() }
+    PullToRefreshBox(isRefreshing = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Title(stringResource(R.string.computers))
+                Text(stringResource(R.string.computers_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+            Trouble(computers.problem, computers.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            said?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            val list = computers.value ?: return@Column
+            if (list.isEmpty()) Text(stringResource(R.string.computers_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list.forEach { c ->
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Dot(if (c.state == "on") State.Ok else State.Unknown)
+                            Text(c.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        }
+                        val seen = c.seen?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it * 1000)) }
+                        Text(
+                            listOfNotNull(
+                                when (c.state) {
+                                    "on" -> stringResource(R.string.computer_on)
+                                    "away" -> stringResource(R.string.computer_away, seen.orEmpty())
+                                    else -> stringResource(R.string.computer_never)
+                                },
+                                c.os.takeIf { it.isNotEmpty() },
+                                stringResource(R.string.computer_managed).takeIf { c.managed },
+                                c.boxOf.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.computer_box_of, it) },
+                            ).joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (c.state == "never") {
+                                OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
+                            } else {
+                                OutlinedButton(onClick = { onOrder(c.name, "update") }, enabled = !busy) { Text(stringResource(R.string.computer_update)) }
+                                TextButton(onClick = { onOrder(c.name, "profile") }, enabled = !busy) { Text(stringResource(R.string.computer_profile)) }
+                                TextButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

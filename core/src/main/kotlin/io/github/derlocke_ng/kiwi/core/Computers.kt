@@ -1,0 +1,56 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+
+/**
+ * A person's computer the network looks after (a client): whether its agent reports now ("on"),
+ * did once ("away") or never; when it last did; what it runs; whether the network manages it.
+ */
+data class Computer(val name: String, val state: String, val seen: Long?, val os: String, val agent: String, val managed: Boolean, val boxOf: String)
+
+/** People's computers through `/api/clients`, `/api/orders` and `/api/client/invite`. */
+object Computers {
+    fun read(api: ControlApi): List<Computer> {
+        val j = answered(api.call("GET", "/api/clients"))
+        return j.objects("clients").mapNotNull { c ->
+            val name = c.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val facts = c["facts"] as? JsonObject ?: JsonObject(emptyMap())
+            Computer(
+                name = name,
+                state = c.text("state").orEmpty(),
+                seen = (c["seen"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong(),
+                os = facts.text("os").orEmpty(),
+                agent = facts.text("agent").orEmpty(),
+                managed = c.text("kind") == "managed",
+                boxOf = c.text("box_of").orEmpty(),
+            )
+        }
+    }
+
+    /** An order for a computer's agent: "update" its system, or "profile" (the network's CA and VPN set up again). Taken within a minute. */
+    fun order(api: ControlApi, name: String, what: String) {
+        if (!isDeviceName(name) || what !in setOf("update", "profile")) throw KiwiException(Problem.BadName)
+        answered(api.call("POST", "/api/orders", JsonObject(mapOf("host" to JsonPrimitive(name), "what" to JsonPrimitive(what)))))
+    }
+
+    /** A computer's one-time join code, for Kiwi Agent on it: shown this once. */
+    fun joinCode(api: ControlApi, name: String): ShownOnce? {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        val j = answered(api.call("POST", "/api/client/invite", JsonObject(mapOf("name" to JsonPrimitive(name)))))
+        val code = j.text("code")?.takeIf { it.isNotEmpty() } ?: return null
+        return ShownOnce(name, code, "", "")
+    }
+
+    /** An invite for another computer that manages the network (a phone, a laptop with the app): its link, shown this once. */
+    fun invite(api: ControlApi): String =
+        answered(api.call("POST", "/api/invite")).text("link")?.takeIf { it.startsWith("https://") && "#join=" in it } ?: throw KiwiException(Problem.BadAnswer)
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> throw KiwiException(Problem.OldControlNode)
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}

@@ -135,6 +135,10 @@ class FakeControlNode(
 
     /** What `GET /api/federation` answers, and the bodies `POST /api/federation` was sent. */
     var federation = "{}"
+
+    /** What `GET /api/clients` answers, and the orders and join codes asked for. */
+    var clients = """{"clients": []}"""
+    val orders = mutableListOf<String>()
     val federationPosted = mutableListOf<JsonObject>()
     val acked = mutableListOf<String>()
 
@@ -346,6 +350,20 @@ class FakeControlNode(
                             federationPosted += body
                             x.sendText(200, """{"saved": true}""")
                         }
+                    }
+                }
+                "GET /api/clients", "POST /api/orders", "POST /api/client/invite", "POST /api/invite" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path == "/api/clients" -> x.sendText(200, clients)
+                        x.requestURI.path == "/api/invite" -> x.send(200, "link" to "$url/#join=abcdefghjkmnpqrstuvw.12345678")
+                        text("name") == "nobody" || text("host") == "nobody" -> x.send(400, "error" to "no such machine: nobody")
+                        x.requestURI.path == "/api/orders" -> {
+                            orders += "${text("host")} ${text("what")}"
+                            x.sendText(200, """{"id": "1", "host": "${text("host")}", "what": "${text("what")}", "state": "waiting"}""")
+                        }
+                        else -> x.send(200, "command" to "x", "link" to "y", "code" to "control.gate.home/7K2QX-M0PD9")
                     }
                 }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)

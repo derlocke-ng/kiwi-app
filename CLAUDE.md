@@ -63,6 +63,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   Linked networks (`/api/federation`): who of each may come and the ways to the Internet;
   what is shared with each is under who may reach what. Linking a new one stays the page's.
 
+  People's computers (`/api/clients`, orders `update` and `profile` by `/api/orders`, a join
+  code by `/api/client/invite`) and an invite for another computer that manages the network
+  (`POST /api/invite`, its link with a QR code, shown once).
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.

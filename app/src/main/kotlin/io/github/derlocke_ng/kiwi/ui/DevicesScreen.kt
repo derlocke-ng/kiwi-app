@@ -199,7 +199,7 @@ fun DeviceScreen(
 }
 
 /** A text as a QR code, black on white, one pixel a module: the screen scales it up without blurring. */
-private fun qrOf(text: String): ImageBitmap? = try {
+internal fun qrOf(text: String): ImageBitmap? = try {
     val matrix = QRCodeWriter().encode(
         text, BarcodeFormat.QR_CODE, 0, 0,
         mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 0),
