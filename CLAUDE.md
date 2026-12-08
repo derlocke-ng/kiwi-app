@@ -94,7 +94,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   updates shown (`at`). More has Controllers (`/api/controllers`): the phones and computers that
   manage the network, Remove for any but this phone, and the page's steps for a lost controller
   (the `rotate`, `rotate-seed` and `rotate-ring` jobs: SSH keys, service secrets, Tang keys, with
-  how far each has come and "Skip X").
+  how far each has come and "Skip X"), the control page password (`/api/control/password`) and the SSH CA
+  (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
+  the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
   A machine's page also has Power off, and Measure the MTU on a node.
   Moving its apps (`/api/hosts/{name}/move`, `/keep-ready`, kiwi-server's pull request 560): an
   app on warm standby elsewhere with Switch over, and Move an app… with the preview shown before

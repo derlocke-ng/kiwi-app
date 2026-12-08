@@ -766,4 +766,23 @@
     <string name="audit_log_of">Audit log of %1$s</string>
     <string name="audit_log_what">What was done to %1$s and what it did</string>
     <string name="audit_log_own_missing">%1$s did not answer: what it remembers itself is not here.</string>
+    <string name="password_title">%1$d. Control page password</string>
+    <string name="password_change">Change the password</string>
+    <string name="password_old">Current password</string>
+    <string name="password_new">New password (12 characters or more)</string>
+    <string name="password_new_again">New password again</string>
+    <string name="password_changed">The password is changed. Use the new one from now on.</string>
+    <string name="sshca">SSH CA</string>
+    <string name="sshca_what">With the network\'s SSH CA, an SSH key you sign here opens every machine for as long as you said, then no more.</string>
+    <string name="sshca_none">None yet</string>
+    <string name="sshca_create">Create…</string>
+    <string name="sshca_create_ask">Create the network\'s SSH CA? Each machine takes it at its next apply.</string>
+    <string name="sshca_fingerprint">Fingerprint %1$s</string>
+    <string name="sshca_key">SSH public key (the contents of its .pub file)</string>
+    <string name="sshca_days">Valid for (days)</string>
+    <string name="sshca_sign">Sign SSH key</string>
+    <string name="sshca_signed">This certificate lets the SSH key in on every machine for %1$d days. Save it beside the key, its name ending in -cert.pub.</string>
+    <string name="sshca_copy">Copy it</string>
+    <string name="store_close">Close the secret store now</string>
+    <string name="store_close_ask">Close the secret store? Nothing is checked or done by itself until the next login.</string>
 </resources>
