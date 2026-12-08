@@ -82,6 +82,36 @@ class AccountsTest {
     }
 
     @Test
+    fun `where a person has data is listed, and erased in the parts ticked`() {
+        FakeControlNode().use { node ->
+            node.whereAnswer = """{"name": "NAME", "anything": true, "error": null, "failing": ["Nextcloud on papaya"],
+              "backups": {"text": "30 days", "days": 30},
+              "rows": [
+                {"key": "papaya:cloud", "label": "Nextcloud", "machine": "papaya", "part": "cloud", "what": "12 files", "found": true, "tick": true, "why": "", "error": null},
+                {"key": "papaya:paperless", "label": "Paperless", "machine": "papaya", "part": "paperless", "what": "3 documents", "found": true, "tick": false, "why": "retention"},
+                {"key": "gate:accounts", "label": "Accounts", "machine": "gate", "part": "accounts", "what": "the account", "found": true, "tick": true},
+                {"key": "sorbet:media", "label": "Jellyfin", "machine": "sorbet", "part": "media", "what": "cannot tell", "found": null},
+                {"key": "papaya:vault", "label": "Vaultwarden", "machine": "papaya", "part": "vault", "what": "", "found": false, "error": "timed out", "blocks": true}]}"""
+            val api = loggedIn(node)
+            val plan = Accounts.where(api, "dora")
+            assertEquals("dora", plan.name)
+            assertEquals("30 days", plan.backups)
+            assertEquals(listOf("Nextcloud on papaya"), plan.failing)
+            assertEquals(listOf(true, true, true, false, false), plan.rows.map { it.found == true && !it.error })
+            assertEquals(listOf(true, true, false, false, false), plan.rows.map { it.choosable })
+            assertEquals("retention", plan.rows[1].why)
+            assertFalse(plan.rows[1].tick)
+            assertNull(plan.rows[3].found)
+            assertTrue(plan.rows[4].error)
+            assertFalse(plan.rows[0].error)
+
+            assertEquals("20261208-110000-e1a5e0", Accounts.erase(api, "dora", listOf("papaya:cloud")))
+            assertEquals(listOf("erase", "dora", "[\"papaya:cloud\"]"), node.accountOps.last())
+            assertEquals(Problem.BadName, problem { Accounts.where(api, "Dora Smith") }.problem)
+        }
+    }
+
+    @Test
     fun `an older control node and a stale token are told apart`() {
         FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Accounts.read(loggedIn(node)) }.problem) }
         FakeControlNode().use { node ->

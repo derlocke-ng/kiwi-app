@@ -73,11 +73,11 @@ sealed interface AccountOp {
 /** The network's accounts: who waits, the people, the invite codes; and a new account or code. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> Unit, onDo: (AccountOp) -> Unit) {
+fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> Unit, onDo: (AccountOp) -> Unit, onErase: (String) -> Unit = {}) {
     LaunchedEffect(Unit) { onRead() }
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     val seen = accounts.value
-    seen?.people?.firstOrNull { it.name == person }?.let { p -> PersonDialog(p, onDo) { person = null } }
+    seen?.people?.firstOrNull { it.name == person }?.let { p -> PersonDialog(p, onDo, { person = null; onErase(p.name) }) { person = null } }
     PullToRefreshBox(isRefreshing = accounts.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.accounts)) }
@@ -198,7 +198,7 @@ private fun Codes(invites: List<io.github.derlocke_ng.kiwi.core.InviteCode>, bus
 
 /** What can be done for one person: a new password link, the groups, delete. */
 @Composable
-private fun PersonDialog(p: Person, onDo: (AccountOp) -> Unit, onClose: () -> Unit) {
+private fun PersonDialog(p: Person, onDo: (AccountOp) -> Unit, onErase: () -> Unit, onClose: () -> Unit) {
     var deleting by rememberSaveable(p.name) { mutableStateOf(false) }
     if (deleting) {
         ConfirmAction(R.string.confirm_delete_account, p.name, onYes = { deleting = false; onClose(); onDo(AccountOp.Delete(p.name)) }, onNo = { deleting = false })
@@ -214,6 +214,7 @@ private fun PersonDialog(p: Person, onDo: (AccountOp) -> Unit, onClose: () -> Un
                 Choice(stringResource(R.string.account_link)) { onDo(AccountOp.Link(p.name)) }
                 Choice(stringResource(if (p.admin) R.string.admin_off else R.string.admin_on)) { onDo(AccountOp.Member("admins", p.name, !p.admin)) }
                 Choice(stringResource(if (p.computers) R.string.computers_off else R.string.computers_on)) { onDo(AccountOp.Member("computers", p.name, !p.computers)) }
+                TextButton(onClick = onErase) { Text(stringResource(R.string.account_erase), color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
             }
         },

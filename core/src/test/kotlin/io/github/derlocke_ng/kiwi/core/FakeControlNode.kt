@@ -116,6 +116,7 @@ class FakeControlNode(
     /** What `GET /api/accounts` answers, and what `POST /api/accounts` was asked: its op, name, hint, note. */
     var accounts = """{"available": false, "people": [], "invites": [], "waiting": [], "jabber": null, "error": null}"""
     val accountOps = mutableListOf<List<String>>()
+    var whereAnswer = """{"name": "NAME", "rows": [], "backups": {}, "failing": [], "anything": false, "error": null}"""
 
     /** What `GET /api/settings` answers, and the bodies `POST /api/settings` was sent. */
     var settings = """{"host": null, "groups": []}"""
@@ -250,6 +251,10 @@ class FakeControlNode(
                         }
                     }
                 }
+                "POST /api/accounts/where" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null) x.send(401, "error" to "who?") else x.sendText(200, whereAnswer.replace("NAME", text("name")))
+                }
                 "GET /api/accounts", "POST /api/accounts" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val op = text("op")
@@ -257,6 +262,10 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" -> x.sendText(200, accounts)
+                        op == "erase" -> {
+                            accountOps += listOf(op, text("name"), body["parts"].toString())
+                            x.sendText(200, """{"done": "erase", "job": "20261208-110000-e1a5e0"}""")
+                        }
                         op.removePrefix("jabber-") !in setOf("invite", "accept", "deny", "revoke", "create", "link", "delete", "admins", "computers", "games") ->
                             x.send(400, "error" to "not a thing to do here")
                         text("name") == "taken" -> x.send(400, "error" to "an account called taken exists already")

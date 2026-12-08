@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.core
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -13,6 +14,30 @@ data class InviteCode(val hint: String, val note: String, val used: Int, val use
 
 /** Someone who asked for an account at the sign-up page and waits. [at] in seconds since 1970. */
 data class Request(val hint: String, val name: String, val why: String, val at: Long?)
+
+/**
+ * One part of the network and what it keeps of a person: [found] true (and [what]), false
+ * (nothing), or null where it cannot tell (then [what] says so); [error] it did not answer.
+ * [why] it is not ticked by itself: "retention" (a legal duty to keep), "own" (only the same
+ * name), "orgs" (they own organisations alone).
+ */
+data class EraseRow(
+    val key: String,
+    val label: String,
+    val machine: String,
+    val part: String,
+    val what: String,
+    val found: Boolean?,
+    val error: Boolean,
+    val why: String,
+    val tick: Boolean,
+) {
+    /** Whether it can be ticked: it keeps something, and it is no the accounts themselves (they go last, always). */
+    val choosable: Boolean get() = found == true && part != "accounts"
+}
+
+/** Where a person has data, as Erase everywhere lists it: each part, how long backups keep it, the parts that did not answer. */
+data class ErasePlan(val name: String, val rows: List<EraseRow>, val backups: String, val failing: List<String>, val anything: Boolean, val error: String?)
 
 /** Jabber's own sign-up, where the network has one: who waits for an address, its invite codes. */
 data class JabberView(val waiting: List<Request>, val invites: List<InviteCode>)
@@ -85,6 +110,40 @@ object Accounts {
 
     fun delete(api: ControlApi, name: String) = act(api, "delete", name = name)
 
+    /** Where [name] has data: every part is asked, which takes a while. Posted, so the name is in no address. */
+    fun where(api: ControlApi, name: String): ErasePlan {
+        if (!isAccountName(name)) throw KiwiException(Problem.BadName)
+        val j = answered(api.call("POST", "/api/accounts/where", JsonObject(mapOf("name" to JsonPrimitive(name)))))
+        return ErasePlan(
+            name = j.text("name").orEmpty(),
+            rows = j.objects("rows").mapNotNull { r ->
+                val key = r.text("key")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                EraseRow(
+                    key = key,
+                    label = r.text("label").orEmpty().ifEmpty { key },
+                    machine = r.text("machine").orEmpty(),
+                    part = r.text("part").orEmpty(),
+                    what = r.text("what").orEmpty(),
+                    found = (r["found"] as? JsonPrimitive)?.takeIf { !it.isString && it.content != "null" }?.content?.toBooleanStrictOrNull(),
+                    error = r["error"].let { it != null && it.toString() !in setOf("null", "false", "\"\"") },
+                    why = r.text("why").orEmpty(),
+                    tick = r.flag("tick"),
+                )
+            },
+            backups = (j["backups"] as? JsonObject)?.text("text").orEmpty(),
+            failing = j.texts("failing"),
+            anything = j.flag("anything"),
+            error = j.text("error"),
+        )
+    }
+
+    /** Erase [name] in the [parts] (their keys), then the account, as a job. Cannot be undone. */
+    fun erase(api: ControlApi, name: String, parts: List<String>): String {
+        if (!isAccountName(name)) throw KiwiException(Problem.BadName)
+        val body = JsonObject(mapOf("op" to JsonPrimitive("erase"), "name" to JsonPrimitive(name), "parts" to JsonArray(parts.map { JsonPrimitive(it) })))
+        return answered(api.call("POST", "/api/accounts", body)).text("job")?.takeIf { Jobs.isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
+    }
+
     /** In a group or out of it: [group] is `admins`, `computers` or `games`. */
     fun member(api: ControlApi, group: String, name: String, on: Boolean) = act(api, group, name = name, note = if (on) "on" else "off")
 
@@ -115,4 +174,4 @@ object Accounts {
 }
 
 /** An account's name as the accounts machine takes it. */
-fun isAccountName(name: String): Boolean = Regex("[a-z][a-z0-9._-]{0,63}").matches(name)
+fun isAccountName(name: String): Boolean = Regex("[a-z0-9][a-z0-9._-]{0,63}").matches(name)

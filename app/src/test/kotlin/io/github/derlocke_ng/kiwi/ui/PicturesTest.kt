@@ -29,6 +29,8 @@ import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.DeviceList
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.Entry
+import io.github.derlocke_ng.kiwi.core.ErasePlan
+import io.github.derlocke_ng.kiwi.core.EraseRow
 import io.github.derlocke_ng.kiwi.core.GameServer
 import io.github.derlocke_ng.kiwi.core.Health
 import io.github.derlocke_ng.kiwi.core.Job
@@ -297,6 +299,26 @@ class PicturesTest {
                     listOf(Request("r1", "dora", "Ben's sister", 1795000000L)),
                     null,
                     JabberView(listOf(Request("j1", "eve", "a friend", 1795000100L)), emptyList()),
+                ),
+            ),
+            false, {}, {},
+        )
+    }
+
+    @Test
+    fun erase() = picture("erase") {
+        EraseScreen(
+            "dora",
+            Shown(
+                value = ErasePlan(
+                    "dora",
+                    listOf(
+                        EraseRow("papaya:cloud", "Nextcloud", "papaya", "cloud", "12 files, 2 calendars", true, false, "", true),
+                        EraseRow("papaya:paperless", "Paperless", "papaya", "paperless", "3 documents", true, false, "retention", false),
+                        EraseRow("papaya:vault", "Vaultwarden", "papaya", "vault", "", false, false, "", false),
+                        EraseRow("gate:accounts", "Accounts", "gate", "accounts", "the account", true, false, "", true),
+                    ),
+                    "30 days", emptyList(), true, null,
                 ),
             ),
             false, {}, {},
