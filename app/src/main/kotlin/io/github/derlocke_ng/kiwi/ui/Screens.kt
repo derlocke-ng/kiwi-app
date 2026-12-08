@@ -410,6 +410,21 @@ fun MachineScreen(
             }
             // the main actions, right under the header; a machine still on its way is set up on the control page
             if (onRun != null && machine.phase !in FRESH) {
+                // what the last look asks for first: a disk that waits to be unlocked, a machine that does not answer
+                val locked = seen.troubleOf(machine).any { "disk is locked" in it.lowercase() }
+                val down = state == State.Down
+                if (locked || down) {
+                    FlowRow(Modifier.padding(start = Gutter, end = Gutter, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (locked) Button(onClick = { onRun("unlock") }, enabled = !starting) { Text(stringResource(R.string.unlock_it)) }
+                        if (down) Button(onClick = { onRun("wake") }, enabled = !starting) { Text(stringResource(R.string.wake_it)) }
+                    }
+                    Text(
+                        stringResource(if (locked) R.string.unlock_it_what else R.string.wake_it_what),
+                        Modifier.padding(horizontal = Gutter, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 FlowRow(
                     Modifier.padding(horizontal = Gutter, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

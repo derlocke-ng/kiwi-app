@@ -36,6 +36,10 @@
     <string name="show">Show</string>
     <string name="hide">Hide</string>
 
+    <string name="unlock_it">Unlock it</string>
+    <string name="unlock_it_what">Its disk is encrypted and waits to be unlocked after a restart.</string>
+    <string name="wake_it">Wake it</string>
+    <string name="wake_it_what">If it is off at home, another machine of its LAN sends it the signal to start.</string>
     <string name="apply">Apply</string>
     <string name="preview">Preview</string>
     <string name="check">Check</string>

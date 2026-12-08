@@ -145,6 +145,9 @@ class PicturesTest {
     fun machineAll() = picture("machine-all") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
 
     @Test
+    fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
+
+    @Test
     fun job() = picture("job", dark = true) {
         JobScreen(
             Followed(
