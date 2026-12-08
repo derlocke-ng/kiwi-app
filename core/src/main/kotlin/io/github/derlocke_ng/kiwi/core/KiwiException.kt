@@ -100,6 +100,9 @@ enum class Problem {
     /** The control node has a device by this name already. */
     DeviceExists,
 
+    /** That device's key was made on another phone and never left it: this phone cannot take its place. */
+    KeyElsewhere,
+
     /** The control node did not make the device: its detail says why, in the control node's words. */
     DeviceRefused,
 

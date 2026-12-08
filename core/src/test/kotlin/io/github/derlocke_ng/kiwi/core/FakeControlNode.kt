@@ -234,7 +234,9 @@ class FakeControlNode(
                             x.send(400, "error" to "a name for the device: lowercase letters, digits and dashes, like annas-phone")
                         name in devices -> x.send(409, "error" to "a device called $name exists already")
                         else -> {
-                            val config = if (body["split"]?.toString() == "true") deviceConfig else deviceConfigFull
+                            val made = if (body["split"]?.toString() == "true") deviceConfig else deviceConfigFull
+                            // the phone's own key: the control node keeps no private key, and says so with an empty line
+                            val config = if (text("public_key").isNotEmpty()) made.replace(Regex("PrivateKey = .*"), "PrivateKey = ") else made
                             devices[name] = config
                             x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
                         }

@@ -143,7 +143,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   change (`PUT /api/devices/{name}`) and takes the new config. `GET /api/devices/{name}` gives
   the config with a sum; a look after logging in tells whether it changed.
 - **A controller puts its own phone on the VPN** (`POST /api/devices`), or takes over the
-  place of a device that is there already. Anyone else scans the device's QR code from the
+  place of a device that is there already. The phone makes its own WireGuard key (`WireKey`)
+  and sends only the public half (`public_key`); the control node's config then has an empty
+  `PrivateKey`, which the phone fills from what it keeps, for every config it takes later. Anyone else scans the device's QR code from the
   control page: the same config.
 - **The one thing the app decides**: with everything through the VPN and the master it leaves
   through gone while another answers, "everything" moves to that one, and back when the
@@ -161,8 +163,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   anything, a certificate of the fleet's CA cannot be made: no Wi-Fi can talk the VPN off.
   `AutoService` watches the phone's networks, as a foreground service with its own note,
   because at home nothing else of the app is alive to notice the phone leaving.
-- **Not there yet**: the key made on the phone (kiwi-server has no call for a public key
-  alone yet); AmneziaWG.
+- **Not there yet**: AmneziaWG.
 
 ## Build
 

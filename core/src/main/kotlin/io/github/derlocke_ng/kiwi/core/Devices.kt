@@ -32,9 +32,13 @@ object Devices {
      * Put a new device on the VPN and get its WireGuard config, with its key. [split]: only the
      * network goes through it, not everything.
      */
-    fun add(api: ControlApi, name: String, group: String = "", split: Boolean = true): String {
+    fun add(api: ControlApi, name: String, group: String = "", split: Boolean = true, publicKey: String? = null): String {
         if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
-        val body = JsonObject(mapOf("name" to JsonPrimitive(name), "group" to JsonPrimitive(group), "split" to JsonPrimitive(split)))
+        // with the phone's own public key the control node makes no private key; an older one ignores it and makes one
+        val body = JsonObject(
+            mapOf("name" to JsonPrimitive(name), "group" to JsonPrimitive(group), "split" to JsonPrimitive(split)) +
+                (publicKey?.let { mapOf("public_key" to JsonPrimitive(it)) } ?: emptyMap()),
+        )
         val answer = api.call("POST", "/api/devices", body)
         if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
         return answered(answer).text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
