@@ -54,6 +54,7 @@ fun MoreScreen(
     onSettings: (() -> Unit)? = null,
     onAccess: (() -> Unit)? = null,
     onSources: (() -> Unit)? = null,
+    onLinked: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
@@ -98,6 +99,14 @@ fun MoreScreen(
                 supportingContent = { Text(stringResource(R.string.access_short)) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onAccess),
+            )
+        }
+        if (onLinked != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.linked)) },
+                supportingContent = { Text(stringResource(R.string.linked_short)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onLinked),
             )
         }
         if (onSources != null) {

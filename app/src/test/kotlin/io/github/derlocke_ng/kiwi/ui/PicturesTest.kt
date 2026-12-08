@@ -38,6 +38,7 @@ import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.ModuleSource
 import io.github.derlocke_ng.kiwi.core.News
+import io.github.derlocke_ng.kiwi.core.Partner
 import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Offer
@@ -247,6 +248,14 @@ class PicturesTest {
 
     @Test
     fun who() = picture("who", dark = true) { WhoScreen(Shown(value = accessView), "family", false) {} }
+
+    @Test
+    fun linked() = picture("linked") {
+        LinkedScreen(
+            Shown(value = listOf(Partner("friends", "friends", "10.20.0.0/16", listOf("media.sorbet"), emptyList(), true, listOf("family"), false, "ab12cd34", "it signs only its own names"))),
+            false, {}, {}, {},
+        )
+    }
 
     @Test
     fun sources() = picture("sources") {
