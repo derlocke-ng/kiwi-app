@@ -20,6 +20,7 @@
     <string name="not_applied">Changes not applied yet: apply all</string>
     <string name="not_applied_what">%1$s: what they get has changed.</string>
     <string name="confirm_apply_all">Apply %1$s now? Services that changed restart for a moment.</string>
+    <string name="site_of">%1$s · %2$d</string>
     <string name="needs_a_look">Needs a look</string>
     <string name="all">All</string>
     <string name="home_no_machines">No machines yet.</string>

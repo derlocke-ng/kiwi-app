@@ -26,7 +26,7 @@ class ReadingTest {
            "sites": ["control.gate.home"], "admin_sites": ["control.gate.home"],
            "status": {"script": true}, "updates": {"enabled": true, "days": ["Sun"]}, "errors": [], "warnings": [], "engine": {"whole": true}},
           {"name": "sh3", "hostname": "sh3.home", "target": "ucore", "role": "node", "phase": "install",
-           "next": "write the ISO to a stick", "modules": ["cloud", "vault"],
+           "next": "write the ISO to a stick", "modules": ["cloud", "vault"], "site": "office",
            "sites": ["cloud.sh3.home", "vault.sh3.home"], "admin_sites": [],
            "errors": [], "warnings": ["no backup"]}
          ]}
@@ -55,6 +55,7 @@ class ReadingTest {
             val network = Reading.network(loggedIn(node))
             assertEquals("home", network.domain)
             assertEquals(listOf("gate", "sh3"), network.machines.map { it.name })
+            assertEquals(listOf("home", "office"), network.machines.map { it.site })
             // gate keeps itself current; what is no machine's name is left out
             assertEquals(listOf("sh3"), network.changed)
             val gate = network.machines[0]
