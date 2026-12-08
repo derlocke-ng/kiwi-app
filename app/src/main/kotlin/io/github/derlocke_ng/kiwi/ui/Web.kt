@@ -100,6 +100,8 @@ fun Web(
     names: List<String>,
     ofNetwork: (host: String) -> Boolean,
     lookup: Lookup,
+    /** Linked networks' CAs, each only for its own domain: (domain, CA). */
+    others: List<Pair<String, String>> = emptyList(),
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -121,8 +123,13 @@ fun Web(
     val view = remember {
         newWebView(
             context,
-            trusted = { host, cert -> isOfNetwork(host) && isOfFleet(caPem, cert, host) },
-            ofNetwork = { isOfNetwork(it) },
+            trusted = { host, cert ->
+                val name = host.lowercase().trimEnd('.')
+                // a linked network's page: its CA, and only for a name of its own domain
+                val linked = others.firstOrNull { (domain, _) -> name.endsWith(".$domain") }
+                if (linked != null) isOfFleet(linked.second, cert, host) else isOfNetwork(host) && isOfFleet(caPem, cert, host)
+            },
+            ofNetwork = { h -> isOfNetwork(h) || others.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } },
             onProgress = { progress = it },
             page = { at },
             onPage = { at = it; failed = null; untrusted = false },

@@ -622,4 +622,11 @@
     <string name="new_scan">Scan its QR code</string>
     <string name="apply_again">Apply again</string>
     <string name="changes_wait">%1$s: changes not applied yet.</string>
+    <string name="shared_by">Shared by %1$s</string>
+    <string name="not_checked_here">not checked here</string>
+    <plurals name="newer_release">
+        <item quantity="one">A newer kiwi-server release is ready for %1$d machine.</item>
+        <item quantity="other">A newer kiwi-server release is ready for %1$d machines.</item>
+    </plurals>
+    <string name="update_all">Update everything</string>
 </resources>

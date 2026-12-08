@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
@@ -263,6 +264,7 @@ fun HomeScreen(
     table: MachineTable? = null,
     onSite: (site: String) -> Unit = {},
     onSearch: () -> Unit = {},
+    onUpdateAll: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -308,6 +310,18 @@ fun HomeScreen(
                                 text = stringResource(R.string.not_applied_what, changed.joinToString(", ")),
                                 trailing = null,
                             ) { applying = true }
+                        }
+                    }
+                    // a newer kiwi-server for some machines: Update everything brings it; never an Apply
+                    if (network.newerRelease.isNotEmpty() && onUpdateAll != null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                pluralStringResource(R.plurals.newer_release, network.newerRelease.size, network.newerRelease.size),
+                                Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            TextButton(onClick = onUpdateAll) { Text(stringResource(R.string.update_all)) }
                         }
                     }
                     val wanting = network.machines.filter(seen::needsALook)
@@ -536,7 +550,7 @@ fun MachinesScreen(
 
 /** Services: the web addresses the machines serve. A tap opens one. */
 @Composable
-fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null) {
+fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null, linked: List<LinkedNetwork> = emptyList()) {
     val uris = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
     val mastersLabel = stringResource(R.string.masters)
@@ -585,6 +599,22 @@ fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = nul
                 // an address may be served by two machines (two masters, a part kept ready): each once, keyed by both
                 itemsIndexed(here.distinctBy { it.machine to it.address }.sortedBy { it.address }, key = { i, s -> "s $site $i ${s.machine} ${s.address}" }) { _, s ->
                     ServiceTile(s, Modifier.fillMaxWidth(), address = true) { uris.openUri("https://" + s.address) }
+                }
+            }
+            // what linked networks share with this one: through its VPN, under each one's name
+            linked.forEachIndexed { li, l ->
+                val shared = l.services.filter { q.isEmpty() || it.url.contains(q, true) || it.label.contains(q, true) }
+                if (shared.isEmpty()) return@forEachIndexed
+                item(key = "linked $li") {
+                    Text(
+                        stringResource(R.string.shared_by, l.network),
+                        Modifier.padding(top = 12.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                itemsIndexed(shared, key = { i, o -> "linked $li $i ${o.url}" }) { _, o ->
+                    WideCard(State.Unknown, o.label, o.label, o.host + " · " + stringResource(R.string.not_checked_here)) { uris.openUri(o.url) }
                 }
             }
         }

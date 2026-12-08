@@ -33,6 +33,8 @@ data class Offer(
     val onion: String,
     /** The Android app that belongs to the service (its package name), where there is one: it opens instead of the page. */
     val android: String = "",
+    /** Whether this network checks it: a linked network's service is not checked here. */
+    val checked: Boolean = true,
 ) {
     val host: String get() = hostIn(url)
 }
@@ -44,6 +46,13 @@ fun isPackageName(name: String): Boolean = name.length <= 120 && Regex("[a-zA-Z]
 data class GameServer(val name: String, val title: String, val address: String, val state: Running)
 
 enum class Running { Yes, Asleep, Stopped, Unknown }
+
+/**
+ * A network linked with this one, and what it shares with it (kiwi-server 571): its services
+ * reach through this network's VPN and DNS. [caPem] is its CA, limited to its own [domain], or
+ * null when it may not be taken (then its pages are not opened inside the app).
+ */
+data class LinkedNetwork(val network: String, val domain: String, val caPem: String?, val services: List<Offer>)
 
 /** The network as a person on it uses it. [join], [play] and [status] are pages, or empty. */
 data class Registry(
@@ -58,7 +67,13 @@ data class Registry(
     val status: String,
     /** The mark of the network's CA, as the registry gives it (kiwi-server 2.196.0 and newer), or empty. */
     val caMark: String = "",
+    /** The networks linked with this one, with what they share. */
+    val linked: List<LinkedNetwork> = emptyList(),
 ) {
+    /** A linked network's domain and CA, for its pages: only where its CA may be taken. */
+    val linkedCas: List<Pair<String, String>>
+        get() = linked.mapNotNull { l -> l.caPem?.let { l.domain to it } }.filter { it.first.isNotEmpty() }
+
     /**
      * Whether [host] is a name of this network: one of its private domain, or one the registry
      * itself names. Only for those does the app take the fleet's CA.
@@ -182,6 +197,29 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
             play = json.text("play")?.takeIf { isPage(it) }.orEmpty(),
             status = json.text("status")?.takeIf { isPage(it) }.orEmpty(),
             caMark = json.text("ca_mark").orEmpty(),
+            linked = json.objects("linked").mapNotNull { l ->
+                val domain = l.text("domain").orEmpty().lowercase().trim('.')
+                if (domain.isEmpty()) return@mapNotNull null
+                LinkedNetwork(
+                    network = l.text("network").orEmpty().ifEmpty { domain },
+                    domain = domain,
+                    caPem = l.text("ca")?.takeIf { it.contains("BEGIN CERTIFICATE") },
+                    // only its own names: a linked network names no page of another
+                    services = l.objects("services").mapNotNull { s ->
+                        val url = s.text("url")?.takeIf { isPage(it) && hostIn(it).endsWith(".$domain") } ?: return@mapNotNull null
+                        Offer(
+                            label = s.text("label")?.takeIf { it.isNotEmpty() } ?: hostIn(url).substringBefore('.'),
+                            about = s.text("about").orEmpty(),
+                            url = url,
+                            ok = (s["ok"] as? JsonPrimitive)?.content == "true",
+                            uptime = s.number("uptime"),
+                            onion = s.text("onion").orEmpty(),
+                            android = s.text("android")?.takeIf { isPackageName(it) }.orEmpty(),
+                            checked = (s["ok"] as? JsonPrimitive)?.let { it !is kotlinx.serialization.json.JsonNull } ?: false,
+                        )
+                    },
+                )
+            },
         ).also {
             // the registry names another CA than the one this phone took: that network is not this one any more
             if (it.caMark.isNotEmpty() && it.caMark != visit.caMark) throw KiwiException(Problem.NotTrusted, said = "CA ${it.caMark}, not ${visit.caMark}")
