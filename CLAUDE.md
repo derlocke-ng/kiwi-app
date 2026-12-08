@@ -50,7 +50,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   everything under More; the job's screen follows its log, from Activity too.
 
   Settings (`/api/settings`): a machine's, from its page, and every machine's, from More; the
-  form as the control page has it, Save or Save and apply (the job then followed). The control
+  form as the control page lays it out (the everyday groups open, the others folded to their
+  title, "More settings" per group, a part's group only while the part is on, "Only what X
+  sets itself", a search where there is much), Save or Save and apply (the job then followed). The control
   node checks every value; the app sends only what was changed.
 
   Who may reach what (`/api/access`): the VPN's groups, the linked networks and the home

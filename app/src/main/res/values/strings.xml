@@ -140,7 +140,6 @@
     <string name="settings_every_short">What every machine has, unless its own settings say otherwise</string>
     <string name="settings_every_what">What a machine has unless its own settings say otherwise.</string>
     <string name="settings_what">What this machine has. Empty: what every machine has.</string>
-    <string name="settings_more">More settings</string>
     <string name="settings_less">Fewer settings</string>
     <string name="settings_inherited">Every machine: %1$s.</string>
     <string name="settings_as_every">As every machine</string>
@@ -557,4 +556,16 @@
     <string name="vpn_blocks">This phone blocks everything without the VPN</string>
     <string name="vpn_blocks_what">“Block connections without VPN” is on (GrapheneOS’s default). With the VPN off or failing, the phone has no network at all. So it stays on at a site.</string>
     <string name="vpn_off_blocks_ask">Turn the VPN off? This phone then has no network at all, until the VPN is on again or the block is off in its settings.</string>
+    <string name="settings_find">Find a setting</string>
+    <string name="settings_all">Every setting</string>
+    <string name="settings_only_set">Only what %1$s sets itself</string>
+    <string name="settings_set_here">%1$d set here</string>
+    <string name="settings_changed">%1$d changed</string>
+    <string name="settings_more_n">More settings (%1$d)</string>
+    <string name="settings_none_found">No setting is called that.</string>
+    <string name="settings_none_set">Nothing set here: it takes everything from every machine\'s settings.</string>
+    <plurals name="settings_count">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
 </resources>

@@ -380,6 +380,7 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
     fun settings() = picture("settings") {
         SettingsScreen(
             "papaya",
@@ -405,7 +406,31 @@ class PicturesTest {
                                 Field("updates.enabled", "bool", "Updates", "Its system updates itself.", "", emptyList(), null, "yes", false, false, false),
                                 Field("updates.day", "enum", "Its day", "", "", listOf(Choice("Sun", "Sunday"), Choice("Sat", "Saturday")), null, "Sun", false, false, false),
                                 Field("admin.password", "secret", "Admin password", "", "", emptyList(), null, null, true, true, false),
+                                Field("network.mtu", "int", "MTU", "", "", emptyList(), null, "1420", false, false, true),
+                                Field("network.vlans", "lines", "Tagged VLANs", "", "", emptyList(), null, null, false, false, true),
                             ),
+                        ),
+                        Group(
+                            "base:Backups", "Backups", "", true,
+                            listOf(
+                                Field("backup.when", "string", "When", "", "", emptyList(), "03:00", "02:00", false, true, false),
+                                Field("backup.keep_daily", "int", "Days kept", "", "", emptyList(), null, "7", false, false, false),
+                            ),
+                        ),
+                        Group(
+                            "module:vault", "Vaultwarden", "", true,
+                            listOf(Field("vault.signups", "bool", "Sign-ups", "", "", emptyList(), null, "no", false, false, false)),
+                            module = "vault",
+                        ),
+                        // its part is not on: hidden, as on the page
+                        Group(
+                            "module:media", "Jellyfin", "", true,
+                            listOf(Field("media.hw", "bool", "Hardware decoding", "", "", emptyList(), null, "no", false, false, false)),
+                            module = "media", off = true,
+                        ),
+                        Group(
+                            "base:Disk unlock", "Disk unlock", "", true,
+                            listOf(Field("unlock.ssh", "bool", "Unlock over SSH", "", "", emptyList(), null, "yes", false, false, false)),
                         ),
                     ),
                 ),

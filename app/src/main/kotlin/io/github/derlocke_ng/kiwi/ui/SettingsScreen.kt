@@ -1,5 +1,16 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +65,7 @@ import io.github.derlocke_ng.kiwi.core.SettingsForm
  * has them: the everyday ones, and the rest behind More. Only what is changed here is sent,
  * with Save or Save & apply; the control node checks every value.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     host: String?,
@@ -68,11 +80,17 @@ fun SettingsScreen(
     val read = form.value?.takeIf { it.host == host }
     // what the owner changed, until the form is read again (after a save)
     val edits = remember(read) { mutableStateMapOf<String, Change>() }
-    var more by rememberSaveable(host) { mutableStateOf(false) }
+    // as the page: the everyday groups open, the others folded to their title; "More settings" per group
+    var opened by rememberSaveable(host) { mutableStateOf(listOf<String>()) }
+    var onlySet by rememberSaveable(host) { mutableStateOf(false) }
+    var query by rememberSaveable(host) { mutableStateOf("") }
     val wrong = saved?.wrong.orEmpty()
+    fun flip(id: String) {
+        opened = if (id in opened) opened - id else opened + id
+    }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Title(host ?: stringResource(R.string.settings_every))
                 Text(
                     stringResource(if (host == null) R.string.settings_every_what else R.string.settings_what),
@@ -82,23 +100,88 @@ fun SettingsScreen(
             if (form.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             Trouble(form.problem, form.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             if (read == null) return@Column
-            read.groups.forEach { group ->
-                val fields = group.fields.filter { more || (!group.advanced && !it.more) }
+            if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text(stringResource(R.string.settings_find)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                singleLine = true,
+                shape = CircleShape,
+            )
+            if (host != null) {
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !onlySet, onClick = { onlySet = false }, label = { Text(stringResource(R.string.settings_all)) })
+                    FilterChip(selected = onlySet, onClick = { onlySet = true }, label = { Text(stringResource(R.string.settings_only_set, host)) })
+                }
+            }
+            // the parts that are on, as chosen here now: a part's own group shows only while it is on
+            val partsField = read.groups.flatMap { it.fields }.firstOrNull { it.type == "modules" }
+            val partsOn = partsField?.let { f -> (edits[f.name] as? Change.Modules)?.names ?: f.modules ?: f.inheritedModules.orEmpty() }
+            val q = query.trim()
+            fun matches(f: Field) = q.isEmpty() || f.label.contains(q, true) || f.help.contains(q, true) || f.name.contains(q, true)
+            fun kept(f: Field) = matches(f) && (!onlySet || f.set || f.name in edits)
+            val groups = read.groups.filter { g -> g.module.isEmpty() || (partsOn?.let { g.module in it } ?: !g.off) }
+            var shown = 0
+            groups.forEach { group ->
+                val fields = group.fields.filter(::kept)
                 if (fields.isEmpty()) return@forEach
-                Text(
-                    group.title,
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                fields.forEach { f ->
-                    FieldRow(f, edits[f.name], host != null, wrong[f.name], enabled = !busy) { change ->
-                        if (change == null) edits.remove(f.name) else edits[f.name] = change
+                shown++
+                val changed = group.fields.count { it.name in edits }
+                // searching or only what is set: everything found is shown, nothing folded
+                val open = q.isNotEmpty() || onlySet || !group.advanced || group.id in opened
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    ListItem(
+                        headlineContent = { Text(group.title, fontWeight = FontWeight.SemiBold) },
+                        supportingContent = if (!open || changed > 0) {
+                            {
+                                Text(
+                                    listOfNotNull(
+                                        pluralStringResource(R.plurals.settings_count, group.fields.size, group.fields.size).takeIf { !open },
+                                        stringResource(R.string.settings_set_here, group.fields.count { it.set }).takeIf { !open && host != null && group.fields.any { it.set } },
+                                        stringResource(R.string.settings_changed, changed).takeIf { changed > 0 },
+                                    ).joinToString(" · "),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        trailingContent = if (group.advanced && q.isEmpty() && !onlySet) {
+                            { Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = if (group.advanced && q.isEmpty() && !onlySet) Modifier.clickable { flip(group.id) } else Modifier,
+                    )
+                    if (open) {
+                        if (group.help.isNotEmpty()) {
+                            Text(group.help, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        val moreId = "more " + group.id
+                        val showMore = q.isNotEmpty() || onlySet || moreId in opened
+                        val everyday = fields.filter { !it.more }
+                        val more = fields.filter { it.more }
+                        (if (showMore) everyday + more else everyday).forEach { f ->
+                            FieldRow(f, edits[f.name], host != null, wrong[f.name], enabled = !busy) { change ->
+                                if (change == null) edits.remove(f.name) else edits[f.name] = change
+                            }
+                        }
+                        if (more.isNotEmpty() && q.isEmpty() && !onlySet) {
+                            TextButton(onClick = { flip(moreId) }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Text(stringResource(if (showMore) R.string.settings_less else R.string.settings_more_n, more.size))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
-            TextButton(onClick = { more = !more }, modifier = Modifier.padding(8.dp)) {
-                Text(stringResource(if (more) R.string.settings_less else R.string.settings_more))
+            if (shown == 0) {
+                Text(
+                    stringResource(if (q.isNotEmpty()) R.string.settings_none_found else R.string.settings_none_set),
+                    Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         HorizontalDivider()
@@ -134,6 +217,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
             ListItem(
                 headlineContent = { Text(f.label) },
                 supportingContent = supporting.takeIf { it.isNotEmpty() }?.let { { Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) } },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 trailingContent = {
                     Switch(checked = on, enabled = enabled, onCheckedChange = { now ->
                         val was = f.shown == "yes" || f.shown == "true"
@@ -154,6 +238,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                     )
                 },
                 modifier = Modifier.clickable(enabled = enabled) { choosing = true },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             if (choosing) {
                 AlertDialog(
