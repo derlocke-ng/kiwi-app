@@ -245,7 +245,11 @@ fun HomeScreen(
     onAll: (Destination) -> Unit,
     onHaveIt: (key: String) -> Unit = {},
     onApplyAll: ((List<String>) -> Unit)? = null,
+    table: MachineTable? = null,
+    onSite: (site: String) -> Unit = {},
 ) {
+    val mastersLabel = stringResource(R.string.masters)
+    val elsewhere = stringResource(R.string.elsewhere)
     var query by rememberSaveable { mutableStateOf("") }
     var applying by rememberSaveable { mutableStateOf(false) }
     val uris = LocalUriHandler.current
@@ -314,7 +318,20 @@ fun HomeScreen(
                     }
                 }
             }
-            if (machines.isNotEmpty()) {
+            // many machines at several sites: a card per site (the page's table), else a card per machine
+            val groups = table?.groups.orEmpty().filter { it.machines.isNotEmpty() || it.desktops.isNotEmpty() }
+            if (q.isEmpty() && groups.size > 1) {
+                Heading(R.string.sites) { onAll(Destination.Machines) }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(groups, key = { "site " + it.site }) { g ->
+                        val name = if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site
+                        SiteCard(name, g, onClick = { onSite(if (g.masters) "role:master" else "site:" + slugOf(g.site)) })
+                    }
+                }
+            } else if (machines.isNotEmpty()) {
                 Heading(Destination.Machines.label) { onAll(Destination.Machines) }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = Gutter),
@@ -869,6 +886,39 @@ private fun WideCard(state: State, letter: String, title: String, text: String, 
         }
     }
 }
+
+/** A site as the page's table has it: how many machines and desktops, and how they are, the worst first. */
+@Composable
+private fun SiteCard(name: String, group: io.github.derlocke_ng.kiwi.core.TableGroup, onClick: () -> Unit) {
+    val state = if (group.fine) State.Ok else stOf(group.counts.firstOrNull()?.key.orEmpty())
+    val tone = state.tone()
+    Card(onClick = onClick, modifier = Modifier.width(172.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Letter(name, tone, 48.dp)
+            Spacer(Modifier.height(8.dp))
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(
+                pluralStringResource(R.plurals.site_holds, group.machines.size, group.machines.size) +
+                    if (group.desktops.isEmpty()) "" else " · " + pluralStringResource(R.plurals.site_desktops, group.desktops.size, group.desktops.size),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                group.counts.firstOrNull()?.let { if (group.fine) stringResource(R.string.st_ok) else "${it.n} ${it.words}" } ?: "",
+                color = tone.color,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+/** A site's name as the page's filter takes it (kiwi-server's slug): small letters, digits and dashes. */
+internal fun slugOf(text: String): String = text.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
 /** A machine in a row of cards. */
 @Composable

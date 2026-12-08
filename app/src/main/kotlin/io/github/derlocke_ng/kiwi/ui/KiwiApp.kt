@@ -196,9 +196,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             }
             NavHost(navController, startDestination = Destination.Home.route) {
                 composable(Destination.Home.route) {
-                    HomeScreen(model.seen, session.membership.url.removePrefix("https://"), { model.refresh() }, toMachine, toTab, model::haveIt) { names ->
-                        model.run("apply", names, toJob)
-                    }
+                    HomeScreen(
+                        model.seen, session.membership.url.removePrefix("https://"), { model.refresh() }, toMachine, toTab, model::haveIt,
+                        onApplyAll = { names -> model.run("apply", names, toJob) },
+                        table = model.table.value?.takeIf { model.tableQuery.isEmpty() },
+                        onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
+                    )
                 }
                 composable(Destination.Services.route) { ServicesScreen(model.seen) { model.refresh() } }
                 composable(Destination.Machines.route) {
