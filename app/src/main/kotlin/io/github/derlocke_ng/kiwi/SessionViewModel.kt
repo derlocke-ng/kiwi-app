@@ -380,7 +380,6 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun readAdd() {
         val now = session as? Session.In ?: return
         if (addChoices.loading) return
-        added = null
         addProblem = null
         addChoices = addChoices.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
@@ -1303,10 +1302,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Sign in at the hoster for the master; the page there is opened in the browser, and its account's servers listed. */
+    private var hosterFollow: kotlinx.coroutines.Job? = null
+
     fun firstRunHoster(code: String, hoster: String, open: (url: String) -> Unit) {
         val api = starterApi() ?: return
+        if (firstRun.busy || hosterFollow?.isActive == true) return
         firstRun = firstRun.copy(busy = true, problem = null)
-        viewModelScope.launch {
+        hosterFollow = viewModelScope.launch {
             try {
                 var signIn = io { FirstRun.hoster(api, code, hoster) }
                 firstRun = firstRun.copy(busy = false, hoster = signIn)
@@ -1328,6 +1330,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun firstRunMake(code: String, answers: Map<String, String>, password: String, name: String, phonePassword: String?) {
         val api = starterApi() ?: return
         if (firstRun.busy) return
+        // the key must have a place to rest before the network takes it: after, a lost key could not be made again
+        if (phonePassword.isNullOrEmpty() && !vault.can(Lock.ScreenLock)) {
+            firstRun = firstRun.copy(problem = Problem.NoScreenLock, detail = null)
+            return
+        }
         firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
         viewModelScope.launch {
             // the key of the kind the answers chose for the secret store: classic unless hybrid was chosen
@@ -1375,6 +1382,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun firstRunAgain() {
+        hosterFollow?.cancel()
         firstRun = FirstRunState()
     }
 
@@ -1408,7 +1416,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             session = try {
                 io {
                     val key = phone.open(lock, password)
-                    Session.In(now.membership, phone.login(now.membership, key), key, now.locks)
+                    try {
+                        Session.In(now.membership, phone.login(now.membership, key), key, now.locks)
+                    } catch (e: KiwiException) {
+                        // the first machine's page may have moved onto the VPN since: there, with the network's CA
+                        movedLogin(now.membership, key, now.locks) ?: throw e
+                    }
                 }
             } catch (e: KiwiException) {
                 if (e.problem == Problem.Locked && !afterAsking) {
@@ -1422,6 +1435,52 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var reading = false
+
+    /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
+    private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
+        val to = me.next ?: return null
+        if (me.pin == null || me.caPem.isBlank()) return null
+        val moved = Membership(to, me.name, me.store, me.caPem)
+        val api = try {
+            phone.login(moved, key)
+        } catch (e: KiwiException) {
+            return null
+        }
+        phone.moved(moved)
+        return Session.In(moved, api, key, locks)
+    }
+
+    /** The first machine's certificate changed (its page restarted): its start, to compare with its screen again. */
+    var repin: String? by mutableStateOf(null)
+        private set
+    private var repinSum: ByteArray? = null
+
+    fun repinLook() {
+        val now = session as? Session.Locked ?: return
+        if (now.membership.pin == null) return
+        viewModelScope.launch {
+            try {
+                val sum = io { ControlApi(now.membership.url, null).certificateSha256() }
+                repinSum = sum
+                repin = sum.take(8).joinToString(":") { "%02X".format(it) }
+            } catch (e: KiwiException) {
+                session = now.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    fun repinSame(same: Boolean) {
+        val now = session as? Session.Locked
+        val sum = repinSum
+        repin = null
+        repinSum = null
+        if (!same || now == null || sum == null) return
+        val me = now.membership.copy(pin = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sum))
+        viewModelScope.launch {
+            runCatching { io { phone.moved(me) } }
+            session = now.copy(membership = me, problem = null, detail = null)
+        }
+    }
 
     /** The control page's Machines table, filtered by [tableQuery]; [noTable]: the control node has none (older), the app groups itself. */
     var table: Shown<MachineTable> by mutableStateOf(Shown())
@@ -1509,6 +1568,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private suspend fun readSteps(now: Session.In) {
+        // a first run that did not hand over the network's CA: taken now, from the pinned first machine itself
+        if (now.membership.pin != null && now.membership.caPem.isBlank()) {
+            val ca = runCatching { io { now.api.call("GET", "/api/ca").text("ca") } }.getOrNull()
+            if (!ca.isNullOrBlank() && stillIn(now)) {
+                val me = now.membership.copy(caPem = ca)
+                runCatching { io { phone.moved(me) } }
+                session = now.copy(membership = me)
+                return
+            }
+        }
         val read = runCatching { io { Steps.read(now.api) } }.getOrNull() ?: return
         if (!stillIn(now)) return
         steps = read
@@ -1529,17 +1598,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val me = now.membership
         val to = me.next ?: return false
         if (me.pin == null) return false
-        val moved = Membership(to, me.name, me.store, me.caPem)
-        val api = try {
-            io { phone.login(moved, now.key) }
-        } catch (e: KiwiException) {
-            return false
-        }
-        runCatching { io { phone.moved(moved) } }
+        val got = runCatching { io { movedLogin(me, now.key, now.locks) } }.getOrNull() ?: return false
         if (session != now) return true
-        session = now.copy(membership = moved, api = api)
-        reading = false
-        refresh()
+        session = got
+        // read again from the new place once this read has ended
+        viewModelScope.launch {
+            while (reading) delay(100)
+            refresh()
+        }
         return true
     }
 
@@ -1862,6 +1928,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { io { phone.forget() } }
             session = Session.Out()
             forgetWhatWasRead()
+            clearSearches()
         }
     }
 }

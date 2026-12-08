@@ -144,6 +144,10 @@ class RegistryTest {
             assertEquals(listOf("https://paste.damson.internal/"), kiwi2.services.map { it.url })
             assertFalse(kiwi2.services[0].checked)
             assertEquals(listOf("internal"), found.linkedCas.map { it.first })
+            // never for this network's own domain, one above or below it, or a domain of the Internet
+            val ca = "-----BEGIN CERTIFICATE-----x"
+            val odd = found.copy(linked = listOf("home", "gate.home", "com", "example.org", "internal").map { LinkedNetwork(it, it, ca, emptyList()) })
+            assertEquals(listOf("internal"), odd.linkedCas.map { it.first })
             assertTrue(found.services.all { it.checked })
         }
     }

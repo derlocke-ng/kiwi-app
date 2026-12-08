@@ -125,9 +125,9 @@ fun Web(
             context,
             trusted = { host, cert ->
                 val name = host.lowercase().trimEnd('.')
-                // a linked network's page: its CA, and only for a name of its own domain
-                val linked = others.firstOrNull { (domain, _) -> name.endsWith(".$domain") }
-                if (linked != null) isOfFleet(linked.second, cert, host) else isOfNetwork(host) && isOfFleet(caPem, cert, host)
+                // the network's own CA first; a linked network's only for a name of its own domain
+                (isOfNetwork(host) && isOfFleet(caPem, cert, host)) ||
+                    others.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, cert, host) }
             },
             ofNetwork = { h -> isOfNetwork(h) || others.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } },
             onProgress = { progress = it },
