@@ -49,6 +49,13 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.sha256Of
+import io.github.derlocke_ng.kiwi.core.Provision
+import io.github.derlocke_ng.kiwi.core.MediaInfo
+import io.github.derlocke_ng.kiwi.core.FormRefused
+import io.github.derlocke_ng.kiwi.core.AddedMachine
+import io.github.derlocke_ng.kiwi.core.AddWay
+import io.github.derlocke_ng.kiwi.core.AddMachineForm
 import io.github.derlocke_ng.kiwi.core.Steps
 import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.InviteOut
@@ -139,6 +146,9 @@ data class FirstRunState(
     val made: Made? = null,
     val hoster: HosterSignIn? = null,
 )
+
+/** A download of install media to the phone: how far, and how it ended. */
+data class MediaFetch(val name: String, val file: String, val done: Long, val total: Long, val state: String, val problem: Problem? = null)
 
 /** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
 enum class JoinStep { Vpn, Join, OwnPlace }
@@ -441,6 +451,215 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (stillIn(now)) invites = read
         }
+    }
+
+    /** Add a machine: the page's form, what was added (its next step), what was wrong. */
+    var machineForm: Shown<AddMachineForm> by mutableStateOf(Shown())
+        private set
+    var machineAdded: AddedMachine? by mutableStateOf(null)
+        private set
+    var machineWrong: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+    var machineProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+    var machineHoster: HosterSignIn? by mutableStateOf(null)
+        private set
+    private var machineHosterFollow: kotlinx.coroutines.Job? = null
+
+    fun readMachineForm() {
+        val now = session as? Session.In ?: return
+        if (machineForm.loading) return
+        machineForm = machineForm.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Provision.form(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else machineForm.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) machineForm = read
+        }
+    }
+
+    fun addMachine(kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>) {
+        val now = session as? Session.In ?: return
+        if (adding) return
+        adding = true
+        machineProblem = null
+        machineWrong = emptyMap()
+        viewModelScope.launch {
+            try {
+                val got = io { Provision.submit(now.api, kind, way, fields, apps) }
+                if (stillIn(now)) {
+                    machineAdded = got
+                    refresh(quiet = true)
+                }
+            } catch (e: FormRefused) {
+                machineWrong = e.wrong
+                machineProblem = Problem.Refused to e.said
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) machineProblem = e.told() to e.detail
+            } finally {
+                adding = false
+            }
+        }
+    }
+
+    /** A new Add a machine: nothing of the last one. */
+    fun machineAddAgain() {
+        machineAdded = null
+        machineWrong = emptyMap()
+        machineProblem = null
+        machineHosterFollow?.cancel()
+        machineHoster = null
+    }
+
+    /** Sign in at the hoster; its page opens in the browser; its servers are listed when it is done. */
+    fun machineHosterLogin(provider: String, open: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (machineHosterFollow?.isActive == true) return
+        machineHosterFollow = viewModelScope.launch {
+            try {
+                var signIn = io { Provision.hosterLogin(now.api, provider) }
+                machineHoster = signIn
+                if (signIn.url.isNotEmpty()) open(signIn.url)
+                repeat(300) {
+                    if (signIn.state in setOf("listed", "failed")) return@launch
+                    delay(3000)
+                    signIn = io { Provision.hosterState(now.api, provider, signIn.handle) }
+                    if (stillIn(now)) machineHoster = signIn
+                }
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) machineProblem = e.told() to e.detail
+            }
+        }
+    }
+
+    /** A machine's install media, as the control node has it: (its name, what it is). */
+    var media: Pair<String, MediaInfo?>? by mutableStateOf(null)
+        private set
+
+    fun readMedia(name: String) {
+        val now = session as? Session.In ?: return
+        if (media?.first != name) media = null
+        viewModelScope.launch {
+            val read = runCatching { io { Provision.media(now.api, name) } }.getOrNull()
+            if (stillIn(now)) media = name to read
+        }
+    }
+
+    fun makeMedia(name: String, make: Boolean, then: (id: String) -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                val job = io { Provision.mediaDo(now.api, name, make) }
+                readMedia(name)
+                if (job != null) then(job)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            }
+        }
+    }
+
+    /** The download under way or last ended; only one at a time. */
+    var mediaFetch: MediaFetch? by mutableStateOf(null)
+        private set
+    private var fetching: kotlinx.coroutines.Job? = null
+    @Volatile private var stopFetch = false
+    private val fetched = app.getSharedPreferences("media", Context.MODE_PRIVATE)
+
+    /**
+     * Fetch a machine's install media into the phone's Downloads, from where it stopped before;
+     * its SHA-256 checked against the control node's before it is shown there.
+     */
+    fun fetchMedia(name: String) {
+        val now = session as? Session.In ?: return
+        if (fetching?.isActive == true) return
+        stopFetch = false
+        fetching = viewModelScope.launch {
+            val info = try {
+                io { Provision.media(now.api, name) }
+            } catch (e: KiwiException) {
+                mediaFetch = MediaFetch(name, "", 0, 0, "failed", e.told())
+                return@launch
+            }
+            if (info.state != "ready") {
+                mediaFetch = MediaFetch(name, info.file, 0, info.size ?: 0, "failed", if (info.state == "building") Problem.MediaBuilding else Problem.NoMedia)
+                return@launch
+            }
+            val file = info.file.ifEmpty { "$name.${info.kind.ifEmpty { "iso" }}" }
+            mediaFetch = MediaFetch(name, file, 0, info.size ?: 0, "running")
+            val resolver = getApplication<Application>().contentResolver
+            val key = "$name ${info.sha256}"
+            try {
+                val (uri, from) = io { downloadTarget(resolver, key, file) }
+                val got = io {
+                    now.api.download(
+                        Provision.mediaPath(name, false), from,
+                        open = { append -> resolver.openOutputStream(uri, if (append) "wa" else "wt") ?: throw KiwiException(Problem.Unexpected) },
+                        onProgress = { done, total ->
+                            fetched.edit().putLong("$key done", done).apply()
+                            mediaFetch = mediaFetch?.copy(done = done, total = if (total > 0) total else info.size ?: 0)
+                        },
+                        stop = { stopFetch },
+                    )
+                }
+                // the whole file, checked against the control node's sum before it is shown in Downloads
+                val sum = io { resolver.openInputStream(uri)?.use { sha256Of(it) }.orEmpty() }
+                val expected = got.sha256.ifEmpty { info.sha256 }
+                if (expected.isNotEmpty() && sum != expected) {
+                    io { runCatching { resolver.delete(uri, null, null) } }
+                    forgetTarget(key)
+                    mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.WrongSum)
+                    return@launch
+                }
+                io { publishTarget(resolver, uri) }
+                forgetTarget(key)
+                mediaFetch = mediaFetch?.copy(state = "done")
+            } catch (e: KiwiException) {
+                mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
+            }
+        }
+    }
+
+    fun stopMediaFetch() {
+        stopFetch = true
+    }
+
+    fun mediaFetchSeen() {
+        if (fetching?.isActive != true) mediaFetch = null
+    }
+
+    /** Where a download goes: one begun before for the same file and sum (and how far it got), or a new one in Downloads. Blocks. */
+    private fun downloadTarget(resolver: android.content.ContentResolver, key: String, file: String): Pair<android.net.Uri, Long> {
+        fetched.getString(key, null)?.let { saved ->
+            val uri = android.net.Uri.parse(saved)
+            val there = runCatching { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } }.getOrNull()
+            if (there != null && there >= 0) return uri to there
+        }
+        val uri = if (Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, file)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
+            resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw KiwiException(Problem.Unexpected)
+        } else {
+            // before Android 10: Kiwi's own folder among the phone's files
+            val dir = getApplication<Application>().getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: throw KiwiException(Problem.Unexpected)
+            android.net.Uri.fromFile(File(dir, file))
+        }
+        fetched.edit().putString(key, uri.toString()).apply()
+        return uri to 0L
+    }
+
+    private fun publishTarget(resolver: android.content.ContentResolver, uri: android.net.Uri) {
+        if (Build.VERSION.SDK_INT >= 29 && uri.scheme == "content") {
+            resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        }
+    }
+
+    private fun forgetTarget(key: String) {
+        fetched.edit().remove(key).remove("$key done").apply()
     }
 
     /** The computers that manage the network (the page's Controllers), and the one just removed. */
@@ -1763,6 +1982,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firmware = null
         controllers = Shown()
         controllerRemoved = null
+        machineForm = Shown()
+        machineAddAgain()
+        media = null
         steps = emptyList()
         addChoices = Shown()
         added = null

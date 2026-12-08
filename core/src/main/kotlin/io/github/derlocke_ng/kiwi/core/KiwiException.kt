@@ -55,6 +55,18 @@ enum class Problem {
     /** The name or address answers, but no Kiwi network's registry is there. */
     NotANetwork,
 
+    /** The machine has no install media: make it first. */
+    NoMedia,
+
+    /** Its install media is being made: in a few minutes. */
+    MediaBuilding,
+
+    /** Stopped on purpose (a download the owner stopped). */
+    Stopped,
+
+    /** What was fetched is not what the control node made (its SHA-256 differs). */
+    WrongSum,
+
     /** The first machine's first run is done already, or it is being taken into a network. */
     SetUpAlready,
 

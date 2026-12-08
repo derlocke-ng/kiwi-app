@@ -1,0 +1,198 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * One field of the control page's Add a machine form (kiwi-server 577), as the page has it:
+ * [type] text, password, choice, check, apps, sign-in (the hoster's), server (one of its servers).
+ */
+data class FormField(
+    val name: String,
+    val label: String,
+    val type: String,
+    val help: String,
+    val required: Boolean,
+    val default: String,
+    val choices: List<Choice>,
+    val placeholder: String,
+    val suggestions: List<String>,
+    val advanced: Boolean,
+) {
+    override fun toString(): String = "FormField($name)"
+}
+
+/** A way a kind of machine comes in (from a stick, already running, at netcup…), with its form. */
+data class AddWay(val way: String, val title: String, val text: String, val fields: List<FormField>, val form: String = "")
+
+/** A kind of machine (at home, rented, a board, a router…) and its ways. */
+data class AddMachineKind(val kind: String, val title: String, val text: String, val ways: List<AddWay>)
+
+/** What Add a machine offers now, and the hosters it knows. */
+data class AddMachineForm(val kinds: List<AddMachineKind>, val providers: List<Hoster>)
+
+/** A hoster kiwi-server installs at (netcup): [loginKept] when it is signed in already. */
+data class Hoster(val provider: String, val name: String, val loginKept: Boolean)
+
+/** What adding gave: a machine and its first job and next step, a desktop's enrolment code, a router's job. */
+class AddedMachine(val kind: String, val name: String, val job: String?, val next: SetupCard?, val joinCode: String) {
+    override fun toString(): String = "AddedMachine($kind $name)"
+}
+
+/** A machine's or desktop's install media: none, being made, ready (its size, kind iso or img, file name, sum). */
+data class MediaInfo(val state: String, val size: Long?, val kind: String, val file: String, val sha256: String)
+
+/** The form was refused: what is wrong with each field. */
+class FormRefused(val said: String, val wrong: Map<String, String>) : Exception(said)
+
+object Provision {
+    fun form(api: ControlApi): AddMachineForm {
+        val j = answered(api.call("GET", "/api/machines/add"))
+        return AddMachineForm(
+            kinds = j.objects("kinds").mapNotNull { k ->
+                val kind = k.text("kind")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                AddMachineKind(
+                    kind, k.text("title").orEmpty(), k.text("text").orEmpty(),
+                    k.objects("ways").mapNotNull { w ->
+                        val way = w.text("way")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                        AddWay(way, w.text("title").orEmpty(), w.text("text").orEmpty(), w.objects("fields").mapNotNull(::field), w.text("form").orEmpty())
+                    },
+                )
+            },
+            providers = j.objects("providers").mapNotNull { p ->
+                p.text("provider")?.takeIf { it.isNotEmpty() }?.let { Hoster(it, p.text("name").orEmpty().ifEmpty { it }, p.flag("login_kept")) }
+            },
+        )
+    }
+
+    private fun field(f: JsonObject): FormField? {
+        val name = f.text("name")?.takeIf { it.isNotEmpty() } ?: return null
+        val choices = (f["choices"] as? JsonArray).orEmpty().mapNotNull { c ->
+            when (c) {
+                is JsonObject -> c.text("value")?.let { Choice(it, c.text("label").orEmpty().ifEmpty { it }, c.text("help").orEmpty()) }
+                is JsonPrimitive -> Choice(c.content, c.content)
+                else -> null
+            }
+        }
+        val default = when (val d = f["default"]) {
+            is JsonPrimitive -> d.content.takeUnless { d is kotlinx.serialization.json.JsonNull }.orEmpty()
+            is JsonArray -> d.mapNotNull { (it as? JsonPrimitive)?.content }.joinToString(",")
+            else -> ""
+        }
+        return FormField(
+            name = name,
+            label = f.text("label").orEmpty().ifEmpty { name },
+            type = f.text("type") ?: "text",
+            help = f.text("help").orEmpty().ifEmpty { f.text("info").orEmpty() },
+            required = f.flag("required"),
+            default = default,
+            choices = choices,
+            placeholder = f.text("placeholder").orEmpty(),
+            suggestions = f.texts("suggestions"),
+            advanced = f.flag("advanced"),
+        )
+    }
+
+    /** Add it: [fields] as the form's names have them (apps as a list); a password goes only in this body. */
+    fun add(api: ControlApi, kind: String, way: String, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap()): AddedMachine {
+        val body = JsonObject(
+            mapOf("kind" to JsonPrimitive(kind), "way" to JsonPrimitive(way)) +
+                fields.mapValues { JsonPrimitive(it.value) } +
+                apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) },
+        )
+        return added(api.call("POST", "/api/machines/add", body))
+    }
+
+    /**
+     * Send a way's form where the page sends it: a starter stick taken in, a machine that runs
+     * already adopted (its password once, only to its job), a router, or added.
+     */
+    fun submit(api: ControlApi, kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap()): AddedMachine = when (way.form) {
+        "stick" -> added(
+            api.call(
+                "POST", "/api/machines/take-in",
+                JsonObject(fields.mapValues { JsonPrimitive(it.value) } + apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) }),
+            ),
+        )
+        "debian" -> adopt(api, fields + mapOf("kind" to (if (kind == "board") "board" else "home")))
+        "router" -> added(api.call("POST", "/api/routers", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
+        else -> add(api, kind, way.way, fields, apps)
+    }
+
+    /** A starter stick's machine, taken in by its address and the code on its screen. */
+    fun takeIn(api: ControlApi, fields: Map<String, String>): AddedMachine =
+        added(api.call("POST", "/api/machines/take-in", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
+
+    /** A machine that runs already (Debian, Armbian, a router): its login's password once, only to its job. */
+    fun adopt(api: ControlApi, fields: Map<String, String>): AddedMachine =
+        added(api.call("POST", "/api/machines/adopt", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
+
+    private fun added(answer: Answer): AddedMachine {
+        if (answer.status == 400) {
+            throw FormRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
+        }
+        if (answer.status == 409) throw KiwiException(Problem.Refused, said = answer.text("error"))
+        val j = answered(answer)
+        return AddedMachine(
+            kind = j.text("kind").orEmpty(),
+            name = j.text("name") ?: j.text("machine").orEmpty(),
+            job = j.text("job")?.takeIf { it.isNotEmpty() },
+            next = (j["next"] as? JsonObject)?.let { Steps.card(it) },
+            joinCode = j.text("join_code").orEmpty(),
+        )
+    }
+
+    /** Sign in at a hoster for a running network: where to sign in, the code to type there. */
+    fun hosterLogin(api: ControlApi, provider: String): HosterSignIn {
+        if (!isControllerName(provider)) throw KiwiException(Problem.BadName)
+        return signIn(answered(api.call("POST", "/api/hosters/$provider/login", JsonObject(emptyMap()))))
+    }
+
+    fun hosterState(api: ControlApi, provider: String, handle: String): HosterSignIn {
+        if (!isControllerName(provider) || !Regex("[A-Za-z0-9_-]{1,80}").matches(handle)) throw KiwiException(Problem.BadAnswer)
+        return signIn(answered(api.call("GET", "/api/hosters/$provider/login/$handle")))
+    }
+
+    private fun signIn(j: JsonObject) = HosterSignIn(
+        handle = j.text("handle").orEmpty(),
+        state = j.text("state").orEmpty(),
+        url = j.text("url").orEmpty(),
+        userCode = j.text("user_code").orEmpty(),
+        error = j.text("error").orEmpty(),
+        servers = j.objects("servers").map { HosterServer(it.text("id").orEmpty(), it.text("name").orEmpty(), it.text("address").orEmpty()) },
+    )
+
+    /** Where a machine's or a desktop's install media is. */
+    fun mediaPath(name: String, desktop: Boolean): String {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        return if (desktop) "/api/desktops/$name/media" else "/api/machines/$name/media"
+    }
+
+    fun media(api: ControlApi, name: String, desktop: Boolean = false): MediaInfo {
+        val answer = api.call("GET", mediaPath(name, desktop) + "?info=1")
+        if (answer.status == 404 && answer.text("error") == null) throw KiwiException(Problem.OldControlNode)
+        val j = answered(answer)
+        return MediaInfo(
+            state = j.text("state").orEmpty().ifEmpty { "none" },
+            size = (j["size"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong(),
+            kind = j.text("kind").orEmpty(),
+            file = j.text("file").orEmpty().substringAfterLast('/'),
+            sha256 = j.text("sha256").orEmpty().lowercase(),
+        )
+    }
+
+    /** Make the install media, or drop it (it takes room on the control node). Returns the job, if one runs. */
+    fun mediaDo(api: ControlApi, name: String, make: Boolean, desktop: Boolean = false): String? {
+        val j = answered(api.call("POST", mediaPath(name, desktop), JsonObject(mapOf("what" to JsonPrimitive(if (make) "make" else "drop")))))
+        return j.text("job")?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
+        409 -> throw KiwiException(Problem.MediaBuilding, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}

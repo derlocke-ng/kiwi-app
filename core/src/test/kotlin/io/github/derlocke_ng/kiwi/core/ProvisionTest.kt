@@ -1,0 +1,97 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+
+class ProvisionTest {
+    private fun loggedIn(node: FakeControlNode): ControlApi {
+        val invite = Invite.parse(node.newInvite())
+        val key = AgeKey.new()
+        return Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+    }
+
+    // as kiwi-server's GET /api/machines/add gives it, shortened
+    private val form = """
+        {"kinds": [
+          {"kind": "home", "title": "At home", "text": "A PC or a server.", "ways": [
+            {"way": "media", "title": "From a USB stick", "text": "", "form": "add", "fields": [
+              {"name": "name", "label": "Name", "type": "text", "required": true, "default": "", "suggestions": ["sorbet", "lychee"]},
+              {"name": "preset", "label": "What it does", "type": "choice", "choices": [{"value": "cloud", "label": "Files and photos"}, "minimal"], "default": "cloud"},
+              {"name": "modules", "label": "Apps", "type": "apps", "default": ["cloud"]},
+              {"name": "plain", "label": "Not encrypted", "type": "check", "advanced": true, "info": "Only without a TPM."}]}]},
+          {"kind": "rented", "title": "A rented server", "text": "", "ways": [{"way": "netcup", "title": "At netcup", "fields": [{"name": "hoster", "type": "sign-in"}, {"name": "provider_server", "type": "server"}]}]},
+          {"title": "nameless"}],
+         "providers": [{"provider": "netcup", "name": "netcup", "login_kept": false}]}
+    """
+
+    @Test
+    fun `the Add a machine form is read as the page has it, and a machine added`() {
+        FakeControlNode().use { node ->
+            node.addForm = form
+            val api = loggedIn(node)
+            val read = Provision.form(api)
+            assertEquals(listOf("home", "rented"), read.kinds.map { it.kind })
+            val fields = read.kinds[0].ways[0].fields
+            assertEquals(listOf("name", "preset", "modules", "plain"), fields.map { it.name })
+            assertEquals(listOf("cloud", "minimal"), fields[1].choices.map { it.value })
+            assertEquals("cloud", fields[2].default)
+            assertTrue(fields[3].advanced)
+            assertEquals("Only without a TPM.", fields[3].help)
+            assertEquals(listOf("sorbet", "lychee"), fields[0].suggestions)
+            assertEquals(Hoster("netcup", "netcup", false), read.providers[0])
+
+            val wrong = assertThrows(FormRefused::class.java) { Provision.add(api, "home", "media", mapOf("name" to "")) }
+            assertEquals("A name, please.", wrong.wrong["name"])
+            val added = Provision.add(api, "home", "media", mapOf("name" to "sorbet", "preset" to "cloud"), mapOf("modules" to listOf("cloud", "vault")))
+            assertEquals("sorbet", added.name)
+            assertEquals("build", added.next?.actions?.first()?.action)
+            assertEquals(listOf("cloud", "vault"), (node.addedBodies.last()["modules"] as JsonArray).map { (it as JsonPrimitive).content })
+            assertEquals(Problem.Refused, assertThrows(KiwiException::class.java) { Provision.add(api, "home", "media", mapOf("name" to "sorbet")) }.problem)
+        }
+    }
+
+    @Test
+    fun `a hoster is signed in at and its servers listed`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val signIn = Provision.hosterLogin(api, "netcup")
+            assertEquals("ABCD-1234", signIn.userCode)
+            val listed = Provision.hosterState(api, "netcup", signIn.handle)
+            assertEquals("listed", listed.state)
+            assertEquals(HosterServer("v1", "v2202612", "188.68.1.2"), listed.servers[0])
+        }
+    }
+
+    @Test
+    fun `install media is read, fetched again from where it stopped, and checked by its sum`() {
+        FakeControlNode().use { node ->
+            node.media = ByteArray(3_000_000) { (it % 251).toByte() }
+            val api = loggedIn(node)
+            val info = Provision.media(api, "papaya")
+            assertEquals("ready", info.state)
+            assertEquals(3_000_000L, info.size)
+            assertEquals("papaya.iso", info.file)
+
+            // the first half was fetched before: the rest is asked for
+            val got = ByteArrayOutputStream()
+            got.write(node.media, 0, 1_000_000)
+            val fetched = api.download(Provision.mediaPath("papaya", false), 1_000_000, { append -> if (!append) got.reset(); got }, { _, _ -> }, { false })
+            assertFalse(fetched.restarted)
+            assertArrayEquals(node.media, got.toByteArray())
+            assertEquals(info.sha256, fetched.sha256)
+            assertEquals(fetched.sha256, sha256Of(got.toByteArray().inputStream()))
+
+            assertEquals("20261208-130100-cd34", Provision.mediaDo(api, "papaya", make = true))
+            assertEquals(Problem.Stopped, assertThrows(KiwiException::class.java) {
+                api.download(Provision.mediaPath("papaya", false), 0, { ByteArrayOutputStream() }, { _, _ -> }, { true })
+            }.problem)
+        }
+    }
+}

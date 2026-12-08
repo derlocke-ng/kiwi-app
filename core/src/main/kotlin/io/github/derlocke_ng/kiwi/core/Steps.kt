@@ -46,14 +46,19 @@ object Steps {
             404, 405 -> return emptyList()
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
         }
-        return j.objects("steps").mapNotNull { s ->
-            val machine = s.text("machine")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        return j.objects("steps").mapNotNull(::card)
+    }
+
+    /** One card, as /api/steps and Add a machine's `next` give it. */
+    fun card(s: JsonObject): SetupCard? {
+        run {
+            val machine = s.text("machine")?.takeIf { it.isNotEmpty() } ?: return null
             val text = when (val t = s["text"]) {
                 is JsonArray -> t.mapNotNull { (it as? JsonPrimitive)?.content }
                 is JsonPrimitive -> t.content.split('\n')
                 else -> emptyList()
             }.filter { it.isNotBlank() }
-            SetupCard(
+            return SetupCard(
                 machine = machine,
                 role = s.text("role").orEmpty(),
                 phase = s.text("phase").orEmpty(),
