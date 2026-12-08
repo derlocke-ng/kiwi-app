@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.DeviceList
 import io.github.derlocke_ng.kiwi.core.Job
 import io.github.derlocke_ng.kiwi.core.Jobs
@@ -232,17 +233,70 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * straight [to] the VPN and is kept nowhere else.
      */
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
-        device { api ->
+        device({ api ->
             if (name in devices.value?.devices.orEmpty()) {
-                Devices.get(api, name).let { to(it.config, it.sum) }
+                Devices.get(api, name).let { it.config to it.sum }
             } else {
-                to(Devices.add(api, name, group, split = !everything), "")
+                Devices.add(api, name, group, split = !everything) to ""
+            }
+        }) { (config, sum) -> to(config, sum) }
+
+    /** One device as the control node has it, with its config: for its screen, and only while that is open. */
+    var device: Shown<DeviceInfo> by mutableStateOf(Shown())
+        private set
+
+    /** Put another device on the VPN; its config is shown on its screen, [then]. */
+    fun addDevice(name: String, group: String, everything: Boolean, then: (name: String) -> Unit) =
+        device({ api -> Devices.add(api, name, group, split = !everything) }) { config ->
+            device = Shown(value = DeviceInfo(name, config, split = !everything, sum = ""))
+            devices = devices.copy(value = devices.value?.let { it.copy(devices = (it.devices + name).sorted()) })
+            then(name)
+        }
+
+    /** Read one device's config, for its QR code. */
+    fun readDevice(name: String) = deviceAsk { api -> Devices.get(api, name) }
+
+    /** Change what goes through a device's VPN; its new config is shown. */
+    fun changeDevice(name: String, everything: Boolean) = deviceAsk { api -> Devices.through(api, name, split = !everything) }
+
+    /** Take a device off the VPN: its key no longer works. [then] when it is done. */
+    fun removeDevice(name: String, then: () -> Unit) {
+        val now = session as? Session.In ?: return
+        if (device.loading) return
+        device = device.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                io { Devices.remove(now.api, name) }
+                device = Shown()
+                devices = devices.copy(value = devices.value?.let { it.copy(devices = it.devices - name) })
+                then()
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) device = device.copy(loading = false, problem = e.told(), detail = e.detail)
             }
         }
+    }
+
+    /** The device's screen closed: its config goes. */
+    fun forgetDevice() {
+        device = Shown()
+    }
+
+    private fun deviceAsk(ask: (ControlApi) -> DeviceInfo) {
+        val now = session as? Session.In ?: return
+        if (device.loading) return
+        device = device.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            device = try {
+                Shown(value = io { ask(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else device.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
 
     /** Change what goes through this phone's VPN, on the control node: its new config goes [to] the VPN. */
     fun changeThrough(name: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
-        device { api -> Devices.through(api, name, split = !everything).let { to(it.config, it.sum) } }
+        device({ api -> Devices.through(api, name, split = !everything) }) { to(it.config, it.sum) }
 
     /** Look whether the control node has another config for this phone's device by now: a problem here is no news. */
     fun lookAtDevice(name: String, to: (config: String, sum: String) -> Unit) {
@@ -253,15 +307,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** One thing asked of the control node about a device, with its trouble shown on the VPN's screen. */
-    private fun device(ask: (ControlApi) -> Unit) {
+    /** One thing asked of the control node about a device, then [after] with what it gave; its trouble shown with the devices. */
+    private fun <T> device(ask: (ControlApi) -> T, after: (T) -> Unit) {
         val now = session as? Session.In ?: return
         if (devices.loading) return
         devices = devices.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             try {
-                io { ask(now.api) }
+                val got = io { ask(now.api) }
                 devices = devices.copy(loading = false)
+                after(got)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) devices = devices.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -450,6 +505,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         seen = Seen()
         activity = Shown()
         devices = Shown()
+        device = Shown()
         offered = Shown()
         following?.cancel()
         followed = null

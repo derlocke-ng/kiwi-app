@@ -10,6 +10,8 @@ import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.DeviceInfo
+import io.github.derlocke_ng.kiwi.core.DeviceList
 import io.github.derlocke_ng.kiwi.core.Entry
 import io.github.derlocke_ng.kiwi.core.GameServer
 import io.github.derlocke_ng.kiwi.core.Health
@@ -161,6 +163,20 @@ class PicturesTest {
     @Test
     fun vpnNew() = picture("vpn-new", dark = true) {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("family", "guests"), "family"), {}, {}, { _, _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun devices() = picture("devices") {
+        DevicesScreen(Shown(value = DeviceList(listOf("annas-phone", "laptop", "pixel"), listOf("family", "guests"), "family")), "pixel", false, {}, { _, _, _ -> }, {})
+    }
+
+    @Test
+    fun device() = picture("device", dark = true) {
+        DeviceScreen(
+            "annas-phone",
+            Shown(value = DeviceInfo("annas-phone", "[Interface]\nPrivateKey = made-up\nAddress = 10.8.3.2/32\n\n[Peer]\nPublicKey = made-up\nAllowedIPs = 10.8.0.0/16\nEndpoint = gate.example.org:51820\n", true, "0123")),
+            false, {}, {}, {},
+        )
     }
 
     @Test

@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -223,6 +224,31 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
                         starting = model.starting,
+                        onDevices = { navController.navigate("${Destination.More.route}/devices") },
+                    )
+                }
+                composable("${Destination.More.route}/devices") {
+                    DevicesScreen(
+                        devices = model.devices,
+                        thisPhone = vpn?.seen?.name.orEmpty(),
+                        busy = model.devices.loading,
+                        onRead = model::readDevices,
+                        onAdd = { name, group, everything ->
+                            model.addDevice(name, group, everything) { navController.navigate("${Destination.More.route}/devices/$it") }
+                        },
+                        onDevice = { navController.navigate("${Destination.More.route}/devices/$it") },
+                    )
+                }
+                composable("${Destination.More.route}/devices/{name}") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    DisposableEffect(name) { onDispose { model.forgetDevice() } }
+                    DeviceScreen(
+                        name = name,
+                        device = model.device,
+                        thisPhone = name == vpn?.seen?.name,
+                        onRead = { model.readDevice(name) },
+                        onThrough = { everything -> model.changeDevice(name, everything) },
+                        onRemove = { model.removeDevice(name) { navController.popBackStack() } },
                     )
                 }
                 // the phone's VPN; here the control node can be asked to put the phone on it

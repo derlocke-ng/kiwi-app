@@ -289,7 +289,7 @@ fun VpnScreen(
 
 /** One of the two things that can go through the VPN, to choose. */
 @Composable
-private fun ThroughRow(way: Through, selected: Boolean, enabled: Boolean, onChoose: () -> Unit) {
+internal fun ThroughRow(way: Through, selected: Boolean, enabled: Boolean, onChoose: () -> Unit) {
     ListItem(
         headlineContent = { Text(stringResource(if (way == Through.Network) R.string.vpn_network else R.string.vpn_everything)) },
         supportingContent = { Text(stringResource(if (way == Through.Network) R.string.vpn_network_what else R.string.vpn_everything_what)) },
