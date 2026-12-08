@@ -106,7 +106,7 @@ fun AccessScreen(access: Shown<AccessView>, busy: Boolean, onRead: () -> Unit, o
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, onSave: (Who) -> Unit) {
+fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, exit: String = "", onSave: (Who) -> Unit) {
     val seen = access.value
     val who = seen?.who?.firstOrNull { it.name == name }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -121,6 +121,9 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, onSave: (W
         var peers by remember(who) { mutableStateOf(who.peers) }
         var internet by remember(who) { mutableStateOf(who.internet) }
         var admin by remember(who) { mutableStateOf(who.admin) }
+        if (who.kind == "group" && exit.isNotEmpty()) {
+            Text(stringResource(R.string.who_exit, exit), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
         if (who.devices.isNotEmpty()) {
             Text(stringResource(R.string.who_devices, who.devices.joinToString(", ")), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
