@@ -183,6 +183,10 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   anything, a certificate of the fleet's CA cannot be made: no Wi-Fi can talk the VPN off.
   `AutoService` watches the phone's networks, as a foreground service with its own note,
   because at home nothing else of the app is alive to notice the phone leaving.
+- **A phone that blocks everything without a VPN** ("Block connections without VPN", on by
+  default on GrapheneOS; no app can set or clear it): the running tunnel asks
+  (`isLockdownEnabled`), the VPN's screen says what it means with the way to the phone's
+  settings, turning it off asks first, and On by itself keeps it on at a site.
 - **Not there yet**: AmneziaWG.
 
 ## Build

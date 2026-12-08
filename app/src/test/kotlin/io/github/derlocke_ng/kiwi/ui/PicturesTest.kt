@@ -327,6 +327,17 @@ class PicturesTest {
     @Test
     fun services() = picture("services") { ServicesScreen(seen, {}) }
 
+    // the same address served by two machines (two masters, a part kept ready): each once, and no crash
+    @Test
+    fun servicesTwice() = picture("services-twice") {
+        val twice = network.copy(
+            machines = network.machines + machine("gate-b", "master", "debian", listOf("vpn-server", "dns"), listOf("pihole", "vpn")).let { m ->
+                m.copy(sites = m.sites + "cloud.papaya.home" + "cloud.papaya.home")
+            },
+        )
+        ServicesScreen(Seen(network = twice, look = look), {})
+    }
+
     @Test
     fun activity() = picture("activity") { ActivityScreen(Shown(value = activity), {}) }
 
@@ -358,6 +369,10 @@ class PicturesTest {
 
     @Test
     fun vpn() = picture("vpn") { VpnScreen(vpnOn, Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}) }
+
+    // a phone that blocks everything without a VPN (GrapheneOS's default): said, with the way to the phone's settings
+    @Test
+    fun vpnBlocks() = picture("vpn-blocks") { VpnScreen(vpnOn.copy(blocks = true, auto = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
 
     @Test
     fun vpnNew() = picture("vpn-new", dark = true) {

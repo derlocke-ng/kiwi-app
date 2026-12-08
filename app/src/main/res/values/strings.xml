@@ -554,4 +554,7 @@
     <string name="keep_ready_on">Keep it ready on %1$s instead</string>
     <string name="job_move">Move a part</string>
     <string name="job_switch">Switch a part</string>
+    <string name="vpn_blocks">This phone blocks everything without the VPN</string>
+    <string name="vpn_blocks_what">“Block connections without VPN” is on (GrapheneOS’s default). With the VPN off or failing, the phone has no network at all. So it stays on at a site.</string>
+    <string name="vpn_off_blocks_ask">Turn the VPN off? This phone then has no network at all, until the VPN is on again or the block is off in its settings.</string>
 </resources>

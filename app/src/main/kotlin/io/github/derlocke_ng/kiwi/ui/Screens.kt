@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,8 +200,9 @@ private fun TableScreen(
             }
             if (t.filtered) item { Text(stringResource(R.string.table_shown, t.shown, t.all), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             if (t.groups.isEmpty()) item { NothingYet() }
-            t.groups.forEach { g ->
-                item(key = "group ${g.site}") {
+            // keys by place in the list: a name may come twice (a site written in two ways, a machine moved), and a key twice crashes the list
+            t.groups.forEachIndexed { gi, g ->
+                item(key = "group $gi") {
                     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Dot(if (g.fine) State.Ok else stOf(g.counts.firstOrNull()?.key.orEmpty()))
                         Text(
@@ -211,11 +213,11 @@ private fun TableScreen(
                         Text(g.counts.joinToString(" · ") { "${it.n} ${it.words}" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                items(g.machines, key = { "m ${it.name}" }) { m ->
+                itemsIndexed(g.machines, key = { i, m -> "m $gi $i ${m.name}" }) { _, m ->
                     val what = listOfNotNull(m.kind.ifEmpty { m.role }, stringResource(R.string.moved_here).takeIf { m.moved }).joinToString(" · ")
                     WideCard(stOf(m.st), m.name, m.name, what, trailing = stringResource(stWords(m.st))) { onMachine(m.name) }
                 }
-                items(g.desktops, key = { "d ${it.name}" }) { d ->
+                itemsIndexed(g.desktops, key = { i, d -> "d $gi $i ${d.name}" }) { _, d ->
                     ListItem(
                         headlineContent = { Text(d.name) },
                         supportingContent = {
@@ -331,7 +333,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = Gutter),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(groups, key = { "site " + it.site }) { g ->
+                    itemsIndexed(groups, key = { i, g -> "site $i ${g.site}" }) { _, g ->
                         val name = if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site
                         SiteCard(name, g, onClick = { onSite(if (g.masters) "role:master" else "site:" + slugOf(g.site)) })
                     }
@@ -591,7 +593,8 @@ fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = nul
                         )
                     }
                 }
-                items(here.sortedBy { it.address }, key = { it.address }) { s ->
+                // an address may be served by two machines (two masters, a part kept ready): each once, keyed by both
+                itemsIndexed(here.distinctBy { it.machine to it.address }.sortedBy { it.address }, key = { i, s -> "s $site $i ${s.machine} ${s.address}" }) { _, s ->
                     ServiceTile(s, Modifier.fillMaxWidth(), address = true) { uris.openUri("https://" + s.address) }
                 }
             }

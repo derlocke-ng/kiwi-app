@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -204,7 +205,8 @@ fun NetworkScreen(
                     }
                     if (registry.services.isNotEmpty()) {
                         item { Heading(R.string.nav_services) }
-                        items(registry.services, key = { it.url }) { offer ->
+                        // by place: two services may share an address, and a key twice crashes the list
+                        itemsIndexed(registry.services, key = { i, o -> "offer $i ${o.url}" }) { _, offer ->
                             // the service's own app where it is on the phone, else its page
                             val app = rememberApp(offer.android)
                             OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) {
@@ -214,7 +216,7 @@ fun NetworkScreen(
                     }
                     if (registry.games.isNotEmpty()) {
                         item { Heading(R.string.games) }
-                        items(registry.games, key = { "game " + it.name }) { game ->
+                        itemsIndexed(registry.games, key = { i, g -> "game $i ${g.name}" }) { _, game ->
                             GameCard(game, Modifier.padding(horizontal = Gutter, vertical = 4.dp))
                         }
                         if (registry.play.isNotEmpty()) {
