@@ -282,7 +282,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable("${Destination.More.route}/accounts") {
-                    AccountsScreen(model.accounts, model.accountBusy, model::readAccounts, model::account)
+                    AccountsScreen(model.accounts, model.accountBusy, model::readAccounts, model::account) {
+                        navController.navigate("${Destination.More.route}/accounts/erase/$it")
+                    }
+                }
+                composable("${Destination.More.route}/accounts/erase/{name}") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    EraseScreen(name, model.erasePlan, model.accountBusy, { model.readErase(name) }) { parts ->
+                        model.erase(name, parts) { job -> navController.popBackStack(); toJob(job) }
+                    }
                 }
                 composable("${Destination.More.route}/devices") {
                     DevicesScreen(

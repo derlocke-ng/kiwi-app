@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
+import io.github.derlocke_ng.kiwi.core.ErasePlan
 import io.github.derlocke_ng.kiwi.core.Federation
 import io.github.derlocke_ng.kiwi.core.Partner
 import io.github.derlocke_ng.kiwi.core.DeviceList
@@ -219,6 +220,41 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 accountBusy = false
                 if (!loggedOut(now, e)) accounts = accounts.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Where a person has data, for Erase everywhere. */
+    var erasePlan: Shown<ErasePlan> by mutableStateOf(Shown())
+        private set
+
+    fun readErase(name: String) {
+        val now = session as? Session.In ?: return
+        if (erasePlan.loading) return
+        erasePlan = Shown(loading = true)
+        viewModelScope.launch {
+            erasePlan = try {
+                Shown(value = io { Accounts.where(now.api, name) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else Shown(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Erase the person in the ticked parts and the account, as a job, followed ([toJob]). */
+    fun erase(name: String, parts: List<String>, toJob: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (accountBusy) return
+        accountBusy = true
+        viewModelScope.launch {
+            try {
+                val job = io { Accounts.erase(now.api, name, parts) }
+                erasePlan = Shown()
+                toJob(job)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) erasePlan = erasePlan.copy(problem = e.told(), detail = e.detail)
+            } finally {
+                accountBusy = false
             }
         }
     }
@@ -917,6 +953,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         devices = Shown()
         device = Shown()
         accounts = Shown()
+        erasePlan = Shown()
         shownOnce = null
         settings = Shown()
         saved = null
