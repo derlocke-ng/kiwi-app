@@ -18,6 +18,8 @@ import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
+import io.github.derlocke_ng.kiwi.core.Federation
+import io.github.derlocke_ng.kiwi.core.Partner
 import io.github.derlocke_ng.kiwi.core.DeviceList
 import io.github.derlocke_ng.kiwi.core.Job
 import io.github.derlocke_ng.kiwi.core.Jobs
@@ -352,6 +354,43 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 sourcesBusy = false
                 if (!loggedOut(now, e)) sources = sources.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** The linked networks, for their screen. */
+    var linked: Shown<List<Partner>> by mutableStateOf(Shown())
+        private set
+
+    var linkedBusy: Boolean by mutableStateOf(false)
+        private set
+
+    fun readLinked() {
+        val now = session as? Session.In ?: return
+        if (linked.loading) return
+        linked = linked.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            linked = try {
+                Shown(value = io { Federation.read(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else linked.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    fun saveLinked(p: Partner) {
+        val now = session as? Session.In ?: return
+        if (linkedBusy) return
+        linkedBusy = true
+        linked = linked.copy(problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                io { Federation.save(now.api, p) }
+                linkedBusy = false
+                readLinked()
+            } catch (e: KiwiException) {
+                linkedBusy = false
+                if (!loggedOut(now, e)) linked = linked.copy(problem = e.told(), detail = e.detail)
             }
         }
     }
@@ -810,6 +849,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         access = Shown()
         sources = Shown()
         sourcesSaid = null
+        linked = Shown()
         offered = Shown()
         following?.cancel()
         followed = null

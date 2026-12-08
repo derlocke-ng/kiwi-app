@@ -132,6 +132,10 @@ class FakeControlNode(
 
     /** What `/api/v1/events` sends, as it is, before the stream ends; and the emergencies taken (`/api/v1/ack`). */
     var events = ""
+
+    /** What `GET /api/federation` answers, and the bodies `POST /api/federation` was sent. */
+    var federation = "{}"
+    val federationPosted = mutableListOf<JsonObject>()
     val acked = mutableListOf<String>()
 
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
@@ -328,6 +332,19 @@ class FakeControlNode(
                         else -> {
                             acked += text("key")
                             x.sendText(200, """{"ok": true}""")
+                        }
+                    }
+                }
+                "GET /api/federation", "POST /api/federation" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" -> x.sendText(200, federation)
+                        body.containsKey("nobody") -> x.send(400, "error" to "no linked network called nobody")
+                        else -> {
+                            federationPosted += body
+                            x.sendText(200, """{"saved": true}""")
                         }
                     }
                 }
