@@ -526,4 +526,5 @@
     <string name="rotate_ring_ask">New keys for the ring %1$s, and every disk it opens bound to them again?</string>
     <string name="rotate_ring_leave_ask">Leave %1$s out? It opens with the old keys until they go, then only with its LUKS password.</string>
     <string name="job_rotate_ring">Replace the keys of an unlock ring</string>
+    <string name="confirm_switch">%1$s now? It goes on with the copy there; when %2$s is back it gives the part up.</string>
 </resources>

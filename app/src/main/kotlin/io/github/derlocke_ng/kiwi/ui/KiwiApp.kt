@@ -234,6 +234,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         firmware = model.firmware?.takeIf { it.first == name }?.second,
                         onReadFirmware = { model.readFirmware(name) },
                         onFirmware = { now, only -> model.run(if (now) "firmware-now" else "firmware", listOf(name), only, "", toJob) },
+                        onRunPart = { action, part -> model.run(action, listOf(name), "", part, toJob) },
+                        onDisks = { navController.navigate("${Destination.More.route}/disks") },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/snapshots") { entry ->

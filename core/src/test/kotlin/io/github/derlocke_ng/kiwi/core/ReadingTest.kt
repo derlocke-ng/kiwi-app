@@ -46,7 +46,8 @@ class ReadingTest {
                           {"state": "running"}],
              "kiwi_units": [{"name": "kiwi-update", "active": "failed", "sub": "failed"}, {"active": "x"}],
              "backup_store": {"repos": [{"client": "papaya", "snapshots": 42}, {"client": "sorbet"}], "free_kib": 1048576}}},
-          {"host": "sh3", "ok": false, "state": "down", "problems": [{"level": "bad", "text": "unreachable: timed out"}],
+          {"host": "sh3", "ok": false, "state": "down", "problems": [{"level": "bad", "text": "unreachable: timed out", "key": "unreachable",
+             "hint": "Is it switched on?", "actions": [{"label": "Recovery", "page": "/recovery", "app": "recovery"}, {"label": "Apply", "run": "apply"}, {"run": "x"}]}],
            "notes": [], "facts": {}}
          ], "time": 1795000000.25}
     """
@@ -94,6 +95,11 @@ class ReadingTest {
             assertEquals(listOf("a restart is waiting"), look.health["gate"]!!.problems)
             assertEquals(listOf("applied yesterday"), look.health["gate"]!!.notes)
             assertEquals(State.Down, look.stateOf("sh3"))
+            assertEquals(
+                listOf(Trouble("unreachable: timed out", "Is it switched on?", listOf(ProblemAction("Recovery", "", "", "recovery"), ProblemAction("Apply", "apply", "", "")))),
+                look.health.getValue("sh3").troubles,
+            )
+            assertEquals(listOf(Trouble("a restart is waiting", "", emptyList())), look.health.getValue("gate").troubles)
             assertEquals(State.Unknown, look.stateOf("lab1"))
             val gate = look.health.getValue("gate")
             assertEquals(Container("nextcloud", "docker.io/nextcloud:31", "running", "healthy", true, false, true), gate.containers[0])
