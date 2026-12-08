@@ -28,6 +28,7 @@ import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
+import io.github.derlocke_ng.kiwi.core.DiskOpens
 import io.github.derlocke_ng.kiwi.core.DeviceList
 import io.github.derlocke_ng.kiwi.core.DeviceRow
 import io.github.derlocke_ng.kiwi.core.Emergency
@@ -359,6 +360,20 @@ class PicturesTest {
                 ),
             ),
             false, null, {}, {},
+        )
+    }
+
+    @Test
+    fun disks() = picture("disks") {
+        UnlockScreen(
+            Shown(
+                value = listOf(
+                    DiskOpens("gate", "not encrypted", "Not encrypted.", false, emptyList(), emptyList(), "", false, 5, false),
+                    DiskOpens("papaya", "rings", "By itself when gate answers; after a power cut it waits for gate.", true, listOf("gate"), listOf("gate"), "papaya-own", true, 10, true),
+                    DiskOpens("sorbet", "rings", "By itself from the LAN, or from gate.", false, emptyList(), listOf("gate"), "", false, 5, false),
+                ),
+            ),
+            false, {}, { _, _, _ -> },
         )
     }
 

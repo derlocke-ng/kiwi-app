@@ -39,6 +39,8 @@ import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Snapshots
+import io.github.derlocke_ng.kiwi.core.DiskOpens
+import io.github.derlocke_ng.kiwi.core.Unlock
 import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Computer
 import io.github.derlocke_ng.kiwi.core.Computers
@@ -230,6 +232,24 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 accountBusy = false
                 if (!loggedOut(now, e)) accounts = accounts.copy(problem = e.told(), detail = e.detail)
             }
+        }
+    }
+
+    /** Who opens whom: how each machine's disk opens. */
+    var disks: Shown<List<DiskOpens>> by mutableStateOf(Shown())
+        private set
+
+    fun readDisks() {
+        val now = session as? Session.In ?: return
+        if (disks.loading) return
+        disks = disks.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Unlock.picture(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else disks.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) disks = read
         }
     }
 
@@ -1119,6 +1139,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         accounts = Shown()
         erasePlan = Shown()
         snapshots = Shown()
+        disks = Shown()
         shownOnce = null
         settings = Shown()
         saved = null

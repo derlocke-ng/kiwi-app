@@ -137,6 +137,7 @@ class FakeControlNode(
 
     /** What `GET /api/federation` answers, and the bodies `POST /api/federation` was sent. */
     var federation = "{}"
+    var unlock = """{"machines": []}"""
 
     /** What `GET /api/machine-table` answers, and the filter texts it was asked with. */
     var machineTable = """{"all": 0, "shown": 0, "filtered": false, "q": "", "counts": [], "sites": [], "groups": []}"""
@@ -394,6 +395,14 @@ class FakeControlNode(
                             tableAsked += java.net.URLDecoder.decode((x.requestURI.rawQuery ?: "").substringAfter("q=", ""), Charsets.UTF_8)
                             x.sendText(200, machineTable)
                         }
+                    }
+                }
+                "GET /api/unlock" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        else -> x.sendText(200, unlock)
                     }
                 }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)

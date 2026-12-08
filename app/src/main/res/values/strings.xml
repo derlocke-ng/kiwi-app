@@ -278,6 +278,16 @@
     <string name="erase_it">Erase %1$s</string>
     <string name="confirm_erase">Erase %1$s in the ticked parts and delete the account? This cannot be undone.</string>
     <string name="confirm_delete_account">Delete the account %1$s? Its person can no longer log in anywhere on the network.</string>
+    <string name="unlock_picture">Who opens whom</string>
+    <string name="unlock_picture_short">How each machine\'s disk opens after a restart</string>
+    <string name="unlock_picture_what">How each machine\'s encrypted disk opens after a restart. Those that would wait for you after a power cut come first.</string>
+    <string name="waits_after_power_cut">Waits after a power cut</string>
+    <string name="disk_needs">Needs: %1$s</string>
+    <string name="ring_window">On for %1$d min</string>
+    <string name="ring_on">Auto-unlock on</string>
+    <string name="ring_off">Auto-unlock off</string>
+    <string name="open_for_a_while">Let it open by itself for %1$d min</string>
+    <string name="job_window">Open by itself for a while</string>
     <string name="devices">Devices</string>
     <string name="devices_what">Phones and laptops on the VPN</string>
     <string name="devices_none">No phone or laptop on the VPN yet.</string>
