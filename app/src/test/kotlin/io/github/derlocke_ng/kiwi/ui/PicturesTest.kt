@@ -141,6 +141,21 @@ class PicturesTest {
     fun home() = picture("home") { HomeScreen(seen, "control.gate.home", {}, {}, {}, {}, {}) }
 
     @Test
+    fun homeSites() = picture("home-sites") {
+        HomeScreen(
+            fine, "control.gate.home", {}, {}, {},
+            table = MachineTable(
+                7, 7, false, "", emptyList(), listOf("home", "office"),
+                listOf(
+                    TableGroup("Masters", true, "ok", true, listOf(StateCount("ok", "fine", "ok", 2)), listOf(TableMachine("gate", "ok", "master", "Master", "", "home", false), TableMachine("gate-b", "ok", "master", "Standby of gate", "gate", "home", false)), emptyList()),
+                    TableGroup("home", false, "bad", false, listOf(StateCount("down", "not reachable", "bad", 1)), listOf(TableMachine("sorbet", "down", "node", "Node", "", "home", false), TableMachine("papaya", "ok", "node", "Node", "", "home", false)), listOf(TableDesktop("annas-laptop", "on", "home"))),
+                    TableGroup("office", false, "ok", true, listOf(StateCount("ok", "fine", "ok", 3)), listOf(TableMachine("lab1", "ok", "node", "Node", "", "office", false)), listOf(TableDesktop("ben-pc", "away", "office"), TableDesktop("carl-pc", "on", "office"))),
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun homeDark() = picture("home-dark", dark = true) { HomeScreen(seen, "control.gate.home", {}, {}, {}) }
 
     @Test
