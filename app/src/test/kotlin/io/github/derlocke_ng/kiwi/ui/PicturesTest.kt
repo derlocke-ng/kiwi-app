@@ -40,6 +40,7 @@ import io.github.derlocke_ng.kiwi.core.Health
 import io.github.derlocke_ng.kiwi.core.Job
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Lock
+import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Machine
@@ -249,7 +250,8 @@ class PicturesTest {
 
     @Test
     fun more() = picture("more") {
-        MoreScreen(Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {})
+        MoreScreen(Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {},
+            store = Shown(value = StoreKeys(combined = true, old = listOf("fleet.sops.yaml.classic"))))
     }
 
     // the part for the people who use the network

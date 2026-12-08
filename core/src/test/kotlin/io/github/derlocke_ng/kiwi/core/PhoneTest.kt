@@ -67,6 +67,23 @@ class PhoneTest {
     }
 
     @Test
+    fun aStoreOfCombinedKeysIsJoinedWithOne() {
+        FakeControlNode().use { node ->
+            node.combined = true
+            val vault = FakeVault()
+            val (me, key) = Phone(file(), vault).join(node.newInvite(), "phone")
+            assertTrue(key.combined)
+            assertFalse(file().readText().contains("AGE-SECRET-KEY"))
+            val again = Phone(file(), vault).open(Lock.ScreenLock)
+            assertTrue(again.combined)
+            assertEquals("rev-for-phone", revision(me, again))
+            // and under a password, a combined key's longer secret too
+            again.let { Phone(file(), vault).set(Lock.Password, it, "a long password") }
+            assertEquals(key.public, Phone(file(), vault).open(Lock.Password, "a long password").public)
+        }
+    }
+
+    @Test
     fun staysLockedUntilTheOwnerWasAsked() {
         FakeControlNode().use { node ->
             val vault = FakeVault()

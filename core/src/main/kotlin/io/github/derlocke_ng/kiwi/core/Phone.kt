@@ -65,7 +65,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
         check(lock, password)
         val fleet = Controller.fleetOf(invite, lookup)
-        val key = AgeKey.new()
+        val key = AgeKey.new(combined = fleet.combined)
         val wrapped = wrap(lock, key, password)
         val me = Controller.join(invite, fleet, name, key, lookup)
         write(Kept(me, mapOf(lock to wrapped)))

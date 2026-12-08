@@ -15,8 +15,11 @@ do, from a phone. It is a front end for the network's control node, not a second
 ## How it works
 
 - **The phone is a controller**, like a second computer. It joins with the link or QR code from
-  "Add a computer" (`POST /api/join`) and keeps its own age X25519 identity, wrapped by Android
-  Keystore keys. The owner chooses what unlocks it: a password, fingerprint or face alone, the
+  "Add a computer" (`POST /api/join`) and keeps its own age identity, wrapped by Android
+  Keystore keys: of the store's kind (`pq` in `GET /api/ca`), classic X25519 or combined
+  (ML-KEM-768 with X25519, age 1.3; kage has it). A store moved to combined keys forgets every
+  computer but the one that moved it: the phone joins again. More shows the keys' kind and
+  deletes the store from before the move (`/api/store`). The owner chooses what unlocks it: a password, fingerprint or face alone, the
   screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate

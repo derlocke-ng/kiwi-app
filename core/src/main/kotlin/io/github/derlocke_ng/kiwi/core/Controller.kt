@@ -1,9 +1,13 @@
 package io.github.derlocke_ng.kiwi.core
 
+import kotlinx.serialization.json.JsonPrimitive
 import java.util.Base64
 
-/** The fleet as a joining phone first sees it: where it is, its CA and the store's id. */
-data class Fleet(val url: String, val caPem: String, val store: String)
+/**
+ * The fleet as a joining phone first sees it: where it is, its CA, the store's id and whether
+ * its keys are combined ([combined]: post-quantum, kiwi-server 2.338.0; a key of the other kind is refused).
+ */
+data class Fleet(val url: String, val caPem: String, val store: String, val combined: Boolean = false)
 
 /** This phone as a controller of a fleet. Nothing here is secret. */
 data class Membership(val url: String, val name: String, val store: String, val caPem: String)
@@ -21,7 +25,7 @@ object Controller {
             throw KiwiException(Problem.NotAControlNode)
         }
         if (!invite.isFrom(ca)) throw KiwiException(Problem.WrongFleet)
-        return Fleet(invite.url, ca, store)
+        return Fleet(invite.url, ca, store, (answer.json["pq"] as? JsonPrimitive)?.content == "true")
     }
 
     /**

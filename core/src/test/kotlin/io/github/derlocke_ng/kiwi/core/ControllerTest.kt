@@ -30,6 +30,23 @@ class ControllerTest {
     }
 
     @Test
+    fun aStoreOfCombinedKeysGetsACombinedKey() {
+        FakeControlNode().use { node ->
+            node.combined = true
+            val invite = Invite.parse(node.newInvite())
+            val fleet = Controller.fleetOf(invite)
+            assertTrue(fleet.combined)
+            // a classic key is refused, and the invite stays
+            assertEquals(Problem.InviteRefused, problem { Controller.join(invite, fleet, "phone", AgeKey.new()) })
+            val key = AgeKey.new(combined = fleet.combined)
+            val me = Controller.join(invite, fleet, "phone", key)
+            assertEquals(key.public, node.controllers["phone"])
+            assertEquals(200, Controller.login(me, key).call("GET", "/api/fleet/revision").status)
+        }
+        FakeControlNode().use { node -> assertFalse(Controller.fleetOf(Invite.parse(node.newInvite())).combined) }
+    }
+
+    @Test
     fun aTakenNameGetsANumber() {
         FakeControlNode().use { node ->
             node.controllers["phone"] = AgeKey.new().public

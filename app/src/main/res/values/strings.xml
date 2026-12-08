@@ -477,4 +477,10 @@
     <string name="problem_last_lock">One way to unlock has to stay.</string>
     <string name="problem_unexpected">Something went wrong in the app.</string>
     <string name="problem_key_lost">This way to unlock is gone. Use another, or remove the phone on the control page and join again.</string>
+    <string name="store_keys">Keys</string>
+    <string name="store_keys_classic">Classic. The control page moves them to combined keys.</string>
+    <string name="store_keys_combined">Combined (classic + post-quantum).</string>
+    <string name="store_old">The store from before the move is kept on the control node.</string>
+    <string name="store_delete_old">Delete it</string>
+    <string name="store_delete_old_ask">Delete the store as it was before the move? The old keys open it.</string>
 </resources>
