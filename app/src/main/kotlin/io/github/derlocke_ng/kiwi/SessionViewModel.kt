@@ -51,6 +51,7 @@ import io.github.derlocke_ng.kiwi.core.ShownOnce
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.core.Visitor
+import io.github.derlocke_ng.kiwi.core.WireKey
 import io.github.derlocke_ng.kiwi.core.lanAround
 import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
@@ -658,9 +659,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
         device({ api ->
             if (name in devices.value?.devices.orEmpty()) {
-                Devices.get(api, name).let { it.config to it.sum }
+                val there = Devices.get(api, name)
+                // a key made on another phone stays there: this phone cannot take that place
+                if (WireKey.privateOf(there.config) == null) throw KiwiException(Problem.KeyElsewhere)
+                there.config to there.sum
             } else {
-                Devices.add(api, name, group, split = !everything) to ""
+                // the key is made here; only its public half goes to the control node
+                val mine = WireKey.newPrivate()
+                WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
             }
         }) { (config, sum) -> to(config, sum) }
 

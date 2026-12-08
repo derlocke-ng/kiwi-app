@@ -80,6 +80,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NotAVpnConfig -> R.string.problem_not_a_vpn_config
     Problem.DeviceExists -> R.string.problem_device_exists
     Problem.DeviceRefused -> R.string.problem_device_refused
+    Problem.KeyElsewhere -> R.string.problem_key_elsewhere
     Problem.JobRefused -> R.string.problem_job_refused
     Problem.Refused -> R.string.problem_refused
     Problem.VpnNotAllowed -> R.string.problem_vpn_not_allowed

@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.core.Through
 import io.github.derlocke_ng.kiwi.core.VpnKept
 import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
+import io.github.derlocke_ng.kiwi.core.WireKey
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,9 +118,11 @@ class KiwiVpn(private val app: Context) {
     fun take(config: String, name: String, sum: String = "", then: (taken: Boolean) -> Unit = {}) {
         scope.launch {
             val taken = change {
-                Wire.parse(config)
+                // the control node keeps no private key of a phone that made its own: this phone fills it in
+                val full = mine(config, it)
+                Wire.parse(full)
                 // a new config keeps what the owner set: on or off, and on by itself
-                VpnKept(config, name = name, sum = sum, on = it?.on == true, home = it?.home)
+                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home)
             }
             then(taken)
         }
@@ -131,13 +134,18 @@ class KiwiVpn(private val app: Context) {
      */
     fun follow(config: String, sum: String) {
         val now = kept ?: return
-        if (now.sum == sum && now.config == config) return
-        if (now.config == config) {
+        val full = mine(config, now)
+        if (now.sum == sum && now.config == full) return
+        if (now.config == full) {
             scope.launch { change(refit = false) { it?.copy(sum = sum) } }
         } else {
             take(config, now.name, sum)
         }
     }
+
+    /** [config] with this phone's own private key where it has none, from what is kept. */
+    private fun mine(config: String, kept: VpnKept?): String =
+        kept?.let { WireKey.privateOf(it.config) }?.let { WireKey.fill(config, it) } ?: config
 
     /** The network whose sites the VPN is off at, while it is on by itself; else null. */
     val home: Home? get() = kept?.home

@@ -205,6 +205,20 @@ class DevicesTest {
     }
 
     @Test
+    fun `the phone's own public key goes over, and the config comes back without a private key`() {
+        FakeControlNode().use { node ->
+            node.deviceConfig = "[Interface]\nPrivateKey = made-there\nAddress = 10.8.0.5/32\n"
+            val api = loggedIn(node)
+            val mine = WireKey.newPrivate()
+            val config = Devices.add(api, "pixel", publicKey = WireKey.publicOf(mine))
+            assertEquals(null, WireKey.privateOf(config))
+            assertEquals(mine, WireKey.privateOf(WireKey.fill(config, mine)))
+            // without one, as before: the control node's own
+            assertEquals("made-there", WireKey.privateOf(Devices.add(api, "tablet")))
+        }
+    }
+
+    @Test
     fun `a config that changed on the control node is seen by its sum, and what goes through is changed there`() {
         FakeControlNode().use { node ->
             node.deviceConfig = "[Interface]\n... only the network"
