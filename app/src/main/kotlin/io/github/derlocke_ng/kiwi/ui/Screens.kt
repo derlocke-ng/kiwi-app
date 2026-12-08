@@ -105,12 +105,16 @@ private fun Seen.troubleOf(machine: Machine): List<String> =
 private fun Seen.needsALook(machine: Machine): Boolean =
     stateOf(machine).let { it == State.Warn || it == State.Bad || it == State.Down } || machine.errors.isNotEmpty()
 
-private fun Machine.what(): String = listOf(role, target).filter { it.isNotEmpty() }.joinToString(" · ")
+private fun Machine.what(): String =
+    listOf(if (standbyOf.isNotEmpty()) "standby of $standbyOf" else role, target).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** The first part of a service's address: what it is called. */
 private fun Service.name(): String = address.substringBefore('.')
 
 private val Gutter = 16.dp
+
+/** The states, the worst first, as the control page orders a site's machines. */
+private val WORST = listOf(State.Bad, State.Down, State.Warn, State.Unknown, State.Ok)
 
 /** A machine's phases before it is set up: those are the control page's to lead through. */
 private val FRESH = setOf("enroll", "build", "install", "invalid", "bare")
@@ -325,6 +329,7 @@ private fun LookLine(seen: Seen) {
 @Composable
 fun MachinesScreen(seen: Seen, onRefresh: () -> Unit, onMachine: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    val mastersLabel = stringResource(R.string.masters)
     Refreshing(seen, onRefresh) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -353,17 +358,31 @@ fun MachinesScreen(seen: Seen, onRefresh: () -> Unit, onMachine: (String) -> Uni
                 q.isEmpty() || m.name.contains(q, true) || m.role.contains(q, true) || m.site.contains(q, true) || m.modules.any { it.contains(q, true) }
             }
             if (machines.isEmpty() && seen.problem == null && !seen.loading) item { NothingYet() }
-            // by site, as the control page shows them; the heading only where there is more than one
-            val sites = machines.groupBy { it.site }.toSortedMap(compareBy<String> { it != "home" }.thenBy { it })
-            sites.forEach { (site, here) ->
-                if (sites.size > 1) {
+            // as the control page: the masters first, the network's middle; then each site; in each
+            // the worst first, a standby after its master
+            val groups = machines.groupBy { if (it.isMaster) "" else it.site }
+                .toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it != "home" }.thenBy { it.lowercase() })
+            groups.forEach { (site, group) ->
+                val here = group.sortedWith(compareBy<Machine>({ WORST.indexOf(seen.stateOf(it)) }, { it.standbyOf.isNotEmpty() }, { it.name }))
+                if (groups.size > 1) {
                     item(key = "site $site") {
-                        Text(
-                            stringResource(R.string.site_of, site, here.size),
+                        val worst = here.minOf { WORST.indexOf(seen.stateOf(it)) }.let { WORST[it] }
+                        val fine = here.count { seen.stateOf(it) == State.Ok }
+                        androidx.compose.foundation.layout.Row(
                             Modifier.padding(top = 12.dp),
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Dot(worst)
+                            Text(
+                                stringResource(R.string.site_of, site.ifEmpty { mastersLabel }, here.size),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            if (fine < here.size) {
+                                Text(stringResource(R.string.site_fine, fine), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
                 items(here, key = { it.name }) { m ->

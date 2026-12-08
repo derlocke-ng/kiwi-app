@@ -56,6 +56,7 @@ class ReadingTest {
             assertEquals("home", network.domain)
             assertEquals(listOf("gate", "sh3"), network.machines.map { it.name })
             assertEquals(listOf("home", "office"), network.machines.map { it.site })
+            assertEquals(listOf(true, false), network.machines.map { it.isMaster })
             // gate keeps itself current; what is no machine's name is left out
             assertEquals(listOf("sh3"), network.changed)
             val gate = network.machines[0]

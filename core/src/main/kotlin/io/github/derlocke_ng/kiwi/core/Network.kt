@@ -23,7 +23,12 @@ data class Machine(
     val warnings: List<String>,
     /** Where it stands: its site, "home" where none is set. */
     val site: String = "home",
-)
+    /** The master this machine stands by for (the same master on a second box), or empty. */
+    val standbyOf: String = "",
+) {
+    /** A master or a master's standby: the network's middle, listed above the sites. */
+    val isMaster: Boolean get() = role == "master" || standbyOf.isNotEmpty()
+}
 
 /** A web address a machine serves. */
 data class Service(val address: String, val machine: String, val admin: Boolean)
@@ -103,6 +108,7 @@ object Reading {
                 errors = h.texts("errors"),
                 warnings = h.texts("warnings"),
                 site = h.text("site").orEmpty().ifEmpty { "home" },
+                standbyOf = h.text("standby_of").orEmpty(),
             )
         }
         // a machine whose engine applies its whole role fetches what changed by itself (as the page's to_apply)
