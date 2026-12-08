@@ -217,6 +217,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.saveSettings(name, changes, apply, toJob)
                     }
                 }
+                composable("${Destination.More.route}/sources") {
+                    SourcesScreen(model.sources, model.sourcesBusy, model.sourcesSaid, model::readSources, model::source)
+                }
                 composable("${Destination.More.route}/access") {
                     AccessScreen(
                         access = model.access,
@@ -259,6 +262,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
                         onSettings = { navController.navigate("${Destination.More.route}/settings") },
                         onAccess = { navController.navigate("${Destination.More.route}/access") },
+                        onSources = { navController.navigate("${Destination.More.route}/sources") },
                     )
                 }
                 composable("${Destination.More.route}/accounts") {

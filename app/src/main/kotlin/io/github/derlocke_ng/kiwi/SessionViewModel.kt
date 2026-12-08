@@ -35,6 +35,8 @@ import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Reading
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.Settings
+import io.github.derlocke_ng.kiwi.core.Sources
+import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.ShownOnce
 import io.github.derlocke_ng.kiwi.core.Registry
@@ -43,6 +45,7 @@ import io.github.derlocke_ng.kiwi.core.Visitor
 import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.ui.AccountOp
+import io.github.derlocke_ng.kiwi.ui.SourceOp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -301,6 +304,53 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 accessBusy = false
                 if (!loggedOut(now, e)) access = access.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** The module sources, for their screen; and what the last change said. */
+    var sources: Shown<SourcesView> by mutableStateOf(Shown())
+        private set
+
+    var sourcesSaid: String? by mutableStateOf(null)
+        private set
+
+    var sourcesBusy: Boolean by mutableStateOf(false)
+        private set
+
+    fun readSources(check: Boolean) {
+        val now = session as? Session.In ?: return
+        if (sources.loading) return
+        sources = sources.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            sources = try {
+                Shown(value = io { Sources.read(now.api, check) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else sources.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    fun source(op: SourceOp) {
+        val now = session as? Session.In ?: return
+        if (sourcesBusy) return
+        sourcesBusy = true
+        sourcesSaid = null
+        sources = sources.copy(problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                sourcesSaid = io {
+                    when (op) {
+                        is SourceOp.Add -> Sources.add(now.api, op.url, op.name, op.ref)
+                        is SourceOp.Update -> Sources.update(now.api, op.name, op.ref)
+                        is SourceOp.Remove -> Sources.remove(now.api, op.name)
+                    }
+                }
+                sourcesBusy = false
+                readSources(false)
+            } catch (e: KiwiException) {
+                sourcesBusy = false
+                if (!loggedOut(now, e)) sources = sources.copy(problem = e.told(), detail = e.detail)
             }
         }
     }
@@ -670,6 +720,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         settings = Shown()
         saved = null
         access = Shown()
+        sources = Shown()
+        sourcesSaid = null
         offered = Shown()
         following?.cancel()
         followed = null
