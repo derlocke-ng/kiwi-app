@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FederationTest {
@@ -20,6 +21,21 @@ class FederationTest {
          "aunt": {"domain": "aunt", "mesh": "10.30.0.0/16", "share": [], "from": ["10.30.3.0/24"], "exit": true, "internet": true,
                   "ca": "", "ca_mark": "", "ca_why": "it may sign any name"}}
     """
+
+    @Test
+    fun `a link file is given and another network's taken, once or again`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            assertTrue(Federation.linkFile(api).startsWith("kiwi-link"))
+            val wrong = assertThrows(FormRefused::class.java) { Federation.take(api, "hello") }
+            assertEquals("That is no link file.", wrong.wrong["card"])
+            val linked = Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n")
+            assertEquals("kiwi2", linked.network)
+            assertEquals(listOf("kiwi2 is linked.", "Apply both masters."), linked.said)
+            assertEquals("kiwi2", assertThrows(LinkedAlready::class.java) { Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n") }.network)
+            assertTrue(Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n", again = true).again)
+        }
+    }
 
     @Test
     fun `the linked networks are read`() {

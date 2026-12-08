@@ -67,6 +67,15 @@ object Computers {
     }
 
     /** An invite for another computer that manages the network (a phone, a laptop with the app): its link, shown this once. */
+    /** A desktop out of the network, as the page's Remove (kiwi-server 583). Returns the desktops left. */
+    fun remove(api: ControlApi, name: String): List<Computer> {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        val answer = api.call("DELETE", "/api/desktops/$name")
+        if (answer.status == 404 && answer.text("error") == null) throw KiwiException(Problem.OldControlNode)
+        answered(answer)
+        return read(api)
+    }
+
     fun invite(api: ControlApi): String =
         answered(api.call("POST", "/api/invite")).text("link")?.takeIf { it.startsWith("https://") && "#join=" in it } ?: throw KiwiException(Problem.BadAnswer)
 

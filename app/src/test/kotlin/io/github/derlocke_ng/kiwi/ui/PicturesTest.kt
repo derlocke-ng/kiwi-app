@@ -51,6 +51,7 @@ import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.core.AddGroup
 import io.github.derlocke_ng.kiwi.core.AddKind
+import io.github.derlocke_ng.kiwi.core.Linked
 import io.github.derlocke_ng.kiwi.core.DesktopInstall
 import io.github.derlocke_ng.kiwi.MediaFetch
 import io.github.derlocke_ng.kiwi.core.MediaInfo
@@ -328,6 +329,12 @@ class PicturesTest {
             Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "all", true, "", "", "", "home", true, "", "network", listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
             emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
         )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun linkNetwork() = picture("link-network") {
+        LinkNetworkScreen(false, Linked("kiwi2", "internal", listOf("kiwi2 is linked: apply both masters."), false), null, null, {}, { _, _ -> })
     }
 
     @Test
