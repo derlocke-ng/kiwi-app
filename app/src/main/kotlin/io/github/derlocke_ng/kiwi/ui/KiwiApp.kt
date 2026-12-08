@@ -208,6 +208,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onRun = { action -> model.run(action, listOf(name), toJob) },
                         starting = model.starting,
                         onSettings = { navController.navigate("${Destination.Machines.route}/$name/settings") },
+                        onService = { container, op -> model.run("service", listOf(name), op, container, toJob) },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/settings") { entry ->

@@ -21,6 +21,7 @@ import io.github.derlocke_ng.kiwi.core.InviteCode
 import io.github.derlocke_ng.kiwi.core.Person
 import io.github.derlocke_ng.kiwi.core.Request
 import io.github.derlocke_ng.kiwi.core.AgeKey
+import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.DeviceList
@@ -28,6 +29,7 @@ import io.github.derlocke_ng.kiwi.core.Entry
 import io.github.derlocke_ng.kiwi.core.GameServer
 import io.github.derlocke_ng.kiwi.core.Health
 import io.github.derlocke_ng.kiwi.core.Job
+import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
@@ -83,7 +85,15 @@ class PicturesTest {
         1795000000L,
         mapOf(
             "gate" to Health("gate", State.Ok, emptyList(), listOf("applied yesterday")),
-            "papaya" to Health("papaya", State.Warn, listOf("a restart is waiting: the kernel was updated"), emptyList()),
+            "papaya" to Health(
+                "papaya", State.Warn, listOf("a restart is waiting: the kernel was updated"), emptyList(),
+                listOf(
+                    Container("nextcloud", "nextcloud:31", "running", "healthy", true, false, true),
+                    Container("vaultwarden", "vaultwarden:1.34", "running", "unhealthy", true, false, true),
+                    Container("paperless", "paperless-ngx:2", "exited", "", false, false, true),
+                ),
+                listOf(KiwiUnit("kiwi-update", "failed", "failed"), KiwiUnit("kiwi-runbook", "inactive", "dead")),
+            ),
             "sorbet" to Health("sorbet", State.Down, listOf("unreachable: connection timed out"), emptyList()),
         ),
         null,
@@ -120,7 +130,12 @@ class PicturesTest {
     fun machines() = picture("machines") { MachinesScreen(seen, {}, {}) }
 
     @Test
-    fun machine() = picture("machine") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}) }
+    fun machine() = picture("machine") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
+
+    // the lower half of a machine's page: its containers, Kiwi's units, backups
+    @Test
+    @Config(qualifiers = "w411dp-h1900dp-420dpi")
+    fun machineAll() = picture("machine-all") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
 
     @Test
     fun job() = picture("job", dark = true) {

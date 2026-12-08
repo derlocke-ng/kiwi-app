@@ -36,7 +36,12 @@ class ReadingTest {
     private val status = """
         {"hosts": [
           {"host": "gate", "target": "core@gate.home", "ok": true, "output": "…", "state": "warn", "locked": false,
-           "problems": [{"level": "warn", "text": "a restart is waiting"}], "notes": ["applied yesterday"], "facts": {"x": 1}},
+           "problems": [{"level": "warn", "text": "a restart is waiting"}], "notes": ["applied yesterday"], "facts": {"x": 1,
+             "services": [{"name": "nextcloud", "state": "running", "running": true, "status": "Up", "image": "docker.io/nextcloud:31", "health": "healthy", "asleep": false, "stack": true},
+                          {"name": "mc-survival", "state": "sleeping", "running": false, "image": "", "health": "", "asleep": true, "stack": true},
+                          {"name": "stray", "state": "exited", "running": false, "image": "x", "health": "", "asleep": false, "stack": false},
+                          {"state": "running"}],
+             "kiwi_units": [{"name": "kiwi-update", "active": "failed", "sub": "failed"}, {"active": "x"}]}},
           {"host": "sh3", "ok": false, "state": "down", "problems": [{"level": "bad", "text": "unreachable: timed out"}],
            "notes": [], "facts": {}}
          ], "time": 1795000000.25}
@@ -78,6 +83,12 @@ class ReadingTest {
             assertEquals(listOf("applied yesterday"), look.health["gate"]!!.notes)
             assertEquals(State.Down, look.stateOf("sh3"))
             assertEquals(State.Unknown, look.stateOf("lab1"))
+            val gate = look.health.getValue("gate")
+            assertEquals(Container("nextcloud", "docker.io/nextcloud:31", "running", "healthy", true, false, true), gate.containers[0])
+            assertEquals(listOf("nextcloud", "mc-survival", "stray"), gate.containers.map { it.name })
+            assertEquals(listOf(true, true, false), gate.containers.map { it.well })
+            assertEquals(listOf(KiwiUnit("kiwi-update", "failed", "failed")), gate.units)
+            assertTrue(look.health.getValue("sh3").containers.isEmpty())
             assertNull(look.error)
         }
     }
