@@ -50,6 +50,12 @@ data class VpnSeen(
     /** On by itself, by where the phone is; and where that is, once it was looked at. */
     val auto: Boolean = false,
     val where: Where? = null,
+    /**
+     * The phone blocks every connection without a VPN ("Block connections without VPN", on by
+     * default on GrapheneOS): with Kiwi's VPN off or failing, the phone has no network at all.
+     * Known once the tunnel was up (only a running VPN may ask), and remembered.
+     */
+    val blocks: Boolean = false,
     val problem: Problem? = null,
     val detail: String? = null,
 )
@@ -67,6 +73,8 @@ class KiwiVpn(private val app: Context) {
         private set
 
     private val store = VpnStore(File(app.filesDir, "vpn.bin"))
+    private val prefs = app.getSharedPreferences("vpn", Context.MODE_PRIVATE)
+    private var blocks: Boolean = prefs.getBoolean("blocks", false)
     private val backend by lazy { GoBackend(app) }
     // what goes wrong in here is said on the VPN's screen; nothing of it stops the app
     private val scope = CoroutineScope(
@@ -80,7 +88,10 @@ class KiwiVpn(private val app: Context) {
         override fun getName(): String = "kiwi"
 
         override fun onStateChange(newState: Tunnel.State) {
-            scope.launch { seen = seen.copy(on = newState == Tunnel.State.UP) }
+            scope.launch {
+                seen = seen.copy(on = newState == Tunnel.State.UP)
+                if (newState == Tunnel.State.UP) lookWhetherItBlocks()
+            }
         }
     }
 
@@ -183,6 +194,8 @@ class KiwiVpn(private val app: Context) {
         if (now.home == null) return
         val wanted = ByItself.wanted(where) ?: return
         if (wanted == now.on) return
+        // off at a site would leave a phone that blocks everything without a VPN with no network at all
+        if (!wanted && blocks) return
         if (wanted && consent() != null) {
             // it cannot ask from behind the scenes: the owner allows it on the VPN's screen
             seen = seen.copy(problem = Problem.VpnNotAllowed, detail = null)
@@ -265,12 +278,22 @@ class KiwiVpn(private val app: Context) {
         else -> KiwiException(Problem.VpnFailed, e)
     }
 
+    /** While the tunnel is up, the phone says whether it blocks everything without a VPN; kept for when it is down. */
+    private suspend fun lookWhetherItBlocks() {
+        val now = withContext(Dispatchers.IO) { runCatching { backend.isLockdownEnabled() }.getOrNull() } ?: return
+        if (now != blocks) {
+            blocks = now
+            prefs.edit().putBoolean("blocks", now).apply()
+        }
+        seen = seen.copy(blocks = now)
+    }
+
     /** Show what is kept; and while the tunnel is up, watch its masters. */
     private fun show(trouble: KiwiException? = null) {
         val now = kept
         val wire = now?.let { runCatching { it.wire() }.getOrNull() }
         seen = if (now == null || wire == null) {
-            VpnSeen(problem = trouble?.problem, detail = trouble?.detail)
+            VpnSeen(problem = trouble?.problem, detail = trouble?.detail, blocks = blocks)
         } else {
             VpnSeen(
                 has = true,
@@ -282,6 +305,7 @@ class KiwiVpn(private val app: Context) {
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 auto = now.home != null,
                 where = seen.where,
+                blocks = blocks,
                 problem = trouble?.problem,
                 detail = trouble?.detail,
             )

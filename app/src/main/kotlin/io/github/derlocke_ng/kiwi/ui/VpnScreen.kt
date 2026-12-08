@@ -11,6 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import io.github.derlocke_ng.kiwi.ui.theme.tone
+import io.github.derlocke_ng.kiwi.core.State
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -175,6 +180,11 @@ fun VpnScreen(
     onByItself: (Boolean) -> Unit = {},
 ) {
     var forgetting by rememberSaveable { mutableStateOf(false) }
+    // off by hand on a phone that blocks everything without a VPN: asked first
+    var offing by rememberSaveable { mutableStateOf(false) }
+    if (offing) {
+        ConfirmAction(R.string.vpn_off_blocks_ask, onYes = { offing = false; onSwitch(false) }, onNo = { offing = false })
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.vpn)) }
         if (!seen.has) {
@@ -233,8 +243,23 @@ fun VpnScreen(
                 headlineContent = { Text(stringResource(if (seen.on) R.string.vpn_on else R.string.vpn_off)) },
                 supportingContent = { Text((listOf(where, seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · ")) },
                 // by itself, it is not switched by hand
-                trailingContent = { Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy && !seen.auto) },
+                trailingContent = {
+                    Switch(checked = seen.on, onCheckedChange = { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }, enabled = !seen.busy && !seen.auto)
+                },
             )
+            if (seen.blocks) {
+                val warn = State.Warn.tone()
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = warn.container, contentColor = warn.onContainer),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.vpn_blocks), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.vpn_blocks_what))
+                        OutlinedButton(onClick = onPhoneSettings) { Text(stringResource(R.string.vpn_phone_settings)) }
+                    }
+                }
+            }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_auto)) },
                 supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
