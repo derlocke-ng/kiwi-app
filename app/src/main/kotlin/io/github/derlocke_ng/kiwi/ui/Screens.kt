@@ -115,7 +115,7 @@ private fun Seen.needsALook(machine: Machine): Boolean =
     stateOf(machine).let { it == State.Warn || it == State.Bad || it == State.Down } || machine.errors.isNotEmpty()
 
 private fun Machine.what(): String =
-    listOf(if (standbyOf.isNotEmpty()) "standby of $standbyOf" else role, target).filter { it.isNotEmpty() }.joinToString(" · ")
+    listOf(if (standbyOf.isNotEmpty()) "standby master of $standbyOf" else role, target).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** The first part of a service's address: what it is called. */
 private fun Service.name(): String = address.substringBefore('.')
@@ -746,7 +746,7 @@ fun MachineScreen(
                     if (onSettings != null) OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
                     // a node's tunnel to its master: whether its MTU fits; changes nothing
                     if (machine.role == "node") OutlinedButton(onClick = { onRun("mtu") }, enabled = !starting) { Text(stringResource(R.string.measure_mtu)) }
-                    TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.restart)) }
+                    TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.reboot)) }
                     TextButton(onClick = { asking = "poweroff" }, enabled = !starting) { Text(stringResource(R.string.switch_off)) }
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
