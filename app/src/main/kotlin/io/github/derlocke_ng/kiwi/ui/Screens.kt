@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import io.github.derlocke_ng.kiwi.MediaFetch
+import io.github.derlocke_ng.kiwi.core.MediaInfo
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import io.github.derlocke_ng.kiwi.core.StepAction
@@ -658,7 +660,14 @@ fun MachineScreen(
     moves: MoveChoice? = null,
     onReadMoves: () -> Unit = {},
     onMove: (() -> Unit)? = null,
+    media: MediaInfo? = null,
+    fetch: MediaFetch? = null,
+    onReadMedia: () -> Unit = {},
+    onMedia: ((make: Boolean) -> Unit)? = null,
+    onFetch: (() -> Unit)? = null,
+    onStopFetch: () -> Unit = {},
 ) {
+    LaunchedEffect(name) { onReadMedia() }
     LaunchedEffect(name) { onReadMoves() }
     // a part given to the machine that keeps it ready, from its row: asked as the page asks
     var givingTo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -865,6 +874,39 @@ fun MachineScreen(
                         Modifier.padding(horizontal = Gutter, vertical = 4.dp),
                     )
                     TextButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
+                }
+            }
+            // its install media: made on the control node, fetched to the phone for a stick or an SD card
+            if (onMedia != null && media != null && (media.state != "none" || machine.phase != "applied")) {
+                Heading(R.string.media)
+                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        when (media.state) {
+                            "ready" -> stringResource(R.string.media_ready, media.file, sizeWords(media.size ?: 0))
+                            "building" -> stringResource(R.string.media_building)
+                            else -> stringResource(R.string.media_none)
+                        },
+                    )
+                    val mine = fetch?.takeIf { it.name == name }
+                    if (mine != null) {
+                        when (mine.state) {
+                            "running" -> {
+                                Text(stringResource(R.string.media_fetching, mine.file, sizeWords(mine.done), sizeWords(mine.total)), style = MaterialTheme.typography.bodySmall)
+                                LinearProgressIndicator(progress = { if (mine.total > 0) mine.done.toFloat() / mine.total else 0f }, modifier = Modifier.fillMaxWidth())
+                            }
+                            "done" -> Text(stringResource(R.string.media_fetched, mine.file), color = State.Ok.tone().color)
+                            else -> Trouble(mine.problem, null)
+                        }
+                    }
+                    if (media.state == "ready") Text(stringResource(R.string.media_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when {
+                            mine?.state == "running" -> OutlinedButton(onClick = onStopFetch) { Text(stringResource(R.string.media_stop)) }
+                            media.state == "ready" && onFetch != null -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
+                            media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
+                        }
+                        if (media.state == "ready" && mine?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
+                    }
                 }
             }
             // its parts moved to another machine, or kept ready there and switched over
@@ -1214,7 +1256,7 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
 /** The machines still to set up, each with its words and buttons as the control node gives them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
+internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
     // a button that asks first (a confirm, or the machine's address right now): "machine|label"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var at by rememberSaveable { mutableStateOf("") }
@@ -1305,6 +1347,10 @@ fun AddMenu(onAdd: (what: String) -> Unit) {
         }
     }
 }
+
+/** A size in bytes, in short words: MB or GB. */
+internal fun sizeWords(bytes: Long): String =
+    if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "%d MB".format(bytes / 1_000_000)
 
 /** How old a copy is, in short words: minutes, hours or days. */
 @Composable

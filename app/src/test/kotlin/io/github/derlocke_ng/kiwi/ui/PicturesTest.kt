@@ -51,6 +51,12 @@ import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.core.AddGroup
 import io.github.derlocke_ng.kiwi.core.AddKind
+import io.github.derlocke_ng.kiwi.MediaFetch
+import io.github.derlocke_ng.kiwi.core.MediaInfo
+import io.github.derlocke_ng.kiwi.core.Hoster
+import io.github.derlocke_ng.kiwi.core.AddWay
+import io.github.derlocke_ng.kiwi.core.AddMachineKind
+import io.github.derlocke_ng.kiwi.core.AddMachineForm
 import io.github.derlocke_ng.kiwi.core.InviteOut
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.SetupCard
@@ -286,6 +292,32 @@ class PicturesTest {
 
     @Test
     fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _ -> }, {}) }
+
+    private val machineForm = AddMachineForm(
+        listOf(
+            AddMachineKind("home", "At home", "A PC, a mini PC or a server.", listOf(AddWay("media", "Install media made here", "A USB stick; it installs itself.", emptyList(), "media"), AddWay("debian", "It runs Debian already", "", emptyList(), "debian"))),
+            AddMachineKind("rented", "A rented server", "The master, at netcup or elsewhere.", listOf(AddWay("netcup", "A server at netcup", "", emptyList(), "master"))),
+            AddMachineKind("board", "A board", "Raspberry Pi, Orange Pi… with Armbian.", emptyList()),
+            AddMachineKind("router", "A router", "OpenWrt.", emptyList()),
+        ),
+        listOf(Hoster("netcup", "netcup", false)),
+    )
+
+    @Test
+    fun addMachine() = picture("add-machine") {
+        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _ -> }, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun machineMedia() = picture("machine-media") {
+        MachineScreen(
+            seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> },
+            media = MediaInfo("ready", 1_073_741_824, "iso", "papaya.iso", "ab"),
+            fetch = MediaFetch("papaya", "papaya.iso", 412_000_000, 1_073_741_824, "running"),
+            onMedia = {}, onFetch = {},
+        )
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h1600dp-420dpi")

@@ -164,6 +164,12 @@ class FakeControlNode(
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
 
+    /** Add a machine's form, what was added, and one machine's install media (`/api/machines/...`). */
+    var addForm = "{}"
+    val addedMachines = mutableListOf<String>()
+    val addedBodies = mutableListOf<JsonObject>()
+    var media = ByteArray(0)
+
     /** Home's "Still to set up" as `/api/steps` gives it. */
     var steps = """{"steps": []}"""
 
@@ -420,6 +426,23 @@ class FakeControlNode(
                         }.toString())
                     }
                 }
+                "GET /api/machines/add", "POST /api/machines/add", "POST /api/machines/adopt", "POST /api/hosters/netcup/login" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path.startsWith("/api/hosters/") -> x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""")
+                        x.requestMethod == "GET" -> x.sendText(200, addForm)
+                        text("name").isEmpty() -> x.sendText(400, """{"error": "Some fields need a look.", "wrong": {"name": "A name, please."}}""")
+                        text("name") in addedMachines -> x.send(409, "error" to "a machine called ${text("name")} exists already")
+                        else -> {
+                            addedMachines += text("name")
+                            addedBodies += body
+                            x.sendText(200, """{"kind": "machine", "name": "${text("name")}", "machine": "${text("name")}", "job": "20261208-130000-ab12",
+                              "next": {"machine": "${text("name")}", "role": "node", "phase": "install", "title": "Next: its install media.", "text": "", "actions": [{"label": "Make its install media", "job": {"action": "build", "hosts": ["${text("name")}"]}}]}}""")
+                        }
+                    }
+                }
                 "GET /api/steps" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
@@ -528,7 +551,29 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.startsWith("/api/invites/") && x.requestMethod == "DELETE") {
+                else -> if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {
+                    x.sendText(200, """{"provider": "netcup", "state": "listed", "url": "", "user_code": "", "error": "", "servers": [{"id": "v1", "name": "v2202612", "address": "188.68.1.2"}]}""")
+                } else if (x.requestURI.path == "/api/machines/papaya/media") {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val sum = sha256Hex(media)
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "POST" -> x.sendText(200, """{"job": "20261208-130100-cd34", "media": {"state": "building"}}""")
+                        (x.requestURI.query ?: "").contains("info=1") ->
+                            x.sendText(200, """{"state": "ready", "size": ${media.size}, "kind": "iso", "file": "/media/papaya/papaya.iso", "sha256": "$sum", "url": "/api/machines/papaya/media"}""")
+                        else -> {
+                            val from = (x.requestHeaders.getFirst("Range") ?: "").removePrefix("bytes=").removeSuffix("-").toIntOrNull()
+                            x.responseHeaders.add("X-Content-SHA256", sum)
+                            if (from != null && from < media.size) {
+                                x.sendResponseHeaders(206, (media.size - from).toLong())
+                                x.responseBody.use { it.write(media, from, media.size - from) }
+                            } else {
+                                x.sendResponseHeaders(200, media.size.toLong())
+                                x.responseBody.use { it.write(media) }
+                            }
+                        }
+                    }
+                } else if (x.requestURI.path.startsWith("/api/invites/") && x.requestMethod == "DELETE") {
                     val id = x.requestURI.path.removePrefix("/api/invites/")
                     val before = invitesOut.size
                     invitesOut.removeAll { it.contains("\"id\": \"$id\"") }

@@ -119,6 +119,63 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
     }
 
     /**
+     * A big file from the control node (an ISO, an image) into [open]'s stream, from byte [from] on
+     * where something was fetched before (`Range`); [open] gets whether to add to what is there.
+     * The control node's sum of the whole file (`X-Content-SHA256`) comes back to check it by.
+     * Stops when [stop] says so. Blocks.
+     */
+    fun download(path: String, from: Long, open: (append: Boolean) -> java.io.OutputStream, onProgress: (done: Long, total: Long) -> Unit, stop: () -> Boolean): Fetched {
+        val request = Request.Builder()
+            .url(base + path)
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply { if (from > 0) header("Range", "bytes=$from-") }
+            .build()
+        val call = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request)
+        try {
+            call.execute().use { response ->
+                when (response.code) {
+                    200, 206 -> Unit
+                    401, 403 -> throw KiwiException(Problem.LoggedOut)
+                    404 -> throw KiwiException(Problem.NoMedia)
+                    409 -> throw KiwiException(Problem.MediaBuilding)
+                    416 -> return Fetched(response.header("X-Content-SHA256").orEmpty(), from, restarted = false)
+                    else -> throw KiwiException(Problem.BadAnswer)
+                }
+                // a range answered as the whole file: from the start
+                val append = response.code == 206
+                val start = if (append) from else 0L
+                val length = response.body.contentLength()
+                val total = if (length >= 0) start + length else -1
+                val sum = response.header("X-Content-SHA256").orEmpty().lowercase()
+                open(append).use { out ->
+                    val source = response.body.byteStream()
+                    val buf = ByteArray(64 * 1024)
+                    var done = start
+                    var last = 0L
+                    while (true) {
+                        if (stop()) {
+                            call.cancel()
+                            throw KiwiException(Problem.Stopped)
+                        }
+                        val n = source.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (done - last >= 1_000_000) {
+                            onProgress(done, total)
+                            last = done
+                        }
+                    }
+                    onProgress(done, total)
+                }
+                return Fetched(sum, total, restarted = !append && from > 0)
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
+    /**
      * A stream of the control node's (server-sent events at [path]): each line to [onLine]
      * until it says stop, the stream ends, or [stopper] is cancelled from elsewhere. Blocks.
      */
@@ -271,3 +328,18 @@ private fun X509Certificate.isFor(host: String): Boolean =
 
 internal fun jsonOf(vararg pairs: Pair<String, String>): JsonObject =
     JsonObject(pairs.associate { (k, v) -> k to JsonPrimitive(v) })
+
+/** What a download got: the control node's sum of the whole file, its size, and whether it started over. */
+data class Fetched(val sha256: String, val total: Long, val restarted: Boolean)
+
+/** The SHA-256 of what [input] holds, as hex. */
+fun sha256Of(input: java.io.InputStream): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val buf = ByteArray(64 * 1024)
+    while (true) {
+        val n = input.read(buf)
+        if (n < 0) break
+        digest.update(buf, 0, n)
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}

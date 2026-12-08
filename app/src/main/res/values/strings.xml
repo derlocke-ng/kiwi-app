@@ -668,4 +668,23 @@
     <string name="invite_until">until %1$s</string>
     <string name="setup_steps">Setup steps</string>
     <string name="repin">Compare its certificate again</string>
+    <string name="problem_no_media">It has no install media yet: make it first.</string>
+    <string name="problem_media_building">Its install media is being made: in a few minutes.</string>
+    <string name="problem_stopped">Stopped.</string>
+    <string name="problem_wrong_sum">The file is not what the control node made (its sum differs): fetched again it should be.</string>
+    <string name="add_machine">Add a machine</string>
+    <string name="machine_added">%1$s is added.</string>
+    <string name="open_machine">Open %1$s</string>
+    <string name="hoster_signed_in">Signed in: choose its server below.</string>
+    <string name="media">Install media</string>
+    <string name="media_none">None made yet.</string>
+    <string name="media_building">Being made…</string>
+    <string name="media_ready">Ready: %1$s, %2$s</string>
+    <string name="media_make">Make it</string>
+    <string name="media_download">Download</string>
+    <string name="media_drop">Drop it</string>
+    <string name="media_fetching">Downloading %1$s: %2$s of %3$s</string>
+    <string name="media_fetched">%1$s is in Downloads, its sum checked.</string>
+    <string name="media_stop">Stop</string>
+    <string name="media_what">Write it to a USB stick (an image: to the SD card) with EtchDroid, then start the machine from it.</string>
 </resources>

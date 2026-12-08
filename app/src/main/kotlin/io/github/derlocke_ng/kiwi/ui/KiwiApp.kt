@@ -303,10 +303,24 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                                 "device" -> navController.navigate("add")
                                 "controller" -> navController.navigate("add/controller")
                                 "account" -> navController.navigate("${Destination.More.route}/accounts")
+                                "machine" -> navController.navigate("add/machine")
                                 // a machine, an app, a linked network: the control page has them
                                 else -> inApp.openUri(session.membership.url)
                             }
                         },
+                    )
+                }
+                composable("add/machine") {
+                    var fresh by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { if (fresh) { model.machineAddAgain(); fresh = false } }
+                    AddMachineScreen(
+                        model.machineForm, model.machineAdded, model.adding, model.machineWrong, model.machineProblem, model.machineHoster,
+                        onRead = model::readMachineForm,
+                        onAdd = model::addMachine,
+                        onHoster = { provider -> model.machineHosterLogin(provider) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
+                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
+                        onMachine = { name -> navController.popBackStack(); toMachine(name) },
                     )
                 }
                 composable("add") {
@@ -360,6 +374,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         moves = model.moves?.takeIf { it.first == name }?.second,
                         onReadMoves = { model.readMoves(name) },
                         onMove = { navController.navigate("${Destination.Machines.route}/$name/move") },
+                        media = model.media?.takeIf { it.first == name }?.second,
+                        fetch = model.mediaFetch,
+                        onReadMedia = { model.readMedia(name) },
+                        onMedia = { make -> model.makeMedia(name, make, toJob) },
+                        onFetch = { model.fetchMedia(name) },
+                        onStopFetch = model::stopMediaFetch,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/move") { entry ->

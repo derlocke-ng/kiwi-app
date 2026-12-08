@@ -99,6 +99,13 @@ do, from a phone. It is a front end for the network's control node, not a second
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
   with Withdraw. A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
+  Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as
+  kiwi-server gives it (`/api/machines/add`: kinds, ways, fields), sends each way where the page
+  does (take-in, adopt, routers, add; a password only in that body), signs in at netcup and
+  lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
+  downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
+  shows) for EtchDroid to write. No VMs, no netboot yet (kiwi-server has neither).
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: sign-up requests, the people, invite codes, New account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.
