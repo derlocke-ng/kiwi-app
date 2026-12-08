@@ -502,6 +502,28 @@ class PicturesTest {
     }
 
     @Test
+    fun auditLog() = picture("audit-log") {
+        val item = { what: String, state: String, badge: String, clock: String, who: String, hosts: List<String> ->
+            io.github.derlocke_ng.kiwi.core.TimelineItem(what, "", if (badge.isEmpty()) "" else "j1", state, badge, clock, who, hosts)
+        }
+        TimelineScreen(
+            Shown(
+                value = io.github.derlocke_ng.kiwi.core.Timeline(
+                    "all", listOf("all" to "All", "changes" to "Changes", "backups" to "Backups", "problems" to "Problems"),
+                    listOf(
+                        io.github.derlocke_ng.kiwi.core.TimelineDay(
+                            "Today",
+                            listOf(item("Apply", "failed", "failed", "10:02", "owner", listOf("papaya")), item("Settings saved", "", "", "09:58", "pixel", listOf("papaya"))),
+                        ),
+                        io.github.derlocke_ng.kiwi.core.TimelineDay("Yesterday", listOf(item("Update", "ok", "done", "22:15", "owner", listOf("gate", "sorbet")))),
+                    ),
+                ),
+            ),
+            null, {}, {},
+        )
+    }
+
+    @Test
     fun activity() = picture("activity") { ActivityScreen(Shown(value = activity), {}) }
 
     @Test

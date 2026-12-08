@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -668,6 +669,7 @@ fun MachineScreen(
     onStopFetch: () -> Unit = {},
     onRebuild: (() -> Unit)? = null,
     seenHere: Boolean = false,
+    onHistory: (() -> Unit)? = null,
 ) {
     LaunchedEffect(name) { onReadMedia() }
     LaunchedEffect(name) { onReadMoves() }
@@ -963,6 +965,16 @@ fun MachineScreen(
                 }
                 Heading(R.string.logins)
                 Logins(logins, onLogins)
+            }
+            // the page's Audit log tab: what was done to it and what it did, day by day
+            if (onHistory != null) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.audit_log)) },
+                    supportingContent = { Text(stringResource(R.string.audit_log_what, name)) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(top = 16.dp).clickable(onClick = onHistory),
+                )
             }
         }
     }

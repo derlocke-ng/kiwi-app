@@ -419,6 +419,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onFetch = { model.fetchMedia(name) },
                         onStopFetch = model::stopMediaFetch,
                         onRebuild = { navController.navigate("${Destination.Machines.route}/$name/rebuild") },
+                        onHistory = { navController.navigate("${Destination.Machines.route}/$name/history") },
                         // the machine the control page runs on cannot remove itself
                         seenHere = model.seen.network?.machines?.firstOrNull { it.name == name }?.modules?.contains("control") != false,
                     )
@@ -525,7 +526,18 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.saveSettings(null, changes, apply, toJob)
                     }
                 }
-                composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity, toJob) }
+                composable("${Destination.More.route}/activity") {
+                    // the page's Audit log by day; an older control node: its jobs and lines as before
+                    if (model.noTimeline) {
+                        ActivityScreen(model.activity, model::readActivity, toJob)
+                    } else {
+                        TimelineScreen(model.timelineOf(null), null, { model.readTimeline(it, null) }, toJob)
+                    }
+                }
+                composable("${Destination.Machines.route}/{name}/history") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    TimelineScreen(model.timelineOf(name), name, { model.readTimeline(it, name) }, toJob)
+                }
                 // a job of the control node, followed; it belongs to no tab
                 composable("job/{id}") { entry ->
                     val context = LocalContext.current
