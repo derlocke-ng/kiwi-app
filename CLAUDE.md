@@ -51,7 +51,9 @@ do, from a phone. It is a front end for the network's control node, not a second
 
   The app reads, with the controller's token: `GET /api/machines` (the network as
   `list --porcelain` gives it) and `GET /api/status` for Home, Machines and Services, and
-  `GET /api/activity` for the audit log (kiwi-server 2.190.0 and newer). A machine's page asks
+  `GET /api/activity` for the audit log (kiwi-server 2.190.0 and newer). From kiwi-server 585 the
+  Audit log is the page's, by day with its filters (`GET /api/timeline`), and a machine's page
+  opens its own (`GET /api/machines/{name}/history`, with what the machine remembers itself). A machine's page asks
   `GET /api/hosts/{name}/logins` for its logins and passwords (2.194.0 and newer; an older
   control node answers that only to the page's login, and the app says it is older than it).
 

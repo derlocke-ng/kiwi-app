@@ -598,6 +598,22 @@ class FakeControlNode(
                             x.sendText(200, desktopInstall)
                         }
                     }
+                } else if (x.requestURI.path == "/api/timeline" || x.requestURI.path.matches(Regex("/api/machines/[^/]+/history"))) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val show = x.requestURI.query.orEmpty().substringAfter("show=", "all")
+                    val machine = x.requestURI.path.removePrefix("/api/machines/").substringBefore("/history").takeIf { x.requestURI.path.endsWith("/history") }
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        machine != null && machine != "papaya" -> x.send(404, "error" to "no such machine")
+                        else -> x.sendText(
+                            200,
+                            """{"show": "$show", "filters": [["all", "All"], ["changes", "Changes"], ["backups", "Backups"], ["problems", "Problems"]],
+                               "days": [{"day": "Today", "items": [{"what": "Apply", "detail": "", "job": "20261208-1", "state": "failed", "badge": "failed",
+                                 "clock": "10:02", "who": "owner", "hosts": ["papaya"], "time": "2026-12-08T10:02:00"}]}]""" +
+                                (if (machine != null) """, "own_answered": false}""" else "}"),
+                        )
+                    }
                 } else if (x.requestURI.path == "/api/store/rekey" || x.requestURI.path.startsWith("/api/store/rekey/")) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val rest = x.requestURI.path.removePrefix("/api/store/rekey").removePrefix("/")

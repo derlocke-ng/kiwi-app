@@ -762,4 +762,8 @@
     <string name="rekey_locks_gone">Kiwi\'s password was not at hand: set it again under More.</string>
     <string name="rekey_unknown">Whether the control node rekeyed is not known yet. Keep the new recovery key. Kiwi keeps both keys until the control node says.</string>
     <string name="rekey_ask_again">Ask again</string>
+    <string name="audit_log">Audit log</string>
+    <string name="audit_log_of">Audit log of %1$s</string>
+    <string name="audit_log_what">What was done to %1$s and what it did</string>
+    <string name="audit_log_own_missing">%1$s did not answer: what it remembers itself is not here.</string>
 </resources>

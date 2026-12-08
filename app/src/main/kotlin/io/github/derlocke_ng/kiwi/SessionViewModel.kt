@@ -76,6 +76,8 @@ import io.github.derlocke_ng.kiwi.core.Starter
 import kotlinx.coroutines.delay
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
+import io.github.derlocke_ng.kiwi.core.Timeline
+import io.github.derlocke_ng.kiwi.core.Timelines
 import io.github.derlocke_ng.kiwi.core.RekeyEnd
 import io.github.derlocke_ng.kiwi.core.Rekey
 import io.github.derlocke_ng.kiwi.core.Unlock
@@ -970,6 +972,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (stillIn(now)) session = (session as Session.In).copy(api = api, key = key, locks = kept)
         rekey = RekeyShown(step = "done", dropped = dropped.filter { it != now.membership.name }, locksGone = kept != now.locks)
         storeKeys = Shown()
+        timeline = Shown()
+        timelineFor = null
         rekey = RekeyShown()
         openedWith = null
         rekeyedKey = null
@@ -2212,6 +2216,37 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
             }
+        }
+    }
+
+    /** The Audit log by day, or a machine's ([timelineFor]): one at a time. */
+    private var timeline: Shown<Timeline> by mutableStateOf(Shown())
+    private var timelineFor: String? by mutableStateOf(null)
+
+    /** The control node has no Audit log by day (before kiwi-server 585): the jobs and lines as before. */
+    var noTimeline by mutableStateOf(false)
+        private set
+
+    fun timelineOf(machine: String?): Shown<Timeline> = if (timelineFor == machine) timeline else Shown(loading = true)
+
+    fun readTimeline(show: String, machine: String?) {
+        val now = session as? Session.In ?: return
+        if (timelineFor != machine) {
+            timelineFor = machine
+            timeline = Shown()
+        }
+        timeline = timeline.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Timelines.read(now.api, show, machine) })
+            } catch (e: KiwiException) {
+                if (e.problem == Problem.OldControlNode && machine == null) {
+                    noTimeline = true
+                    return@launch
+                }
+                if (loggedOut(now, e)) Shown() else timeline.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now) && timelineFor == machine) timeline = read
         }
     }
 
