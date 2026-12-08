@@ -9,6 +9,11 @@ import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.Activity
+import io.github.derlocke_ng.kiwi.core.Choice
+import io.github.derlocke_ng.kiwi.core.Field
+import io.github.derlocke_ng.kiwi.core.Group
+import io.github.derlocke_ng.kiwi.core.Saved
+import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.InviteCode
 import io.github.derlocke_ng.kiwi.core.Person
 import io.github.derlocke_ng.kiwi.core.Request
@@ -167,6 +172,41 @@ class PicturesTest {
     @Test
     fun vpnNew() = picture("vpn-new", dark = true) {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("family", "guests"), "family"), {}, {}, { _, _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun settings() = picture("settings") {
+        SettingsScreen(
+            "papaya",
+            Shown(
+                value = SettingsForm(
+                    "papaya",
+                    listOf(
+                        Group(
+                            "role", "What it does", "", false,
+                            listOf(
+                                Field(
+                                    "node.modules", "modules", "Its parts", "What runs on it.", "",
+                                    listOf(Choice("cloud", "Nextcloud"), Choice("vault", "Vaultwarden"), Choice("paperless", "Paperless"), Choice("media", "Jellyfin")),
+                                    null, null, false, true, false, listOf("cloud", "vault", "paperless"), null,
+                                ),
+                            ),
+                        ),
+                        Group(
+                            "base:Network", "Network", "", false,
+                            listOf(
+                                Field("network.address", "string", "Fixed address", "", "192.168.2.61/24", emptyList(), null, null, false, false, false),
+                                Field("network.dns", "list", "Name servers", "", "", emptyList(), "1.1.1.1 9.9.9.9", null, false, true, false),
+                                Field("updates.enabled", "bool", "Updates", "Its system updates itself.", "", emptyList(), null, "yes", false, false, false),
+                                Field("updates.day", "enum", "Its day", "", "", listOf(Choice("Sun", "Sunday"), Choice("Sat", "Saturday")), null, "Sun", false, false, false),
+                                Field("admin.password", "secret", "Admin password", "", "", emptyList(), null, null, true, true, false),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            false, Saved(2, null, null, emptyMap()), {}, { _, _ -> },
+        )
     }
 
     @Test

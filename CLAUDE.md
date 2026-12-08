@@ -46,6 +46,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   `/log`, `Jobs` in `core`): Apply, Preview, Check and Restart on a machine's page, Update
   everything under More; the job's screen follows its log, from Activity too.
 
+  Settings (`/api/settings`): a machine's, from its page, and every machine's, from More; the
+  form as the control page has it, Save or Save and apply (the job then followed). The control
+  node checks every value; the app sends only what was changed.
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.

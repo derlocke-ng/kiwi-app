@@ -117,6 +117,10 @@ class FakeControlNode(
     var accounts = """{"available": false, "people": [], "invites": [], "waiting": [], "jabber": null, "error": null}"""
     val accountOps = mutableListOf<List<String>>()
 
+    /** What `GET /api/settings` answers, and the bodies `POST /api/settings` was sent. */
+    var settings = """{"host": null, "groups": []}"""
+    val settingsPosted = mutableListOf<JsonObject>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -243,6 +247,26 @@ class FakeControlNode(
                                 else -> "null"
                             }
                             x.sendText(200, """{"done": "$op", "shown": $shown}""")
+                        }
+                    }
+                }
+                "GET /api/settings", "POST /api/settings" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val host = (x.requestURI.query ?: "").substringAfter("host=", "")
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" && host == "nobody" -> x.send(404, "error" to "no such host: nobody")
+                        x.requestMethod == "GET" -> x.sendText(200, settings)
+                        else -> {
+                            settingsPosted += body
+                            val values = body["values"] as? JsonObject
+                            if (values?.containsKey("network.address") == true && (values["network.address"] as JsonPrimitive).content == "wrong") {
+                                x.sendText(400, """{"error": "Not saved: not an address", "wrong": {"network.address": "not an address"}}""")
+                            } else {
+                                val apply = body["apply"].toString() == "true"
+                                x.sendText(200, """{"saved": ${values?.size ?: 0}, "job": ${if (apply) "\"20261208-100000-abc123\"" else "null"}, "error": null}""")
+                            }
                         }
                     }
                 }

@@ -328,6 +328,7 @@ fun MachineScreen(
     onLogins: (show: Boolean) -> Unit,
     onRun: ((action: String) -> Unit)? = null,
     starting: Boolean = false,
+    onSettings: (() -> Unit)? = null,
 ) {
     val machine = seen.network?.machines?.firstOrNull { it.name == name }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -376,6 +377,7 @@ fun MachineScreen(
                     Button(onClick = { asking = "apply" }, enabled = !starting) { Text(stringResource(R.string.apply)) }
                     OutlinedButton(onClick = { onRun("plan") }, enabled = !starting) { Text(stringResource(R.string.preview)) }
                     OutlinedButton(onClick = { onRun("status") }, enabled = !starting) { Text(stringResource(R.string.check)) }
+                    if (onSettings != null) OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
                     TextButton(onClick = { asking = "reboot" }, enabled = !starting) { Text(stringResource(R.string.restart)) }
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))

@@ -206,7 +206,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onLogins = { show -> if (show) model.showLogins(name) else model.hideLogins() },
                         onRun = { action -> model.run(action, listOf(name), toJob) },
                         starting = model.starting,
+                        onSettings = { navController.navigate("${Destination.Machines.route}/$name/settings") },
                     )
+                }
+                composable("${Destination.Machines.route}/{name}/settings") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }) { changes, apply ->
+                        model.saveSettings(name, changes, apply, toJob)
+                    }
+                }
+                composable("${Destination.More.route}/settings") {
+                    SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null) }) { changes, apply ->
+                        model.saveSettings(null, changes, apply, toJob)
+                    }
                 }
                 composable("${Destination.More.route}/activity") { ActivityScreen(model.activity, model::readActivity, toJob) }
                 // a job of the control node, followed; it belongs to no tab
@@ -227,6 +239,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         starting = model.starting,
                         onDevices = { navController.navigate("${Destination.More.route}/devices") },
                         onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
+                        onSettings = { navController.navigate("${Destination.More.route}/settings") },
                     )
                 }
                 composable("${Destination.More.route}/accounts") {
