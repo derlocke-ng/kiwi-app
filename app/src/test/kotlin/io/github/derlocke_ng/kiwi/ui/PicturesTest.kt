@@ -450,7 +450,7 @@ class PicturesTest {
     }
 
     @Test
-    fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}) }
+    fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}, onRun = {}, onService = { _, _ -> }, firstTab = 1) }
 
     // joining with a phone's one code: its own place on the VPN being made
     @Test
