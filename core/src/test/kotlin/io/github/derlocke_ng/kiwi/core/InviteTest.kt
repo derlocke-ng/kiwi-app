@@ -15,6 +15,57 @@ class InviteTest {
         assertEquals("0a1b2c3d", invite.caMark)
     }
 
+    // a one-time place, as the masters make it: only the network
+    private val joinConfig = """
+        [Interface]
+        PrivateKey = YAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=
+        Address = 10.8.0.42/32
+        DNS = 10.8.0.1
+
+        [Peer]
+        PublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=
+        AllowedIPs = 10.8.0.0/16
+        Endpoint = gate.example.org:51820
+    """.trimIndent()
+
+    private fun packed(text: String): String {
+        val d = java.util.zip.Deflater()
+        d.setInput(text.toByteArray())
+        d.finish()
+        val buf = ByteArray(65536)
+        val n = d.deflate(buf)
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(buf.copyOf(n))
+    }
+
+    @Test
+    fun readsAPhonesOneCode() {
+        val link = "https://control.box.example.org/#join=abcdefgh.0a1b2c3d&as=pixel&group=family&vpn=" + packed(joinConfig)
+        val invite = Invite.parse(link)
+        assertEquals("abcdefgh.0a1b2c3d", invite.code)
+        assertEquals("pixel", invite.name)
+        assertEquals("family", invite.group)
+        assertEquals("pixel-join", invite.joinPlace)
+        assertEquals(joinConfig, invite.vpn)
+        // neither the code nor the key goes into a log
+        assertFalse(invite.toString().contains("abcdefgh") || invite.toString().contains("PrivateKey") || invite.toString().contains("YAnz5"))
+        // a network without a master: the invite and the name only
+        val bare = Invite.parse("https://control.box.example.org/#join=abcdefgh.0a1b2c3d&as=pixel")
+        assertEquals(null, bare.vpn)
+        assertEquals("pixel", bare.name)
+    }
+
+    @Test
+    fun refusesABrokenOneCode() {
+        val base = "https://control.box.example.org/#join=abcdefgh.0a1b2c3d"
+        val bomb = packed("x".repeat(1_000_000))
+        for (text in listOf(
+            "$base&as=pixel&vpn=***", "$base&as=pixel&vpn=" + packed("no config"), "$base&vpn=" + packed(joinConfig),
+            "$base&as=Pixel%20Phone", "$base&as=pixel&vpn=$bomb", "$base&as=pixel&vpn=" + packed(joinConfig).dropLast(6),
+        )) {
+            assertEquals(text.take(80), Problem.NotAnInvite, assertThrows(KiwiException::class.java) { Invite.parse(text) }.problem)
+        }
+    }
+
     @Test
     fun refusesWhatIsNoInvite() {
         for (text in listOf(

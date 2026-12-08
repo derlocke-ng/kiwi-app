@@ -142,6 +142,17 @@ class KiwiVpn(private val app: Context) {
     }
 
     /**
+     * [config] as the phone's place on the VPN under [name], on at once; says whether it is up.
+     * For joining with a phone's one code: first its one-time place, then its own. The owner
+     * allowed the app to be the phone's VPN before ([consent]).
+     */
+    suspend fun use(config: String, name: String, sum: String = ""): Boolean {
+        val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home) }
+        if (up) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
+        return up && seen.problem == null
+    }
+
+    /**
      * What the control node has for this device now. A config that changed there (what goes
      * through the VPN, a second master) is taken; one that did not leaves the tunnel alone.
      */

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.Seen
+import io.github.derlocke_ng.kiwi.JoinStep
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AccountsView
@@ -323,6 +324,12 @@ class PicturesTest {
 
     @Test
     fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}) }
+
+    // joining with a phone's one code: its own place on the VPN being made
+    @Test
+    fun joinOneCode() = picture("join-one-code") {
+        JoinScreen(Session.Out(busy = true, step = JoinStep.OwnPlace), "Pixel 9") { _, _, _ -> }
+    }
 
     @Test
     fun services() = picture("services") { ServicesScreen(seen, {}) }

@@ -84,6 +84,15 @@ class PhoneTest {
     }
 
     @Test
+    fun aPhonesOneCodeJoinsWithItsCode() {
+        // what follows the code (its name, its group) is not part of the code
+        FakeControlNode().use { node ->
+            val (me, _) = Phone(file(), FakeVault()).join(node.newInvite() + "&as=pixel&group=family", "pixel")
+            assertEquals("pixel", me.name)
+        }
+    }
+
+    @Test
     fun staysLockedUntilTheOwnerWasAsked() {
         FakeControlNode().use { node ->
             val vault = FakeVault()
