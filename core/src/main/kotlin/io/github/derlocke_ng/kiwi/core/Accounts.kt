@@ -14,13 +14,17 @@ data class InviteCode(val hint: String, val note: String, val used: Int, val use
 /** Someone who asked for an account at the sign-up page and waits. [at] in seconds since 1970. */
 data class Request(val hint: String, val name: String, val why: String, val at: Long?)
 
-/** The Accounts page: whether the network has accounts at all, the people, the codes, who waits. */
+/** Jabber's own sign-up, where the network has one: who waits for an address, its invite codes. */
+data class JabberView(val waiting: List<Request>, val invites: List<InviteCode>)
+
+/** The Accounts page: whether the network has accounts at all, the people, the codes, who waits; Jabber's, where there is. */
 data class AccountsView(
     val available: Boolean,
     val people: List<Person>,
     val invites: List<InviteCode>,
     val waiting: List<Request>,
     val error: String?,
+    val jabber: JabberView? = null,
 )
 
 /** Something the control node shows this once: a code, a link. Never kept by the app. */
@@ -41,27 +45,37 @@ object Accounts {
                 val name = p.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 Person(name, p.text("display").orEmpty().ifEmpty { name }, p.flag("admin"), p.flag("computers"), p.flag("games"), p.flag("jabber"))
             },
-            invites = j.objects("invites").map { i ->
-                InviteCode(i.text("hint").orEmpty(), i.text("note").orEmpty(), i.int("used"), i.int("uses"), i.time("until"), i.flag("live"))
-            },
-            waiting = j.objects("waiting").mapNotNull { r ->
-                val hint = r.text("hint")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                Request(hint, r.text("name").orEmpty(), r.text("why").orEmpty(), r.time("at"))
-            },
+            invites = codes(j),
+            waiting = waiting(j),
             error = j.text("error"),
+            jabber = (j["jabber"] as? JsonObject)?.let { JabberView(waiting(it), codes(it)) },
         )
     }
 
-    /** A new invite code for [note] (for whom), for [uses] accounts, good for [days]: shown this once. */
-    fun invite(api: ControlApi, note: String, uses: Int, days: Int): ShownOnce? =
-        act(api, "invite", note = note, uses = uses.coerceIn(1, 50), days = days.coerceIn(1, 90))
+    private fun codes(j: JsonObject) = j.objects("invites").map { i ->
+        InviteCode(i.text("hint").orEmpty(), i.text("note").orEmpty(), i.int("used"), i.int("uses"), i.time("until"), i.flag("live"))
+    }
 
-    fun accept(api: ControlApi, hint: String) = act(api, "accept", hint = hint)
+    private fun waiting(j: JsonObject) = j.objects("waiting").mapNotNull { r ->
+        val hint = r.text("hint")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        Request(hint, r.text("name").orEmpty(), r.text("why").orEmpty(), r.time("at"))
+    }
 
-    fun deny(api: ControlApi, hint: String) = act(api, "deny", hint = hint)
+    /**
+     * A new invite code for [note] (for whom), for [uses] accounts, good for [days]: shown this
+     * once. With [jabber], one of Jabber's own sign-up, and so for the three below.
+     */
+    fun invite(api: ControlApi, note: String, uses: Int, days: Int, jabber: Boolean = false): ShownOnce? =
+        act(api, op("invite", jabber), note = note, uses = uses.coerceIn(1, 50), days = days.coerceIn(1, 90))
+
+    fun accept(api: ControlApi, hint: String, jabber: Boolean = false) = act(api, op("accept", jabber), hint = hint)
+
+    fun deny(api: ControlApi, hint: String, jabber: Boolean = false) = act(api, op("deny", jabber), hint = hint)
 
     /** Withdraw an invite code: it makes no account any more. */
-    fun withdraw(api: ControlApi, hint: String) = act(api, "revoke", hint = hint)
+    fun withdraw(api: ControlApi, hint: String, jabber: Boolean = false) = act(api, op("revoke", jabber), hint = hint)
+
+    private fun op(what: String, jabber: Boolean) = if (jabber) "jabber-$what" else what
 
     /** A new account: the link that sets its password, shown this once. */
     fun create(api: ControlApi, name: String): ShownOnce? = act(api, "create", name = name)

@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.core.Group
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.InviteCode
+import io.github.derlocke_ng.kiwi.core.JabberView
 import io.github.derlocke_ng.kiwi.core.Person
 import io.github.derlocke_ng.kiwi.core.Request
 import io.github.derlocke_ng.kiwi.core.AgeKey
@@ -295,6 +296,7 @@ class PicturesTest {
                     listOf(InviteCode("GH", "for Dora", 0, 1, 1796000000L, true)),
                     listOf(Request("r1", "dora", "Ben's sister", 1795000000L)),
                     null,
+                    JabberView(listOf(Request("j1", "eve", "a friend", 1795000100L)), emptyList()),
                 ),
             ),
             false, {}, {},

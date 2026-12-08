@@ -257,13 +257,13 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" -> x.sendText(200, accounts)
-                        op !in setOf("invite", "accept", "deny", "revoke", "create", "link", "delete", "admins", "computers", "games") ->
+                        op.removePrefix("jabber-") !in setOf("invite", "accept", "deny", "revoke", "create", "link", "delete", "admins", "computers", "games") ->
                             x.send(400, "error" to "not a thing to do here")
                         text("name") == "taken" -> x.send(400, "error" to "an account called taken exists already")
                         else -> {
                             accountOps += listOf(op, text("name"), text("hint"), text("note"), text("uses"), text("days"))
                             val shown = when (op) {
-                                "invite" -> """{"title": "An invite code", "value": "ABCD-EFGH", "text": "Give it to them.", "note": "It is shown this once."}"""
+                                "invite", "jabber-invite" -> """{"title": "An invite code", "value": "ABCD-EFGH", "text": "Give it to them.", "note": "It is shown this once."}"""
                                 "create", "link" -> """{"title": "The account", "value": "https://id.gate.home/reset/x", "text": "Hand this link to its person.", "note": "It works for a day, once."}"""
                                 else -> "null"
                             }

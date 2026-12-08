@@ -187,6 +187,10 @@
     <string name="accounts_new">A new account</string>
     <string name="accounts_codes">Invite codes</string>
     <string name="accounts_no_codes">No code is good now.</string>
+    <string name="jabber">Jabber</string>
+    <string name="jabber_what">Jabber\'s own sign-up: requests and invite codes for a Jabber address, entered at /join on Jabber\'s page.</string>
+    <string name="jabber_nobody">Nobody is waiting for a Jabber address.</string>
+    <string name="jabber_code_new">A new Jabber invite code</string>
     <string name="accept">Accept</string>
     <string name="deny">Deny</string>
     <string name="make">Make</string>

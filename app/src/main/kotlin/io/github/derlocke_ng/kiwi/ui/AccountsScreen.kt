@@ -60,10 +60,10 @@ import java.util.Date
 
 /** One of the Accounts page's buttons. */
 sealed interface AccountOp {
-    data class Accept(val hint: String) : AccountOp
-    data class Deny(val hint: String) : AccountOp
-    data class Withdraw(val hint: String) : AccountOp
-    data class Invite(val note: String, val uses: Int, val days: Int) : AccountOp
+    data class Accept(val hint: String, val jabber: Boolean = false) : AccountOp
+    data class Deny(val hint: String, val jabber: Boolean = false) : AccountOp
+    data class Withdraw(val hint: String, val jabber: Boolean = false) : AccountOp
+    data class Invite(val note: String, val uses: Int, val days: Int, val jabber: Boolean = false) : AccountOp
     data class Create(val name: String) : AccountOp
     data class Link(val name: String) : AccountOp
     data class Delete(val name: String) : AccountOp
@@ -92,19 +92,7 @@ fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> U
 
             if (seen.waiting.isNotEmpty()) {
                 Heading(R.string.accounts_waiting)
-                seen.waiting.forEach { r ->
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(r.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                            if (r.why.isNotEmpty()) Text(r.why)
-                            r.at?.let { Text(dateOf(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onDo(AccountOp.Accept(r.hint)) }, enabled = !busy) { Text(stringResource(R.string.accept)) }
-                                TextButton(onClick = { onDo(AccountOp.Deny(r.hint)) }, enabled = !busy) { Text(stringResource(R.string.deny)) }
-                            }
-                        }
-                    }
-                }
+                Waiting(seen.waiting, busy, jabber = false, onDo)
             }
 
             Heading(R.string.accounts_people)
@@ -138,36 +126,72 @@ fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> U
             }
 
             Heading(R.string.accounts_codes)
-            val live = seen.invites.filter { it.live }
-            if (live.isEmpty()) Text(stringResource(R.string.accounts_no_codes), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            live.forEach { i ->
-                ListItem(
-                    headlineContent = { Text("…${i.hint}" + if (i.note.isNotEmpty()) " · ${i.note}" else "") },
-                    supportingContent = {
-                        Text(listOfNotNull(stringResource(R.string.used_of, i.used, i.uses), i.until?.let { stringResource(R.string.good_until, dateOf(it)) }).joinToString(" · "))
-                    },
-                    trailingContent = { TextButton(onClick = { onDo(AccountOp.Withdraw(i.hint)) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
-                )
-            }
-            var note by rememberSaveable { mutableStateOf("") }
-            var uses by rememberSaveable { mutableStateOf("1") }
-            var days by rememberSaveable { mutableStateOf("14") }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(note, { note = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.code_for)) }, enabled = !busy, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val number = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    OutlinedTextField(uses, { uses = it.filter(Char::isDigit).take(2) }, Modifier.width(110.dp), label = { Text(stringResource(R.string.code_uses)) }, enabled = !busy, singleLine = true, keyboardOptions = number)
-                    OutlinedTextField(days, { days = it.filter(Char::isDigit).take(2) }, Modifier.width(110.dp), label = { Text(stringResource(R.string.code_days)) }, enabled = !busy, singleLine = true, keyboardOptions = number)
+            Codes(seen.invites, busy, jabber = false, onDo)
+
+            // Jabber's own sign-up, where the network has one
+            seen.jabber?.let { jabber ->
+                Heading(R.string.jabber)
+                Text(stringResource(R.string.jabber_what), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (jabber.waiting.isEmpty()) {
+                    Text(stringResource(R.string.jabber_nobody), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Waiting(jabber.waiting, busy, jabber = true, onDo)
                 }
-                val u = uses.toIntOrNull()
-                val d = days.toIntOrNull()
-                Button(
-                    onClick = { onDo(AccountOp.Invite(note.trim(), u!!, d!!)); note = "" },
-                    enabled = !busy && u != null && u in 1..50 && d != null && d in 1..90,
-                ) {
-                    Text(stringResource(R.string.code_new))
+                Codes(jabber.invites, busy, jabber = true, onDo)
+            }
+        }
+    }
+}
+
+/** Who asked for an account and waits: Accept or Deny. */
+@Composable
+private fun Waiting(waiting: List<io.github.derlocke_ng.kiwi.core.Request>, busy: Boolean, jabber: Boolean, onDo: (AccountOp) -> Unit) {
+    waiting.forEach { r ->
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(r.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                if (r.why.isNotEmpty()) Text(r.why)
+                r.at?.let { Text(dateOf(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onDo(AccountOp.Accept(r.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.accept)) }
+                    TextButton(onClick = { onDo(AccountOp.Deny(r.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.deny)) }
                 }
             }
+        }
+    }
+}
+
+/** The invite codes still good, with Withdraw; and a new one. */
+@Composable
+private fun Codes(invites: List<io.github.derlocke_ng.kiwi.core.InviteCode>, busy: Boolean, jabber: Boolean, onDo: (AccountOp) -> Unit) {
+    val live = invites.filter { it.live }
+    if (live.isEmpty()) Text(stringResource(R.string.accounts_no_codes), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    live.forEach { i ->
+        ListItem(
+            headlineContent = { Text("…${i.hint}" + if (i.note.isNotEmpty()) " · ${i.note}" else "") },
+            supportingContent = {
+                Text(listOfNotNull(stringResource(R.string.used_of, i.used, i.uses), i.until?.let { stringResource(R.string.good_until, dateOf(it)) }).joinToString(" · "))
+            },
+            trailingContent = { TextButton(onClick = { onDo(AccountOp.Withdraw(i.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
+        )
+    }
+    var note by rememberSaveable(jabber) { mutableStateOf("") }
+    var uses by rememberSaveable(jabber) { mutableStateOf("1") }
+    var days by rememberSaveable(jabber) { mutableStateOf("14") }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(note, { note = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.code_for)) }, enabled = !busy, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val number = KeyboardOptions(keyboardType = KeyboardType.Number)
+            OutlinedTextField(uses, { uses = it.filter(Char::isDigit).take(2) }, Modifier.width(110.dp), label = { Text(stringResource(R.string.code_uses)) }, enabled = !busy, singleLine = true, keyboardOptions = number)
+            OutlinedTextField(days, { days = it.filter(Char::isDigit).take(2) }, Modifier.width(110.dp), label = { Text(stringResource(R.string.code_days)) }, enabled = !busy, singleLine = true, keyboardOptions = number)
+        }
+        val u = uses.toIntOrNull()
+        val d = days.toIntOrNull()
+        Button(
+            onClick = { onDo(AccountOp.Invite(note.trim(), u!!, d!!, jabber)); note = "" },
+            enabled = !busy && u != null && u in 1..50 && d != null && d in 1..90,
+        ) {
+            Text(stringResource(if (jabber) R.string.jabber_code_new else R.string.code_new))
         }
     }
 }
