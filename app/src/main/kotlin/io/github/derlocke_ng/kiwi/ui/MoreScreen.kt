@@ -50,6 +50,7 @@ fun MoreScreen(
     onUpdateAll: (() -> Unit)? = null,
     starting: Boolean = false,
     onDevices: (() -> Unit)? = null,
+    onAccounts: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
@@ -78,6 +79,14 @@ fun MoreScreen(
                 headlineContent = { Text(stringResource(R.string.job_update)) },
                 supportingContent = { Text(stringResource(R.string.update_all_what)) },
                 modifier = Modifier.clickable(enabled = !starting) { updating = true },
+            )
+        }
+        if (onAccounts != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.accounts)) },
+                supportingContent = { Text(stringResource(R.string.accounts_what)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onAccounts),
             )
         }
         if (onDevices != null) {

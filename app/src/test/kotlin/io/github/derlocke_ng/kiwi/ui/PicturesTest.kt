@@ -7,7 +7,11 @@ import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.Activity
+import io.github.derlocke_ng.kiwi.core.InviteCode
+import io.github.derlocke_ng.kiwi.core.Person
+import io.github.derlocke_ng.kiwi.core.Request
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
@@ -163,6 +167,22 @@ class PicturesTest {
     @Test
     fun vpnNew() = picture("vpn-new", dark = true) {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("family", "guests"), "family"), {}, {}, { _, _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun accounts() = picture("accounts") {
+        AccountsScreen(
+            Shown(
+                value = AccountsView(
+                    true,
+                    listOf(Person("anna", "Anna", true, false, true, false), Person("ben", "ben", false, true, false, true), Person("clara", "Clara", false, false, false, false)),
+                    listOf(InviteCode("GH", "for Dora", 0, 1, 1796000000L, true)),
+                    listOf(Request("r1", "dora", "Ben's sister", 1795000000L)),
+                    null,
+                ),
+            ),
+            false, {}, {},
+        )
     }
 
     @Test
