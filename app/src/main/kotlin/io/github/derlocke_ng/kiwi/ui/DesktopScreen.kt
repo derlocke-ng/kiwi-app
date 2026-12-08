@@ -108,6 +108,7 @@ internal fun MediaSection(media: MediaInfo?, fetch: MediaFetch?, starting: Boole
                     LinearProgressIndicator(progress = { if (fetch.total > 0) fetch.done.toFloat() / fetch.total else 0f }, modifier = Modifier.fillMaxWidth())
                 }
                 "done" -> Text(stringResource(R.string.media_fetched, fetch.file), color = State.Ok.tone().color)
+                "done-own" -> Text(stringResource(R.string.media_fetched_own, fetch.file), color = State.Ok.tone().color)
                 else -> Trouble(fetch.problem, null)
             }
         }

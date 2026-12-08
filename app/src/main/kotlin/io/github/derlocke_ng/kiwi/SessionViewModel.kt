@@ -49,6 +49,7 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.Wire
 import io.github.derlocke_ng.kiwi.core.LinkedAlready
 import io.github.derlocke_ng.kiwi.core.Linked
 import io.github.derlocke_ng.kiwi.core.DesktopInstalls
@@ -723,7 +724,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 io { publishTarget(resolver, uri) }
                 forgetTarget(key)
-                mediaFetch = mediaFetch?.copy(state = "done")
+                // before Android 10 the file is in Kiwi's own folder, not in Downloads: said so
+                mediaFetch = mediaFetch?.copy(state = if (Build.VERSION.SDK_INT >= 29) "done" else "done-own")
             } catch (e: KiwiException) {
                 mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1738,6 +1740,43 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun linkTaken() {
         offeredLink = null
+    }
+
+    /** Kiwi's VPN screen asked for (the tile), and a VPN config or link file shared into Kiwi, until taken. */
+    var vpnAsked by mutableStateOf(false)
+        private set
+    var sharedConfig: String? by mutableStateOf(null)
+        private set
+    var sharedLinkFile: String? by mutableStateOf(null)
+        private set
+
+    fun openVpn() {
+        vpnAsked = true
+    }
+
+    /** Something shared into Kiwi: an invite goes to joining, a VPN config to the VPN, a link file to Link a network. */
+    fun offerShared(text: String) {
+        val t = text.trim()
+        when {
+            runCatching { Invite.parse(t) }.isSuccess -> offerLink(t)
+            t.startsWith("kiwi-link") -> sharedLinkFile = t
+            runCatching { Wire.parse(t) }.isSuccess -> {
+                sharedConfig = t
+                vpnAsked = true
+            }
+        }
+    }
+
+    fun vpnShown() {
+        vpnAsked = false
+    }
+
+    fun sharedConfigTaken() {
+        sharedConfig = null
+    }
+
+    fun sharedLinkFileTaken() {
+        sharedLinkFile = null
     }
 
     /** The owner said no when the system asked whether the app may be the phone's VPN, to join with a phone's code. */

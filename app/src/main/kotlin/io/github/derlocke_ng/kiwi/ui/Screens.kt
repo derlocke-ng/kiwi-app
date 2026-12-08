@@ -833,6 +833,40 @@ fun MachineScreen(
                     else -> null
                 }
             }
+            // its install media: made on the control node, fetched to the phone for a stick or an SD card
+            if (onMedia != null && media != null && media.state !in setOf("absent", "unknown") && (media.state != "none" || machine.phase != "applied")) {
+                Heading(R.string.media)
+                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        when (media.state) {
+                            "ready" -> stringResource(R.string.media_ready, media.file, sizeWords(media.size ?: 0))
+                            "building" -> stringResource(R.string.media_building)
+                            else -> stringResource(R.string.media_none)
+                        },
+                    )
+                    val mine = fetch?.takeIf { it.name == name }
+                    if (mine != null) {
+                        when (mine.state) {
+                            "running" -> {
+                                Text(stringResource(R.string.media_fetching, mine.file, sizeWords(mine.done), sizeWords(mine.total)), style = MaterialTheme.typography.bodySmall)
+                                LinearProgressIndicator(progress = { if (mine.total > 0) mine.done.toFloat() / mine.total else 0f }, modifier = Modifier.fillMaxWidth())
+                            }
+                            "done" -> Text(stringResource(R.string.media_fetched, mine.file), color = State.Ok.tone().color)
+                            "done-own" -> Text(stringResource(R.string.media_fetched_own, mine.file), color = State.Ok.tone().color)
+                            else -> Trouble(mine.problem, null)
+                        }
+                    }
+                    if (media.state == "ready") Text(stringResource(R.string.media_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when {
+                            mine?.state == "running" -> OutlinedButton(onClick = onStopFetch) { Text(stringResource(R.string.media_stop)) }
+                            media.state == "ready" && onFetch != null -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
+                            media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
+                        }
+                        if (media.state == "ready" && mine?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
+                    }
+                }
+            }
             if (firmware != null && onFirmware != null && machine.phase !in FRESH) {
                 Heading(R.string.firmware)
                 Text(
@@ -879,39 +913,6 @@ fun MachineScreen(
                         Modifier.padding(horizontal = Gutter, vertical = 4.dp),
                     )
                     TextButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
-                }
-            }
-            // its install media: made on the control node, fetched to the phone for a stick or an SD card
-            if (onMedia != null && media != null && media.state !in setOf("absent", "unknown") && (media.state != "none" || machine.phase != "applied")) {
-                Heading(R.string.media)
-                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        when (media.state) {
-                            "ready" -> stringResource(R.string.media_ready, media.file, sizeWords(media.size ?: 0))
-                            "building" -> stringResource(R.string.media_building)
-                            else -> stringResource(R.string.media_none)
-                        },
-                    )
-                    val mine = fetch?.takeIf { it.name == name }
-                    if (mine != null) {
-                        when (mine.state) {
-                            "running" -> {
-                                Text(stringResource(R.string.media_fetching, mine.file, sizeWords(mine.done), sizeWords(mine.total)), style = MaterialTheme.typography.bodySmall)
-                                LinearProgressIndicator(progress = { if (mine.total > 0) mine.done.toFloat() / mine.total else 0f }, modifier = Modifier.fillMaxWidth())
-                            }
-                            "done" -> Text(stringResource(R.string.media_fetched, mine.file), color = State.Ok.tone().color)
-                            else -> Trouble(mine.problem, null)
-                        }
-                    }
-                    if (media.state == "ready") Text(stringResource(R.string.media_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when {
-                            mine?.state == "running" -> OutlinedButton(onClick = onStopFetch) { Text(stringResource(R.string.media_stop)) }
-                            media.state == "ready" && onFetch != null -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
-                            media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
-                        }
-                        if (media.state == "ready" && mine?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
-                    }
                 }
             }
             // its parts moved to another machine, or kept ready there and switched over
@@ -1107,7 +1108,8 @@ private fun LoginCard(login: Login) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Refreshing(seen: Seen, onRefresh: () -> Unit, content: @Composable () -> Unit) {
-    PullToRefreshBox(isRefreshing = seen.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    // read for the first time the skeletons shimmer: no spinner beside them
+    PullToRefreshBox(isRefreshing = seen.loading && seen.network != null, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         content()
     }
 }

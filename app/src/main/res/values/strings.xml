@@ -738,4 +738,6 @@
     <string name="link_take">Link</string>
     <string name="link_again">Take %1$s\'s link file again</string>
     <string name="link_done">%1$s is linked.</string>
+    <string name="vpn_tile">Kiwi VPN</string>
+    <string name="media_fetched_own">%1$s is in Kiwi\'s own folder (Android/data), its sum checked.</string>
 </resources>

@@ -83,6 +83,11 @@ fun KiwiApp(model: SessionViewModel) {
     // the phone's VPN belongs to neither part: it is reached from the start, from the lock and from either
     val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
     var vpnOpen by rememberSaveable { mutableStateOf(false) }
+    // the tile's tap, or a config shared into Kiwi: the VPN, where Kiwi is not logged in (logged in: its own route)
+    if (model.vpnAsked && model.session !is Session.In && !vpnOpen) {
+        vpnOpen = true
+        model.vpnShown()
+    }
     if (vpnOpen && vpn != null && model.session !is Session.In) {
         BackHandler { vpnOpen = false }
         // the network whose sites the VPN may be off at by itself: the one joined, or the one used
@@ -91,7 +96,7 @@ fun KiwiApp(model: SessionViewModel) {
             is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem, model.offered.value?.domain.orEmpty())
             else -> null
         }
-        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home) } }
+        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, onOffered = model::sharedConfigTaken) } }
         return
     }
     when (val session = model.session) {
@@ -270,6 +275,16 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             // between the tabs a crossfade; a page opened slides in over the one it came from, as in F-Droid
             val tabs = Destination.entries.map { it.route }.toSet()
             fun tabToTab(a: NavBackStackEntry, b: NavBackStackEntry) = a.destination.route in tabs && b.destination.route in tabs
+            // the tile's tap or a config shared into Kiwi: its VPN; a link file: Link a network
+            LaunchedEffect(model.vpnAsked) {
+                if (model.vpnAsked) {
+                    model.vpnShown()
+                    navController.navigate("${Destination.More.route}/vpn") { launchSingleTop = true }
+                }
+            }
+            LaunchedEffect(model.sharedLinkFile) {
+                if (model.sharedLinkFile != null) navController.navigate("add/linked") { launchSingleTop = true }
+            }
             NavHost(
                 navController,
                 startDestination = Destination.Home.route,
@@ -318,6 +333,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val shareTitle = stringResource(R.string.link_share)
                     LinkNetworkScreen(
                         model.linking, model.linkedNow, model.linkedAlready, model.linkProblem,
+                        shared = model.sharedLinkFile, onShared = model::sharedLinkFileTaken,
                         // the link file goes out by the phone's share sheet: mail, a messenger, Files
                         onShare = {
                             model.shareLinkFile { card ->
@@ -596,6 +612,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         val known = model.devices
                         VpnPane(
                             vpn = vpn,
+                            offered = model.sharedConfig,
+                            onOffered = model::sharedConfigTaken,
                             adding = Adding(
                                 name = session.membership.name,
                                 devices = known.value?.devices.orEmpty(),

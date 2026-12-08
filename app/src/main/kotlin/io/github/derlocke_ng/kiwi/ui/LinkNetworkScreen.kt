@@ -46,10 +46,19 @@ fun LinkNetworkScreen(
     linked: Linked?,
     already: String?,
     problem: Pair<Problem, String?>?,
+    shared: String? = null,
+    onShared: () -> Unit = {},
     onShare: () -> Unit,
     onTake: (card: String, again: Boolean) -> Unit,
 ) {
     var card by rememberSaveable { mutableStateOf("") }
+    // a link file shared into Kiwi: filled in
+    androidx.compose.runtime.LaunchedEffect(shared) {
+        if (shared != null) {
+            card = shared
+            onShared()
+        }
+    }
     val context = LocalContext.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {

@@ -90,6 +90,7 @@ class KiwiVpn(private val app: Context) {
         override fun onStateChange(newState: Tunnel.State) {
             scope.launch {
                 seen = seen.copy(on = newState == Tunnel.State.UP)
+                VpnTile.refresh(app)
                 if (newState == Tunnel.State.UP) lookWhetherItBlocks()
             }
         }

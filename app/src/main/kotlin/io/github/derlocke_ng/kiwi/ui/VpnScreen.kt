@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,8 @@ fun VpnPane(
     ask: (name: String, group: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _, _ -> },
     change: (name: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _ -> },
     home: Home? = null,
+    offered: String? = null,
+    onOffered: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -119,6 +122,12 @@ fun VpnPane(
     val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { byItself() }
     var scanning by rememberSaveable { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
+    // a config shared into Kiwi: taken as a scanned one is
+    LaunchedEffect(offered) {
+        val config = offered ?: return@LaunchedEffect
+        onOffered()
+        if (runCatching { Wire.parse(config) }.isSuccess) vpn.take(config, "") { taken -> if (taken) switchOn() }
+    }
     if (scanning) {
         BackHandler { scanning = false }
         Box(Modifier.fillMaxSize()) {
