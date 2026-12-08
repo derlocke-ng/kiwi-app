@@ -20,13 +20,16 @@ class ReadingTest {
     // as `kiwi-server list --porcelain` prints it, shortened
     private val machines = """
         {"fleet": "/fleet/fleet.yaml", "domain": "home", "mesh": "10.8.0.0/16", "groups": {}, "changed": ["gate", "sh3", "../x"],
+         "masters": [{"name": "gate", "mesh": "10.8.0.0/16", "address": "x", "wg_host": "y"}, {"name": "gateb", "mesh": "10.9.0.0/16"}],
+         "exits": {"family": "gateb", "guests": null},
          "hosts": [
           {"name": "gate", "hostname": "gate.home", "target": "debian", "role": "master", "phase": "applied",
            "next": "", "here": false, "applied": null, "modules": ["vpn-server", "control"],
            "sites": ["control.gate.home"], "admin_sites": ["control.gate.home"],
            "status": {"script": true}, "updates": {"enabled": true, "days": ["Sun"]}, "errors": [], "warnings": [], "engine": {"whole": true}},
           {"name": "sh3", "hostname": "sh3.home", "target": "ucore", "role": "node", "phase": "install",
-           "next": "write the ISO to a stick", "modules": ["cloud", "vault"], "site": "office",
+           "next": "write the ISO to a stick", "modules": ["cloud", "vault"], "site": "office", "vpn_ip": "10.8.0.5",
+           "places": [{"master": "gate", "address": "10.8.0.5"}, {"master": "gateb", "address": "10.9.0.5"}],
            "sites": ["cloud.sh3.home", "vault.sh3.home"], "admin_sites": [],
            "errors": [], "warnings": ["no backup"]}
          ]}
@@ -57,6 +60,10 @@ class ReadingTest {
             assertEquals(listOf("gate", "sh3"), network.machines.map { it.name })
             assertEquals(listOf("home", "office"), network.machines.map { it.site })
             assertEquals(listOf(true, false), network.machines.map { it.isMaster })
+            assertEquals(listOf(MasterInUse("gate", "10.8.0.0/16"), MasterInUse("gateb", "10.9.0.0/16")), network.masters)
+            assertEquals(mapOf("family" to "gateb"), network.exits)
+            assertEquals(listOf("gate" to "10.8.0.5", "gateb" to "10.9.0.5"), network.machines[1].places)
+            assertEquals("10.8.0.5", network.machines[1].vpnIp)
             // gate keeps itself current; what is no machine's name is left out
             assertEquals(listOf("sh3"), network.changed)
             val gate = network.machines[0]

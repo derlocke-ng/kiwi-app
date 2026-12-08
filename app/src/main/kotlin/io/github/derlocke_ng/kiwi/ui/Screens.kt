@@ -692,6 +692,11 @@ fun MachineScreen(
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
             Lines(R.string.problems, seen.troubleOf(machine))
+            // on the VPN: one address, or one on each master in use
+            Lines(
+                R.string.on_the_vpn,
+                if (machine.places.size > 1) machine.places.map { (master, address) -> "$address · $master" } else listOfNotNull(machine.vpnIp.takeIf { it.isNotEmpty() }),
+            )
             Lines(R.string.next, listOf(machine.next).filter { it.isNotBlank() })
             Lines(R.string.notes, seen.look?.health?.get(name)?.notes.orEmpty())
             val health = seen.look?.health?.get(name)

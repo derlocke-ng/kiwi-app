@@ -25,6 +25,9 @@ data class Machine(
     val site: String = "home",
     /** The master this machine stands by for (the same master on a second box), or empty. */
     val standbyOf: String = "",
+    /** Its address on the VPN; with several masters in use, its address on each ([places], master to address). */
+    val vpnIp: String = "",
+    val places: List<Pair<String, String>> = emptyList(),
 ) {
     /** A master or a master's standby: the network's middle, listed above the sites. */
     val isMaster: Boolean get() = role == "master" || standbyOf.isNotEmpty()
@@ -33,12 +36,22 @@ data class Machine(
 /** A web address a machine serves. */
 data class Service(val address: String, val machine: String, val admin: Boolean)
 
+/** A master in use: its name and its mesh range. */
+data class MasterInUse(val name: String, val mesh: String)
+
 /**
  * The fleet as the control node lists it. [changed]: the machines whose changes a person still
  * has to apply (their settings changed, a new kiwi-server release, something that reaches
- * them); not those that keep themselves current.
+ * them); not those that keep themselves current. [masters]: the masters in use, each with its
+ * range; [exits]: the master each VPN group's Internet leaves through.
  */
-data class Network(val domain: String, val machines: List<Machine>, val changed: List<String> = emptyList()) {
+data class Network(
+    val domain: String,
+    val machines: List<Machine>,
+    val changed: List<String> = emptyList(),
+    val masters: List<MasterInUse> = emptyList(),
+    val exits: Map<String, String> = emptyMap(),
+) {
     val services: List<Service>
         get() = machines.flatMap { m -> m.sites.map { Service(it, m.name, it in m.adminSites) } }
 }
@@ -109,13 +122,17 @@ object Reading {
                 warnings = h.texts("warnings"),
                 site = h.text("site").orEmpty().ifEmpty { "home" },
                 standbyOf = h.text("standby_of").orEmpty(),
+                vpnIp = h.text("vpn_ip").orEmpty(),
+                places = h.objects("places").mapNotNull { p -> p.text("master")?.let { it to p.text("address").orEmpty() } },
             )
         }
         // a machine whose engine applies its whole role fetches what changed by itself (as the page's to_apply)
         val own = json.objects("hosts").filter { ((it["engine"] as? JsonObject)?.get("whole") as? JsonPrimitive)?.content == "true" }
             .mapNotNull { it.text("name") }.toSet()
         val changed = json.texts("changed").filter { it !in own && isControllerName(it) }
-        return Network(json.text("domain").orEmpty(), machines, changed)
+        val masters = json.objects("masters").mapNotNull { m -> m.text("name")?.let { MasterInUse(it, m.text("mesh").orEmpty()) } }
+        val exits = (json["exits"] as? JsonObject).orEmpty().mapNotNull { (g, m) -> (m as? JsonPrimitive)?.takeIf { it.isString }?.let { g to it.content } }.toMap()
+        return Network(json.text("domain").orEmpty(), machines, changed, masters, exits)
     }
 
     /** The last look at the machines (`GET /api/status`), or null when the control node has not looked yet. */

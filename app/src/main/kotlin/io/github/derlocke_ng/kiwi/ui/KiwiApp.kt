@@ -263,7 +263,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/access/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
                     LaunchedEffect(Unit) { if (model.access.value == null) model.readAccess() }
-                    WhoScreen(model.access, name, model.accessBusy) { who ->
+                    val network = model.seen.network
+                    WhoScreen(model.access, name, model.accessBusy, network?.exits?.get(name)?.takeIf { (network.masters.size) > 1 }.orEmpty()) { who ->
                         model.changeAccess({ api -> Access.save(api, who) }) { navController.popIfOn(entry) }
                     }
                 }
