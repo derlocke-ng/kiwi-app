@@ -52,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import android.app.Activity
+import android.content.Intent
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
@@ -89,6 +90,8 @@ fun KiwiApp(model: SessionViewModel) {
         is Session.Out -> {
             // the two ways in: "use" a network, or "run" one
             var way by rememberSaveable { mutableStateOf("") }
+            // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
+            if (model.offeredLink != null && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
                 "use" -> FindScreen(session, { name -> onLocalNetwork { model.find(name) } }, model.around) { onLocalNetwork { model.lookAround() } }
@@ -99,7 +102,7 @@ fun KiwiApp(model: SessionViewModel) {
                         waiting?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
                         waiting = null
                     }
-                    JoinScreen(session, Build.MODEL) { link, name, password ->
+                    JoinScreen(session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken) { link, name, password ->
                         onLocalNetwork {
                             val question = vpn?.takeIf { runCatching { Invite.parse(link) }.getOrNull()?.vpn != null }?.consent()
                             if (question == null) {
@@ -111,7 +114,15 @@ fun KiwiApp(model: SessionViewModel) {
                         }
                     }
                 }
-                else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true })
+                "new" -> {
+                    val context = LocalContext.current
+                    // the starter, EtchDroid and the first machine's page open in the phone's browser
+                    StartNetworkScreen(
+                        onOpen = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                        onJoin = { way = "run" },
+                    )
+                }
+                else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true)
             }
         }
         is Session.Visiting -> {

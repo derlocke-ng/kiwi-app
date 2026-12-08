@@ -100,9 +100,23 @@ fun Lock.label(): Int = when (this) {
 
 /** Not in a fleet yet: paste the invite link, name the phone, choose a password or none, join. */
 @Composable
-fun JoinScreen(state: Session.Out, model: String, onJoin: (link: String, name: String, password: String?) -> Unit) {
+fun JoinScreen(
+    state: Session.Out,
+    model: String,
+    offered: String? = null,
+    onOffered: () -> Unit = {},
+    onJoin: (link: String, name: String, password: String?) -> Unit,
+) {
     var link by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
+    // a link handed to the app (kiwi://): filled in, with the name it brings
+    LaunchedEffect(offered) {
+        if (offered != null) {
+            link = offered
+            runCatching { Invite.parse(offered) }.getOrNull()?.name?.let { name = it }
+            onOffered()
+        }
+    }
     // a password is never saved with the screen's state
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
