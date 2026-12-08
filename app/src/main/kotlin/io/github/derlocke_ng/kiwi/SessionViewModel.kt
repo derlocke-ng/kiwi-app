@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.derlocke_ng.kiwi.core.Access
+import io.github.derlocke_ng.kiwi.core.AccessView
 import io.github.derlocke_ng.kiwi.core.Accounts
 import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.Activity
@@ -260,6 +262,45 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 settingsBusy = false
                 if (!loggedOut(now, e)) settings = settings.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Who may reach what, for its screens. */
+    var access: Shown<AccessView> by mutableStateOf(Shown())
+        private set
+
+    var accessBusy: Boolean by mutableStateOf(false)
+        private set
+
+    fun readAccess() {
+        val now = session as? Session.In ?: return
+        if (access.loading) return
+        access = access.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            access = try {
+                Shown(value = io { Access.read(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else access.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** Save one rule, or make a new group; then read them again. [then] when it was saved. */
+    fun changeAccess(ask: (ControlApi) -> Unit, then: () -> Unit = {}) {
+        val now = session as? Session.In ?: return
+        if (accessBusy) return
+        accessBusy = true
+        access = access.copy(problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                io { ask(now.api) }
+                accessBusy = false
+                readAccess()
+                then()
+            } catch (e: KiwiException) {
+                accessBusy = false
+                if (!loggedOut(now, e)) access = access.copy(problem = e.told(), detail = e.detail)
             }
         }
     }
@@ -625,6 +666,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         shownOnce = null
         settings = Shown()
         saved = null
+        access = Shown()
         offered = Shown()
         following?.cancel()
         followed = null

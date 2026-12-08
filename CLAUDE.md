@@ -50,6 +50,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   form as the control page has it, Save or Save and apply (the job then followed). The control
   node checks every value; the app sends only what was changed.
 
+  Who may reach what (`/api/access`): the VPN's groups, the linked networks and the home
+  network's groups, each with what it may reach, changed and saved as the page does.
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.

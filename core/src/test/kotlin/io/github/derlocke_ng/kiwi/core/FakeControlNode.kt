@@ -121,6 +121,10 @@ class FakeControlNode(
     var settings = """{"host": null, "groups": []}"""
     val settingsPosted = mutableListOf<JsonObject>()
 
+    /** What `GET /api/access` answers, and the bodies `POST /api/access` was sent. */
+    var access = """{"master": "gate", "who": [], "machines": []}"""
+    val accessPosted = mutableListOf<JsonObject>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -267,6 +271,20 @@ class FakeControlNode(
                                 val apply = body["apply"].toString() == "true"
                                 x.sendText(200, """{"saved": ${values?.size ?: 0}, "job": ${if (apply) "\"20261208-100000-abc123\"" else "null"}, "error": null}""")
                             }
+                        }
+                    }
+                }
+                "GET /api/access", "POST /api/access" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" -> x.sendText(200, access)
+                        (body["who"] as? JsonObject)?.containsKey("nobody") == true -> x.send(400, "error" to "no group or linked network called nobody")
+                        else -> {
+                            accessPosted += body
+                            val names = (body["who"] as? JsonObject)?.keys.orEmpty() + listOfNotNull(text("new").takeIf { it.isNotEmpty() })
+                            x.sendText(200, """{"saved": [${names.joinToString { "\"$it\"" }}]}""")
                         }
                     }
                 }

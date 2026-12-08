@@ -55,6 +55,7 @@ import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel
+import io.github.derlocke_ng.kiwi.core.Access
 import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.ui.people.FindScreen
 import io.github.derlocke_ng.kiwi.ui.people.NetworkScreen
@@ -215,6 +216,22 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.saveSettings(name, changes, apply, toJob)
                     }
                 }
+                composable("${Destination.More.route}/access") {
+                    AccessScreen(
+                        access = model.access,
+                        busy = model.accessBusy,
+                        onRead = model::readAccess,
+                        onWho = { navController.navigate("${Destination.More.route}/access/$it") },
+                        onNew = { name, startAs -> model.changeAccess({ api -> Access.newGroup(api, name, startAs) }) },
+                    )
+                }
+                composable("${Destination.More.route}/access/{name}") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    LaunchedEffect(Unit) { if (model.access.value == null) model.readAccess() }
+                    WhoScreen(model.access, name, model.accessBusy) { who ->
+                        model.changeAccess({ api -> Access.save(api, who) }) { navController.popBackStack() }
+                    }
+                }
                 composable("${Destination.More.route}/settings") {
                     SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null) }) { changes, apply ->
                         model.saveSettings(null, changes, apply, toJob)
@@ -240,6 +257,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onDevices = { navController.navigate("${Destination.More.route}/devices") },
                         onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
                         onSettings = { navController.navigate("${Destination.More.route}/settings") },
+                        onAccess = { navController.navigate("${Destination.More.route}/access") },
                     )
                 }
                 composable("${Destination.More.route}/accounts") {
