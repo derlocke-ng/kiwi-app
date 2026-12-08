@@ -41,7 +41,8 @@ class ReadingTest {
                           {"name": "mc-survival", "state": "sleeping", "running": false, "image": "", "health": "", "asleep": true, "stack": true},
                           {"name": "stray", "state": "exited", "running": false, "image": "x", "health": "", "asleep": false, "stack": false},
                           {"state": "running"}],
-             "kiwi_units": [{"name": "kiwi-update", "active": "failed", "sub": "failed"}, {"active": "x"}]}},
+             "kiwi_units": [{"name": "kiwi-update", "active": "failed", "sub": "failed"}, {"active": "x"}],
+             "backup_store": {"repos": [{"client": "papaya", "snapshots": 42}, {"client": "sorbet"}], "free_kib": 1048576}}},
           {"host": "sh3", "ok": false, "state": "down", "problems": [{"level": "bad", "text": "unreachable: timed out"}],
            "notes": [], "facts": {}}
          ], "time": 1795000000.25}
@@ -90,6 +91,8 @@ class ReadingTest {
             assertEquals(listOf("nextcloud", "mc-survival", "stray"), gate.containers.map { it.name })
             assertEquals(listOf(true, true, false), gate.containers.map { it.well })
             assertEquals(listOf(KiwiUnit("kiwi-update", "failed", "failed")), gate.units)
+            assertEquals(BackupStore(listOf("papaya" to 42, "sorbet" to 0), 1048576L), gate.backupStore)
+            assertNull(look.health.getValue("sh3").backupStore)
             assertTrue(look.health.getValue("sh3").containers.isEmpty())
             assertNull(look.error)
         }

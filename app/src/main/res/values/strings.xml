@@ -64,6 +64,11 @@
     <string name="backups">Backups</string>
     <string name="backups_what">Every part is saved by itself, every night. One part back to an earlier time: on the control page, Backups.</string>
     <string name="save_now">Save its data now</string>
+    <string name="backups_none">Nothing on this machine is set to be saved. Machines with your data should have the backup part.</string>
+    <string name="backups_keeps">It keeps the backups of: %1$s</string>
+    <string name="backups_free">%1$d GiB free</string>
+    <string name="prune_now">Prune now</string>
+    <string name="confirm_prune">Remove the old snapshots on %1$s? It keeps as many days, weeks and months as its settings say.</string>
     <string name="restore_all">Bring everything back</string>
     <string name="confirm_restore">Bring everything on %1$s back to its newest snapshot? What it has now is replaced.</string>
     <string name="job_apply">Apply</string>

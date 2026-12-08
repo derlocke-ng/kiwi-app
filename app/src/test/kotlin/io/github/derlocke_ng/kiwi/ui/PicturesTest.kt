@@ -85,7 +85,7 @@ class PicturesTest {
         "home",
         listOf(
             machine("gate", "master", "debian", listOf("vpn-server", "dns", "control"), listOf("control", "pihole", "vpn")),
-            machine("papaya", "node", "ucore", listOf("cloud", "vault", "paperless"), listOf("cloud", "vault", "paperless")),
+            machine("papaya", "node", "ucore", listOf("cloud", "vault", "paperless", "backup"), listOf("cloud", "vault", "paperless")),
             machine("sorbet", "node", "ucore", listOf("media", "downloader"), listOf("media", "downloads")),
             machine("lab1", "bare", "coreos", emptyList(), emptyList(), next = "write the ISO to a stick"),
         ),
@@ -119,7 +119,7 @@ class PicturesTest {
         Login("Vaultwarden", "https://vault.papaya.home", "", null, "The first account is yours."),
     )
     private val activity = Activity(
-        listOf(Job("20261118-054012-a1b2c3", "apply", listOf("papaya"), "owner", "done"), Job("20261117-221500-d4e5f6", "update", listOf("gate", "sorbet"), "owner", "failed")),
+        listOf(Job("20261118-054012-a1b2c3", "apply", listOf("papaya"), "owner", "ok"), Job("20261117-221500-d4e5f6", "update", listOf("gate", "sorbet"), "owner", "failed")),
         listOf(
             Entry("2026-11-18T05:40:12+0100", "phone", "fetched the fleet", emptyList()),
             Entry("2026-11-18T05:39:00+0100", "owner", "logins shown", listOf("papaya")),
