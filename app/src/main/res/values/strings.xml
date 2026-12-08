@@ -192,6 +192,10 @@
     <string name="computer_update">Update its system</string>
     <string name="computer_profile">Apply its profile</string>
     <string name="computer_join_code">A join code</string>
+    <string name="order_done">done</string>
+    <string name="order_failed">failed</string>
+    <string name="order_gone">not taken</string>
+    <string name="order_waiting">waits for its agent</string>
     <string name="computer_ordered">%1$s\'s agent takes it with its next report, within a minute.</string>
     <string name="invite_controller">Add a computer that manages</string>
     <string name="invite_controller_short">Another phone or a laptop with the app</string>

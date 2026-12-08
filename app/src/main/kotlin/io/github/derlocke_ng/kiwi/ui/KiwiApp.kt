@@ -255,7 +255,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val ordered = stringResource(R.string.computer_ordered)
                     ComputersScreen(
                         model.computers, model.computersBusy, model.computersSaid, model::readComputers,
-                        { name, what -> model.orderComputer(name, what, ordered.format(name)) }, model::computerJoinCode,
+                        { name, what -> model.orderComputer(name, what, ordered.format(name)) }, model::computerJoinCode, model.orders,
                     )
                 }
                 composable("${Destination.More.route}/linked") {

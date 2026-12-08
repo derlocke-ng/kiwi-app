@@ -31,6 +31,9 @@ class ComputersTest {
             assertEquals("control.gate.home/7K2QX-M0PD9", Computers.joinCode(api, "ben-pc")!!.value)
             assertEquals("no such machine: nobody", assertThrows(KiwiException::class.java) { Computers.joinCode(api, "nobody") }.detail)
             assertTrue(Computers.invite(api).contains("#join="))
+            node.ordersAnswer = """{"orders": [{"id": "1", "host": "annas-laptop", "what": "update", "target": "-", "at": 1795000000, "by": "pixel",
+                "state": "failed", "rc": 1, "said": "no network", "client": true}, {"host": "", "what": "x"}]}"""
+            assertEquals(listOf(Order("annas-laptop", "update", "failed", "no network", 1795000000L)), Computers.orders(api))
         }
     }
 }

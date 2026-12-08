@@ -45,6 +45,7 @@ fun ComputersScreen(
     onRead: () -> Unit,
     onOrder: (name: String, what: String) -> Unit,
     onJoinCode: (name: String) -> Unit,
+    orders: Map<String, io.github.derlocke_ng.kiwi.core.Order> = emptyMap(),
 ) {
     LaunchedEffect(Unit) { onRead() }
     PullToRefreshBox(isRefreshing = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
@@ -92,6 +93,20 @@ fun ComputersScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        orders[c.name]?.let { o ->
+                            val what = stringResource(if (o.what == "update") R.string.computer_update else R.string.computer_profile)
+                            val came = when (o.state) {
+                                "ok" -> stringResource(R.string.order_done)
+                                "failed" -> stringResource(R.string.order_failed)
+                                "gone" -> stringResource(R.string.order_gone)
+                                else -> stringResource(R.string.order_waiting)
+                            }
+                            Text(
+                                listOf("$what: $came", o.said).filter { it.isNotEmpty() }.joinToString(" · "),
+                                color = if (o.state == "failed" || o.state == "gone") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (c.state == "never") {
                                 OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }

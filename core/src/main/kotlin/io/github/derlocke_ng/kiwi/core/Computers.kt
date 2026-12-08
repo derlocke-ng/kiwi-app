@@ -20,6 +20,9 @@ data class Computer(
     val where: String = "",
 )
 
+/** An order for an agent and what came of it: waiting, sent, ok, failed, gone (not taken in time); [said] its agent's words. */
+data class Order(val host: String, val what: String, val state: String, val said: String, val at: Long?)
+
 /** People's computers through `/api/clients`, `/api/orders` and `/api/client/invite`. */
 object Computers {
     fun read(api: ControlApi): List<Computer> {
@@ -44,6 +47,15 @@ object Computers {
     fun order(api: ControlApi, name: String, what: String) {
         if (!isDeviceName(name) || what !in setOf("update", "profile")) throw KiwiException(Problem.BadName)
         answered(api.call("POST", "/api/orders", JsonObject(mapOf("host" to JsonPrimitive(name), "what" to JsonPrimitive(what)))))
+    }
+
+    /** The orders of the last hours, newest last. */
+    fun orders(api: ControlApi): List<Order> {
+        val j = answered(api.call("GET", "/api/orders"))
+        return j.objects("orders").mapNotNull { o ->
+            val host = o.text("host")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            Order(host, o.text("what").orEmpty(), o.text("state").orEmpty(), o.text("said").orEmpty(), (o["at"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong())
+        }
     }
 
     /** A computer's one-time join code, for Kiwi Agent on it: shown this once. */
