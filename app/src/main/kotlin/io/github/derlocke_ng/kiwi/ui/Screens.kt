@@ -793,10 +793,11 @@ fun MachineScreen(
                         var more by remember { mutableStateOf(false) }
                         IconButton(onClick = { more = true }, enabled = !starting) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_actions)) }
                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                            if (!changed) DropdownMenuItem(text = { Text(stringResource(R.string.apply_again)) }, onClick = { more = false; asking = "apply" })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.reboot)) }, onClick = { more = false; asking = "reboot" })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.switch_off)) }, onClick = { more = false; asking = "poweroff" })
+                            // the control page's order: Reboot, Power off, Measure the MTU, Apply again
+                            DropdownMenuItem(text = { Text(stringResource(R.string.reboot) + "…") }, onClick = { more = false; asking = "reboot" })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.switch_off) + "…") }, onClick = { more = false; asking = "poweroff" })
                             if (machine.role == "node") DropdownMenuItem(text = { Text(stringResource(R.string.measure_mtu)) }, onClick = { more = false; onRun("mtu") })
+                            if (!changed) DropdownMenuItem(text = { Text(stringResource(R.string.apply_again) + "…") }, onClick = { more = false; asking = "apply" })
                         }
                     }
                 }
@@ -1283,12 +1284,13 @@ fun AddMenu(onAdd: (what: String) -> Unit) {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_title)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(
+                // the same entries, order and lines as the control page's + (kiwi-server's areas.py)
                 Triple("device", R.string.menu_phone_pc, R.string.menu_phone_pc_what),
-                Triple("controller", R.string.menu_controller, R.string.menu_controller_what),
                 Triple("machine", R.string.menu_machine, R.string.menu_machine_what),
                 Triple("app", R.string.menu_app, R.string.menu_app_what),
                 Triple("account", R.string.menu_account, R.string.menu_account_what),
                 Triple("linked", R.string.menu_linked, R.string.menu_linked_what),
+                Triple("controller", R.string.menu_controller, R.string.menu_controller_what),
             ).forEach { (what, title, line) ->
                 DropdownMenuItem(
                     text = {
