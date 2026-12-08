@@ -245,6 +245,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.saveSettings(name, changes, apply, toJob)
                     }
                 }
+                composable("${Destination.More.route}/disks") {
+                    UnlockScreen(model.disks, model.starting, model::readDisks) { action, host, ring ->
+                        // a machine's own ring is named by the ring, as the page's buttons do; "for a while" by the machine
+                        model.run(action, if (ring.isEmpty()) listOf(host) else emptyList(), "", ring, toJob)
+                    }
+                }
                 composable("${Destination.More.route}/computers") {
                     val ordered = stringResource(R.string.computer_ordered)
                     ComputersScreen(
@@ -313,6 +319,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSources = { navController.navigate("${Destination.More.route}/sources") },
                         onLinked = { navController.navigate("${Destination.More.route}/linked") },
                         onComputers = { navController.navigate("${Destination.More.route}/computers") },
+                        onDisks = { navController.navigate("${Destination.More.route}/disks") },
                         onInvite = { model.inviteController(inviteTitle, inviteText, inviteNote) },
                     )
                 }

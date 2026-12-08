@@ -51,6 +51,9 @@ fun actionLabel(action: String): Int? = when (action) {
     "unlock" -> R.string.job_unlock
     "wake" -> R.string.job_wake
     "service" -> R.string.job_service
+    "window", "ring-window" -> R.string.job_window
+    "ring-on" -> R.string.ring_on
+    "ring-off" -> R.string.ring_off
     else -> null
 }
 

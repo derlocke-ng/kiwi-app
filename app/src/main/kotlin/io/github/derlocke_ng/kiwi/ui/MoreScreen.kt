@@ -57,6 +57,7 @@ fun MoreScreen(
     onLinked: (() -> Unit)? = null,
     onComputers: (() -> Unit)? = null,
     onInvite: (() -> Unit)? = null,
+    onDisks: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
@@ -101,6 +102,14 @@ fun MoreScreen(
                 supportingContent = { Text(stringResource(R.string.access_short)) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onAccess),
+            )
+        }
+        if (onDisks != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.unlock_picture)) },
+                supportingContent = { Text(stringResource(R.string.unlock_picture_short)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onDisks),
             )
         }
         if (onComputers != null) {
