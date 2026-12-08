@@ -48,6 +48,9 @@ data class Container(val name: String, val image: String, val state: String, val
     val well: Boolean get() = asleep || (running && health != "unhealthy")
 }
 
+/** A machine that keeps other machines' backups: whose, how many versions of each, and how much room is left. */
+data class BackupStore(val clients: List<Pair<String, Int>>, val freeKib: Long?)
+
 /** One of Kiwi's own systemd units on a machine (the update, the runbook, the role): active, failed, inactive. */
 data class KiwiUnit(val name: String, val active: String, val sub: String)
 
@@ -59,6 +62,7 @@ data class Health(
     val notes: List<String>,
     val containers: List<Container> = emptyList(),
     val units: List<KiwiUnit> = emptyList(),
+    val backupStore: BackupStore? = null,
 )
 
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
@@ -126,6 +130,12 @@ object Reading {
                     Container(container, s.text("image").orEmpty(), s.text("state").orEmpty(), s.text("health").orEmpty(), s.flag("running"), s.flag("asleep"), s.flag("stack"))
                 },
                 units = facts.objects("kiwi_units").mapNotNull { u -> u.text("name")?.takeIf { it.isNotEmpty() }?.let { KiwiUnit(it, u.text("active").orEmpty(), u.text("sub").orEmpty()) } },
+                backupStore = (facts["backup_store"] as? JsonObject)?.let { b ->
+                    BackupStore(
+                        b.objects("repos").mapNotNull { r -> r.text("client")?.let { it to ((r["snapshots"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) } },
+                        (b["free_kib"] as? JsonPrimitive)?.doubleOrNull?.toLong(),
+                    )
+                },
             )
         }
         val at = (json["time"] as? JsonPrimitive)?.doubleOrNull?.toLong()

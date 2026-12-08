@@ -382,9 +382,13 @@ fun MachineScreen(
     askingService?.let { what ->
         val (op, container) = what.split(' ', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
         ConfirmAction(
-            if (op == "restore") R.string.confirm_restore else R.string.confirm_stop,
-            *(if (op == "restore") arrayOf<Any>(name) else arrayOf<Any>(container, name)),
-            onYes = { askingService = null; if (op == "restore") onRun?.invoke("restore") else onService?.invoke(container, "stop") },
+            when (op) {
+                "restore" -> R.string.confirm_restore
+                "prune" -> R.string.confirm_prune
+                else -> R.string.confirm_stop
+            },
+            *(if (op == "stop") arrayOf<Any>(container, name) else arrayOf<Any>(name)),
+            onYes = { askingService = null; if (op == "stop") onService?.invoke(container, "stop") else onRun?.invoke(op) },
             onNo = { askingService = null },
         )
     }
@@ -464,10 +468,24 @@ fun MachineScreen(
             }
             if (onRun != null && machine.phase !in FRESH) {
                 Heading(R.string.backups)
-                Text(stringResource(R.string.backups_what), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onRun("save") }, enabled = !starting) { Text(stringResource(R.string.save_now)) }
-                    TextButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
+                // as the control page's Backups: saved and brought back only where the backup part is
+                if ("backup" in machine.modules) {
+                    Text(stringResource(R.string.backups_what), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onRun("save") }, enabled = !starting) { Text(stringResource(R.string.save_now)) }
+                        TextButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
+                    }
+                } else {
+                    Text(stringResource(R.string.backups_none), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                // a machine that keeps the others' backups: whose, and its old snapshots removed
+                health?.backupStore?.let { store ->
+                    Text(
+                        stringResource(R.string.backups_keeps, store.clients.joinToString(", ") { (c, n) -> "$c ($n)" }) +
+                            (store.freeKib?.let { " · " + stringResource(R.string.backups_free, it / 1024 / 1024) } ?: ""),
+                        Modifier.padding(horizontal = Gutter, vertical = 4.dp),
+                    )
+                    TextButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
                 }
             }
             if (machine.modules.isNotEmpty()) {
