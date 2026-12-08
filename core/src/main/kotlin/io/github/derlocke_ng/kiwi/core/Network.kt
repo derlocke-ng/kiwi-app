@@ -83,7 +83,19 @@ data class Health(
     val containers: List<Container> = emptyList(),
     val units: List<KiwiUnit> = emptyList(),
     val backupStore: BackupStore? = null,
+    /** The same problems with what the page says to them: a hint and its buttons. */
+    val troubles: List<Trouble> = emptyList(),
 )
+
+/**
+ * What a person can do about a problem, as the page's buttons (kiwi-server's facts.ACTIONS):
+ * a job to [run] on the machine (with [part] for one part), or a page of the control node
+ * ([app] names it for an app: `unlock-picture`, `backups`, `recovery`).
+ */
+data class ProblemAction(val label: String, val run: String, val part: String, val app: String)
+
+/** A problem of a machine with its [hint] in words and its [actions]. */
+data class Trouble(val text: String, val hint: String, val actions: List<ProblemAction>)
 
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
 data class Look(val at: Long?, val health: Map<String, Health>, val error: String?, val emergencies: List<Emergency> = emptyList()) {
@@ -156,6 +168,16 @@ object Reading {
                     Container(container, s.text("image").orEmpty(), s.text("state").orEmpty(), s.text("health").orEmpty(), s.flag("running"), s.flag("asleep"), s.flag("stack"))
                 },
                 units = facts.objects("kiwi_units").mapNotNull { u -> u.text("name")?.takeIf { it.isNotEmpty() }?.let { KiwiUnit(it, u.text("active").orEmpty(), u.text("sub").orEmpty()) } },
+                troubles = h.objects("problems").mapNotNull { p ->
+                    val text = p.text("text")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    Trouble(
+                        text, p.text("hint").orEmpty(),
+                        p.objects("actions").mapNotNull { a ->
+                            val label = a.text("label")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                            ProblemAction(label, a.text("run").orEmpty(), a.text("part").orEmpty(), a.text("app").orEmpty())
+                        },
+                    )
+                },
                 backupStore = (facts["backup_store"] as? JsonObject)?.let { b ->
                     BackupStore(
                         b.objects("repos").mapNotNull { r -> r.text("client")?.let { it to ((r["snapshots"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) } },

@@ -44,6 +44,8 @@ import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
 import io.github.derlocke_ng.kiwi.core.ControllerRow
 import io.github.derlocke_ng.kiwi.core.ControllersView
+import io.github.derlocke_ng.kiwi.core.ProblemAction
+import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.RingRotation
 import io.github.derlocke_ng.kiwi.core.Rotation
 import io.github.derlocke_ng.kiwi.core.Login
@@ -119,8 +121,20 @@ class PicturesTest {
                     Container("paperless", "paperless-ngx:2", "exited", "", false, false, true),
                 ),
                 listOf(KiwiUnit("kiwi-update", "failed", "failed"), KiwiUnit("kiwi-runbook", "inactive", "dead")),
+                troubles = listOf(
+                    Trouble("a restart is waiting: the kernel was updated", "It installed updates and restarts by itself in its update window. Nothing to do.", emptyList()),
+                    Trouble("the VPN client wg-office does not forward", "", listOf(ProblemAction("Apply", "apply", "", ""))),
+                ),
             ),
-            "sorbet" to Health("sorbet", State.Down, listOf("unreachable: connection timed out"), emptyList()),
+            "sorbet" to Health(
+                "sorbet", State.Down, listOf("unreachable: connection timed out"), emptyList(),
+                troubles = listOf(
+                    Trouble(
+                        "unreachable: connection timed out", "It did not answer. Is it switched on and online?",
+                        listOf(ProblemAction("Recovery", "", "", "recovery"), ProblemAction("Disk unlock", "", "", "unlock-picture")),
+                    ),
+                ),
+            ),
         ),
         null,
         listOf(Emergency("machine:sorbet", "sorbet does not answer, and it runs the network's DNS.", 1795000000L, "")),
@@ -245,7 +259,7 @@ class PicturesTest {
     }
 
     @Test
-    fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
+    fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }, onDisks = {}) }
 
     @Test
     fun snapshots() = picture("snapshots") {

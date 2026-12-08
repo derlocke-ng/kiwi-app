@@ -82,6 +82,8 @@ import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.ProblemAction
+import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.MachineTable
@@ -613,7 +615,19 @@ fun MachineScreen(
     firmware: FirmwareOffer? = null,
     onReadFirmware: () -> Unit = {},
     onFirmware: ((now: Boolean, only: String) -> Unit)? = null,
+    onRunPart: ((action: String, part: String) -> Unit)? = null,
+    onDisks: (() -> Unit)? = null,
 ) {
+    // a part given to the machine that keeps it ready, from a problem's button: asked first, as the page does
+    var askingSwitch by rememberSaveable { mutableStateOf<String?>(null) }
+    askingSwitch?.let { what ->
+        val (label, part) = what.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        ConfirmAction(
+            stringResource(R.string.confirm_switch, label, name),
+            onYes = { askingSwitch = null; onRunPart?.invoke("switch", part) },
+            onNo = { askingSwitch = null },
+        )
+    }
     LaunchedEffect(name) { onReadFirmware() }
     // the firmware updates: asked first, in the page's own words, with the updates as shown
     var askingFirmware by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -719,7 +733,22 @@ fun MachineScreen(
                 }
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Gutter))
             }
-            Lines(R.string.problems, seen.troubleOf(machine))
+            // the last look's problems with the page's hint and buttons; the fleet's own errors and warnings around them
+            val troubles = seen.look?.health?.get(name)?.let { h -> h.troubles.ifEmpty { h.problems.map { Trouble(it, "", emptyList()) } } }.orEmpty()
+            Problems(
+                machine.errors.map { Trouble(it, "", emptyList()) } + troubles + machine.warnings.map { Trouble(it, "", emptyList()) },
+                enabled = !starting && onRun != null && machine.phase !in FRESH,
+            ) { a ->
+                when {
+                    a.run == "apply" -> ({ asking = "apply" })
+                    a.run == "firmware" && firmware != null && onFirmware != null -> ({ askingFirmware = false })
+                    a.run == "switch" && a.part.isNotEmpty() && onRunPart != null -> ({ askingSwitch = "${a.label}|${a.part}" })
+                    a.run in setOf("wake", "save", "status") && onRun != null -> ({ onRun(a.run) })
+                    a.app == "unlock-picture" && onDisks != null -> onDisks
+                    // "Unlock it" is above already; Recovery and Backups are the control page's and the desktop app's
+                    else -> null
+                }
+            }
             if (firmware != null && onFirmware != null && machine.phase !in FRESH) {
                 Heading(R.string.firmware)
                 Text(
@@ -1081,6 +1110,31 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
         ) {
             if (dot != null) Dot(dot)
             Text(text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** A machine's problems, each with the hint the page gives and the buttons it offers that the app has. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Problems(troubles: List<Trouble>, enabled: Boolean, onAction: (ProblemAction) -> (() -> Unit)?) {
+    if (troubles.isEmpty()) return
+    Heading(R.string.problems)
+    Card(Modifier.fillMaxWidth().padding(horizontal = Gutter)) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            troubles.forEachIndexed { i, t ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(t.text)
+                    if (t.hint.isNotEmpty()) Text(t.hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    val buttons = t.actions.mapNotNull { a -> onAction(a)?.let { a.label to it } }
+                    if (buttons.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            buttons.forEach { (label, go) -> TextButton(onClick = go, enabled = enabled) { Text(label) } }
+                        }
+                    }
+                }
+            }
         }
     }
 }
