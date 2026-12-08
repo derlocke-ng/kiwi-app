@@ -37,7 +37,9 @@ class ControllerTest {
             val fleet = Controller.fleetOf(invite)
             assertTrue(fleet.combined)
             // a classic key is refused, and the invite stays
-            assertEquals(Problem.InviteRefused, problem { Controller.join(invite, fleet, "phone", AgeKey.new()) })
+            val refused = assertThrows(KiwiException::class.java) { Controller.join(invite, fleet, "phone", AgeKey.new()) }
+            assertEquals(Problem.InviteRefused, refused.problem)
+            assertEquals("that key is classic and this store's keys are post-quantum", refused.detail)
             val key = AgeKey.new(combined = fleet.combined)
             val me = Controller.join(invite, fleet, "phone", key)
             assertEquals(key.public, node.controllers["phone"])

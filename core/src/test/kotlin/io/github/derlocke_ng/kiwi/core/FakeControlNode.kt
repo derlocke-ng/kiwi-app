@@ -202,7 +202,10 @@ class FakeControlNode(
                         Regex("[a-z0-9][a-z0-9-]{0,27}").matches(name) &&
                         Regex(if (combined) "age1pq1[0-9a-z]{1952}" else "age1[0-9a-z]{58}").matches(text("key")) &&
                         text("key") !in controllers.values
-                    if (!ok) {
+                    val otherKind = text("key").startsWith("age1pq1") != combined
+                    if (!ok && otherKind && invite != null && text("code") == invite) {
+                        x.send(403, "error" to "that key is classic and this store's keys are post-quantum")
+                    } else if (!ok) {
                         x.send(403, "error" to "refused")
                     } else {
                         val base = name
@@ -276,7 +279,7 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed") -> x.send(400, "error" to "unknown action")
+                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                             jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"))
@@ -456,7 +459,29 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/firmware"))) {
+                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/(move|keep-ready)"))) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val host = x.requestURI.path.split('/')[3]
+                    val q = (x.requestURI.query ?: "").split('&').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+                    val common = """"targets": ["sorbet"], "standby": [{"part": "vault", "ready_on": "sorbet", "age": 30}, {"part": "media", "ready_on": "sorbet", "age": null}]"""
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        host != "papaya" -> x.send(404, "error" to "there is no machine called $host")
+                        x.requestMethod == "POST" -> {
+                            val id = "20261208-1200%02d-k%d".format(jobs.size, jobs.size)
+                            jobs[id] = FakeJob("keep-ready", listOf(host, text("to")), module = text("part"))
+                            x.send(200, "job" to id)
+                        }
+                        q["part"].isNullOrEmpty() -> x.sendText(200, """{"parts": ["cloud", "vault"], $common}""")
+                        q["to"] != "sorbet" -> x.sendText(200, """{"part": "${q["part"]}", "name": "", "steps": [], "notes": [], "stops": ["${q["to"]} is no machine of its kind"], $common}""")
+                        else -> x.sendText(
+                            200,
+                            """{"part": "${q["part"]}", "name": "cloud.papaya.home", "steps": ["${q["part"]} stops on papaya", "${if (q["gone"] == "1") "its newest backup goes to sorbet" else "its data goes to sorbet"}"],
+                               "notes": ["the name stays"], "stops": [], $common}""",
+                        )
+                    }
+                } else if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/firmware"))) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val host = x.requestURI.path.split('/')[3]
                     when {

@@ -82,6 +82,7 @@ import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.Login
@@ -617,7 +618,21 @@ fun MachineScreen(
     onFirmware: ((now: Boolean, only: String) -> Unit)? = null,
     onRunPart: ((action: String, part: String) -> Unit)? = null,
     onDisks: (() -> Unit)? = null,
+    moves: MoveChoice? = null,
+    onReadMoves: () -> Unit = {},
+    onMove: (() -> Unit)? = null,
 ) {
+    LaunchedEffect(name) { onReadMoves() }
+    // a part given to the machine that keeps it ready, from its row: asked as the page asks
+    var givingTo by rememberSaveable { mutableStateOf<String?>(null) }
+    givingTo?.let { what ->
+        val (part, on) = what.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        ConfirmAction(
+            stringResource(R.string.confirm_give, part, on, name),
+            onYes = { givingTo = null; onRunPart?.invoke("switch", part) },
+            onNo = { givingTo = null },
+        )
+    }
     // a part given to the machine that keeps it ready, from a problem's button: asked first, as the page does
     var askingSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     askingSwitch?.let { what ->
@@ -631,14 +646,14 @@ fun MachineScreen(
     LaunchedEffect(name) { onReadFirmware() }
     // the firmware updates: asked first, in the page's own words, with the updates as shown
     var askingFirmware by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    askingFirmware?.let { now ->
-        firmware?.let { f ->
-            ConfirmAction(
-                if (now) f.askNow else f.ask,
-                onYes = { askingFirmware = null; onFirmware?.invoke(now, f.only) },
-                onNo = { askingFirmware = null },
-            )
-        } ?: run { askingFirmware = null }
+    val f = firmware
+    val firmwareNow = askingFirmware
+    if (firmwareNow != null && f != null) {
+        ConfirmAction(
+            if (firmwareNow) f.askNow else f.ask,
+            onYes = { askingFirmware = null; onFirmware?.invoke(firmwareNow, f.only) },
+            onNo = { askingFirmware = null },
+        )
     }
     // a container stopped, or everything brought back: asked first
     var askingService by rememberSaveable { mutableStateOf<String?>(null) }
@@ -795,6 +810,33 @@ fun MachineScreen(
                         Modifier.padding(horizontal = Gutter, vertical = 4.dp),
                     )
                     TextButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
+                }
+            }
+            // its parts moved to another machine, or kept ready there and switched over
+            if (moves != null && onMove != null && machine.phase !in FRESH && (moves.standby.isNotEmpty() || moves.targets.isNotEmpty())) {
+                Heading(R.string.moving_parts)
+                Text(stringResource(R.string.moving_parts_what), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                moves.standby.forEach { l ->
+                    val age = l.age
+                    Text(
+                        stringResource(
+                            when {
+                                age == null -> R.string.kept_ready_none
+                                age < 90 -> R.string.kept_ready_current
+                                else -> R.string.kept_ready_old
+                            },
+                            l.part, l.readyOn, age?.let { ageWords(it) }.orEmpty(),
+                        ),
+                        Modifier.padding(horizontal = Gutter, vertical = 4.dp),
+                    )
+                    if (onRunPart != null) {
+                        Button(onClick = { givingTo = "${l.part}|${l.readyOn}" }, enabled = !starting, modifier = Modifier.padding(horizontal = Gutter)) {
+                            Text(stringResource(R.string.switch_to, l.readyOn))
+                        }
+                    }
+                }
+                if (moves.targets.isNotEmpty() && machine.modules.isNotEmpty()) {
+                    OutlinedButton(onClick = onMove, modifier = Modifier.padding(horizontal = Gutter, vertical = 8.dp)) { Text(stringResource(R.string.move_a_part)) }
                 }
             }
             if (machine.modules.isNotEmpty()) {
@@ -1112,6 +1154,14 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
+}
+
+/** How old a copy is, in short words: minutes, hours or days. */
+@Composable
+internal fun ageWords(seconds: Long): String = when {
+    seconds < 2 * 3600 -> stringResource(R.string.age_minutes, (seconds / 60).coerceAtLeast(1))
+    seconds < 2 * 86400 -> stringResource(R.string.age_hours, seconds / 3600)
+    else -> stringResource(R.string.age_days, seconds / 86400)
 }
 
 /** A machine's problems, each with the hint the page gives and the buttons it offers that the app has. */

@@ -38,7 +38,10 @@ object Controller {
         val answer = ControlApi(fleet.url, fleet.caPem, lookup = lookup)
             .call("POST", "/api/join", jsonOf("code" to invite.code, "name" to name, "key" to key.public))
         val got = answer.text("name")
-        if (answer.status != 200 || got.isNullOrEmpty()) throw KiwiException(Problem.InviteRefused)
+        // a key of the other kind than the store's is said in words ("refused" alone says nothing)
+        if (answer.status != 200 || got.isNullOrEmpty()) {
+            throw KiwiException(Problem.InviteRefused, said = answer.text("error")?.takeIf { it != "refused" })
+        }
         return Membership(fleet.url, got, fleet.store, fleet.caPem)
     }
 

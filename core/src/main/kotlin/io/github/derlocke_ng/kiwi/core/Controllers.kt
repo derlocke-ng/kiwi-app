@@ -62,7 +62,7 @@ object Controllers {
 
     private fun answered(answer: Answer) = when (answer.status) {
         200 -> answer.json
-        401 -> throw KiwiException(Problem.LoggedOut)
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
         404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }

@@ -44,7 +44,10 @@ import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
 import io.github.derlocke_ng.kiwi.core.ControllerRow
 import io.github.derlocke_ng.kiwi.core.ControllersView
+import io.github.derlocke_ng.kiwi.core.MoveChoice
+import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.ProblemAction
+import io.github.derlocke_ng.kiwi.core.Standby
 import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.RingRotation
 import io.github.derlocke_ng.kiwi.core.Rotation
@@ -234,6 +237,32 @@ class PicturesTest {
                 "Its services are away for a few minutes.", "", "",
             ),
             onFirmware = { _, _ -> },
+        )
+    }
+
+    @Test
+    fun move() = picture("move") {
+        MoveScreen(
+            "papaya",
+            MoveChoice(listOf("cloud", "vault", "paperless"), listOf("sorbet", "lychee"), emptyList()),
+            Shown(
+                value = MovePlan(
+                    "cloud", "cloud.papaya.home",
+                    listOf("Nextcloud stops on papaya", "its data and secrets go to sorbet", "sorbet starts it under the same name", "papaya forgets it"),
+                    listOf("the people's apps reconnect by themselves"), emptyList(),
+                ),
+            ),
+            false, {}, { _, _, _ -> }, {}, { _, _, _ -> }, { _, _ -> }, startPart = "cloud", startTo = "sorbet",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun machineStandby() = picture("machine-standby") {
+        MachineScreen(
+            seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }, onRunPart = { _, _ -> },
+            moves = MoveChoice(listOf("cloud", "vault"), listOf("sorbet"), listOf(Standby("vault", "sorbet", 30L), Standby("cloud", "sorbet", 7200L))),
+            onMove = {},
         )
     }
 
