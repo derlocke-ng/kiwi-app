@@ -203,7 +203,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
                     )
                 }
-                composable(Destination.Services.route) { ServicesScreen(model.seen) { model.refresh() } }
+                composable(Destination.Services.route) { ServicesScreen(model.seen, { model.refresh() }, model.table.value?.takeIf { model.tableQuery.isEmpty() }) }
                 composable(Destination.Machines.route) {
                     MachinesScreen(
                         model.seen, { model.refresh() }, toMachine,
