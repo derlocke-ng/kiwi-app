@@ -2,6 +2,7 @@ package io.github.derlocke_ng.kiwi.ui.people
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,7 +181,11 @@ fun NetworkScreen(
                     if (registry.services.isNotEmpty()) {
                         item { Heading(R.string.nav_services) }
                         items(registry.services, key = { it.url }) { offer ->
-                            OfferCard(offer, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) { onOpen(offer.url, offer.label) }
+                            // the service's own app where it is on the phone, else its page
+                            val app = rememberApp(offer.android)
+                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) {
+                                if (app == null || !app()) onOpen(offer.url, offer.label)
+                            }
                         }
                     }
                     if (registry.games.isNotEmpty()) {
@@ -257,7 +262,7 @@ private fun Summary(registry: Registry) {
 }
 
 @Composable
-private fun OfferCard(offer: Offer, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val state = if (offer.ok) State.Ok else State.Bad
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -271,6 +276,7 @@ private fun OfferCard(offer: Offer, modifier: Modifier = Modifier, onClick: () -
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (hasApp) Text(stringResource(R.string.in_its_app), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!offer.ok) Text(stringResource(R.string.works_not), color = state.tone().color, style = MaterialTheme.typography.labelMedium)
@@ -285,6 +291,18 @@ private fun OfferCard(offer: Offer, modifier: Modifier = Modifier, onClick: () -
             }
         }
     }
+}
+
+/**
+ * The way to open a service's own Android app, where it is on this phone: null where it is not
+ * (or the registry names none). The call says whether the app opened.
+ */
+@Composable
+private fun rememberApp(pkg: String): (() -> Boolean)? {
+    val context = LocalContext.current
+    if (pkg.isEmpty()) return null
+    val open = remember(pkg) { runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull() } ?: return null
+    return { runCatching { context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
 }
 
 /** A game server: a tap copies the address a player types into the game. */

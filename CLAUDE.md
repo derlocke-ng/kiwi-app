@@ -93,9 +93,11 @@ network: a user is no controller, has no key and never asks the control node's A
   not squeeze a page: it keeps its height and is lifted to the field being typed in.
 - **Kept apart**: `Registry.kt` in `core` and `ui/people` in `app` know nothing of
   `Controller`, `Phone` or `ControlApi`'s token. Keep it so.
-- **Not there yet**: finding the network by asking the LAN's addresses, opening a service's
-  own app where one is installed (the Disroot app does), registration other than the
-  network's sign-up page, files a page offers to keep.
+- **A service's own app** opens instead of its page where it is on the phone: the registry
+  names it per service (`android`, kiwi-server 2.196.0). A registry that names another CA
+  (`ca_mark`) than the one the phone took is not trusted.
+- **Not there yet**: finding the network by asking the LAN's addresses, registration other
+  than the network's sign-up page, files a page offers to keep.
 - **On the admin's phone** the same view is under More, "For the people": the registry read
   from the status name beside the control page's, with the fleet's CA and without the token.
 
