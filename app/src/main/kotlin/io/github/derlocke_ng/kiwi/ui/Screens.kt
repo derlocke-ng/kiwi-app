@@ -540,8 +540,10 @@ fun MachinesScreen(
 
 /** Services: the web addresses the machines serve. A tap opens one. */
 @Composable
-fun ServicesScreen(seen: Seen, onRefresh: () -> Unit) {
+fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null) {
     val uris = LocalUriHandler.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val mastersLabel = stringResource(R.string.masters)
     Refreshing(seen, onRefresh) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -550,10 +552,43 @@ fun ServicesScreen(seen: Seen, onRefresh: () -> Unit) {
         ) {
             item { Title(stringResource(Destination.Services.label)) }
             item { Trouble(seen.problem, seen.detail) }
-            val services = seen.network?.services.orEmpty()
+            val all = seen.network?.services.orEmpty()
+            if (all.size > 8) {
+                item {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                    )
+                }
+            }
+            val q = query.trim()
+            val services = all.filter { q.isEmpty() || it.address.contains(q, true) || it.machine.contains(q, true) }
             if (services.isEmpty() && seen.problem == null && !seen.loading) item { NothingYet() }
-            items(services, key = { it.address }) { s ->
-                ServiceTile(s, Modifier.fillMaxWidth(), address = true) { uris.openUri("https://" + s.address) }
+            // by where each one's machine stands: the page's table where there is one, else the written site
+            val machines = seen.network?.machines.orEmpty().associateBy { it.name }
+            val placed = table?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
+            val siteOf = { s: Service -> placed[s.machine] ?: machines[s.machine]?.let { if (it.isMaster) "" else it.site } ?: "" }
+            val groups = services.groupBy(siteOf).toSortedMap(compareBy<String> { it.isNotEmpty() }.thenBy { it.lowercase() })
+            groups.forEach { (site, here) ->
+                if (groups.size > 1) {
+                    item(key = "site $site") {
+                        Text(
+                            stringResource(R.string.site_of, site.ifEmpty { mastersLabel }, here.size),
+                            Modifier.padding(top = 12.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+                items(here.sortedBy { it.address }, key = { it.address }) { s ->
+                    ServiceTile(s, Modifier.fillMaxWidth(), address = true) { uris.openUri("https://" + s.address) }
+                }
             }
         }
     }
