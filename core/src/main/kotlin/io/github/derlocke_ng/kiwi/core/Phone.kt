@@ -39,17 +39,72 @@ interface Vault {
     fun open(lock: Lock, wrapped: ByteArray): ByteArray
 
     fun forget(lock: Lock)
+
+    /**
+     * Wrap beside what is wrapped already, by the same Keystore key: both stay openable (a rekey
+     * keeps the key of before and the new one until the control node says which holds).
+     */
+    fun wrapBeside(lock: Lock, plain: ByteArray): ByteArray = wrap(lock, plain)
 }
+
+/** A rekey asked of the control node whose end is not known here yet: its [id] and this phone's new key's public half. */
+data class PendingRekey(val id: String, val public: String)
 
 /**
  * This phone as a controller, as it rests in [file]: the membership and the key, wrapped once
  * for every lock that is set. Every call blocks.
  */
 class Phone(private val file: File, private val vault: Vault, private val lookup: Lookup = Lookup()) {
-    private class Kept(val membership: Membership, val locks: Map<Lock, ByteArray>)
+    private class Kept(val membership: Membership, val locks: Map<Lock, ByteArray>, val rekey: Rekeying? = null)
+
+    /** The new key while a rekey is asked: wrapped beside the old one, under each lock it could be wrapped under. */
+    private class Rekeying(val id: String, val public: String, val locks: Map<Lock, ByteArray>)
 
     /** The fleet this phone joined, or null. */
     fun membership(): Membership? = read()?.membership
+
+    /** A rekey whose end is not known here yet. */
+    fun pendingRekey(): PendingRekey? = read()?.rekey?.let { PendingRekey(it.id, it.public) }
+
+    /**
+     * Note a rekey before it is asked: [key], the new one, wrapped beside the old one under every
+     * lock set; the password's only with [password] (when that is how Kiwi was opened). Returns
+     * the locks the new key has: the others go once the rekey is done.
+     */
+    fun rekeyBegin(id: String, key: AgeKey, password: String?): Set<Lock> {
+        val kept = read() ?: throw KiwiException(Problem.KeyLost)
+        if (kept.rekey != null) throw KiwiException(Problem.Refused)
+        val secret = key.secret.toByteArray()
+        val locks = kept.locks.keys.mapNotNull { lock ->
+            when {
+                lock != Lock.Password -> lock to vault.wrapBeside(lock, secret)
+                password != null && runCatching { open(Lock.Password, password) }.isSuccess ->
+                    lock to vault.wrapBeside(lock, PasswordBox.seal(password, secret))
+                else -> null
+            }
+        }.toMap()
+        if (locks.isEmpty()) throw KiwiException(Problem.WrongPassword)
+        write(Kept(kept.membership, kept.locks, Rekeying(id, key.public, locks)))
+        return locks.keys
+    }
+
+    /** The locks the new key of a rekey asked has. */
+    fun rekeyLocks(): Set<Lock> = read()?.rekey?.locks?.keys.orEmpty()
+
+    /** The new key of a rekey asked, opened by [lock]: to log in with when the control node knows only that one. */
+    fun openRekeyed(lock: Lock, password: String? = null): AgeKey {
+        val wrapped = read()?.rekey?.locks?.get(lock) ?: throw KiwiException(Problem.KeyLost)
+        val plain = vault.open(lock, wrapped)
+        return AgeKey.of((if (lock == Lock.Password) PasswordBox.open(password.orEmpty(), plain) else plain).decodeToString())
+    }
+
+    /** The control node said: [done], the new key holds and the old one goes; else the old one stays. */
+    fun rekeyEnded(done: Boolean) {
+        val kept = read() ?: return
+        val r = kept.rekey ?: return
+        write(Kept(kept.membership, if (done) r.locks else kept.locks))
+        if (done && Lock.Password in kept.locks && Lock.Password !in r.locks) vault.forget(Lock.Password)
+    }
 
     /** The ways to unlock that are set. */
     fun locks(): Set<Lock> = read()?.locks?.keys.orEmpty()
@@ -86,7 +141,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     /** The membership moves (the first machine's page went onto the VPN): its address, its CA, no pin. Its locks stay. */
     fun moved(me: Membership) {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
-        write(Kept(me, kept.locks))
+        write(Kept(me, kept.locks, kept.rekey))
     }
 
     /**
@@ -104,7 +159,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun set(lock: Lock, key: AgeKey, password: String? = null) {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
         check(lock, password)
-        write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password))))
+        // a lock set anew while a rekey is asked: the new key is not under it, the old one is
+        write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password)), kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
     }
 
     /** Take a lock away. The last one stays. */
@@ -112,7 +168,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         val kept = read() ?: return
         if (lock !in kept.locks) return
         if (kept.locks.size == 1) throw KiwiException(Problem.LastLock)
-        write(Kept(kept.membership, kept.locks - lock))
+        write(Kept(kept.membership, kept.locks - lock, kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
         vault.forget(lock)
     }
 
@@ -144,7 +200,16 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
             Lock.entries.first { it.name.lowercase() == name } to Base64.getDecoder().decode((wrapped as JsonPrimitive).content)
         }
         require(locks.isNotEmpty())
-        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin"), Answer(0, json).text("next")), locks)
+        val rekey = (json["rekey"] as? JsonObject)?.let { r ->
+            Rekeying(
+                (r["id"] as JsonPrimitive).content,
+                (r["public"] as JsonPrimitive).content,
+                (r["locks"] as JsonObject).entries.associate { (name, wrapped) ->
+                    Lock.entries.first { it.name.lowercase() == name } to Base64.getDecoder().decode((wrapped as JsonPrimitive).content)
+                },
+            )
+        }
+        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin"), Answer(0, json).text("next")), locks, rekey)
     } catch (e: Exception) {
         null
     }
@@ -157,7 +222,18 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         val json = JsonObject(
             jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) +
                 (me.pin?.let { mapOf("pin" to JsonPrimitive(it)) } ?: emptyMap()) +
-                (me.next?.let { mapOf("next" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)),
+                (me.next?.let { mapOf("next" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)) +
+                (kept.rekey?.let { r ->
+                    mapOf(
+                        "rekey" to JsonObject(
+                            mapOf(
+                                "id" to JsonPrimitive(r.id),
+                                "public" to JsonPrimitive(r.public),
+                                "locks" to JsonObject(r.locks.entries.associate { (l, w) -> l.name.lowercase() to JsonPrimitive(Base64.getEncoder().encodeToString(w)) }),
+                            ),
+                        ),
+                    )
+                } ?: emptyMap()),
         )
         try {
             val tmp = File(file.path + ".new")

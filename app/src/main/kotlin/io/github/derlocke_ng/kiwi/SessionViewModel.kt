@@ -76,6 +76,8 @@ import io.github.derlocke_ng.kiwi.core.Starter
 import kotlinx.coroutines.delay
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
+import io.github.derlocke_ng.kiwi.core.RekeyEnd
+import io.github.derlocke_ng.kiwi.core.Rekey
 import io.github.derlocke_ng.kiwi.core.Unlock
 import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Computer
@@ -853,6 +855,125 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (stillIn(now)) storeKeys = read
         }
+    }
+
+    /** Rekey to hybrid from this phone: its step, the new recovery key while it is shown, what the control node said. */
+    var rekey: RekeyShown by mutableStateOf(RekeyShown())
+        private set
+
+    /** How Kiwi was opened this time: the password's lock takes the new key only with the password. */
+    private var openedWith: String? = null
+    private var rekeyedKey: AgeKey? = null
+
+    /** The new recovery key, made here and shown once; kept in memory only until the rekey is done. */
+    fun rekeyShowKey() {
+        if (session !is Session.In || rekey.busy) return
+        rekey = RekeyShown(step = "key", recovery = AgeKey.new(combined = true).secret)
+    }
+
+    fun rekeyClosed() {
+        if (rekey.busy) return
+        rekey = RekeyShown()
+    }
+
+    /**
+     * Rekey: the phone's new hybrid key is noted beside the old one first, then asked for. The
+     * control node's yes: the new key holds; its no: nothing changed; no word: asked for by the id.
+     */
+    fun rekeyNow(typed: String, password: String) {
+        val now = session as? Session.In ?: return
+        val secret = rekey.recovery ?: return
+        if (rekey.busy || !Rekey.typedRight(secret, typed)) return
+        rekey = rekey.copy(busy = true, said = null)
+        viewModelScope.launch {
+            try {
+                val recovery = AgeKey.of(secret)
+                val key = AgeKey.new(combined = true)
+                val id = Rekey.newId()
+                val kept = io { phone.rekeyBegin(id, key, openedWith) }
+                when (val end = io { Rekey.ask(now.api, id, password, key, recovery) }) {
+                    is RekeyEnd.Done -> rekeyDone(now, key, end.dropped, kept)
+                    is RekeyEnd.NotDone -> {
+                        io { phone.rekeyEnded(false) }
+                        rekey = rekey.copy(busy = false, said = end.said)
+                    }
+                    RekeyEnd.NotKnown -> settleRekey(now, key, kept, waitSeconds = 120)
+                }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                // noted and not known: asked again; not even noted: nothing was sent
+                if (io { phone.pendingRekey() } != null) {
+                    rekey = rekey.copy(busy = false, step = "unknown", recovery = null)
+                } else {
+                    rekey = rekey.copy(busy = false, said = e.detail.orEmpty())
+                }
+            }
+        }
+    }
+
+    /** A rekey whose answer did not come: asked again, by its id. */
+    fun rekeyAskAgain() {
+        val now = session as? Session.In ?: return
+        if (rekey.busy) return
+        rekey = rekey.copy(busy = true)
+        viewModelScope.launch {
+            val key = rekeyedKey ?: try {
+                io { phone.openRekeyed(if (openedWith != null) Lock.Password else now.locks.first { it != Lock.Password }, openedWith) }
+            } catch (e: Exception) {
+                rekey = rekey.copy(busy = false)
+                return@launch
+            }
+            try {
+                settleRekey(now, key, io { phone.rekeyLocks() }, waitSeconds = 0)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) rekey = rekey.copy(busy = false)
+            }
+        }
+    }
+
+    private suspend fun settleRekey(now: Session.In, key: AgeKey, kept: Set<Lock>, waitSeconds: Int) {
+        val pending = io { phone.pendingRekey() } ?: return
+        val until = System.currentTimeMillis() + waitSeconds * 1000L
+        while (true) {
+            val end = io {
+                // the old login may be over once the rekey is done: logged in with the new key then
+                try {
+                    Rekey.state(now.api, pending.id, pending.public)
+                } catch (e: KiwiException) {
+                    if (e.problem != Problem.LoggedOut) throw e
+                    Rekey.state(phone.login(now.membership, key), pending.id, pending.public)
+                }
+            }
+            when (end) {
+                is RekeyEnd.Done -> return rekeyDone(now, key, end.dropped, kept)
+                is RekeyEnd.NotDone -> {
+                    io { phone.rekeyEnded(false) }
+                    rekey = rekey.copy(busy = false, step = if (rekey.recovery != null) "key" else "", said = end.said)
+                    return
+                }
+                RekeyEnd.NotKnown -> if (System.currentTimeMillis() >= until) {
+                    rekey = rekey.copy(busy = false, step = "unknown", recovery = null)
+                    return
+                }
+            }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+
+    private suspend fun rekeyDone(now: Session.In, key: AgeKey, dropped: List<String>, kept: Set<Lock>) {
+        io { phone.rekeyEnded(true) }
+        val api = try {
+            io { phone.login(now.membership, key) }
+        } catch (e: KiwiException) {
+            now.api
+        }
+        if (stillIn(now)) session = (session as Session.In).copy(api = api, key = key, locks = kept)
+        rekey = RekeyShown(step = "done", dropped = dropped.filter { it != now.membership.name }, locksGone = kept != now.locks)
+        storeKeys = Shown()
+        rekey = RekeyShown()
+        openedWith = null
+        rekeyedKey = null
+        readStore()
     }
 
     fun readDisks() {
@@ -1797,11 +1918,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             session = try {
                 io {
                     val key = phone.open(lock, password)
+                    openedWith = if (lock == Lock.Password) password else null
+                    // a rekey whose end is not known: its new key opened now, while the lock is open
+                    rekeyedKey = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
                     try {
                         Session.In(now.membership, phone.login(now.membership, key), key, now.locks)
                     } catch (e: KiwiException) {
-                        // the first machine's page may have moved onto the VPN since: there, with the network's CA
-                        movedLogin(now.membership, key, now.locks) ?: throw e
+                        // done meanwhile: the control node knows only the new key
+                        rekeyedKey?.let { k -> runCatching { Session.In(now.membership, phone.login(now.membership, k), key, now.locks) }.getOrNull() }
+                            // the first machine's page may have moved onto the VPN since: there, with the network's CA
+                            ?: movedLogin(now.membership, key, now.locks) ?: throw e
                     }
                 }
             } catch (e: KiwiException) {
@@ -1812,6 +1938,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             refresh()
+            // a rekey whose end is not known: asked now
+            if (session is Session.In && rekeyedKey != null) {
+                rekey = RekeyShown(step = "unknown")
+                rekeyAskAgain()
+            }
         }
     }
 
@@ -2335,3 +2466,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** Rekey to hybrid as shown: "" what happens, "key" the new recovery key, "unknown", "done". */
+data class RekeyShown(
+    val step: String = "",
+    val recovery: String? = null,
+    val busy: Boolean = false,
+    val said: String? = null,
+    val dropped: List<String> = emptyList(),
+    val locksGone: Boolean = false,
+)

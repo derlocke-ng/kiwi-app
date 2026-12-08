@@ -25,7 +25,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   kind (`pq` in `GET /api/ca`), classic X25519 or hybrid (ML-KEM-768 with X25519, age 1.3;
   kage has it). A secret store rekeyed to hybrid keys forgets every controller but the one that
   rekeyed it: the phone joins again. More shows the keys' kind and deletes the secret store from
-  before the rekey (`/api/store`). The owner chooses Kiwi's lock: a password, fingerprint or
+  before the rekey (`/api/store`). The phone rekeys too (`/api/store/rekey`, `Rekey` in `core`,
+  as the desktop app): it makes its new hybrid key and the new recovery key, shows that once
+  (its last 8 characters typed back), sends only the public halves, the copy key and the control
+  page password, keeps both of its keys until the control node says how it ended, and asks by the
+  rekey's id when the answer got lost. The owner chooses Kiwi's lock: a password, fingerprint or
   face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
