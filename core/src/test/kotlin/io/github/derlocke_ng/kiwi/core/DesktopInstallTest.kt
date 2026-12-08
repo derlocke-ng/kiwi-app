@@ -20,7 +20,7 @@ class DesktopInstallTest {
     fun `a desktop's install settings are read and what changed is saved`() {
         FakeControlNode().use { node ->
             node.desktopInstall = """{"desktop": "annas-laptop", "install": {"system": "fedora", "keymap": "de", "timezone": "Europe/Berlin", "lang": "de_DE.UTF-8",
-                "disk": "auto", "disk_key": "secret-luks", "network": {"address": "192.168.2.80/24", "gateway": "192.168.2.1", "dns": ["192.168.2.30"]},
+                "disk": "all", "disk_key": "own", "network": {"address": "192.168.2.80/24", "gateway": "192.168.2.1", "dns": ["192.168.2.30"]},
                 "wifi": {"ssid": "home", "password_set": true}, "admin_key": ""},
                 "systems": [{"value": "fedora", "label": "Fedora Workstation"}, {"value": "kinoite", "label": "Fedora Kinoite"}]}"""
             val api = loggedIn(node)
@@ -31,10 +31,8 @@ class DesktopInstallTest {
             assertEquals("192.168.2.30", read.dns)
             assertEquals("home", read.wifiSsid)
             assertTrue(read.wifiPasswordSet)
-            assertTrue(read.diskKeySet)
+            assertEquals("own", read.diskKey)
             assertEquals(listOf("fedora", "kinoite"), read.systems.map { it.value })
-            // the LUKS password is not kept in what is read
-            assertFalse(read.toString().contains("secret-luks"))
 
             DesktopInstalls.save(api, "annas-laptop", mapOf("system" to "kinoite", "nonsense" to "x"), dhcp = true, noWifi = true)
             val put = node.desktopPuts.last()

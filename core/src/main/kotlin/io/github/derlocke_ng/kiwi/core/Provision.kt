@@ -95,11 +95,13 @@ object Provision {
     }
 
     /** Add it: [fields] as the form's names have them (apps as a list); a password goes only in this body. */
-    fun add(api: ControlApi, kind: String, way: String, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap()): AddedMachine {
+    fun add(api: ControlApi, kind: String, way: String, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap(), checks: Map<String, Boolean> = emptyMap()): AddedMachine {
         val body = JsonObject(
             mapOf("kind" to JsonPrimitive(kind), "way" to JsonPrimitive(way)) +
                 fields.mapValues { JsonPrimitive(it.value) } +
-                apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) },
+                apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) } +
+                // a check is true or false, as the page's form takes it
+                checks.mapValues { JsonPrimitive(it.value) },
         )
         return added(api.call("POST", "/api/machines/add", body))
     }
@@ -108,16 +110,18 @@ object Provision {
      * Send a way's form where the page sends it: a starter stick taken in, a machine that runs
      * already adopted (its password once, only to its job), a router, or added.
      */
-    fun submit(api: ControlApi, kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap()): AddedMachine = when (way.form) {
+    fun submit(api: ControlApi, kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>> = emptyMap(), checks: Map<String, Boolean> = emptyMap()): AddedMachine = when (way.form) {
         "stick" -> added(
             api.call(
                 "POST", "/api/machines/take-in",
-                JsonObject(fields.mapValues { JsonPrimitive(it.value) } + apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) }),
+                JsonObject(fields.mapValues { JsonPrimitive(it.value) } + apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) } + checks.mapValues { JsonPrimitive(it.value) }),
             ),
         )
-        "debian" -> adopt(api, fields + mapOf("kind" to (if (kind == "board") "board" else "home")))
-        "router" -> added(api.call("POST", "/api/routers", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
-        else -> add(api, kind, way.way, fields, apps)
+        "debian" -> added(
+            api.call("POST", "/api/machines/adopt", JsonObject((fields + mapOf("kind" to (if (kind == "board") "board" else "home"))).mapValues { JsonPrimitive(it.value) } + checks.mapValues { JsonPrimitive(it.value) })),
+        )
+        "router" -> added(api.call("POST", "/api/routers", JsonObject(fields.mapValues { JsonPrimitive(it.value) } + checks.mapValues { JsonPrimitive(it.value) })))
+        else -> add(api, kind, way.way, fields, apps, checks)
     }
 
     /** A starter stick's machine, taken in by its address and the code on its screen. */

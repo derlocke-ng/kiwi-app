@@ -45,7 +45,7 @@ object Steps {
         val j = when (answer.status) {
             200 -> answer.json
             401, 403 -> throw KiwiException(Problem.LoggedOut)
-            404, 405 -> return emptyList()
+            404, 405 -> if (answer.text("error") != null) throw KiwiException(Problem.Refused, said = answer.text("error")) else return emptyList()
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
         }
         return j.objects("steps").mapNotNull(::card)

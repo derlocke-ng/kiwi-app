@@ -124,11 +124,20 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
      * The control node's sum of the whole file (`X-Content-SHA256`) comes back to check it by.
      * Stops when [stop] says so. Blocks.
      */
-    fun download(path: String, from: Long, open: (append: Boolean) -> java.io.OutputStream, onProgress: (done: Long, total: Long) -> Unit, stop: () -> Boolean): Fetched {
+    fun download(
+        path: String,
+        from: Long,
+        open: (append: Boolean) -> java.io.OutputStream,
+        onProgress: (done: Long, total: Long) -> Unit,
+        stop: () -> Boolean,
+        sha256: String = "",
+    ): Fetched {
         val request = Request.Builder()
             .url(base + path)
             .apply { token?.let { header("Authorization", "Bearer $it") } }
+            // the rest only of the very file begun: one made anew since comes whole
             .apply { if (from > 0) header("Range", "bytes=$from-") }
+            .apply { if (from > 0 && sha256.isNotEmpty()) header("If-Range", "\"$sha256\"") }
             .build()
         val call = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request)
         try {

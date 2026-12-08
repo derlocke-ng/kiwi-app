@@ -22,7 +22,8 @@ data class DesktopInstall(
     val wifiSsid: String?,
     val wifiPasswordSet: Boolean,
     val adminKey: String,
-    val diskKeySet: Boolean,
+    /** Who keeps its LUKS password: "network" (the network makes and keeps it) or "own" (its person sets it). */
+    val diskKey: String,
     val systems: List<Choice>,
 )
 
@@ -79,8 +80,7 @@ object DesktopInstalls {
             wifiSsid = wifi?.text("ssid"),
             wifiPasswordSet = wifi?.flag("password_set") == true,
             adminKey = t("admin_key"),
-            // the LUKS password is never shown: only whether one is set
-            diskKeySet = t("disk_key").isNotEmpty(),
+            diskKey = t("disk_key").ifEmpty { "network" },
             systems = j.objects("systems").mapNotNull { s -> s.text("value")?.let { Choice(it, s.text("label").orEmpty().ifEmpty { it }) } },
         )
     }

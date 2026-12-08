@@ -306,7 +306,7 @@ class PicturesTest {
 
     @Test
     fun addMachine() = picture("add-machine") {
-        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _ -> }, {}, { _, _ -> }, {}, {})
+        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, {}, { _, _ -> }, {}, {})
     }
 
     @Test
@@ -325,7 +325,7 @@ class PicturesTest {
     fun desktop() = picture("desktop") {
         DesktopScreen(
             "annas-laptop",
-            Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "auto", true, "", "", "", "home", true, "", false, listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
+            Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "all", true, "", "", "", "home", true, "", "network", listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
             emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
         )
     }

@@ -90,6 +90,10 @@ internal fun MediaSection(media: MediaInfo?, fetch: MediaFetch?, starting: Boole
             LinearProgressIndicator(Modifier.fillMaxWidth())
             return@Column
         }
+        if (media.state == "absent" || media.state == "unknown") {
+            Text(stringResource(R.string.media_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
         Text(
             when (media.state) {
                 "ready" -> stringResource(R.string.media_ready, media.file, sizeWords(media.size ?: 0))
@@ -132,6 +136,7 @@ private fun InstallForm(
     var timezone by rememberSaveable(i) { mutableStateOf(i.timezone) }
     var lang by rememberSaveable(i) { mutableStateOf(i.lang) }
     var disk by rememberSaveable(i) { mutableStateOf(i.disk) }
+    var diskKey by rememberSaveable(i) { mutableStateOf(i.diskKey) }
     var dhcp by rememberSaveable(i) { mutableStateOf(i.dhcp) }
     var address by rememberSaveable(i) { mutableStateOf(i.address) }
     var gateway by rememberSaveable(i) { mutableStateOf(i.gateway) }
@@ -141,7 +146,6 @@ private fun InstallForm(
     var adminKey by rememberSaveable(i) { mutableStateOf(i.adminKey) }
     // passwords are typed anew, never kept in saved state
     var wifiPassword by remember(i) { mutableStateOf("") }
-    var diskKey by remember(i) { mutableStateOf("") }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (i.systems.isNotEmpty()) {
             Text(stringResource(R.string.desktop_system), fontWeight = FontWeight.SemiBold)
@@ -155,18 +159,26 @@ private fun InstallForm(
         Line(R.string.desktop_keymap, keymap, wrong["keymap"]) { keymap = it }
         Line(R.string.desktop_timezone, timezone, wrong["timezone"]) { timezone = it }
         Line(R.string.desktop_lang, lang, wrong["lang"]) { lang = it }
-        Line(R.string.desktop_disk, disk, wrong["disk"]) { disk = it }
-        OutlinedTextField(
-            value = diskKey,
-            onValueChange = { diskKey = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.desktop_disk_key)) },
-            supportingText = { Text(wrong["disk_key"] ?: stringResource(if (i.diskKeySet) R.string.settings_secret_set else R.string.desktop_disk_key_what)) },
-            isError = wrong.containsKey("disk_key"),
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-        )
+        // its disk, as the page: every disk wiped, or only the one named
+        Text(stringResource(R.string.desktop_disk), fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().clickable { disk = "all" }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = disk == "all", onClick = { disk = "all" })
+            Text(stringResource(R.string.desktop_disk_all))
+        }
+        Row(Modifier.fillMaxWidth().clickable { if (disk == "all") disk = "" }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = disk != "all", onClick = { if (disk == "all") disk = "" })
+            Text(stringResource(R.string.desktop_disk_one))
+        }
+        if (disk != "all") Line(R.string.desktop_disk_path, disk, wrong["disk"]) { disk = it }
+        // who keeps its LUKS password
+        Text(stringResource(R.string.desktop_disk_key), fontWeight = FontWeight.SemiBold)
+        listOf("network" to R.string.desktop_disk_key_network, "own" to R.string.desktop_disk_key_own).forEach { (value, label) ->
+            Row(Modifier.fillMaxWidth().clickable { diskKey = value }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = diskKey == value, onClick = { diskKey = value })
+                Text(stringResource(label))
+            }
+        }
+        wrong["disk_key"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         ListItem(
             headlineContent = { Text(stringResource(R.string.desktop_dhcp)) },
             trailingContent = { Switch(checked = dhcp, onCheckedChange = { dhcp = it }) },
@@ -206,7 +218,7 @@ private fun InstallForm(
                     if (lang != i.lang) put("lang", lang)
                     if (disk != i.disk) put("disk", disk)
                     if (adminKey != i.adminKey) put("admin_key", adminKey)
-                    if (diskKey.isNotEmpty()) put("disk_key", diskKey)
+                    if (diskKey != i.diskKey) put("disk_key", diskKey)
                 }
                 val netChanged = dhcp != i.dhcp || (!dhcp && (address != i.address || gateway != i.gateway || dns != i.dns))
                 val wifiChanged = wifi != (i.wifiSsid != null) || (wifi && (ssid != i.wifiSsid.orEmpty() || wifiPassword.isNotEmpty()))

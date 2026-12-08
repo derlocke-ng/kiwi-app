@@ -482,7 +482,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addMachine(kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>) {
+    fun addMachine(kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>, checks: Map<String, Boolean> = emptyMap()) {
         val now = session as? Session.In ?: return
         if (adding) return
         adding = true
@@ -490,7 +490,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         machineWrong = emptyMap()
         viewModelScope.launch {
             try {
-                val got = io { Provision.submit(now.api, kind, way, fields, apps) }
+                val got = io { Provision.submit(now.api, kind, way, fields, apps, checks) }
                 if (stillIn(now)) {
                     machineAdded = got
                     refresh(quiet = true)
@@ -545,7 +545,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val key = mediaKey(name, desktop)
         if (media?.first != key) media = null
         viewModelScope.launch {
-            val read = runCatching { io { Provision.media(now.api, name, desktop) } }.getOrNull()
+            // an older control node has none to show; anything else is said, not waited for
+            val read = try {
+                io { Provision.media(now.api, name, desktop) }
+            } catch (e: KiwiException) {
+                if (e.problem == Problem.OldControlNode) MediaInfo("absent", null, "", "", "") else MediaInfo("unknown", null, "", "", "")
+            }
             if (stillIn(now)) media = key to read
         }
     }
@@ -623,11 +628,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             val info = try {
                 io { Provision.media(now.api, name, desktop) }
             } catch (e: KiwiException) {
-                mediaFetch = MediaFetch(name, "", 0, 0, "failed", e.told())
+                mediaFetch = MediaFetch(mediaKey(name, desktop), "", 0, 0, "failed", e.told())
                 return@launch
             }
             if (info.state != "ready") {
-                mediaFetch = MediaFetch(name, info.file, 0, info.size ?: 0, "failed", if (info.state == "building") Problem.MediaBuilding else Problem.NoMedia)
+                mediaFetch = MediaFetch(mediaKey(name, desktop), info.file, 0, info.size ?: 0, "failed", if (info.state == "building") Problem.MediaBuilding else Problem.NoMedia)
                 return@launch
             }
             val file = info.file.ifEmpty { "$name.${info.kind.ifEmpty { "iso" }}" }
@@ -644,14 +649,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                             fetched.edit().putLong("$key done", done).apply()
                             mediaFetch = mediaFetch?.copy(done = done, total = if (total > 0) total else info.size ?: 0)
                         },
-                        stop = { stopFetch },
+                        // stopped by the owner, by a lock, or with the app
+                        stop = { stopFetch || fetching?.isCancelled == true },
+                        sha256 = info.sha256,
                     )
                 }
                 // the whole file, checked against the control node's sum before it is shown in Downloads
                 val sum = io { resolver.openInputStream(uri)?.use { sha256Of(it) }.orEmpty() }
                 val expected = got.sha256.ifEmpty { info.sha256 }
                 if (expected.isNotEmpty() && sum != expected) {
-                    io { runCatching { resolver.delete(uri, null, null) } }
+                    io { runCatching { if (uri.scheme == "file") File(uri.path.orEmpty()).delete() else resolver.delete(uri, null, null) } }
                     forgetTarget(key)
                     mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.WrongSum)
                     return@launch
@@ -661,6 +668,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 mediaFetch = mediaFetch?.copy(state = "done")
             } catch (e: KiwiException) {
                 mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the file went away under it, or Downloads refused: said, never a crash
+                mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.Unexpected)
             }
         }
     }
@@ -2043,6 +2055,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firmware = null
         controllers = Shown()
         controllerRemoved = null
+        stopFetch = true
+        fetching?.cancel()
         machineForm = Shown()
         machineAddAgain()
         media = null

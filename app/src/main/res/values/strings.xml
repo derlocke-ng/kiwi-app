@@ -705,8 +705,7 @@
     <string name="desktop_lang">Language</string>
     <string name="desktop_disk">Disk</string>
     <string name="desktop_disk_key">LUKS password</string>
-    <string name="desktop_disk_key_what">Its disk\'s password at start; empty: made for it.</string>
-    <string name="desktop_dhcp">Address from the router</string>
+        <string name="desktop_dhcp">Address from the router</string>
     <string name="desktop_address">Fixed address</string>
     <string name="desktop_gateway">Gateway</string>
     <string name="desktop_dns">Name servers</string>
@@ -719,4 +718,10 @@
     <string name="desktop_open">Install media and installation…</string>
     <string name="add_app">Add an app</string>
     <string name="add_app_what">On which machine? Its settings then show its apps to tick.</string>
+    <string name="media_unknown">Its install media could not be read here.</string>
+    <string name="desktop_disk_all">Wipe every disk; the system goes on the first</string>
+    <string name="desktop_disk_one">Only this disk</string>
+    <string name="desktop_disk_path">Disk, like /dev/nvme0n1</string>
+    <string name="desktop_disk_key_network">Network-managed: the network makes and keeps it</string>
+    <string name="desktop_disk_key_own">User-set: its person sets it at the install</string>
 </resources>
