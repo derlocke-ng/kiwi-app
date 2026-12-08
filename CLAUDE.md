@@ -46,6 +46,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   `/log`, `Jobs` in `core`): Apply, Preview, Check and Restart on a machine's page, Update
   everything under More; the job's screen follows its log, from Activity too.
 
+  More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
+  (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
+  the control node shows once is shown once, kept out of screenshots, and not kept.
+
   The phone's VPN asks `/api/devices` (2.213.0 and newer; a device by its name, with `GET` and
   `PUT`, from kiwi-server's pull request 506 on).
 

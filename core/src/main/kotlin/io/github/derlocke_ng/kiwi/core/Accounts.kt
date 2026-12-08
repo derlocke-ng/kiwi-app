@@ -1,0 +1,105 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+
+/** A person with an account of the network, and the groups that matter on the Accounts page. */
+data class Person(val name: String, val display: String, val admin: Boolean, val computers: Boolean, val games: Boolean, val jabber: Boolean)
+
+/** An invite code, without the code itself (shown once, when made): its last letters, for whom, how often used, until when. */
+data class InviteCode(val hint: String, val note: String, val used: Int, val uses: Int, val until: Long?, val live: Boolean)
+
+/** Someone who asked for an account at the sign-up page and waits. [at] in seconds since 1970. */
+data class Request(val hint: String, val name: String, val why: String, val at: Long?)
+
+/** The Accounts page: whether the network has accounts at all, the people, the codes, who waits. */
+data class AccountsView(
+    val available: Boolean,
+    val people: List<Person>,
+    val invites: List<InviteCode>,
+    val waiting: List<Request>,
+    val error: String?,
+)
+
+/** Something the control node shows this once: a code, a link. Never kept by the app. */
+class ShownOnce(val title: String, val value: String, val text: String, val note: String) {
+    override fun toString(): String = "ShownOnce($title)"
+}
+
+/**
+ * The network's accounts, as the Accounts page has them (`/api/accounts`, kiwi-server 2.213.0
+ * and newer). The control node and the accounts machine do the work: the app asks.
+ */
+object Accounts {
+    fun read(api: ControlApi): AccountsView {
+        val j = answered(api.call("GET", "/api/accounts"))
+        return AccountsView(
+            available = (j["available"] as? JsonPrimitive)?.content == "true",
+            people = j.objects("people").mapNotNull { p ->
+                val name = p.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                Person(name, p.text("display").orEmpty().ifEmpty { name }, p.flag("admin"), p.flag("computers"), p.flag("games"), p.flag("jabber"))
+            },
+            invites = j.objects("invites").map { i ->
+                InviteCode(i.text("hint").orEmpty(), i.text("note").orEmpty(), i.int("used"), i.int("uses"), i.time("until"), i.flag("live"))
+            },
+            waiting = j.objects("waiting").mapNotNull { r ->
+                val hint = r.text("hint")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                Request(hint, r.text("name").orEmpty(), r.text("why").orEmpty(), r.time("at"))
+            },
+            error = j.text("error"),
+        )
+    }
+
+    /** A new invite code for [note] (for whom), for [uses] accounts, good for [days]: shown this once. */
+    fun invite(api: ControlApi, note: String, uses: Int, days: Int): ShownOnce? =
+        act(api, "invite", note = note, uses = uses.coerceIn(1, 50), days = days.coerceIn(1, 90))
+
+    fun accept(api: ControlApi, hint: String) = act(api, "accept", hint = hint)
+
+    fun deny(api: ControlApi, hint: String) = act(api, "deny", hint = hint)
+
+    /** Withdraw an invite code: it makes no account any more. */
+    fun withdraw(api: ControlApi, hint: String) = act(api, "revoke", hint = hint)
+
+    /** A new account: the link that sets its password, shown this once. */
+    fun create(api: ControlApi, name: String): ShownOnce? = act(api, "create", name = name)
+
+    /** A new password link for an account, shown this once. */
+    fun link(api: ControlApi, name: String): ShownOnce? = act(api, "link", name = name)
+
+    fun delete(api: ControlApi, name: String) = act(api, "delete", name = name)
+
+    /** In a group or out of it: [group] is `admins`, `computers` or `games`. */
+    fun member(api: ControlApi, group: String, name: String, on: Boolean) = act(api, group, name = name, note = if (on) "on" else "off")
+
+    private fun act(api: ControlApi, op: String, name: String = "", hint: String = "", note: String = "", uses: Int = 1, days: Int = 14): ShownOnce? {
+        if (name.isNotEmpty() && !isAccountName(name)) throw KiwiException(Problem.BadName)
+        val body = JsonObject(
+            mapOf(
+                "op" to JsonPrimitive(op), "name" to JsonPrimitive(name), "hint" to JsonPrimitive(hint),
+                "note" to JsonPrimitive(note), "uses" to JsonPrimitive(uses), "days" to JsonPrimitive(days),
+            ),
+        )
+        val shown = answered(api.call("POST", "/api/accounts", body))["shown"] as? JsonObject ?: return null
+        val value = shown.text("value")?.takeIf { it.isNotEmpty() } ?: return null
+        return ShownOnce(shown.text("title").orEmpty(), value, shown.text("text").orEmpty(), shown.text("note").orEmpty())
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> throw KiwiException(Problem.OldControlNode)
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+
+    private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.content == "true"
+
+    private fun JsonObject.int(key: String): Int = (this[key] as? JsonPrimitive)?.intOrNull ?: 0
+
+    private fun JsonObject.time(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong()
+}
+
+/** An account's name as the accounts machine takes it. */
+fun isAccountName(name: String): Boolean = Regex("[a-z][a-z0-9._-]{0,63}").matches(name)

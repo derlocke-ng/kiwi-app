@@ -113,6 +113,10 @@ class FakeControlNode(
 
     val jobs = linkedMapOf<String, FakeJob>()
 
+    /** What `GET /api/accounts` answers, and what `POST /api/accounts` was asked: its op, name, hint, note. */
+    var accounts = """{"available": false, "people": [], "invites": [], "waiting": [], "jabber": null, "error": null}"""
+    val accountOps = mutableListOf<List<String>>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -218,6 +222,27 @@ class FakeControlNode(
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                             jobs[id] = FakeJob(action, hosts)
                             x.send(200, "job" to id)
+                        }
+                    }
+                }
+                "GET /api/accounts", "POST /api/accounts" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val op = text("op")
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" -> x.sendText(200, accounts)
+                        op !in setOf("invite", "accept", "deny", "revoke", "create", "link", "delete", "admins", "computers", "games") ->
+                            x.send(400, "error" to "not a thing to do here")
+                        text("name") == "taken" -> x.send(400, "error" to "an account called taken exists already")
+                        else -> {
+                            accountOps += listOf(op, text("name"), text("hint"), text("note"), text("uses"), text("days"))
+                            val shown = when (op) {
+                                "invite" -> """{"title": "An invite code", "value": "ABCD-EFGH", "text": "Give it to them.", "note": "It is shown this once."}"""
+                                "create", "link" -> """{"title": "The account", "value": "https://id.gate.home/reset/x", "text": "Hand this link to its person.", "note": "It works for a day, once."}"""
+                                else -> "null"
+                            }
+                            x.sendText(200, """{"done": "$op", "shown": $shown}""")
                         }
                     }
                 }

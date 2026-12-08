@@ -181,6 +181,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         ) {
             val toMachine = { name: String -> navController.navigate("${Destination.Machines.route}/$name") }
             val toJob = { id: String -> navController.navigate("job/$id") }
+            model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
@@ -225,7 +226,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
                         starting = model.starting,
                         onDevices = { navController.navigate("${Destination.More.route}/devices") },
+                        onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
                     )
+                }
+                composable("${Destination.More.route}/accounts") {
+                    AccountsScreen(model.accounts, model.accountBusy, model::readAccounts, model::account)
                 }
                 composable("${Destination.More.route}/devices") {
                     DevicesScreen(

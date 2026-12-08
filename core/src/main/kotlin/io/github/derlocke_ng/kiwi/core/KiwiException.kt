@@ -103,6 +103,9 @@ enum class Problem {
     /** The control node did not start the job: its detail says why, in the control node's words. */
     JobRefused,
 
+    /** The control node did not do what was asked: its detail says why, in its words. */
+    Refused,
+
     /** The phone's owner did not allow the app to be the phone's VPN. */
     VpnNotAllowed,
 

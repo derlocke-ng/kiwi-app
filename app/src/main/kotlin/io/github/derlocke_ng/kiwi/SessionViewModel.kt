@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.derlocke_ng.kiwi.core.Accounts
+import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
@@ -28,11 +30,13 @@ import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Reading
+import io.github.derlocke_ng.kiwi.core.ShownOnce
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.core.Visitor
 import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
+import io.github.derlocke_ng.kiwi.ui.AccountOp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,6 +152,64 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** The devices on the VPN and the groups a new one may go into, for the VPN's screen. */
     var devices: Shown<DeviceList> by mutableStateOf(Shown())
         private set
+
+    /** The network's accounts, for their screen. */
+    var accounts: Shown<AccountsView> by mutableStateOf(Shown())
+        private set
+
+    /** What the control node showed this once (a code, a link): until the owner closes it. */
+    var shownOnce: ShownOnce? by mutableStateOf(null)
+        private set
+
+    /** Whether an account's button is being done: one at a time. */
+    var accountBusy: Boolean by mutableStateOf(false)
+        private set
+
+    fun readAccounts() {
+        val now = session as? Session.In ?: return
+        if (accounts.loading) return
+        accounts = accounts.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            accounts = try {
+                Shown(value = io { Accounts.read(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else accounts.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** One of the Accounts page's buttons; what it shows once is shown, and the page read again. */
+    fun account(op: AccountOp) {
+        val now = session as? Session.In ?: return
+        if (accountBusy) return
+        accountBusy = true
+        accounts = accounts.copy(problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                shownOnce = io {
+                    when (op) {
+                        is AccountOp.Accept -> Accounts.accept(now.api, op.hint)
+                        is AccountOp.Deny -> Accounts.deny(now.api, op.hint)
+                        is AccountOp.Withdraw -> Accounts.withdraw(now.api, op.hint)
+                        is AccountOp.Invite -> Accounts.invite(now.api, op.note, op.uses, op.days)
+                        is AccountOp.Create -> Accounts.create(now.api, op.name)
+                        is AccountOp.Link -> Accounts.link(now.api, op.name)
+                        is AccountOp.Delete -> Accounts.delete(now.api, op.name)
+                        is AccountOp.Member -> Accounts.member(now.api, op.group, op.name, op.on)
+                    }
+                }
+                accountBusy = false
+                readAccounts()
+            } catch (e: KiwiException) {
+                accountBusy = false
+                if (!loggedOut(now, e)) accounts = accounts.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    fun shownOnceSeen() {
+        shownOnce = null
+    }
 
     /** The job a screen follows, while it is open. */
     var followed: Followed? by mutableStateOf(null)
@@ -506,6 +568,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         activity = Shown()
         devices = Shown()
         device = Shown()
+        accounts = Shown()
+        shownOnce = null
         offered = Shown()
         following?.cancel()
         followed = null
