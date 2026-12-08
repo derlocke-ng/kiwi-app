@@ -107,6 +107,7 @@ fun DevicesScreen(
                 )
                 val groups = list?.groups.orEmpty()
                 if (groups.size > 1) {
+                    Text(stringResource(R.string.who_group), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         groups.forEach { g -> FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g) }, enabled = !busy) }
                     }

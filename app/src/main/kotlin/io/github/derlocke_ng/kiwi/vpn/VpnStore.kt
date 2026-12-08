@@ -35,7 +35,7 @@ class VpnStore(private val file: File) {
     }
 
     fun write(kept: VpnKept) {
-        if (unreadable) throw IllegalStateException("the kept VPN could not be read: start the app again, or take the VPN off this phone")
+        if (unreadable) throw IllegalStateException("the kept VPN could not be read: start Kiwi again, or take the VPN off this phone")
         seal(file, kept.json())
     }
 

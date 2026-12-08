@@ -191,7 +191,7 @@ fun MoreScreen(
         )
 
         Text(
-            text = stringResource(R.string.unlock),
+            text = stringResource(R.string.app_lock),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
