@@ -3,10 +3,20 @@
 The Android app of the Kiwi Network: what the control page and the kiwi-server desktop app do,
 from a phone. It is a front end for the network's control node.
 
-So far it joins a fleet with an invite's QR code or link, logs in, and shows: how the network
-is, what needs a look, the machines and their state at the control node's last look, the
-services, the control node's activity, and a machine's logins with their passwords
-(kiwi-server 2.194.0 and newer). It changes nothing yet.
+It joins a fleet with an invite's QR code or link and logs in. Then, from the control node's
+JSON API (kiwi-server 2.213.0 and newer for most of it):
+
+- **Home**: how the network is, what needs a look, emergencies with "I have it"; it follows the
+  control node's changes while it is on the screen.
+- **A machine**: its state, problems, containers and Kiwi's units, services and logins; Apply,
+  Preview, Check, Restart, Unlock it, Wake it, a container restarted, stopped, started or its
+  log, its data saved now or brought back; its settings, saved and applied.
+- **More**: settings for every machine, who may reach what, linked networks, module sources,
+  accounts (Jabber's too), people's computers, devices on the VPN with their QR codes, an
+  invite for another computer that manages, Activity, Update everything, the phone's VPN and
+  its locks.
+
+Every action runs as a job on the control node; its log is followed in the app.
 
 It has a second part, for the people who use a network without running it: type a name of the
 network, and the app shows its services, whether they work, its game servers and the way to an
