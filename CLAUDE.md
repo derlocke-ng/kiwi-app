@@ -14,6 +14,11 @@ do, from a phone. It is a front end for the network's control node, not a second
 
 ## How it works
 
+- **A phone's one QR code** (kiwi-server's pull request 563, `docs/design/phone-vpn.md`):
+  `#join=CODE&as=NAME&group=GROUP&vpn=CONFIG`. The app starts its VPN with the one-time
+  config (`NAME-join`), joins through it, makes its own place (`POST /api/devices` with its
+  public key, everything through the VPN), switches to it and takes `NAME-join` off. Without
+  `vpn` (no master) it joins on the home Wi-Fi as before.
 - **The phone is a controller**, like a second computer. It joins with the link or QR code from
   "Add a computer" (`POST /api/join`) and keeps its own age identity, wrapped by Android
   Keystore keys: of the store's kind (`pq` in `GET /api/ca`), classic X25519 or combined

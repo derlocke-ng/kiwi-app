@@ -48,6 +48,8 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import kotlinx.coroutines.delay
+import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.Unlock
 import io.github.derlocke_ng.kiwi.core.Changes
@@ -82,7 +84,7 @@ sealed interface Session {
     data object Starting : Session
 
     /** In no fleet and using no network: the start, with both ways in. */
-    data class Out(val busy: Boolean = false, val problem: Problem? = null, val detail: String? = null) : Session
+    data class Out(val busy: Boolean = false, val problem: Problem? = null, val detail: String? = null, val step: JoinStep? = null) : Session
 
     /** Using a network without running it: no key, no control node. */
     data class Visiting(val visit: Visit) : Session
@@ -107,6 +109,9 @@ sealed interface Session {
         val problem: Problem? = null,
     ) : Session
 }
+
+/** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
+enum class JoinStep { Vpn, Join, OwnPlace }
 
 /** What was read from the control node since the last unlock. */
 data class Seen(
@@ -861,28 +866,31 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * straight [to] the VPN and is kept nowhere else.
      */
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
-        device({ api ->
-            val vpn = getApplication<KiwiApplication>().vpn
-            // a place already there: as it is; with an empty key, this phone's only if it made that key
-            fun taken(): Pair<String, String> {
-                val there = Devices.get(api, name)
-                if (WireKey.privateOf(there.config) != null) return there.config to there.sum
-                val mine = vpn.pendingFor(name) ?: throw KiwiException(Problem.KeyElsewhere)
-                return WireKey.fill(there.config, mine) to there.sum
-            }
-            if (name in devices.value?.devices.orEmpty()) {
-                taken()
-            } else {
-                // the key is made here, and kept until its config is taken; only its public half goes to the control node
-                val mine = vpn.keyFor(name)
-                try {
-                    WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
-                } catch (e: KiwiException) {
-                    // made before, its answer lost: the place is there with this phone's key
-                    if (e.problem == Problem.DeviceExists) taken() else throw e
-                }
-            }
-        }) { (config, sum) -> to(config, sum) }
+        device({ api -> ownPlace(api, name, group, everything, devices.value?.devices) }) { (config, sum) -> to(config, sum) }
+
+    /**
+     * This phone's own place on the VPN, made by the control node with this phone's key, or the
+     * place a device by that [name] has already ([known]: the devices known to be there). Blocks.
+     */
+    private fun ownPlace(api: ControlApi, name: String, group: String, everything: Boolean, known: List<String>?): Pair<String, String> {
+        val vpn = getApplication<KiwiApplication>().vpn
+        // a place already there: as it is; with an empty key, this phone's only if it made that key
+        fun taken(): Pair<String, String> {
+            val there = Devices.get(api, name)
+            if (WireKey.privateOf(there.config) != null) return there.config to there.sum
+            val mine = vpn.pendingFor(name) ?: throw KiwiException(Problem.KeyElsewhere)
+            return WireKey.fill(there.config, mine) to there.sum
+        }
+        if (known != null && name in known) return taken()
+        // the key is made here, and kept until its config is taken; only its public half goes to the control node
+        val mine = vpn.keyFor(name)
+        return try {
+            WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
+        } catch (e: KiwiException) {
+            // made before, its answer lost: the place is there with this phone's key
+            if (e.problem == Problem.DeviceExists) taken() else throw e
+        }
+    }
 
     /** One device as the control node has it, with its config: for its screen, and only while that is open. */
     var device: Shown<DeviceInfo> by mutableStateOf(Shown())
@@ -1046,25 +1054,78 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the phone can guard the key this way now. */
     fun can(lock: Lock): Boolean = vault.can(lock)
 
+    /**
+     * Join with an invite. A phone's one code brings a one-time place on the VPN: the phone
+     * reaches the control node through it, joins, makes its own place (everything through it,
+     * the app's choice), switches to that and takes the one-time place off. The owner allowed
+     * the app to be the phone's VPN before ([KiwiVpn.consent]).
+     */
     fun join(link: String, name: String, password: String?) {
         if ((session as? Session.Out)?.busy != false) return
-        session = Session.Out(busy = true)
+        val invite = runCatching { Invite.parse(link) }.getOrNull()
+        val oneTime = invite?.vpn
+        val vpn = getApplication<KiwiApplication>().vpn
+        session = Session.Out(busy = true, step = if (oneTime != null) JoinStep.Vpn else JoinStep.Join)
         viewModelScope.launch {
             triedByItself = true
+            if (oneTime != null && !vpn.use(oneTime, invite.joinPlace ?: return@launch)) {
+                session = Session.Out(problem = vpn.seen.problem ?: Problem.VpnFailed, detail = vpn.seen.detail)
+                return@launch
+            }
+            session = Session.Out(busy = true, step = JoinStep.Join)
             val (me, key) = try {
-                io { phone.join(link, name, password) }
+                joinTrying(link, name, password, again = oneTime != null)
             } catch (e: KiwiException) {
                 session = Session.Out(problem = e.told(), detail = e.detail)
                 return@launch
             }
             val locks = runCatching { io { phone.locks() } }.getOrDefault(emptySet())
-            session = try {
+            val now = try {
                 Session.In(me, io { phone.login(me, key) }, key, locks)
             } catch (e: KiwiException) {
-                Session.Locked(me, locks, problem = e.told(), detail = e.detail)
+                session = Session.Locked(me, locks, problem = e.told(), detail = e.detail)
+                return@launch
+            }
+            if (oneTime != null && invite.joinPlace != null) {
+                session = Session.Out(busy = true, step = JoinStep.OwnPlace)
+                val placeName = invite.name ?: me.name
+                session = try {
+                    val (config, sum) = io { ownPlace(now.api, placeName, invite.group.orEmpty(), everything = true, known = null) }
+                    if (vpn.use(config, placeName, sum)) {
+                        // the one-time place is no longer needed: the control node would take it off within the hour too
+                        io { runCatching { Devices.remove(now.api, invite.joinPlace!!) } }
+                        now
+                    } else {
+                        now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
+                    }
+                } catch (e: KiwiException) {
+                    // joined all the same: the VPN's screen puts this phone on the VPN again
+                    now.copy(problem = e.told())
+                }
+            } else {
+                session = now
             }
             refresh()
         }
+    }
+
+    /** Join; over a tunnel just up, the first answers may take a moment: tried again a few times. */
+    private suspend fun joinTrying(link: String, name: String, password: String?, again: Boolean): Pair<Membership, AgeKey> {
+        var tries = 0
+        while (true) {
+            try {
+                return io { phone.join(link, name, password) }
+            } catch (e: KiwiException) {
+                if (!again || ++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
+                delay(3000)
+            }
+        }
+    }
+
+    /** The owner said no when the system asked whether the app may be the phone's VPN, to join with a phone's code. */
+    fun vpnDeclined() {
+        if ((session as? Session.Out)?.busy == true) return
+        session = Session.Out(problem = Problem.VpnNotAllowed)
     }
 
     /**

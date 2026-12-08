@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import io.github.derlocke_ng.kiwi.JoinStep
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.core.Invite
@@ -114,8 +115,10 @@ fun JoinScreen(state: Session.Out, model: String, onJoin: (link: String, name: S
             // anything that is not an invite is looked past
             Scanner(
                 onText = { text ->
-                    if (runCatching { Invite.parse(text) }.isSuccess) {
+                    runCatching { Invite.parse(text) }.getOrNull()?.let { invite ->
                         link = text.trim()
+                        // a phone's one code names the phone
+                        invite.name?.let { name = it }
                         scanning = false
                     }
                 },
@@ -138,9 +141,14 @@ fun JoinScreen(state: Session.Out, model: String, onJoin: (link: String, name: S
         OutlinedButton(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy) {
             Text(stringResource(R.string.scan))
         }
+        // a phone's one code: its name, and a one-time VPN to join through
+        val invite = remember(link) { runCatching { Invite.parse(link) }.getOrNull() }
         OutlinedTextField(
             value = link,
-            onValueChange = { link = it },
+            onValueChange = { now ->
+                link = now
+                runCatching { Invite.parse(now) }.getOrNull()?.name?.let { name = it }
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.join_link)) },
             enabled = !state.busy,
@@ -162,9 +170,24 @@ fun JoinScreen(state: Session.Out, model: String, onJoin: (link: String, name: S
                 autoCorrectEnabled = false,
             ),
         )
+        if (invite?.vpn != null) Text(stringResource(R.string.join_with_vpn), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PasswordFields(password, { password = it }, again, { again = it }, R.string.join_password, !state.busy)
         Trouble(state.problem, state.detail)
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.step?.let { step ->
+                Text(
+                    stringResource(
+                        when (step) {
+                            JoinStep.Vpn -> R.string.join_step_vpn
+                            JoinStep.Join -> R.string.join_step_join
+                            JoinStep.OwnPlace -> R.string.join_step_own
+                        },
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Button(
             onClick = { onJoin(link, name, password.ifEmpty { null }) },
             enabled = !state.busy && link.isNotBlank() && isControllerName(name) && passwordFits,

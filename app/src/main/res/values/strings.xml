@@ -568,4 +568,8 @@
         <item quantity="one">%1$d setting</item>
         <item quantity="other">%1$d settings</item>
     </plurals>
+    <string name="join_with_vpn">This code brings a one-time VPN: the phone joins through it, then gets its own place on the VPN.</string>
+    <string name="join_step_vpn">Starting the one-time VPN…</string>
+    <string name="join_step_join">Joining…</string>
+    <string name="join_step_own">Putting this phone on the VPN…</string>
 </resources>

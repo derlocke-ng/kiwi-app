@@ -51,6 +51,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import android.app.Activity
+import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
@@ -90,8 +92,24 @@ fun KiwiApp(model: SessionViewModel) {
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
                 "use" -> FindScreen(session, { name -> onLocalNetwork { model.find(name) } }, model.around) { onLocalNetwork { model.lookAround() } }
-                "run" -> JoinScreen(session, Build.MODEL) { link, name, password ->
-                    onLocalNetwork { model.join(link, name, password) }
+                "run" -> {
+                    // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN
+                    var waiting by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+                    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+                        waiting?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
+                        waiting = null
+                    }
+                    JoinScreen(session, Build.MODEL) { link, name, password ->
+                        onLocalNetwork {
+                            val question = vpn?.takeIf { runCatching { Invite.parse(link) }.getOrNull()?.vpn != null }?.consent()
+                            if (question == null) {
+                                model.join(link, name, password)
+                            } else {
+                                waiting = Triple(link, name, password)
+                                allow.launch(question)
+                            }
+                        }
+                    }
                 }
                 else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true })
             }
