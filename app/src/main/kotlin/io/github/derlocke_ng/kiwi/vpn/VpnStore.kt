@@ -29,19 +29,46 @@ class VpnStore(private val file: File) {
         null
     }
 
-    fun write(kept: VpnKept) {
+    fun write(kept: VpnKept) = seal(file, kept.json())
+
+    /**
+     * A key the phone made for its place on the VPN, kept from before it is sent until the config
+     * it is for is taken: a lost answer must not lose it, or the place could never be used.
+     */
+    private val pending = File(file.parentFile, file.name.substringBefore('.') + "-key.bin")
+
+    fun readPending(): Pair<String, String>? = try {
+        if (!pending.isFile) null else unseal(pending).split('\n', limit = 2).let { it[0] to it[1] }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun writePending(name: String, key: String) = seal(pending, "$name\n$key")
+
+    fun clearPending() {
+        pending.delete()
+    }
+
+    private fun seal(to: File, text: String) {
         val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val sealed = cipher.iv + cipher.doFinal(kept.json().toByteArray())
-        val next = File(file.parentFile, file.name + ".new")
+        val sealed = cipher.iv + cipher.doFinal(text.toByteArray())
+        val next = File(to.parentFile, to.name + ".new")
         next.writeBytes(sealed)
-        if (!next.renameTo(file)) {
-            file.delete()
-            next.renameTo(file)
+        if (!next.renameTo(to)) {
+            to.delete()
+            next.renameTo(to)
         }
+    }
+
+    private fun unseal(from: File): String {
+        val sealed = from.readBytes()
+        val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV)) }
+        return cipher.doFinal(sealed, IV, sealed.size - IV).decodeToString()
     }
 
     fun forget() {
         file.delete()
+        pending.delete()
         runCatching { KeyStore.getInstance(STORE).apply { load(null) }.deleteEntry(ALIAS) }
     }
 

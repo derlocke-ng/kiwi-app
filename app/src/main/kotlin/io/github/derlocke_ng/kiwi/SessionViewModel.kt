@@ -256,11 +256,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     var erasePlan: Shown<ErasePlan> by mutableStateOf(Shown())
         private set
 
+    private var eraseRead: kotlinx.coroutines.Job? = null
+
     fun readErase(name: String) {
         val now = session as? Session.In ?: return
-        if (erasePlan.loading) return
+        eraseRead?.cancel()
         erasePlan = Shown(loading = true)
-        viewModelScope.launch {
+        eraseRead = viewModelScope.launch {
             erasePlan = try {
                 Shown(value = io { Accounts.where(now.api, name) })
             } catch (e: KiwiException) {
@@ -659,15 +661,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
         device({ api ->
-            if (name in devices.value?.devices.orEmpty()) {
+            val vpn = getApplication<KiwiApplication>().vpn
+            // a place already there: as it is; with an empty key, this phone's only if it made that key
+            fun taken(): Pair<String, String> {
                 val there = Devices.get(api, name)
-                // a key made on another phone stays there: this phone cannot take that place
-                if (WireKey.privateOf(there.config) == null) throw KiwiException(Problem.KeyElsewhere)
-                there.config to there.sum
+                if (WireKey.privateOf(there.config) != null) return there.config to there.sum
+                val mine = vpn.pendingFor(name) ?: throw KiwiException(Problem.KeyElsewhere)
+                return WireKey.fill(there.config, mine) to there.sum
+            }
+            if (name in devices.value?.devices.orEmpty()) {
+                taken()
             } else {
-                // the key is made here; only its public half goes to the control node
-                val mine = WireKey.newPrivate()
-                WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
+                // the key is made here, and kept until its config is taken; only its public half goes to the control node
+                val mine = vpn.keyFor(name)
+                try {
+                    WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
+                } catch (e: KiwiException) {
+                    // made before, its answer lost: the place is there with this phone's key
+                    if (e.problem == Problem.DeviceExists) taken() else throw e
+                }
             }
         }) { (config, sum) -> to(config, sum) }
 
@@ -899,22 +911,35 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         readTable(wait = 400)
     }
 
+    /** The table unfiltered, for Home's sites and the Services' grouping, whatever the Machines tab filters. */
+    var overview: MachineTable? by mutableStateOf(null)
+        private set
+
+    /** The owner pulled the Machines tab: the table with the spinner, and the rest quietly. */
+    fun refreshTable() {
+        refresh(quiet = true)
+        readTable(quiet = false)
+    }
+
     private fun readTable(quiet: Boolean = false, wait: Long = 0) {
         val now = session as? Session.In ?: return
         if (noTable) return
         tableRead?.cancel()
         val q = tableQuery
-        if (!quiet) table = table.copy(loading = true, problem = null, detail = null)
+        table = if (!quiet) table.copy(loading = true, problem = null, detail = null) else table.copy(loading = false)
         tableRead = viewModelScope.launch {
             kotlinx.coroutines.delay(wait)
             try {
                 val read = io { MachineTable.read(now.api, q) }
+                val whole = if (q.isEmpty()) read else io { MachineTable.read(now.api, "") }
+                if (!stillIn(now)) return@launch
+                overview = whole
                 if (tableQuery == q) table = Shown(value = read)
             } catch (e: KiwiException) {
                 when {
-                    loggedOut(now, e) -> Unit
-                    e.problem == Problem.OldControlNode -> { noTable = true; table = Shown() }
-                    !quiet -> table = table.copy(loading = false, problem = e.told(), detail = e.detail)
+                    loggedOut(now, e) || !stillIn(now) -> Unit
+                    e.problem == Problem.OldControlNode -> { noTable = true; table = Shown(); overview = null }
+                    else -> table = table.copy(loading = false, problem = e.told(), detail = e.detail)
                 }
             }
         }
@@ -1077,7 +1102,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun forgetWhatWasRead() {
+        // what is still on its way is for a login that ended
+        tableRead?.cancel()
+        snapshotsRead?.cancel()
+        eraseRead?.cancel()
+        settingsRead?.cancel()
+        deviceRead?.cancel()
         seen = Seen()
+        overview = null
         table = Shown()
         tableQuery = ""
         noTable = false

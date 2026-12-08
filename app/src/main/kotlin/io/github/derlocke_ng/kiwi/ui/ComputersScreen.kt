@@ -59,7 +59,7 @@ fun ComputersScreen(
             val list = computers.value ?: return@Column
             if (list.isEmpty()) Text(stringResource(R.string.computers_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             // where each one reports from, as the Machines page places it: by site, elsewhere last
-            val bySite = list.groupBy { it.where }.toSortedMap(compareBy<String>({ it == "elsewhere" }, { it.lowercase() }))
+            val bySite = list.groupBy { it.where }.toSortedMap(compareBy<String>({ it == "elsewhere" }, { it.lowercase() }, { it }))
             val elsewhere = stringResource(R.string.elsewhere)
             bySite.forEach { (site, here) ->
             if (bySite.size > 1 || site == "elsewhere") {
