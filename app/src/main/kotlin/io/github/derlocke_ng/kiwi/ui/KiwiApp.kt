@@ -89,7 +89,7 @@ fun KiwiApp(model: SessionViewModel) {
             var way by rememberSaveable { mutableStateOf("") }
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
-                "use" -> FindScreen(session) { name -> onLocalNetwork { model.find(name) } }
+                "use" -> FindScreen(session, { name -> onLocalNetwork { model.find(name) } }, model.around) { onLocalNetwork { model.lookAround() } }
                 "run" -> JoinScreen(session, Build.MODEL) { link, name, password ->
                     onLocalNetwork { model.join(link, name, password) }
                 }

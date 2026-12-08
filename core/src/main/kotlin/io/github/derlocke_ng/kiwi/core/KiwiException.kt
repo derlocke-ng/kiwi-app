@@ -49,6 +49,9 @@ enum class Problem {
     /** The address answers, but not as a control node, or it has no CA yet. */
     NotAControlNode,
 
+    /** The phone is on no Wi-Fi or cable whose addresses could be asked. */
+    NoLan,
+
     /** The name or address answers, but no Kiwi network's registry is there. */
     NotANetwork,
 

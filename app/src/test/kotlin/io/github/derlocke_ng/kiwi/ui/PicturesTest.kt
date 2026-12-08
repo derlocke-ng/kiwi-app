@@ -307,7 +307,9 @@ class PicturesTest {
     fun start() = picture("start") { StartScreen({}, {}) }
 
     @Test
-    fun find() = picture("find") { FindScreen(Session.Out(problem = Problem.NoAnswer, detail = "ConnectException: Failed to connect to papaya.home")) {} }
+    fun find() = picture("find") {
+        FindScreen(Session.Out(problem = Problem.NoAnswer, detail = "ConnectException: Failed to connect to papaya.home"), {}, Shown(value = listOf("https://status.gate.home")), {})
+    }
 
     @Test
     fun people() = picture("people") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry), {}, { _, _ -> }, {}) }

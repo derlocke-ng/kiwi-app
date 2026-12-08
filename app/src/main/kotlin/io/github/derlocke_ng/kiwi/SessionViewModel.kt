@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import io.github.derlocke_ng.kiwi.core.ShownOnce
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.core.Visitor
+import io.github.derlocke_ng.kiwi.core.lanAround
 import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.ui.AccountOp
@@ -882,7 +884,38 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A way in was chosen, or left again: what went wrong on the other is not shown there. */
     fun startOver() {
+        around = Shown()
         if ((session as? Session.Out)?.busy == false) session = Session.Out()
+    }
+
+    /** The networks found on the Wi-Fi the phone is on: the status names their machines lead to. */
+    var around: Shown<List<String>> by mutableStateOf(Shown())
+        private set
+
+    /** Ask the addresses of the Wi-Fi (or cable) the phone is on which network they belong to. */
+    fun lookAround() {
+        if (session !is Session.Out || around.loading) return
+        around = Shown(loading = true)
+        viewModelScope.launch {
+            around = try {
+                Shown(
+                    value = io {
+                        val networks = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+                        @Suppress("DEPRECATION")
+                        val lan = networks?.allNetworks.orEmpty().firstOrNull { n ->
+                            networks?.getNetworkCapabilities(n)?.let {
+                                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                            } == true
+                        } ?: throw KiwiException(Problem.NoLan)
+                        val own = networks?.getLinkProperties(lan)?.linkAddresses.orEmpty().firstOrNull { it.address is java.net.Inet4Address }
+                            ?: throw KiwiException(Problem.NoLan)
+                        visitor.look(lanAround(own.address, own.prefixLength), socket = { lan.socketFactory.createSocket() })
+                    },
+                )
+            } catch (e: KiwiException) {
+                Shown(problem = e.told(), detail = e.detail)
+            }
+        }
     }
 
     /** Find the network from a name of it, and use it from now on. */

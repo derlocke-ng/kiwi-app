@@ -6,7 +6,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URI
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -107,6 +113,40 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
         return visit to registry
     }
 
+    /**
+     * The networks whose machines answer on a LAN: each of [addresses] that takes a connection at
+     * [port] is asked where `/.well-known/kiwi` leads; the status names it leads to, each once.
+     * Only the lead is taken from a machine found this way, as with a name typed in. [socket]
+     * makes the sockets of the first look (on Android: of the Wi-Fi, not of a VPN).
+     */
+    fun look(addresses: List<InetAddress>, port: Int = 443, socket: () -> Socket = { Socket() }): List<String> {
+        val asking = Executors.newFixedThreadPool(LOOK_THREADS) { work -> Thread(work, "kiwi-lan").apply { isDaemon = true } }
+        try {
+            val open = asking.invokeAll(addresses.map { a -> Callable { a.takeIf { answers(it, port, socket) } } }, LOOK_MS, TimeUnit.MILLISECONDS)
+                .mapNotNull { runCatching { it.get() }.getOrNull() }
+            val leads = asking.invokeAll(open.map { a -> Callable { leadOf(a.hostAddress + if (port == 443) "" else ":$port") } }, LOOK_MS, TimeUnit.MILLISECONDS)
+                .mapNotNull { runCatching { it.get() }.getOrNull() }
+            return leads.distinct().sorted()
+        } finally {
+            asking.shutdownNow()
+        }
+    }
+
+    /** Where a machine's `/.well-known/kiwi` leads, as `https://name`; null where it leads nowhere. */
+    fun leadOf(host: String): String? = try {
+        val first = "https://$host"
+        val lead = ControlApi(first, caPem = null, lookup = lookup).call("GET", "/.well-known/kiwi")
+        if (lead.status in 300..399) originOf(first, lead.location) else null
+    } catch (e: KiwiException) {
+        null
+    }
+
+    private fun answers(address: InetAddress, port: Int, socket: () -> Socket): Boolean = try {
+        socket().use { it.connect(InetSocketAddress(address, port), CONNECT_MS); true }
+    } catch (e: Exception) {
+        false
+    }
+
     /** Read the registry, over a connection checked against the network's CA. */
     fun registry(visit: Visit): Registry {
         val answer = ControlApi(visit.url, visit.caPem, lookup = lookup).call("GET", "/api/registry")
@@ -160,6 +200,12 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
         Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
+    private companion object {
+        const val LOOK_THREADS = 64
+        const val LOOK_MS = 20_000L
+        const val CONNECT_MS = 700
+    }
+
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 }
 
@@ -172,6 +218,22 @@ fun registryPlaces(controlUrl: String): List<String> {
     val url = controlUrl.trimEnd('/')
     val host = url.removePrefix("https://")
     return listOfNotNull(if (host.startsWith("control.")) "https://status." + host.removePrefix("control.") else null, url)
+}
+
+/**
+ * The addresses of the LAN a phone is on, from its own [address] there and the network's
+ * [prefix]: every other one, for a network of at most 1024 (a /22 or smaller); IPv4 only.
+ */
+fun lanAround(address: InetAddress, prefix: Int): List<InetAddress> {
+    val bytes = address.address
+    if (bytes.size != 4 || prefix !in 22..30) return emptyList()
+    val own = bytes.fold(0L) { n, b -> (n shl 8) or (b.toLong() and 0xff) }
+    val mask = (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+    val first = own and mask
+    val last = first or (mask.inv() and 0xffffffffL)
+    return ((first + 1) until last).filter { it != own }.map { n ->
+        InetAddress.getByAddress(byteArrayOf((n shr 24).toByte(), (n shr 16).toByte(), (n shr 8).toByte(), n.toByte()))
+    }
 }
 
 /** The name or address in what was typed: with or without `https://`, a path, a port. */
