@@ -164,6 +164,9 @@ class FakeControlNode(
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
 
+    /** What `GET /api/hosts/{name}/firmware` offers, by machine: the `firmware` object as JSON. */
+    val firmware = mutableMapOf<String, String>()
+
     /** The store's files from before a move to combined keys, still kept (`GET /api/store`). */
     val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
@@ -270,7 +273,7 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore") -> x.send(400, "error" to "unknown action")
+                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                             jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"))
@@ -450,7 +453,48 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/snapshots"))) {
+                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/firmware"))) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val host = x.requestURI.path.split('/')[3]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        host !in setOf("papaya", "sorbet") -> x.send(404, "error" to "there is no machine called $host")
+                        else -> x.sendText(200, """{"host": "$host", "firmware": ${firmware[host] ?: "null"}}""")
+                    }
+                } else if (x.requestURI.path == "/api/controllers" || x.requestURI.path.startsWith("/api/controllers/")) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val name = x.requestURI.path.removePrefix("/api/controllers").removePrefix("/")
+                    fun rows() = buildJsonObject {
+                        put(
+                            "controllers",
+                            kotlinx.serialization.json.JsonArray(
+                                (listOf("control", "recovery") + controllers.keys).map { n ->
+                                    buildJsonObject {
+                                        put("name", n)
+                                        put("words", mapOf("control" to "this machine (your password)", "recovery" to "your recovery key, on paper")[n] ?: "")
+                                        put("me", n == who)
+                                        put("removable", n !in setOf("control", "recovery") && n != who)
+                                    }
+                                },
+                            ),
+                        )
+                        if (name.isNotEmpty()) put("removed", name)
+                    }.toString()
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "GET" && name.isEmpty() -> x.sendText(200, rows())
+                        x.requestMethod != "DELETE" || name.isEmpty() -> x.sendText(405, """{"detail": "Method Not Allowed"}""")
+                        name !in controllers && name !in setOf("control", "recovery") -> x.send(404, "error" to "there is no computer called $name")
+                        name == who -> x.send(409, "error" to "that is the computer asking: remove it from another one")
+                        name in setOf("control", "recovery") -> x.send(400, "error" to "$name is not removed here")
+                        else -> {
+                            controllers.remove(name)
+                            x.sendText(200, rows())
+                        }
+                    }
+                } else if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/snapshots"))) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")

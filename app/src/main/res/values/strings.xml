@@ -483,4 +483,27 @@
     <string name="store_old">The store from before the move is kept on the control node.</string>
     <string name="store_delete_old">Delete it</string>
     <string name="store_delete_old_ask">Delete the store as it was before the move? The old keys open it.</string>
+    <string name="controllers">Controllers</string>
+    <string name="controllers_short">The computers that manage this network</string>
+    <string name="controllers_what">The computers that can manage this network. Each has its own key.</string>
+    <string name="controller_remove_ask">Remove %1$s? It can no longer open the network.</string>
+    <string name="controller_removed">%1$s is removed: it gets nothing new. If it was lost or stolen, it still knows the keys it saw: replace them below.</string>
+    <string name="lost_or_stolen">If a computer was lost or stolen</string>
+    <string name="lost_or_stolen_what">Removing it stops it from getting anything new. It still knows the keys it saw. Replace them here, one after the other.</string>
+    <string name="rotate_title">1. The keys that open your machines</string>
+    <string name="rotate_what">Every machine gets a new key; the old one stops working when the last machine has changed. Nothing restarts.</string>
+    <string name="rotate">Replace the keys</string>
+    <string name="rotate_ask">Replace the keys on every machine now?</string>
+    <string name="rotate_seed_title">2. The secrets inside your services</string>
+    <string name="rotate_seed_what">The passwords your services use among themselves. Some services restart for a moment and may ask you to sign in again.</string>
+    <string name="rotate_seed">Replace the secrets</string>
+    <string name="rotate_seed_ask">Replace the secrets on every machine now? Some services restart.</string>
+    <string name="firmware">Firmware updates</string>
+    <string name="firmware_offers">fwupd, the firmware updater, offers %1$s.</string>
+    <string name="firmware_install">Install firmware updates</string>
+    <string name="firmware_install_now">Install and restart now</string>
+    <string name="job_firmware">Install firmware updates on</string>
+    <string name="job_firmware_now">Install firmware updates and restart</string>
+    <string name="job_rotate">Replace the SSH keys</string>
+    <string name="job_rotate_seed">Replace the secrets inside the services</string>
 </resources>

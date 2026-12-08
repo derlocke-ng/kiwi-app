@@ -54,6 +54,10 @@ fun actionLabel(action: String): Int? = when (action) {
     "window", "ring-window" -> R.string.job_window
     "ring-on" -> R.string.ring_on
     "ring-off" -> R.string.ring_off
+    "firmware" -> R.string.job_firmware
+    "firmware-now" -> R.string.job_firmware_now
+    "rotate" -> R.string.job_rotate
+    "rotate-seed" -> R.string.job_rotate_seed
     else -> null
 }
 
@@ -115,6 +119,17 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
             }
         }
     }
+}
+
+/** The same in the control node's own words (a question it made, such as the firmware updates'). */
+@Composable
+fun ConfirmAction(question: String, onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        text = { Text(question) },
+        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** An action asked for, before it runs: what it does, in a sentence, and Yes. */

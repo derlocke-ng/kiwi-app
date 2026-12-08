@@ -41,6 +41,8 @@ import io.github.derlocke_ng.kiwi.core.Job
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.StoreKeys
+import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.ControllerRow
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Machine
@@ -204,6 +206,35 @@ class PicturesTest {
     @Test
     @Config(qualifiers = "w411dp-h1900dp-420dpi")
     fun machineAll() = picture("machine-all") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
+
+    @Test
+    fun machineFirmware() = picture("machine-firmware") {
+        MachineScreen(
+            seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> },
+            firmware = FirmwareOffer(
+                "System Firmware 1.2 → 1.3 and UEFI dbx 371 → 405", 2, "a1:1.3,d4:405",
+                "It restarts in its update window, 03:00 to 04:00, when its rings answer.", true,
+                "Its services are away for a few minutes.", "", "",
+            ),
+            onFirmware = { _, _ -> },
+        )
+    }
+
+    @Test
+    fun controllers() = picture("controllers") {
+        ControllersScreen(
+            Shown(
+                value = listOf(
+                    ControllerRow("control", "this machine (your password)", false, false),
+                    ControllerRow("recovery", "your recovery key, on paper", false, false),
+                    ControllerRow("desktop", "the computer the network was set up with", false, true),
+                    ControllerRow("pixel", "", true, false),
+                    ControllerRow("old-laptop", "", false, true),
+                ),
+            ),
+            null, false, {}, {}, {},
+        )
+    }
 
     @Test
     fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }) }
