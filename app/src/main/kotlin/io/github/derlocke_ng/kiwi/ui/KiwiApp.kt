@@ -286,6 +286,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
                         onSearch = { navController.navigate("search") },
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
+                        steps = model.steps,
+                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        // a page of the control node, inside the app
+                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")

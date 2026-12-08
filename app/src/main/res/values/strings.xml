@@ -666,4 +666,5 @@
     <string name="invite_computer">a computer\'s invite</string>
     <string name="invite_by">by %1$s</string>
     <string name="invite_until">until %1$s</string>
+    <string name="setup_steps">Setup steps</string>
 </resources>
