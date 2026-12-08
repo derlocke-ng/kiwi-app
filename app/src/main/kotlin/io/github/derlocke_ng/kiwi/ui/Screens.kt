@@ -1,5 +1,9 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import io.github.derlocke_ng.kiwi.core.StepAction
+import io.github.derlocke_ng.kiwi.core.SetupCard
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DropdownMenuItem
@@ -270,6 +274,9 @@ fun HomeScreen(
     onSearch: () -> Unit = {},
     onUpdateAll: (() -> Unit)? = null,
     onAdd: ((what: String) -> Unit)? = null,
+    steps: List<SetupCard> = emptyList(),
+    onStep: (action: StepAction, at: String) -> Unit = { _, _ -> },
+    onPage: (path: String) -> Unit = {},
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -330,6 +337,8 @@ fun HomeScreen(
                             TextButton(onClick = onUpdateAll) { Text(stringResource(R.string.update_all)) }
                         }
                     }
+                    // the machines still to set up, the master first: the control page's own cards and buttons
+                    if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
                     val wanting = network.machines.filter(seen::needsALook)
                     if (wanting.isNotEmpty()) {
                         Heading(R.string.needs_a_look)
@@ -1197,6 +1206,71 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
         ) {
             if (dot != null) Dot(dot)
             Text(text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The machines still to set up, each with its words and buttons as the control node gives them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
+    // a button that asks first (a confirm, or the machine's address right now): "machine|label"
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    var at by rememberSaveable { mutableStateOf("") }
+    val pending = asking?.let { key -> steps.firstNotNullOfOrNull { c -> c.actions.firstOrNull { "${c.machine}|${it.label}" == key } } }
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pending.confirm.isNotEmpty()) Text(pending.confirm)
+                    if (pending.askAt != null) {
+                        OutlinedTextField(
+                            value = at,
+                            onValueChange = { at = it.trim() },
+                            label = { Text(pending.askAt.orEmpty().ifEmpty { "IP" }) },
+                            supportingText = pending.askAtHelp.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                            singleLine = true,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { asking = null; onStep(pending, at) }, enabled = pending.askAt == null || at.isNotEmpty()) { Text(pending.label) }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    Heading(R.string.setup_steps)
+    Column(Modifier.padding(horizontal = Gutter).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        steps.forEach { c ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Letter(c.machine, Tone(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
+                        Column {
+                            Text(c.machine, fontWeight = FontWeight.SemiBold)
+                            if (c.role.isNotEmpty()) Text(c.role, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (c.title.isNotEmpty()) Text(c.title)
+                    c.text.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    if (c.actions.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            c.actions.forEachIndexed { i, a ->
+                                val go = {
+                                    when {
+                                        a.href.isNotEmpty() -> onPage(a.href)
+                                        a.confirm.isNotEmpty() || a.askAt != null -> { at = ""; asking = "${c.machine}|${a.label}" }
+                                        else -> onStep(a, "")
+                                    }
+                                }
+                                if (i == 0) Button(onClick = go) { Text(a.label) } else OutlinedButton(onClick = go) { Text(a.label) }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

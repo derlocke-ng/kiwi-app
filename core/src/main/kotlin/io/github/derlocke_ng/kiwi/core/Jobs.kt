@@ -20,7 +20,7 @@ object Jobs {
     fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
 
     /** Start [action] on [hosts] (none: what the action means for the whole network). Returns the job's name. */
-    fun start(api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = ""): String {
+    fun start(api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = "", only: Boolean = false): String {
         if (hosts.any { !isControllerName(it) && !isDeviceName(it) }) throw KiwiException(Problem.BadName)
         val body = JsonObject(
             mapOf(
@@ -28,7 +28,7 @@ object Jobs {
                 "hosts" to JsonArray(hosts.map { JsonPrimitive(it) }),
                 "at" to JsonPrimitive(at),
                 "module" to JsonPrimitive(module),
-            ),
+            ) + (if (only) mapOf("only" to JsonPrimitive(true)) else emptyMap()),
         )
         val answer = api.call("POST", "/api/jobs", body)
         val json = answered(answer)

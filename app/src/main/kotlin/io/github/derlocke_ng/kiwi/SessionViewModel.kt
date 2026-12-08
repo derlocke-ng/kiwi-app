@@ -49,6 +49,8 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.Steps
+import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.InviteOut
 import io.github.derlocke_ng.kiwi.core.Added
 import io.github.derlocke_ng.kiwi.core.AddChoices
@@ -876,7 +878,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) = run(action, hosts, "", "", then)
 
     /** The same with what the action needs besides: [at] (a container's op, a snapshot's time), [module] (a container, a part). */
-    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) {
+    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) = run(action, hosts, at, module, false, then)
+
+    /** The same, [only] set up (a setup step's "Set it up": never install). */
+    fun run(action: String, hosts: List<String>, at: String, module: String, only: Boolean, then: (id: String) -> Unit) {
         val now = session as? Session.In ?: return
         if (starting) return
         starting = true
@@ -885,7 +890,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (action.startsWith("firmware") && firmware?.first in hosts) firmware = null
         viewModelScope.launch {
             try {
-                then(io { Jobs.start(now.api, action, hosts, at, module) })
+                then(io { Jobs.start(now.api, action, hosts, at, module, only) })
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             } finally {
@@ -1352,7 +1357,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val key = madeKey ?: return
         viewModelScope.launch {
             val pin = starter.pin?.let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
-            val me = Membership(starter.url, madeName, "", made.ca.orEmpty(), pin)
+            val me = Membership(starter.url, madeName, "", made.ca.orEmpty(), pin, next = made.controlUrl)
             try {
                 io { phone.keep(me, key, madePassword) }
             } catch (e: KiwiException) {
@@ -1487,13 +1492,55 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
                 readTable(quiet = true)
+                readSteps(now)
                 watchChanges()
             } catch (e: KiwiException) {
+                // the first machine's page moved onto the VPN: the phone follows it there
+                if (e.problem in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NotTrusted) && followMove(now)) return@launch
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
             }
         }
+    }
+
+    /** The machines still to set up (the control page's Home cards, `/api/steps`). */
+    var steps: List<SetupCard> by mutableStateOf(emptyList())
+        private set
+
+    private suspend fun readSteps(now: Session.In) {
+        val read = runCatching { io { Steps.read(now.api) } }.getOrNull() ?: return
+        if (!stillIn(now)) return
+        steps = read
+        // where the page goes when the first machine is set up: kept, so the phone finds it there
+        val to = read.firstOrNull { it.here }?.movesTo
+        if (to != null && now.membership.pin != null && now.membership.next != to) {
+            val me = now.membership.copy(next = to)
+            runCatching { io { phone.moved(me) } }
+            session = now.copy(membership = me)
+        }
+    }
+
+    /**
+     * The first machine is set up and its page moved onto the VPN with the network's CA: the
+     * phone logs in there with its key and keeps that address from then on. False: not (yet).
+     */
+    private suspend fun followMove(now: Session.In): Boolean {
+        val me = now.membership
+        val to = me.next ?: return false
+        if (me.pin == null) return false
+        val moved = Membership(to, me.name, me.store, me.caPem)
+        val api = try {
+            io { phone.login(moved, now.key) }
+        } catch (e: KiwiException) {
+            return false
+        }
+        runCatching { io { phone.moved(moved) } }
+        if (session != now) return true
+        session = now.copy(membership = moved, api = api)
+        reading = false
+        refresh()
+        return true
     }
 
     /** Whether the app is on the screen: only then are the control node's changes listened to. */
@@ -1650,6 +1697,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firmware = null
         controllers = Shown()
         controllerRemoved = null
+        steps = emptyList()
         addChoices = Shown()
         added = null
         invites = Shown()

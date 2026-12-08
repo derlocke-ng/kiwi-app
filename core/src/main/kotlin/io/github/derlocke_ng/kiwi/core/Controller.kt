@@ -14,7 +14,15 @@ data class Fleet(val url: String, val caPem: String, val store: String, val comb
  * from the phone, until the first machine's page moves onto the VPN, [url] is that machine's
  * address and [pin] the SHA-256 of its own certificate (base64url); then the control node's.
  */
-data class Membership(val url: String, val name: String, val store: String, val caPem: String, val pin: String? = null) {
+data class Membership(
+    val url: String,
+    val name: String,
+    val store: String,
+    val caPem: String,
+    val pin: String? = null,
+    /** Where the control page moves when the first machine is set up (its `moves_to`), while [pin] holds. */
+    val next: String? = null,
+) {
     val pinBytes: ByteArray? get() = pin?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
 }
 

@@ -113,7 +113,7 @@ class FakeControlNode(
     var groups = """["family", "guests"]"""
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "")
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -163,6 +163,9 @@ class FakeControlNode(
 
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
+
+    /** Home's "Still to set up" as `/api/steps` gives it. */
+    var steps = """{"steps": []}"""
 
     /** What Add was asked for, and the invites that are out (`/api/add`, `/api/invites`). */
     val added = mutableListOf<JsonObject>()
@@ -288,10 +291,10 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch") -> x.send(400, "error" to "unknown action")
+                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
-                            jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"))
+                            jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"), only = (body["only"] as? JsonPrimitive)?.content == "true")
                             x.send(200, "job" to id)
                         }
                     }
@@ -415,6 +418,14 @@ class FakeControlNode(
                             put("network", buildJsonObject { put("domain", "home"); put("control_url", "https://control.kiwi.home"); put("ca", ca.pem) })
                             put("error", "")
                         }.toString())
+                    }
+                }
+                "GET /api/steps" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        else -> x.sendText(200, steps)
                     }
                 }
                 "GET /api/add", "POST /api/add", "GET /api/invites" -> {

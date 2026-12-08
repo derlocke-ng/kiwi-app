@@ -53,6 +53,8 @@ import io.github.derlocke_ng.kiwi.core.AddGroup
 import io.github.derlocke_ng.kiwi.core.AddKind
 import io.github.derlocke_ng.kiwi.core.InviteOut
 import io.github.derlocke_ng.kiwi.core.ProblemAction
+import io.github.derlocke_ng.kiwi.core.SetupCard
+import io.github.derlocke_ng.kiwi.core.StepAction
 import io.github.derlocke_ng.kiwi.core.Standby
 import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.RingRotation
@@ -349,6 +351,24 @@ class PicturesTest {
     @Test
     fun joinOneCode() = picture("join-one-code") {
         JoinScreen(Session.Out(busy = true, step = JoinStep.OwnPlace), "Pixel 9") { _, _, _ -> }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun homeSteps() = picture("home-steps") {
+        HomeScreen(
+            seen, "control.gate.home", {}, {}, {},
+            steps = listOf(
+                SetupCard(
+                    "crumble", "master", "build", "It is a rented server at netcup: Kiwi Server makes its install media and installs it there by itself.",
+                    listOf("Everything on that server is erased."), false,
+                    listOf(StepAction("Install it at netcup", "setup", listOf("crumble"), false, "Install crumble at netcup now?", null, "", "")), null, false,
+                ),
+                SetupCard(
+                    "papaya", "node", "enroll", "Its turn comes when the master is set up.", emptyList(), true, emptyList(), "https://control.papaya.home", false,
+                ),
+            ),
+        )
     }
 
     @Test

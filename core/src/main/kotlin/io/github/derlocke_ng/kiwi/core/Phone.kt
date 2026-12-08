@@ -144,7 +144,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
             Lock.entries.first { it.name.lowercase() == name } to Base64.getDecoder().decode((wrapped as JsonPrimitive).content)
         }
         require(locks.isNotEmpty())
-        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin")), locks)
+        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin"), Answer(0, json).text("next")), locks)
     } catch (e: Exception) {
         null
     }
@@ -156,7 +156,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         }
         val json = JsonObject(
             jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) +
-                (me.pin?.let { mapOf("pin" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)),
+                (me.pin?.let { mapOf("pin" to JsonPrimitive(it)) } ?: emptyMap()) +
+                (me.next?.let { mapOf("next" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)),
         )
         try {
             val tmp = File(file.path + ".new")
