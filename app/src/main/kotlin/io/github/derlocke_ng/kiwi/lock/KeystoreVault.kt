@@ -41,10 +41,15 @@ class KeystoreVault(private val context: Context) : Vault {
             BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    override fun wrap(lock: Lock, plain: ByteArray): ByteArray = try {
+    override fun wrap(lock: Lock, plain: ByteArray): ByteArray = seal(lock, plain, fresh = true)
+
+    override fun wrapBeside(lock: Lock, plain: ByteArray): ByteArray = seal(lock, plain, fresh = false)
+
+    private fun seal(lock: Lock, plain: ByteArray, fresh: Boolean): ByteArray = try {
         val store = keystore()
-        // a new key for the locks the phone can make void: an old one may be void already
-        if (lock != Lock.Password || !store.containsAlias(alias(lock))) newKey(lock)
+        // a new key for the locks the phone can make void: an old one may be void already (not
+        // beside a key wrapped already, which would then no longer open)
+        if (!store.containsAlias(alias(lock)) || (fresh && lock != Lock.Password)) newKey(lock)
         // as a plain public key: so the cipher is not the Keystore's, which would ask the owner
         val public = store.getCertificate(alias(lock)).publicKey
         val key = KeyFactory.getInstance(public.algorithm).generatePublic(X509EncodedKeySpec(public.encoded))

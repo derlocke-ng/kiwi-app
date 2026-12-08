@@ -80,7 +80,7 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
         }
     }
 
-    fun call(method: String, path: String, body: JsonObject? = null): Answer {
+    fun call(method: String, path: String, body: JsonObject? = null, readSeconds: Long? = null): Answer {
         val request = try {
             Request.Builder()
                 .url(base + path)
@@ -92,7 +92,7 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
             throw KiwiException(Problem.NoAnswer, e)
         }
         try {
-            client.newCall(request).execute().use { response ->
+            (readSeconds?.let { client.newBuilder().readTimeout(it, TimeUnit.SECONDS).build() } ?: client).newCall(request).execute().use { response ->
                 val json = try {
                     Json.parseToJsonElement(response.body.string()).jsonObject
                 } catch (e: Exception) {

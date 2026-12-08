@@ -49,8 +49,13 @@ fun ControllersScreen(
     onRemove: (name: String) -> Unit,
     invites: List<InviteOut> = emptyList(),
     onWithdraw: (id: String) -> Unit = {},
+    store: Shown<io.github.derlocke_ng.kiwi.core.StoreKeys> = Shown(),
+    onDeleteOldStore: () -> Unit = {},
+    onRekey: () -> Unit = {},
     onRun: (action: String, host: String, ring: String) -> Unit,
 ) {
+    var deletingOld by rememberSaveable { mutableStateOf(false) }
+    if (deletingOld) ConfirmAction(R.string.store_delete_old_ask, onYes = { deletingOld = false; onDeleteOldStore() }, onNo = { deletingOld = false })
     val rows = view
     LaunchedEffect(Unit) { onRead() }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,6 +107,24 @@ fun ControllersScreen(
                     },
                 )
             }
+            // the controller keys' kind, Rekey to hybrid…, the store from before the rekey: as the page's list
+            store.value?.let { keys ->
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.store_keys), fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(stringResource(if (keys.combined) R.string.store_keys_combined else R.string.store_keys_classic)) },
+                    trailingContent = if (keys.combined) null else {
+                        { TextButton(onClick = onRekey, enabled = !busy) { Text(stringResource(R.string.rekey_open)) } }
+                    },
+                )
+                if (keys.old.isNotEmpty()) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.store_old), fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text(stringResource(R.string.store_old_what)) },
+                        trailingContent = { TextButton(onClick = { deletingOld = true }, enabled = !store.loading) { Text(stringResource(R.string.store_delete_old)) } },
+                    )
+                }
+            }
+            Trouble(store.problem, store.detail, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             // the invites that are out: for whom, until when; withdrawn here (never their code)
             if (invites.isNotEmpty()) {
                 Heading(R.string.invites_out)

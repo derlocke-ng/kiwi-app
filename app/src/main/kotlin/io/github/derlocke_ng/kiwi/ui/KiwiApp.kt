@@ -455,10 +455,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 }
                 composable("${Destination.More.route}/controllers") {
-                    LaunchedEffect(Unit) { model.readInvites() }
+                    LaunchedEffect(Unit) { model.readInvites(); model.readStore() }
                     ControllersScreen(
-                        model.controllers, model.controllerRemoved, model.starting, { model.readControllers(); model.readInvites() }, model::removeController,
+                        model.controllers, model.controllerRemoved, model.starting, { model.readControllers(); model.readInvites(); model.readStore() }, model::removeController,
                         invites = model.invites.value.orEmpty(), onWithdraw = model::withdrawInvite,
+                        store = model.storeKeys,
+                        onDeleteOldStore = model::deleteOldStore,
+                        onRekey = { navController.navigate("${Destination.More.route}/rekey") },
                     ) { action, host, ring ->
                         // "Leave X out": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
@@ -559,9 +562,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onControllers = { navController.navigate("${Destination.More.route}/controllers") },
                         // one Add for everything: a controller is a phone (or PC) added as one
                         onInvite = { navController.navigate("add/controller") },
-                        store = model.storeKeys,
-                        onReadStore = model::readStore,
-                        onDeleteOldStore = model::deleteOldStore,
+                    )
+                }
+                composable("${Destination.More.route}/rekey") { entry ->
+                    // the recovery key goes from memory when the screen is left
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.rekeyClosed() } }
+                    RekeyScreen(
+                        rekey = model.rekey,
+                        joinAgain = model.storeKeys.value?.joinAgain,
+                        why = model.storeKeys.value?.why,
+                        onShowKey = model::rekeyShowKey,
+                        onRekey = model::rekeyNow,
+                        onAskAgain = model::rekeyAskAgain,
+                        onDone = { navController.popIfOn(entry) },
                     )
                 }
                 composable("${Destination.More.route}/accounts") {

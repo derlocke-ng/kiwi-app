@@ -7,13 +7,25 @@ import kotlinx.serialization.json.JsonObject
  * (classic + post-quantum, kiwi-server 2.338.0). [old] are the files kept from before a move to
  * combined keys, on the control node, until they are deleted.
  */
-data class StoreKeys(val combined: Boolean, val old: List<String>)
+data class StoreKeys(
+    val combined: Boolean,
+    val old: List<String>,
+    /** Who joins again after a rekey to hybrid; null where the control node does not say. */
+    val joinAgain: List<String>? = null,
+    /** Why a rekey cannot be made now, or null. */
+    val why: String? = null,
+)
 
 object Store {
     /** `GET /api/store`. */
     fun read(api: ControlApi): StoreKeys {
         val j = answered(api.call("GET", "/api/store"))
-        return StoreKeys(combined = j.text("keys") == "combined", old = j.texts("old"))
+        return StoreKeys(
+            combined = j.text("keys") == "combined",
+            old = j.texts("old"),
+            joinAgain = if (j["join_again"] is kotlinx.serialization.json.JsonArray) j.texts("join_again") else null,
+            why = j.text("why")?.takeIf { it.isNotEmpty() && !j.flag("can") },
+        )
     }
 
     /** `POST /api/store/delete-old`: the store as it was before the move, deleted there. Returns the files deleted. */

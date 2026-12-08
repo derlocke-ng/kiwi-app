@@ -195,6 +195,18 @@ class FakeControlNode(
     /** What `GET /api/hosts/{name}/firmware` offers, by machine: the `firmware` object as JSON. */
     val firmware = mutableMapOf<String, String>()
 
+    /** The control page password; rekeys asked, by id (their state and who joins again); what the last one sent. */
+    var controlPassword = "the control password"
+    val rekeys = mutableMapOf<String, Pair<String, List<String>>>()
+    var rekeyAsked: JsonObject? = null
+
+    /** The rekey is made but its answer lost on the way (a gateway's 502). */
+    var rekeyAnswerLost = false
+
+    /** Who joins again after a rekey, and why it cannot be made (`GET /api/store`, kiwi-server's plan). */
+    var joinAgain: List<String>? = null
+    var rekeyWhy = ""
+
     /** The store's files from before a move to combined keys, still kept (`GET /api/store`). */
     val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
@@ -404,7 +416,11 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" ->
-                            x.sendText(200, """{"keys": "${if (combined) "combined" else "classic"}", "old": [${oldStore.joinToString { "\"$it\"" }}]}""")
+                            x.sendText(
+                                200,
+                                """{"keys": "${if (combined) "combined" else "classic"}", "old": [${oldStore.joinToString { "\"$it\"" }}]""" +
+                                    (joinAgain?.let { j -> """, "join_again": [${j.joinToString { "\"$it\"" }}], "can": ${rekeyWhy.isEmpty()}, "why": "$rekeyWhy"""" } ?: "") + "}",
+                            )
                         else -> {
                             val gone = oldStore.toList()
                             oldStore.clear()
@@ -580,6 +596,35 @@ class FakeControlNode(
                         else -> {
                             if (x.requestMethod == "PUT") desktopPuts += body
                             x.sendText(200, desktopInstall)
+                        }
+                    }
+                } else if (x.requestURI.path == "/api/store/rekey" || x.requestURI.path.startsWith("/api/store/rekey/")) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val rest = x.requestURI.path.removePrefix("/api/store/rekey").removePrefix("/")
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        rest.isEmpty() && text("password") != controlPassword -> {
+                            rekeys[text("id")] = "failed" to emptyList()
+                            x.send(400, "error" to "the password is not right: nothing changed")
+                        }
+                        rest.isEmpty() -> {
+                            rekeyAsked = body
+                            val dropped = controllers.keys.filter { it != who }
+                            controllers.keys.retainAll(setOf(who))
+                            controllers[who] = text("key")
+                            combined = true
+                            tokens.clear()          // the logins from before are over
+                            rekeys[text("id")] = "done" to dropped
+                            if (rekeyAnswerLost) x.send(502, "error" to "bad gateway") else x.sendText(200, """{"dropped": [${dropped.joinToString { "\"$it\"" }}]}""")
+                        }
+                        else -> {
+                            val id = rest.removeSuffix("/cancel")
+                            val seen = rekeys[id] ?: if (rest.endsWith("/cancel")) ("cancelled" to emptyList<String>()).also { rekeys[id] = it } else null
+                            if (seen == null) {
+                                x.send(404, "error" to "unknown")
+                            } else {
+                                x.sendText(200, """{"state": "${seen.first}", "dropped": [${seen.second.joinToString { "\"$it\"" }}]}""")
+                            }
                         }
                     }
                 } else if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {

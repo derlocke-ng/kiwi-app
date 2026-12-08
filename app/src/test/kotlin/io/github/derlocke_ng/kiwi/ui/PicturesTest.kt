@@ -354,6 +354,24 @@ class PicturesTest {
     }
 
     @Test
+    fun rekey() = picture("rekey") {
+        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(), listOf("laptop"), null, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun rekeyKey() = picture("rekey-key") {
+        RekeyScreen(
+            io.github.derlocke_ng.kiwi.RekeyShown(step = "key", recovery = "AGE-SECRET-KEY-PQ-1QQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSN7ZUY2YQSZZQQQSYQCYQ5RQWZQ"),
+            listOf("laptop"), null, {}, { _, _ -> }, {}, {},
+        )
+    }
+
+    @Test
+    fun rekeyDone() = picture("rekey-done") {
+        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(step = "done", dropped = listOf("laptop")), null, null, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h1800dp-420dpi")
     fun linkNetwork() = picture("link-network") {
         LinkNetworkScreen(false, Linked("kiwi2", "internal", listOf("kiwi2 is linked: apply both masters."), false), null, null, onShare = {}, onTake = { _, _ -> })
@@ -378,6 +396,7 @@ class PicturesTest {
             ).let { Shown(value = it) },
             "old-laptop", false, {}, {},
             invites = listOf(InviteOut("a1", "annas-phone", "pixel", 1795000000L, 1795000900L, true)),
+            store = Shown(value = StoreKeys(combined = false, old = listOf("fleet.sops.yaml.classic"))),
             onRun = { _, _, _ -> },
         )
     }
@@ -487,8 +506,7 @@ class PicturesTest {
 
     @Test
     fun more() = picture("more") {
-        MoreScreen(Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {},
-            store = Shown(value = StoreKeys(combined = true, old = listOf("fleet.sops.yaml.classic"))))
+        MoreScreen(Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {})
     }
 
     // the part for the people who use the network
