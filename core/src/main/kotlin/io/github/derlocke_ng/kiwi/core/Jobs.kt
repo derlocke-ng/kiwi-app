@@ -49,6 +49,28 @@ object Jobs {
         return LogPiece(j.text("text").orEmpty(), (j["offset"] as? JsonPrimitive)?.longOrNull ?: offset, j.text("state").orEmpty())
     }
 
+    /** A job's whole log, as text: to keep or to pass on. */
+    fun wholeLog(api: ControlApi, id: String): String {
+        if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
+        val (status, text) = api.text("/api/jobs/$id/log?text=1")
+        return when (status) {
+            200 -> text
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404 -> throw KiwiException(Problem.JobRefused, said = "no such job")
+            else -> throw KiwiException(Problem.BadAnswer)
+        }
+    }
+
+    /** What kind of thing an action is, as the control page's Activity sorts them: change, update, backup, start; else "". */
+    fun kindOf(action: String): String = KIND[action].orEmpty()
+
+    private val KIND = mapOf(
+        "apply" to "change", "setup" to "change", "restore" to "change", "move" to "change", "move-gone" to "change",
+        "switch" to "change", "remove" to "change", "adopt" to "change", "rotate" to "change", "rotate-seed" to "change",
+        "rotate-ring" to "change", "erase" to "change", "update" to "update", "backup" to "backup", "save" to "backup",
+        "prune" to "backup", "start-new" to "backup", "reboot" to "start", "wake" to "start", "poweroff" to "start", "unlock" to "start",
+    )
+
     private fun answered(answer: Answer): JsonObject = when (answer.status) {
         200 -> answer.json
         401, 403 -> throw KiwiException(Problem.LoggedOut)

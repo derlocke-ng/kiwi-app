@@ -36,6 +36,11 @@ class JobsTest {
             // nothing new: nothing
             assertEquals("", Jobs.log(api, id, next.offset).text)
 
+            assertEquals("papaya: rendering\npapaya: done\n", Jobs.wholeLog(api, id))
+            assertEquals("change", Jobs.kindOf("apply"))
+            assertEquals("backup", Jobs.kindOf("save"))
+            assertEquals("", Jobs.kindOf("plan"))
+
             // the whole network: no machine named
             val update = Jobs.start(api, "update")
             assertEquals(emptyList<String>(), node.jobs.getValue(update).hosts)
