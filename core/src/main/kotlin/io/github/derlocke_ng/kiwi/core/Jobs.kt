@@ -1,0 +1,59 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+/** A piece of a job's log from [Jobs.log]: the text from where the last piece ended, where this one ends, and how the job is. */
+data class LogPiece(val text: String, val offset: Long, val state: String)
+
+/**
+ * Actions as jobs (`POST /api/jobs`): the same actions as the control page's buttons, run on
+ * the control node. The app starts them and follows their logs; it never runs one itself.
+ */
+object Jobs {
+    /** How a job ends: it ran through, or it did not. Before that it is "waiting", then "running". */
+    val ENDED = setOf("ok", "failed")
+
+    /** What a job's name looks like: its day and time, then a few hex digits (20261118-054012-a1b2c3). */
+    fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
+
+    /** Start [action] on [hosts] (none: what the action means for the whole network). Returns the job's name. */
+    fun start(api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = ""): String {
+        if (hosts.any { !isControllerName(it) && !isDeviceName(it) }) throw KiwiException(Problem.BadName)
+        val body = JsonObject(
+            mapOf(
+                "action" to JsonPrimitive(action),
+                "hosts" to JsonArray(hosts.map { JsonPrimitive(it) }),
+                "at" to JsonPrimitive(at),
+                "module" to JsonPrimitive(module),
+            ),
+        )
+        val answer = api.call("POST", "/api/jobs", body)
+        val json = answered(answer)
+        return json.text("job")?.takeIf { isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
+    }
+
+    /** How a job is now. */
+    fun get(api: ControlApi, id: String): Job {
+        if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
+        val j = answered(api.call("GET", "/api/jobs/$id"))
+        return Job(j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty())
+    }
+
+    /** The log of a job from [offset] on: called again with the offset it gives, it follows the job. */
+    fun log(api: ControlApi, id: String, offset: Long = 0): LogPiece {
+        if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
+        val j = answered(api.call("GET", "/api/jobs/$id/log?offset=${offset.coerceAtLeast(0)}"))
+        return LogPiece(j.text("text").orEmpty(), (j["offset"] as? JsonPrimitive)?.longOrNull ?: offset, j.text("state").orEmpty())
+    }
+
+    private fun answered(answer: Answer): JsonObject = when (answer.status) {
+        200 -> answer.json
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404 -> throw if (answer.text("error") == null) KiwiException(Problem.OldControlNode) else KiwiException(Problem.JobRefused, said = answer.text("error"))
+        405 -> throw KiwiException(Problem.OldControlNode)
+        else -> throw KiwiException(Problem.JobRefused, said = answer.text("error"))
+    }
+}

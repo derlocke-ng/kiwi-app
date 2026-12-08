@@ -108,6 +108,11 @@ class FakeControlNode(
     var devicesByName = true
     var groups = """["family", "guests"]"""
 
+    /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder())
+
+    val jobs = linkedMapOf<String, FakeJob>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -202,6 +207,20 @@ class FakeControlNode(
                         }
                     }
                 }
+                "POST /api/jobs" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val action = text("action")
+                    val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        action !in setOf("apply", "plan", "reboot", "update", "status") -> x.send(400, "error" to "unknown action")
+                        else -> {
+                            val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
+                            jobs[id] = FakeJob(action, hosts)
+                            x.send(200, "job" to id)
+                        }
+                    }
+                }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)
                 "GET /.well-known/kiwi" -> {
                     val to = lead
@@ -213,7 +232,36 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> {
+                else -> if (x.requestURI.path.startsWith("/api/jobs/")) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val rest = x.requestURI.path.removePrefix("/api/jobs/")
+                    val job = jobs[rest.removeSuffix("/log")]
+                    val offset = (x.requestURI.query ?: "").substringAfter("offset=", "0").substringBefore('&').toIntOrNull() ?: 0
+                    when {
+                        who == null -> x.send(401, "error" to "log in")
+                        job == null -> x.send(404, "error" to "no such job")
+                        rest.endsWith("/log") -> x.sendText(
+                            200,
+                            JsonObject(
+                                mapOf(
+                                    "text" to JsonPrimitive(job.log.substring(offset.coerceAtMost(job.log.length))),
+                                    "offset" to JsonPrimitive(job.log.length),
+                                    "state" to JsonPrimitive(job.state),
+                                ),
+                            ).toString(),
+                        )
+                        else -> x.sendText(
+                            200,
+                            JsonObject(
+                                mapOf(
+                                    "id" to JsonPrimitive(rest), "action" to JsonPrimitive(job.action),
+                                    "hosts" to kotlinx.serialization.json.JsonArray(job.hosts.map { JsonPrimitive(it) }),
+                                    "user" to JsonPrimitive(who), "state" to JsonPrimitive(job.state),
+                                ),
+                            ).toString(),
+                        )
+                    }
+                } else {
                     val device = x.requestURI.path.removePrefix("/api/devices/")
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     fun info(name: String) = x.sendText(

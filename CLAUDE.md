@@ -42,6 +42,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   `GET /api/hosts/{name}/logins` for its logins and passwords (2.194.0 and newer; an older
   control node answers that only to the page's login, and the app says it is older than it).
 
+  Actions run as jobs on the control node (`POST /api/jobs`, `GET /api/jobs/{id}` and its
+  `/log`, `Jobs` in `core`): Apply, Preview, Check and Restart on a machine's page, Update
+  everything under More; the job's screen follows its log, from Activity too.
+
   The phone's VPN asks `/api/devices` (2.213.0 and newer; a device by its name, with `GET` and
   `PUT`, from kiwi-server's pull request 506 on).
 

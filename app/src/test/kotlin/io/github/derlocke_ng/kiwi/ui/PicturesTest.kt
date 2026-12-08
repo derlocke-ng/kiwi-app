@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.ui
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.Shown
@@ -105,7 +106,20 @@ class PicturesTest {
     fun machines() = picture("machines") { MachinesScreen(seen, {}, {}) }
 
     @Test
-    fun machine() = picture("machine") { MachineScreen(seen, "papaya", null, {}, {}) }
+    fun machine() = picture("machine") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}) }
+
+    @Test
+    fun job() = picture("job", dark = true) {
+        JobScreen(
+            Followed(
+                id = "20261208-090012-a1b2c3",
+                job = Job("20261208-090012-a1b2c3", "apply", listOf("papaya"), "pixel", "running"),
+                text = "papaya: rendering\npapaya: 3 files changed\npapaya: nextcloud restarted\npapaya: checking the sites\n",
+                state = "running",
+            ),
+            "20261208-090012-a1b2c3", {}, {},
+        )
+    }
 
     @Test
     fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}) }

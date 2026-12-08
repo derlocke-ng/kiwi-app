@@ -100,6 +100,9 @@ enum class Problem {
     /** The control node did not make the device: its detail says why, in the control node's words. */
     DeviceRefused,
 
+    /** The control node did not start the job: its detail says why, in the control node's words. */
+    JobRefused,
+
     /** The phone's owner did not allow the app to be the phone's VPN. */
     VpnNotAllowed,
 
