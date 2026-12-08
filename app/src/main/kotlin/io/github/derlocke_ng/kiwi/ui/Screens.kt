@@ -37,6 +37,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -80,6 +82,7 @@ import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
+import io.github.derlocke_ng.kiwi.core.MachineTable
 import io.github.derlocke_ng.kiwi.core.Service
 import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.ui.theme.Tone
@@ -112,6 +115,115 @@ private fun Machine.what(): String =
 private fun Service.name(): String = address.substringBefore('.')
 
 private val Gutter = 16.dp
+
+/** A state key of the control page's table as a state of the app: its color. */
+private fun stOf(st: String): State = when (st) {
+    "bad" -> State.Bad
+    "down" -> State.Down
+    "unlock", "warn" -> State.Warn
+    "ok" -> State.Ok
+    else -> State.Unknown
+}
+
+/** The page's words for a machine's state. */
+@StringRes
+private fun stWords(st: String): Int = when (st) {
+    "bad" -> R.string.st_bad
+    "down" -> R.string.st_down
+    "unlock" -> R.string.st_unlock
+    "warn" -> R.string.st_warn
+    "installing" -> R.string.st_installing
+    "new" -> R.string.st_new
+    "asleep" -> R.string.st_asleep
+    "ok" -> R.string.st_ok
+    else -> R.string.st_unknown
+}
+
+/**
+ * The Machines tab from the control page's own table (`/api/machine-table`): the filter text as
+ * on the page (`state:down site:office part:cloud role:node`, a part of a name), the counts that
+ * filter with a tap, the masters, then each site with its machines and the desktops that report
+ * from there.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TableScreen(
+    table: Shown<MachineTable>,
+    query: String,
+    onRefresh: () -> Unit,
+    onMachine: (String) -> Unit,
+    onQuery: (String) -> Unit,
+    onDesktop: () -> Unit,
+) {
+    val mastersLabel = stringResource(R.string.masters)
+    val elsewhere = stringResource(R.string.elsewhere)
+    PullToRefreshBox(isRefreshing = table.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Gutter, end = Gutter, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { Title(stringResource(Destination.Machines.label)) }
+            item {
+                TextField(
+                    value = query,
+                    onValueChange = onQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.table_search)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                )
+            }
+            item { Trouble(table.problem, table.detail) }
+            val t = table.value ?: return@LazyColumn
+            if (t.counts.isNotEmpty()) {
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        t.counts.forEach { c ->
+                            FilterChip(
+                                selected = "state:${c.key}" in query.lowercase().split(' '),
+                                onClick = { onQuery(MachineTable.toggled(query, "state", c.key)) },
+                                label = { Text("${c.n} ${c.words}") },
+                                leadingIcon = { Dot(stOf(c.key)) },
+                            )
+                        }
+                    }
+                }
+            }
+            if (t.filtered) item { Text(stringResource(R.string.table_shown, t.shown, t.all), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            if (t.groups.isEmpty()) item { NothingYet() }
+            t.groups.forEach { g ->
+                item(key = "group ${g.site}") {
+                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Dot(if (g.fine) State.Ok else stOf(g.counts.firstOrNull()?.key.orEmpty()))
+                        Text(
+                            stringResource(R.string.site_of, if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site, g.machines.size + g.desktops.size),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(g.counts.joinToString(" · ") { "${it.n} ${it.words}" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                items(g.machines, key = { "m ${it.name}" }) { m ->
+                    val what = listOfNotNull(m.kind.ifEmpty { m.role }, stringResource(R.string.moved_here).takeIf { m.moved }).joinToString(" · ")
+                    WideCard(stOf(m.st), m.name, m.name, what, trailing = stringResource(stWords(m.st))) { onMachine(m.name) }
+                }
+                items(g.desktops, key = { "d ${it.name}" }) { d ->
+                    ListItem(
+                        headlineContent = { Text(d.name) },
+                        supportingContent = {
+                            Text(stringResource(when (d.state) { "on" -> R.string.computer_on; "away" -> R.string.desktop_away; else -> R.string.computer_never }))
+                        },
+                        leadingContent = { Dot(if (d.state == "on") State.Ok else State.Unknown) },
+                        modifier = Modifier.clickable(onClick = onDesktop),
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** The states, the worst first, as the control page orders a site's machines. */
 private val WORST = listOf(State.Bad, State.Down, State.Warn, State.Unknown, State.Ok)
@@ -327,7 +439,21 @@ private fun LookLine(seen: Seen) {
 
 /** Machines: every machine of the fleet, with how it was at the last look. */
 @Composable
-fun MachinesScreen(seen: Seen, onRefresh: () -> Unit, onMachine: (String) -> Unit) {
+fun MachinesScreen(
+    seen: Seen,
+    onRefresh: () -> Unit,
+    onMachine: (String) -> Unit,
+    table: Shown<MachineTable>? = null,
+    tableQuery: String = "",
+    onQuery: (String) -> Unit = {},
+    onDesktop: () -> Unit = {},
+) {
+    // the control page's own table, where the control node gives it: grouped, sorted and filtered there
+    val pageTable = table?.value
+    if (table != null && (pageTable != null || table.loading || table.problem != null)) {
+        TableScreen(table, tableQuery, onRefresh, onMachine, onQuery, onDesktop)
+        return
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val mastersLabel = stringResource(R.string.masters)
     Refreshing(seen, onRefresh) {

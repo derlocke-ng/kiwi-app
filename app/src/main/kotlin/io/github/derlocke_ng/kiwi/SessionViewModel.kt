@@ -31,6 +31,7 @@ import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Lookup
+import io.github.derlocke_ng.kiwi.core.MachineTable
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
@@ -880,6 +881,45 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private var reading = false
 
+    /** The control page's Machines table, filtered by [tableQuery]; [noTable]: the control node has none (older), the app groups itself. */
+    var table: Shown<MachineTable> by mutableStateOf(Shown())
+        private set
+
+    var tableQuery: String by mutableStateOf("")
+        private set
+
+    var noTable: Boolean by mutableStateOf(false)
+        private set
+
+    private var tableRead: kotlinx.coroutines.Job? = null
+
+    /** The filter text changed: the table is asked again a moment after the last key. */
+    fun query(q: String) {
+        tableQuery = q
+        readTable(wait = 400)
+    }
+
+    private fun readTable(quiet: Boolean = false, wait: Long = 0) {
+        val now = session as? Session.In ?: return
+        if (noTable) return
+        tableRead?.cancel()
+        val q = tableQuery
+        if (!quiet) table = table.copy(loading = true, problem = null, detail = null)
+        tableRead = viewModelScope.launch {
+            kotlinx.coroutines.delay(wait)
+            try {
+                val read = io { MachineTable.read(now.api, q) }
+                if (tableQuery == q) table = Shown(value = read)
+            } catch (e: KiwiException) {
+                when {
+                    loggedOut(now, e) -> Unit
+                    e.problem == Problem.OldControlNode -> { noTable = true; table = Shown() }
+                    !quiet -> table = table.copy(loading = false, problem = e.told(), detail = e.detail)
+                }
+            }
+        }
+    }
+
     /**
      * Read the machines and the last look again. A token that is no longer taken locks the app.
      * [quiet]: because the control node said something changed, not because the owner asked:
@@ -896,6 +936,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
+                readTable(quiet = true)
                 watchChanges()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
@@ -1037,6 +1078,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun forgetWhatWasRead() {
         seen = Seen()
+        table = Shown()
+        tableQuery = ""
+        noTable = false
         activity = Shown()
         devices = Shown()
         device = Shown()

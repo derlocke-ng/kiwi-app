@@ -41,6 +41,11 @@ import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Look
 import io.github.derlocke_ng.kiwi.core.Machine
+import io.github.derlocke_ng.kiwi.core.MachineTable
+import io.github.derlocke_ng.kiwi.core.StateCount
+import io.github.derlocke_ng.kiwi.core.TableDesktop
+import io.github.derlocke_ng.kiwi.core.TableGroup
+import io.github.derlocke_ng.kiwi.core.TableMachine
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.ModuleSource
 import io.github.derlocke_ng.kiwi.core.News
@@ -142,6 +147,37 @@ class PicturesTest {
 
     @Test
     fun machines() = picture("machines") { MachinesScreen(seen, {}, {}) }
+
+    @Test
+    fun machineTable() = picture("machine-table", dark = true) {
+        MachinesScreen(
+            seen, {}, {},
+            table = Shown(
+                value = MachineTable(
+                    6, 6, false, "",
+                    listOf(StateCount("down", "not reachable", "bad", 1), StateCount("warn", "wants a look", "warn", 1), StateCount("ok", "fine", "ok", 4)),
+                    listOf("home", "office"),
+                    listOf(
+                        TableGroup(
+                            "Masters", true, "ok", true, listOf(StateCount("ok", "fine", "ok", 2)),
+                            listOf(TableMachine("gate", "ok", "master", "Master", "", "home", false), TableMachine("gate-b", "ok", "master", "Standby of gate", "gate", "home", false)),
+                            emptyList(),
+                        ),
+                        TableGroup(
+                            "home", false, "bad", false, listOf(StateCount("down", "not reachable", "bad", 1), StateCount("warn", "wants a look", "warn", 1)),
+                            listOf(TableMachine("sorbet", "down", "node", "Node", "", "home", false), TableMachine("papaya", "warn", "node", "Node", "", "home", false)),
+                            listOf(TableDesktop("annas-laptop", "on", "home")),
+                        ),
+                        TableGroup(
+                            "office", false, "ok", true, listOf(StateCount("ok", "fine", "ok", 1)),
+                            listOf(TableMachine("lab1", "ok", "node", "Node", "", "office", true)),
+                            listOf(TableDesktop("ben-pc", "away", "office")),
+                        ),
+                    ),
+                ),
+            ),
+        )
+    }
 
     @Test
     fun machine() = picture("machine") { MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }) }

@@ -67,6 +67,12 @@ do, from a phone. It is a front end for the network's control node, not a second
   code by `/api/client/invite`) and an invite for another computer that manages the network
   (`POST /api/invite`, its link with a QR code, shown once).
 
+  The Machines tab shows the control page's own table (`GET /api/machine-table?q=`, kiwi-server's
+  pull request 554): grouped, sorted and filtered there, the masters first, each site with its
+  machines (moved ones marked) and the desktops that report from it; the filter text is the
+  page's (`state:` `site:` `part:` `role:`, a part of a name). An older control node: the app
+  groups the machines itself, masters first, then by written site.
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: who waits, the people, invite codes, a new account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.
