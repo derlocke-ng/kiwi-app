@@ -40,8 +40,19 @@ data class Field(
     val multiline: Boolean get() = type in setOf("lines", "map", "text", "object")
 }
 
-/** A group of settings, as the page shows it: the everyday ones first, [advanced] tucked away. */
-data class Group(val id: String, val title: String, val help: String, val advanced: Boolean, val fields: List<Field>)
+/**
+ * A group of settings, as the page shows it: the everyday ones first, [advanced] tucked away.
+ * A module's own group names it ([module]); while the module is not on ([off]) the page hides it.
+ */
+data class Group(
+    val id: String,
+    val title: String,
+    val help: String,
+    val advanced: Boolean,
+    val fields: List<Field>,
+    val module: String = "",
+    val off: Boolean = false,
+)
 
 /** The settings of one machine ([host]) or, with null, of every machine. */
 data class SettingsForm(val host: String?, val groups: List<Group>)
@@ -75,6 +86,8 @@ object Settings {
                     help = g.text("help").orEmpty(),
                     advanced = g.flag("advanced"),
                     fields = g.objects("fields").mapNotNull { field(it) },
+                    module = g.text("module").orEmpty(),
+                    off = g.flag("off"),
                 )
             }.filter { it.fields.isNotEmpty() },
         )
