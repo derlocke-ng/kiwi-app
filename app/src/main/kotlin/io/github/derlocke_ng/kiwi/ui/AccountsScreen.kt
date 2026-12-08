@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
@@ -83,6 +84,11 @@ fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> U
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.accounts)) }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             Trouble(accounts.problem, accounts.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            // read for the first time: the big indicator, as F-Droid shows it
+            if (accounts.loading && accounts.value == null) {
+                BigLoading(Modifier.height(320.dp))
+                return@Column
+            }
             if (seen == null) return@Column
             seen.error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
             if (!seen.available) {

@@ -23,6 +23,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.navigation.NavBackStackEntry
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -116,11 +125,24 @@ fun KiwiApp(model: SessionViewModel) {
                 }
                 "new" -> {
                     val context = LocalContext.current
-                    // the starter, EtchDroid and the first machine's page open in the phone's browser
-                    StartNetworkScreen(
-                        onOpen = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-                        onJoin = { way = "run" },
-                    )
+                    val browse = { url: String -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
+                    var asking by rememberSaveable { mutableStateOf(false) }
+                    if (asking || model.firstRun.starter != null || model.firstRun.made != null) {
+                        BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; model.firstRunAgain() }
+                        // its questions asked here; the hoster's sign-in opens in the browser
+                        FirstRunScreen(
+                            model.firstRun, Build.MODEL,
+                            onAt = { text -> onLocalNetwork { model.firstRunAt(text) } },
+                            onSame = model::firstRunSame,
+                            onMake = { code, answers, password, name -> model.firstRunMake(code, answers, password, name, null) },
+                            onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
+                            onDone = model::firstRunDone,
+                            onAgain = { asking = false; model.firstRunAgain() },
+                        )
+                    } else {
+                        // the starter, EtchDroid and the first machine's page open in the phone's browser
+                        StartNetworkScreen(onOpen = browse, onJoin = { way = "run" }, onFirstRun = { asking = true })
+                    }
                 }
                 else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true)
             }
@@ -154,6 +176,7 @@ fun KiwiApp(model: SessionViewModel) {
                 model::asked,
                 model::forget,
                 { vpnOpen = true },
+                vpnOn = vpn?.seen?.on == true,
             )
         }
         is Session.In -> Fleet(session, model, vpn)
@@ -198,6 +221,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             NavigationBar {
                 Destination.entries.forEach { destination ->
                     NavigationBarItem(
+                        // the chosen one stands out as F-Droid's does: the indicator in the main color
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primary,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                        ),
                         // a machine's page belongs to Machines
                         selected = current?.route?.substringBefore('/') == destination.route,
                         onClick = { toTab(destination) },
@@ -230,13 +259,39 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     confirmButton = { TextButton(onClick = model::startProblemSeen) { Text(stringResource(R.string.close)) } },
                 )
             }
-            NavHost(navController, startDestination = Destination.Home.route) {
+            // between the tabs a crossfade; a page opened slides in over the one it came from, as in F-Droid
+            val tabs = Destination.entries.map { it.route }.toSet()
+            fun tabToTab(a: NavBackStackEntry, b: NavBackStackEntry) = a.destination.route in tabs && b.destination.route in tabs
+            NavHost(
+                navController,
+                startDestination = Destination.Home.route,
+                enterTransition = { if (tabToTab(initialState, targetState)) fadeIn(tween(300)) else slideInHorizontally(tween(350)) { it } },
+                exitTransition = {
+                    if (tabToTab(initialState, targetState)) fadeOut(tween(300)) else slideOutHorizontally(tween(350)) { -it / 3 } + scaleOut(tween(350), 0.9f) + fadeOut(tween(350))
+                },
+                popEnterTransition = {
+                    if (tabToTab(initialState, targetState)) fadeIn(tween(300)) else slideInHorizontally(tween(350)) { -it / 3 } + scaleIn(tween(350), 0.9f) + fadeIn(tween(350))
+                },
+                popExitTransition = { if (tabToTab(initialState, targetState)) fadeOut(tween(300)) else slideOutHorizontally(tween(350)) { it / 2 } + fadeOut(tween(350)) },
+            ) {
                 composable(Destination.Home.route) {
                     HomeScreen(
                         model.seen, session.membership.url.removePrefix("https://"), { model.refresh() }, toMachine, toTab, model::haveIt,
                         onApplyAll = { names -> model.run("apply", names, toJob) },
                         table = model.overview,
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
+                        onSearch = { navController.navigate("search") },
+                    )
+                }
+                composable("search") {
+                    val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
+                    SearchScreen(
+                        model.seen, model.recentSearches, model::searched, model::clearSearches,
+                        onBack = { navController.popBackStack() },
+                        onMachine = toMachine,
+                        onService = { s -> inApp.openUri("https://" + s.address) },
+                        onSite = { site -> model.query("site:" + slugOf(site)); toTab(Destination.Machines) },
+                        sitesOf = { m -> placed[m.name] ?: m.site },
                     )
                 }
                 composable(Destination.Services.route) { ServicesScreen(model.seen, { model.refresh() }, model.overview) }

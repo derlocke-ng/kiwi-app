@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +76,11 @@ fun ControllersScreen(
                 Text(stringResource(R.string.controllers_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Trouble(rows.problem, rows.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            // read for the first time: the big indicator, as F-Droid shows it
+            if (rows.loading && rows.value == null) {
+                BigLoading(Modifier.height(320.dp))
+                return@Column
+            }
             removed?.let {
                 Text(
                     stringResource(R.string.controller_removed, it),

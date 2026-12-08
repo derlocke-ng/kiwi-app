@@ -38,10 +38,11 @@ class Answer(val status: Int, val json: JsonObject, val location: String? = null
  * nothing else; without it nothing is checked, which is only for fetching the CA itself (the
  * invite's code says whether it is the right one). [lookup] finds the address of its name.
  */
-class ControlApi(url: String, private val caPem: String?, var token: String? = null, lookup: Lookup = Lookup()) {
+class ControlApi(url: String, private val caPem: String?, var token: String? = null, lookup: Lookup = Lookup(), pin: ByteArray? = null) {
     private val base = url.trimEnd('/')
     private val client: OkHttpClient = try {
-        val trust = if (caPem != null) FleetTrust(caPem) else Anyone
+        // a first machine's own certificate is known by its SHA-256 ([pin]), from its screen's QR code
+        val trust = if (pin != null) PinnedTrust(pin) else if (caPem != null) FleetTrust(caPem) else Anyone
         val sockets = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }.socketFactory
         shared.newBuilder()
             .dns(lookup)
@@ -51,6 +52,31 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
     } catch (e: Exception) {
         // what was shown as the CA is no certificate
         throw KiwiException(Problem.NotAControlNode, e)
+    }
+
+    /** The SHA-256 of the certificate the server shows (its DER), for comparing with a first machine's screen. */
+    fun certificateSha256(): ByteArray {
+        val url = try {
+            java.net.URI(base)
+        } catch (e: Exception) {
+            throw KiwiException(Problem.NotAStarter, e)
+        }
+        val host = url.host ?: throw KiwiException(Problem.NotAStarter)
+        val port = if (url.port > 0) url.port else 443
+        try {
+            val address = client.dns.lookup(host).first()
+            java.net.Socket().use { plain ->
+                plain.connect(java.net.InetSocketAddress(address, port), 15_000)
+                (client.sslSocketFactory.createSocket(plain, host, port, false) as javax.net.ssl.SSLSocket).use { tls ->
+                    tls.soTimeout = 15_000
+                    tls.startHandshake()
+                    val leaf = tls.session.peerCertificates.firstOrNull() ?: throw KiwiException(Problem.NotAStarter)
+                    return java.security.MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+                }
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
     }
 
     fun call(method: String, path: String, body: JsonObject? = null): Answer {
@@ -169,6 +195,19 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
  * server's certificate to the CA is checked here; that the certificate is for the name asked
  * is checked by the connection, as always.
  */
+/** Only the certificate whose SHA-256 (of its DER) is [pin]: a first machine's own, made at its start. */
+private class PinnedTrust(private val pin: ByteArray) : X509TrustManager {
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        val leaf = chain.firstOrNull() ?: throw CertificateException("the server sent no certificate")
+        val sum = java.security.MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+        if (!java.security.MessageDigest.isEqual(sum, pin)) throw CertificateException("not the certificate its screen shows")
+    }
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("no clients")
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+}
+
 private class FleetTrust(caPem: String) : X509TrustManager {
     private val factory = CertificateFactory.getInstance("X.509")
     private val cas: List<X509Certificate> =

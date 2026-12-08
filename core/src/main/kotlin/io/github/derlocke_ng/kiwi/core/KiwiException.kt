@@ -55,6 +55,12 @@ enum class Problem {
     /** The name or address answers, but no Kiwi network's registry is there. */
     NotANetwork,
 
+    /** The first machine's first run is done already, or it is being taken into a network. */
+    SetUpAlready,
+
+    /** The text is no first machine's QR code or address. */
+    NotAStarter,
+
     /** The fleet there is not the one the invite is from. Nothing was sent. */
     WrongFleet,
 

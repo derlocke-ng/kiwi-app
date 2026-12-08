@@ -99,6 +99,11 @@ fun SettingsScreen(
             }
             if (form.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             Trouble(form.problem, form.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            // read for the first time: the big indicator, as F-Droid shows it
+            if (form.loading && form.value == null) {
+                BigLoading(Modifier.height(320.dp))
+                return@Column
+            }
             if (read == null) return@Column
             if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
                 value = query,

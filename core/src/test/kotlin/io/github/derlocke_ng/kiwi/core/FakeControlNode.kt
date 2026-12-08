@@ -164,6 +164,11 @@ class FakeControlNode(
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
 
+    /** A first machine waiting for its first run (`/api/setup`): its questions, and what was posted. */
+    var setupOpen = true
+    var setupForm = "{}"
+    val setupPosted = mutableListOf<JsonObject>()
+
     /** What `GET /api/controllers` says of the keys being replaced (`rotation`), as JSON; null: an older node. */
     var rotation: String? = null
 
@@ -385,6 +390,27 @@ class FakeControlNode(
                             oldStore.clear()
                             x.sendText(200, """{"deleted": [${gone.joinToString { "\"$it\"" }}]}""")
                         }
+                    }
+                }
+                "GET /api/setup", "POST /api/setup" -> when {
+                    old -> x.sendText(404, """{"detail": "Not Found"}""")
+                    !setupOpen -> x.send(409, "error" to "This machine has its network already.")
+                    x.requestMethod == "GET" -> x.sendText(200, setupForm)
+                    text("code") != "abcd-1234" -> x.sendText(400, """{"error": "Look at its screen again.", "wrong": {"code": "Not this machine's setup code."}}""")
+                    else -> {
+                        setupPosted += body
+                        setupOpen = false
+                        val controller = body["controller"] as? JsonObject
+                        val name = (controller?.get("name") as? JsonPrimitive)?.content.orEmpty()
+                        controllers[name] = (controller?.get("key") as? JsonPrimitive)?.content.orEmpty()
+                        val token = "token-first-run"
+                        tokens[token] = name
+                        x.sendText(200, buildJsonObject {
+                            put("recovery_key", "AGE-SECRET-KEY-1RECOVERYFORTHETEST")
+                            put("token", token)
+                            put("network", buildJsonObject { put("domain", "home"); put("control_url", "https://control.kiwi.home"); put("ca", ca.pem) })
+                            put("error", "")
+                        }.toString())
                     }
                 }
                 "POST /api/v1/ack" -> {

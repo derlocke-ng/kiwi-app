@@ -34,6 +34,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.github.derlocke_ng.kiwi.ui.theme.tone
+import io.github.derlocke_ng.kiwi.core.State
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -67,6 +75,8 @@ fun Problem.text(): Int = when (this) {
     Problem.NoLan -> R.string.problem_no_lan
     Problem.WrongFleet -> R.string.problem_wrong_fleet
     Problem.InviteRefused -> R.string.problem_invite_refused
+    Problem.SetUpAlready -> R.string.problem_set_up_already
+    Problem.NotAStarter -> R.string.problem_not_a_starter
     Problem.UnknownController -> R.string.problem_unknown_controller
     Problem.WrongKey -> R.string.problem_wrong_key
     Problem.LoggedOut -> R.string.problem_logged_out
@@ -212,6 +222,7 @@ fun JoinScreen(
 }
 
 /** Joined, the key locked: every lock that is set opens it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LockedScreen(
     state: Session.Locked,
@@ -219,6 +230,7 @@ fun LockedScreen(
     onAsked: (declined: Boolean) -> Unit,
     onForget: () -> Unit,
     onVpn: () -> Unit = {},
+    vpnOn: Boolean = false,
 ) {
     val activity = LocalActivity.current as? FragmentActivity
     val title = stringResource(R.string.unlock_title)
@@ -235,40 +247,51 @@ fun LockedScreen(
     var password by remember { mutableStateOf("") }
     var forgetting by rememberSaveable { mutableStateOf(false) }
     Page {
-        Text(state.membership.url.removePrefix("https://"), style = MaterialTheme.typography.headlineLarge)
-        Text(
-            stringResource(R.string.this_phone_is, state.membership.name),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Trouble(state.problem, state.detail)
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (Lock.Password in state.locks) {
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.lock_password)) },
-                enabled = !state.busy,
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-            )
-            Button(
-                onClick = { onUnlock(Lock.Password, password, false); password = "" },
-                enabled = !state.busy && password.isNotEmpty(),
-            ) {
-                Text(stringResource(R.string.unlock))
-            }
-        }
-        for (lock in listOf(Lock.Biometric, Lock.ScreenLock)) {
-            if (lock in state.locks) {
-                OutlinedButton(onClick = { onUnlock(lock, null, false) }, enabled = !state.busy) {
-                    Text(stringResource(lock.label()))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+        // the network this phone manages, as a card: its name, this phone's, and the ways to open Kiwi
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val host = state.membership.url.removePrefix("https://").substringBefore('/').substringBefore(':')
+                    Letter(host.removePrefix("control."), (if (state.problem != null) State.Warn else State.Ok).tone(), 48.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(host, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.this_phone_is, state.membership.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Trouble(state.problem, state.detail)
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (Lock.Password in state.locks) {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.lock_password)) },
+                        enabled = !state.busy,
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (Lock.Password in state.locks) {
+                        Button(onClick = { onUnlock(Lock.Password, password, false); password = "" }, enabled = !state.busy && password.isNotEmpty()) {
+                            Text(stringResource(R.string.unlock))
+                        }
+                    }
+                    // the first way that asks nothing typed is the main button
+                    listOf(Lock.Biometric, Lock.ScreenLock).filter { it in state.locks }.forEachIndexed { i, lock ->
+                        if (i == 0 && Lock.Password !in state.locks) {
+                            Button(onClick = { onUnlock(lock, null, false) }, enabled = !state.busy) { Text(stringResource(lock.label())) }
+                        } else {
+                            OutlinedButton(onClick = { onUnlock(lock, null, false) }, enabled = !state.busy) { Text(stringResource(lock.label())) }
+                        }
+                    }
                 }
             }
         }
-        // the VPN is what leads to the control node: it is reached with the app locked
-        TextButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
+        // the VPN is what leads to the control node: it is reached with Kiwi locked
+        VpnCard(onVpn, vpnOn)
         TextButton(onClick = { forgetting = true }, enabled = !state.busy) {
             Text(stringResource(R.string.join_again))
         }
