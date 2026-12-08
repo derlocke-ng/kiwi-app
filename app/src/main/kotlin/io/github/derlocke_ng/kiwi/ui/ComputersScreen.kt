@@ -122,7 +122,7 @@ fun ComputersScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (c.state == "never") OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
                             // not enrolled yet: its install media are what it needs
-                            if (c.state == "never" && onDesktop != null) TextButton(onClick = { onDesktop(c.name) }) { Text(stringResource(R.string.media)) }
+                            if (c.state == "never" && onDesktop != null) OutlinedButton(onClick = { onDesktop(c.name) }) { Text(stringResource(R.string.media)) }
                             Spacer(Modifier.weight(1f))
                             if (c.state != "never") {
                                 RowMenu(

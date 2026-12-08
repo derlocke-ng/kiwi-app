@@ -8,7 +8,8 @@ class DestinationTest {
     @Test
     fun bottomBarHasTheFourDestinationsInOrder() {
         assertEquals(
-            listOf("home", "services", "machines", "more"),
+            // kiwi-server's areas.py: the first three are the phone's bar
+            listOf("home", "machines", "services", "more"),
             Destination.entries.map { it.route },
         )
     }

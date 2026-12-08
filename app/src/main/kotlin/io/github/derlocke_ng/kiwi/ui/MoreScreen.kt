@@ -49,21 +49,18 @@ fun MoreScreen(
     onPeople: () -> Unit,
     vpn: VpnSeen = VpnSeen(),
     onVpn: () -> Unit = {},
-    onUpdateAll: (() -> Unit)? = null,
-    starting: Boolean = false,
     onDevices: (() -> Unit)? = null,
     onAccounts: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     onAccess: (() -> Unit)? = null,
     onSources: (() -> Unit)? = null,
     onLinked: (() -> Unit)? = null,
-    onComputers: (() -> Unit)? = null,
-    onInvite: (() -> Unit)? = null,
     onDisks: (() -> Unit)? = null,
     onControllers: (() -> Unit)? = null,
+    onBackups: (() -> Unit)? = null,
+    onRecovery: (() -> Unit)? = null,
+    onHelp: (() -> Unit)? = null,
 ) {
-    var updating by rememberSaveable { mutableStateOf(false) }
-    if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdateAll?.invoke() }, onNo = { updating = false })
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
     val spare = state.locks.size > 1
@@ -78,107 +75,37 @@ fun MoreScreen(
             supportingContent = { Text(state.membership.url.removePrefix("https://")) },
             overlineContent = { Text(stringResource(R.string.this_phone)) },
         )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.activity)) },
-            supportingContent = { Text(stringResource(R.string.activity_what)) },
-            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-            modifier = Modifier.clickable(onClick = onActivity),
-        )
-        if (onUpdateAll != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.job_update)) },
-                supportingContent = { Text(stringResource(R.string.update_all_what)) },
-                modifier = Modifier.clickable(enabled = !starting) { updating = true },
-            )
-        }
-        if (onSettings != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_every)) },
-                supportingContent = { Text(stringResource(R.string.settings_every_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onSettings),
-            )
-        }
-        if (onAccess != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.access)) },
-                supportingContent = { Text(stringResource(R.string.access_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onAccess),
-            )
-        }
-        if (onDisks != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.unlock_picture)) },
-                supportingContent = { Text(stringResource(R.string.unlock_picture_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onDisks),
-            )
-        }
-        if (onComputers != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.computers)) },
-                supportingContent = { Text(stringResource(R.string.computers_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onComputers),
-            )
-        }
-        if (onInvite != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.invite_controller)) },
-                supportingContent = { Text(stringResource(R.string.invite_controller_short)) },
-                modifier = Modifier.clickable(onClick = onInvite),
-            )
-        }
-        if (onLinked != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.linked)) },
-                supportingContent = { Text(stringResource(R.string.linked_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onLinked),
-            )
-        }
-        if (onSources != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.sources)) },
-                supportingContent = { Text(stringResource(R.string.sources_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onSources),
-            )
-        }
-        if (onAccounts != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.accounts)) },
-                supportingContent = { Text(stringResource(R.string.accounts_what)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onAccounts),
-            )
-        }
-        if (onControllers != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.controllers)) },
-                supportingContent = { Text(stringResource(R.string.controllers_short)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onControllers),
-            )
-        }
-        if (onDevices != null) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.devices)) },
-                supportingContent = { Text(stringResource(R.string.devices_what)) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onDevices),
-            )
-        }
+        // the network's areas in Kiwi Server's and the control page's order and words (kiwi-server's
+        // areas.py): Home, Machines and Services are the bar, the rest are here under their group
+        AreaGroup(R.string.area_access)
+        onDevices?.let { AreaRow("phone", R.string.devices, it) }
+        onAccounts?.let { AreaRow("people", R.string.accounts, it) }
+        onAccess?.let { AreaRow("shield", R.string.access, it) }
+        onLinked?.let { AreaRow("link", R.string.linked, it) }
+        AreaGroup(R.string.area_safety)
+        onBackups?.let { AreaRow("box", R.string.backups, it) }
+        onRecovery?.let { AreaRow("buoy", R.string.recovery, it, outside = true) }
+        onDisks?.let { AreaRow("lock", R.string.unlock_picture, it) }
+        onControllers?.let { AreaRow("screen", R.string.controllers, it) }
+        AreaGroup(R.string.area_more)
+        AreaRow("pulse", R.string.activity, onActivity)
+        onSettings?.let { AreaRow("sliders", R.string.settings, it) }
+        onSources?.let { AreaRow("stack", R.string.sources, it) }
+        onHelp?.let { AreaRow("help", R.string.help, it, outside = true) }
+
+        // this phone's own: what Kiwi Server keeps under its preferences
+        AreaGroup(R.string.this_phone)
         ListItem(
             headlineContent = { Text(stringResource(R.string.vpn)) },
             supportingContent = { Text(stringResource(if (!vpn.has) R.string.vpn_none else if (vpn.on) R.string.vpn_on else R.string.vpn_off)) },
+            leadingContent = { Icon(AreaIcons["phone"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onVpn),
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.people)) },
             supportingContent = { Text(stringResource(R.string.people_what)) },
+            leadingContent = { Icon(AreaIcons["grid"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onPeople),
         )
@@ -197,11 +124,11 @@ fun MoreScreen(
             trailingContent = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (hasPassword && spare) {
-                        TextButton(onClick = { onSetLock(Lock.Password, false, null) }, enabled = !state.busy) {
+                        OutlinedButton(onClick = { onSetLock(Lock.Password, false, null) }, enabled = !state.busy) {
                             Text(stringResource(R.string.remove))
                         }
                     }
-                    TextButton(onClick = { newPassword = true }, enabled = !state.busy) {
+                    OutlinedButton(onClick = { newPassword = true }, enabled = !state.busy) {
                         Text(stringResource(if (hasPassword) R.string.change else R.string.set))
                     }
                 }
@@ -265,4 +192,28 @@ fun MoreScreen(
             },
         )
     }
+}
+
+/** A group's word, as the sidebar's: Access, Safety, More. */
+@Composable
+private fun AreaGroup(@androidx.annotation.StringRes title: Int) {
+    Text(
+        text = stringResource(title),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+/** An area with its line drawing; [outside]: it opens the control page itself (no JSON for it yet). */
+@Composable
+private fun AreaRow(icon: String, @androidx.annotation.StringRes label: Int, onClick: () -> Unit, outside: Boolean = false) {
+    ListItem(
+        headlineContent = { Text(stringResource(label)) },
+        leadingContent = { Icon(AreaIcons[icon], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = {
+            Icon(if (outside) AreaIcons["out"] else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }

@@ -160,7 +160,7 @@ private fun Waiting(waiting: List<io.github.derlocke_ng.kiwi.core.Request>, busy
                 r.at?.let { Text(dateOf(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onDo(AccountOp.Accept(r.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.accept)) }
-                    TextButton(onClick = { onDo(AccountOp.Deny(r.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.deny)) }
+                    OutlinedButton(onClick = { onDo(AccountOp.Deny(r.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.deny)) }
                 }
             }
         }
@@ -178,7 +178,7 @@ private fun Codes(invites: List<io.github.derlocke_ng.kiwi.core.InviteCode>, bus
             supportingContent = {
                 Text(listOfNotNull(stringResource(R.string.used_of, i.used, i.uses), i.until?.let { stringResource(R.string.good_until, dateOf(it)) }).joinToString(" · "))
             },
-            trailingContent = { TextButton(onClick = { onDo(AccountOp.Withdraw(i.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
+            trailingContent = { OutlinedButton(onClick = { onDo(AccountOp.Withdraw(i.hint, jabber)) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
         )
     }
     var note by rememberSaveable(jabber) { mutableStateOf("") }

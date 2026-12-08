@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +74,7 @@ private fun PartnerCard(p: Partner, busy: Boolean, onShared: (String) -> Unit, o
                 Text(p.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.linked_names, p.domain.ifEmpty { "?" }, p.mesh), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.linked_shared, p.share.joinToString(", ").ifEmpty { stringResource(R.string.nothing) }))
-                TextButton(onClick = { onShared(p.name) }) { Text(stringResource(R.string.linked_change_shared)) }
+                OutlinedButton(onClick = { onShared(p.name) }) { Text(stringResource(R.string.linked_change_shared)) }
                 if (p.caMark.isNotEmpty()) Text(stringResource(R.string.linked_ca, p.caMark, p.caWhy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     from, { from = it }, Modifier.fillMaxWidth().padding(top = 8.dp),

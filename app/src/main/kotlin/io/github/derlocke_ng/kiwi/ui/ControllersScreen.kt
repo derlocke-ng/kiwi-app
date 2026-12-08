@@ -125,14 +125,14 @@ fun ControllersScreen(
                     headlineContent = { Text(stringResource(R.string.store_keys), fontWeight = FontWeight.SemiBold) },
                     supportingContent = { Text(stringResource(if (keys.combined) R.string.store_keys_combined else R.string.store_keys_classic)) },
                     trailingContent = if (keys.combined) null else {
-                        { TextButton(onClick = onRekey, enabled = !busy) { Text(stringResource(R.string.rekey_open)) } }
+                        { OutlinedButton(onClick = onRekey, enabled = !busy) { Text(stringResource(R.string.rekey_open)) } }
                     },
                 )
                 if (keys.old.isNotEmpty()) {
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.store_old), fontWeight = FontWeight.SemiBold) },
                         supportingContent = { Text(stringResource(R.string.store_old_what)) },
-                        trailingContent = { TextButton(onClick = { deletingOld = true }, enabled = !store.loading) { Text(stringResource(R.string.store_delete_old)) } },
+                        trailingContent = { OutlinedButton(onClick = { deletingOld = true }, enabled = !store.loading) { Text(stringResource(R.string.store_delete_old)) } },
                     )
                 }
             }
@@ -152,7 +152,7 @@ fun ControllersScreen(
                                 ).joinToString(" · "),
                             )
                         },
-                        trailingContent = { TextButton(onClick = { onWithdraw(i.id) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
+                        trailingContent = { OutlinedButton(onClick = { onWithdraw(i.id) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
                     )
                 }
             }
@@ -184,7 +184,7 @@ fun ControllersScreen(
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { replacing = "rotate-ring||${r.name}" }, enabled = !busy) { Text(stringResource(R.string.replace)) }
                                 r.pending.forEach { n ->
-                                    TextButton(onClick = { replacing = "rotate-ring|$n|${r.name}" }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) }
+                                    OutlinedButton(onClick = { replacing = "rotate-ring|$n|${r.name}" }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) }
                                 }
                             }
                         }
@@ -218,7 +218,7 @@ private fun since(pending: List<String>?, last: String?, @StringRes underWay: In
 private fun LeaveOut(pending: List<String>?, busy: Boolean, onLeave: (String) -> Unit) {
     if (pending.isNullOrEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        pending.forEach { n -> TextButton(onClick = { onLeave(n) }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) } }
+        pending.forEach { n -> OutlinedButton(onClick = { onLeave(n) }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) } }
     }
 }
 

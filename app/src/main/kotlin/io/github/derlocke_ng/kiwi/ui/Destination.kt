@@ -11,7 +11,7 @@ enum class Destination(
     @param:DrawableRes val icon: Int,
 ) {
     Home("home", R.string.nav_home, R.drawable.ic_home),
-    Services("services", R.string.nav_services, R.drawable.ic_services),
     Machines("machines", R.string.nav_machines, R.drawable.ic_machines),
+    Services("services", R.string.nav_services, R.drawable.ic_services),
     More("more", R.string.nav_more, R.drawable.ic_more),
 }

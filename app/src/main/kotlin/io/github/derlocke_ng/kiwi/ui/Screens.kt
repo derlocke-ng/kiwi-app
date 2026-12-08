@@ -1,6 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import io.github.derlocke_ng.kiwi.MediaFetch
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import io.github.derlocke_ng.kiwi.core.MediaInfo
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
@@ -180,6 +182,7 @@ private fun TableScreen(
     onMachine: (String) -> Unit,
     onQuery: (String) -> Unit,
     onDesktop: () -> Unit,
+    actions: @Composable () -> Unit = {},
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -190,6 +193,7 @@ private fun TableScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(Destination.Machines.label)) }
+            item { actions() }
             item {
                 TextField(
                     value = query,
@@ -257,7 +261,7 @@ private fun TableScreen(
 private val WORST = listOf(State.Bad, State.Down, State.Warn, State.Unknown, State.Ok)
 
 /** A machine's phases before it is set up: those are the control page's to lead through. */
-private val FRESH = setOf("enroll", "build", "install", "invalid", "bare")
+internal val FRESH = setOf("enroll", "build", "install", "invalid", "bare")
 
 /**
  * Home: how the network is, in one card; what needs a look; then the machines and the services,
@@ -337,7 +341,7 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            TextButton(onClick = onUpdateAll) { Text(stringResource(R.string.update_all)) }
+                            OutlinedButton(onClick = onUpdateAll) { Text(stringResource(R.string.update_all)) }
                         }
                     }
                     // the machines still to set up, the master first: the control page's own cards and buttons
@@ -484,6 +488,7 @@ private fun LookLine(seen: Seen) {
 }
 
 /** Machines: every machine of the fleet, with how it was at the last look. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MachinesScreen(
     seen: Seen,
@@ -493,11 +498,22 @@ fun MachinesScreen(
     tableQuery: String = "",
     onQuery: (String) -> Unit = {},
     onDesktop: () -> Unit = {},
+    onUpdate: (() -> Unit)? = null,
+    onAddMachine: (() -> Unit)? = null,
+    starting: Boolean = false,
 ) {
+    var updating by rememberSaveable { mutableStateOf(false) }
+    if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdate?.invoke() }, onNo = { updating = false })
+    val actions: @Composable () -> Unit = {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            onAddMachine?.let { Button(onClick = it) { Text(stringResource(R.string.add_machine)) } }
+            onUpdate?.let { OutlinedButton(onClick = { updating = true }, enabled = !starting) { Text(stringResource(R.string.update_network)) } }
+        }
+    }
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop, actions)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -509,6 +525,7 @@ fun MachinesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(Destination.Machines.label)) }
+            item { actions() }
             item { Trouble(seen.problem, seen.detail) }
             val all = seen.network?.machines.orEmpty()
             if (all.size > 6) {
@@ -865,7 +882,7 @@ fun MachineScreen(
                             media.state == "ready" && onFetch != null -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
                             media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
                         }
-                        if (media.state == "ready" && mine?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
+                        if (media.state == "ready" && mine?.state != "running") OutlinedButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
                     }
                 }
             }
@@ -877,7 +894,7 @@ fun MachineScreen(
                 )
                 FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { askingFirmware = false }, enabled = !starting) { Text(stringResource(R.string.firmware_install)) }
-                    if (firmware.needsRestart) TextButton(onClick = { askingFirmware = true }, enabled = !starting) { Text(stringResource(R.string.firmware_install_now)) }
+                    if (firmware.needsRestart) OutlinedButton(onClick = { askingFirmware = true }, enabled = !starting) { Text(stringResource(R.string.firmware_install_now)) }
                 }
                 if (firmware.needsRestart && firmware.now.isNotEmpty()) {
                     Text(firmware.now, Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -902,7 +919,7 @@ fun MachineScreen(
                     FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onRun("save") }, enabled = !starting) { Text(stringResource(R.string.save_now)) }
                         if (onSnapshots != null) OutlinedButton(onClick = onSnapshots) { Text(stringResource(R.string.bring_something_back)) }
-                        TextButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
+                        OutlinedButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
                     }
                 } else {
                     Text(stringResource(R.string.backups_none), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -914,7 +931,7 @@ fun MachineScreen(
                             (store.freeKib?.let { " · " + stringResource(R.string.backups_free, it / 1024 / 1024) } ?: ""),
                         Modifier.padding(horizontal = Gutter, vertical = 4.dp),
                     )
-                    TextButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
+                    OutlinedButton(onClick = { askingService = "prune" }, enabled = !starting, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.prune_now)) }
                 }
             }
             // its parts moved to another machine, or kept ready there and switched over
@@ -1004,7 +1021,7 @@ private fun Containers(
             if (ops.isNotEmpty()) {
                 FlowRow(Modifier.padding(start = 10.dp)) {
                     ops.forEach { (op, label) ->
-                        TextButton(onClick = { if (op == "stop") onStop(name) else onService(name, op) }, enabled = enabled) { Text(stringResource(label)) }
+                        OutlinedButton(onClick = { if (op == "stop") onStop(name) else onService(name, op) }, enabled = enabled) { Text(stringResource(label)) }
                     }
                 }
             }
@@ -1038,6 +1055,7 @@ private fun Containers(
                 if (failed > 0) stringResource(R.string.units_failed, units.size, failed) else stringResource(R.string.units, units.size),
                 color = if (failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
+            androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
         if (open) {
             units.forEach { u ->
@@ -1072,7 +1090,7 @@ private fun Logins(logins: Shown<List<Login>>?, onLogins: (show: Boolean) -> Uni
         }
         if (found.isEmpty()) Text(stringResource(R.string.nothing_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
         found.forEach { LoginCard(it) }
-        TextButton(onClick = { onLogins(false) }) { Text(stringResource(R.string.logins_hide)) }
+        OutlinedButton(onClick = { onLogins(false) }) { Text(stringResource(R.string.logins_hide)) }
     }
 }
 
@@ -1095,10 +1113,10 @@ private fun LoginCard(login: Login) {
                         modifier = Modifier.weight(1f),
                         fontFamily = FontFamily.Monospace,
                     )
-                    TextButton(onClick = { shown = !shown }) {
+                    OutlinedButton(onClick = { shown = !shown }) {
                         Text(stringResource(if (shown) R.string.hide else R.string.show))
                     }
-                    TextButton(onClick = {
+                    OutlinedButton(onClick = {
                         val clip = ClipData.newPlainText(login.label, password)
                         // keeps it out of the keyboard's preview of what was copied
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1395,7 +1413,7 @@ private fun Problems(troubles: List<Trouble>, enabled: Boolean, onAction: (Probl
                     val buttons = t.actions.mapNotNull { a -> onAction(a)?.let { a.label to it } }
                     if (buttons.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            buttons.forEach { (label, go) -> TextButton(onClick = go, enabled = enabled) { Text(label) } }
+                            buttons.forEach { (label, go) -> FilledTonalButton(onClick = go, enabled = enabled) { Text(label) } }
                         }
                     }
                 }

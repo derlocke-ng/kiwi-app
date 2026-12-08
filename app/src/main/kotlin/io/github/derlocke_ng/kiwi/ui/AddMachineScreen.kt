@@ -1,6 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -155,7 +157,7 @@ private fun WayForm(
     way.fields.filter { !it.advanced }.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, way.way.takeIf { w -> f.providers.any { it.provider == w } } ?: f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
     val advanced = way.fields.filter { it.advanced }
     if (advanced.isNotEmpty()) {
-        TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)) }
+        TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
         if (more) advanced.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
     }
     problem?.let { (p, d) -> Trouble(p, d.takeIf { wrong.isEmpty() || it != null }) }
