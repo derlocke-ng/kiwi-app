@@ -164,7 +164,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **On by itself**, where the owner sets it: on on mobile data and on any Wi-Fi that is not
   one of the network's sites, off at a site (`ByItself` in `core`). A site is where a machine
   of the fleet answers at an address inside that Wi-Fi with a certificate of the fleet's CA
-  for the network's name (`Site`): what the Wi-Fi's name servers say for the name, those
+  for the control page's name or any name of the network's domain (`Site`: a site without
+  the control node has its own machines, its name server often one): what the Wi-Fi's name servers say for the name, those
   servers and the router are asked, over the Wi-Fi itself. A name server can be made to say
   anything, a certificate of the fleet's CA cannot be made: no Wi-Fi can talk the VPN off.
   `AutoService` watches the phone's networks, as a foreground service with its own note,

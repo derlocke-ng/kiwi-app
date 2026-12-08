@@ -76,7 +76,7 @@ fun KiwiApp(model: SessionViewModel) {
         // the network whose sites the VPN may be off at by itself: the one joined, or the one used
         val home = when (val now = model.session) {
             is Session.Locked -> homeOf(now.membership.url, now.membership.caPem)
-            is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem)
+            is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem, model.offered.value?.domain.orEmpty())
             else -> null
         }
         Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home) } }
@@ -146,6 +146,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
 
+    // "On by itself" set before the network's domain was known: the domain added, so a site without the control node counts
+    val networkDomain = model.seen.network?.domain.orEmpty()
+    LaunchedEffect(networkDomain) {
+        val domain = networkDomain
+        val home = vpn?.home
+        if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
+    }
     // logged in: a config that changed on the control node since is taken
     LaunchedEffect(session.api) {
         val name = vpn?.seen?.name.orEmpty()
@@ -365,7 +372,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             ),
                             ask = model::addThisPhone,
                             change = model::changeThrough,
-                            home = homeOf(session.membership.url, session.membership.caPem),
+                            home = homeOf(session.membership.url, session.membership.caPem, model.seen.network?.domain.orEmpty()),
                         )
                     }
                 }
@@ -402,7 +409,7 @@ private fun androidx.navigation.NavController.popIfOn(entry: androidx.navigation
 }
 
 /** A network by a name of it and its CA, for the VPN to know its sites by. */
-private fun homeOf(url: String, caPem: String): Home? = Uri.parse(url).host?.takeIf { it.isNotEmpty() }?.let { Home(it, caPem) }
+private fun homeOf(url: String, caPem: String, domain: String = ""): Home? = Uri.parse(url).host?.takeIf { it.isNotEmpty() }?.let { Home(it, caPem, domain) }
 
 /** After the app stopped by itself: what it said, to copy and pass on. */
 @Composable

@@ -156,7 +156,7 @@ class WireTest {
         val kept = VpnKept(two, name = "pixel", sum = "0123456789abcdef", on = true, exit = 1)
         assertEquals(kept, VpnKept.parse(kept.json()))
         assertEquals(VpnKept(one), VpnKept.parse(VpnKept(one).json()))
-        val byItself = kept.copy(home = Home("control.gate.home", "-----BEGIN CERTIFICATE-----\n..."))
+        val byItself = kept.copy(home = Home("control.gate.home", "-----BEGIN CERTIFICATE-----\n...", "home"))
         assertEquals(byItself, VpnKept.parse(byItself.json()))
         assertNull(VpnKept.parse("not json"))
         assertNull(VpnKept.parse(VpnKept("no config").json()))

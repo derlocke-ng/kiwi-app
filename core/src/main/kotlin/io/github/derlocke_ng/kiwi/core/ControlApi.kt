@@ -215,6 +215,13 @@ fun isOfFleet(caPem: String, cert: X509Certificate, host: String): Boolean = try
     false
 }
 
+/** The DNS names a certificate is made for, as written in it. */
+internal fun namesOf(cert: X509Certificate): List<String> = try {
+    cert.subjectAlternativeNames.orEmpty().filter { it.size >= 2 && it[0] == 2 }.mapNotNull { (it[1] as? String)?.lowercase()?.trimEnd('.') }
+} catch (e: Exception) {
+    emptyList()
+}
+
 /** The names a certificate is for: `*.` stands for one first part of a name, and no more. */
 private fun X509Certificate.isFor(host: String): Boolean =
     subjectAlternativeNames.orEmpty()
