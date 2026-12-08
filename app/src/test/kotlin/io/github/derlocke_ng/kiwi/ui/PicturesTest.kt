@@ -47,6 +47,7 @@ import io.github.derlocke_ng.kiwi.core.ControllerRow
 import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
+import io.github.derlocke_ng.kiwi.core.LinkedNetwork
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.Standby
 import io.github.derlocke_ng.kiwi.core.Trouble
@@ -348,6 +349,18 @@ class PicturesTest {
     fun services() = picture("services") { ServicesScreen(seen, {}) }
 
     // the same address served by two machines (two masters, a part kept ready): each once, and no crash
+    private val kiwi2 = LinkedNetwork(
+        "kiwi2", "internal", null,
+        listOf(
+            Offer("Pastebin", "", "https://paste.damson.internal/", false, null, "", checked = false),
+            Offer("Nextcloud", "", "https://cloud.damson.internal/", false, null, "", checked = false),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun servicesLinked() = picture("services-linked") { ServicesScreen(seen, {}, linked = listOf(kiwi2)) }
+
     @Test
     fun servicesTwice() = picture("services-twice") {
         val twice = network.copy(
@@ -609,4 +622,8 @@ class PicturesTest {
 
     @Test
     fun peopleDark() = picture("people-dark", dark = true) { NetworkScreen(visit.url, null, Shown(value = registry), {}, { _, _ -> }, null) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun peopleLinked() = picture("people-linked") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry.copy(linked = listOf(kiwi2))), {}, { _, _ -> }, {}) }
 }

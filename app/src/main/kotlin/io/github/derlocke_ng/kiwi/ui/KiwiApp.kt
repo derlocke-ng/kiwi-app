@@ -164,7 +164,11 @@ fun KiwiApp(model: SessionViewModel) {
                     onVpn = { vpnOpen = true },
                 )
                 open?.let { (url, title) ->
-                    Web(url, title, session.visit.caPem, model.offered.value?.names.orEmpty(), { host -> model.offered.value?.has(host) == true }, model.lookup) { open = null }
+                    val linked = model.offered.value?.linkedCas.orEmpty()
+                    Web(
+                        url, title, session.visit.caPem, model.offered.value?.names.orEmpty() + linked.map { "*." + it.first },
+                        { host -> model.offered.value?.has(host) == true }, model.lookup, others = linked,
+                    ) { open = null }
                 }
             }
         }
@@ -281,6 +285,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         table = model.overview,
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
                         onSearch = { navController.navigate("search") },
+                        onUpdateAll = { model.run("update", emptyList(), toJob) },
                     )
                 }
                 composable("search") {
@@ -294,7 +299,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         sitesOf = { m -> placed[m.name] ?: m.site },
                     )
                 }
-                composable(Destination.Services.route) { ServicesScreen(model.seen, { model.refresh() }, model.overview) }
+                composable(Destination.Services.route) {
+                    // what linked networks share comes with the registry
+                    LaunchedEffect(Unit) { if (model.offered.value == null) model.readRegistry() }
+                    ServicesScreen(model.seen, { model.refresh(); model.readRegistry() }, model.overview, linked = model.offered.value?.linked.orEmpty())
+                }
                 composable(Destination.Machines.route) {
                     MachinesScreen(
                         model.seen, { model.refreshTable() }, toMachine,
@@ -511,7 +520,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         // the network's names: those of its domain, and the ones outside it that the fleet or the registry names
         val outside = model.seen.network?.services.orEmpty().map { it.address.substringBefore('/').lowercase() }.toSet() +
             model.offered.value?.names.orEmpty().filterNot { it.startsWith("*.") }
-        val names = listOfNotNull("*.$domain".takeIf { domain.isNotEmpty() }) + outside
+        val linked = model.offered.value?.linkedCas.orEmpty()
+        val names = listOfNotNull("*.$domain".takeIf { domain.isNotEmpty() }) + outside + linked.map { "*." + it.first }
         Web(
             url = url,
             title = host.substringBefore('.'),
@@ -519,6 +529,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             names = names,
             ofNetwork = { name -> name.lowercase().let { (domain.isNotEmpty() && it.endsWith(".$domain")) || it in outside } },
             lookup = model.lookup,
+            others = linked,
         ) { open = null }
     }
     }

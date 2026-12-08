@@ -51,6 +51,8 @@ data class Network(
     val changed: List<String> = emptyList(),
     val masters: List<MasterInUse> = emptyList(),
     val exits: Map<String, String> = emptyMap(),
+    /** Machines that differ only by a newer kiwi-server release: Update everything brings it (not Apply). */
+    val newerRelease: List<String> = emptyList(),
 ) {
     val services: List<Service>
         get() = machines.flatMap { m -> m.sites.map { Service(it, m.name, it in m.adminSites) } }
@@ -144,7 +146,8 @@ object Reading {
         val changed = json.texts("changed").filter { it !in own && isControllerName(it) }
         val masters = json.objects("masters").mapNotNull { m -> m.text("name")?.let { MasterInUse(it, m.text("mesh").orEmpty()) } }
         val exits = (json["exits"] as? JsonObject).orEmpty().mapNotNull { (g, m) -> (m as? JsonPrimitive)?.takeIf { it.isString }?.let { g to it.content } }.toMap()
-        return Network(json.text("domain").orEmpty(), machines, changed, masters, exits)
+        val newer = json.texts("newer_release").filter { n -> machines.any { it.name == n } }
+        return Network(json.text("domain").orEmpty(), machines, changed, masters, exits, newer)
     }
 
     /** The last look at the machines (`GET /api/status`), or null when the control node has not looked yet. */

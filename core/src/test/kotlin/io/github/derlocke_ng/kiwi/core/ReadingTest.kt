@@ -19,7 +19,7 @@ class ReadingTest {
 
     // as `kiwi-server list --porcelain` prints it, shortened
     private val machines = """
-        {"fleet": "/fleet/fleet.yaml", "domain": "home", "mesh": "10.8.0.0/16", "groups": {}, "changed": ["gate", "sh3", "../x"],
+        {"fleet": "/fleet/fleet.yaml", "domain": "home", "mesh": "10.8.0.0/16", "groups": {}, "changed": ["gate", "sh3", "../x"], "newer_release": ["gate", "nobody"],
          "masters": [{"name": "gate", "mesh": "10.8.0.0/16", "address": "x", "wg_host": "y"}, {"name": "gateb", "mesh": "10.9.0.0/16"}],
          "exits": {"family": "gateb", "guests": null},
          "hosts": [
@@ -67,6 +67,8 @@ class ReadingTest {
             assertEquals("10.8.0.5", network.machines[1].vpnIp)
             // gate keeps itself current; what is no machine's name is left out
             assertEquals(listOf("sh3"), network.changed)
+            // a newer kiwi-server alone: Update everything brings it; only the network's machines
+            assertEquals(listOf("gate"), network.newerRelease)
             val gate = network.machines[0]
             assertEquals("master", gate.role)
             assertEquals("debian", gate.target)

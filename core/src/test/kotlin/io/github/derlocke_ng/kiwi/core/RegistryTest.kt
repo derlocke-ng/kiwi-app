@@ -123,6 +123,32 @@ class RegistryTest {
     }
 
     @Test
+    fun `what a linked network shares is read, with its CA only for its own domain`() {
+        FakeControlNode().use { node ->
+            val theirs = TestCa("kiwi2 CA").pem.replace("\n", "\\n")
+            node.registry = registry.replace(
+                "\"version\": 1,",
+                """"version": 1, "linked": [
+                  {"network": "kiwi2", "domain": "Internal.", "ca": "$theirs",
+                   "services": [{"label": "Pastebin", "about": "", "url": "https://paste.damson.internal/", "ok": null, "uptime": null, "onion": "", "android": ""},
+                                {"label": "Elsewhere", "url": "https://cloud.papaya.home/", "ok": true},
+                                {"label": "Plain", "url": "http://x.damson.internal/"}]},
+                  {"network": "nocs", "domain": "other", "ca": null, "services": []},
+                  {"network": "nameless", "domain": "", "services": []}],""",
+            )
+            val (_, found) = visitor().find(node.url.removePrefix("https://") + "/status")
+            assertEquals(listOf("kiwi2", "nocs"), found.linked.map { it.network })
+            val kiwi2 = found.linked[0]
+            assertEquals("internal", kiwi2.domain)
+            // only its own names, and pages only
+            assertEquals(listOf("https://paste.damson.internal/"), kiwi2.services.map { it.url })
+            assertFalse(kiwi2.services[0].checked)
+            assertEquals(listOf("internal"), found.linkedCas.map { it.first })
+            assertTrue(found.services.all { it.checked })
+        }
+    }
+
+    @Test
     fun `what is no registry is no network`() {
         FakeControlNode().use { node ->
             node.registry = """{"kind": "something else"}"""

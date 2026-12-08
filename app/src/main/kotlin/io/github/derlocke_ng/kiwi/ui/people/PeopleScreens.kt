@@ -229,6 +229,24 @@ fun NetworkScreen(
                             }
                         }
                     }
+                    // what linked networks share: under each one's name
+                    registry.linked.forEachIndexed { li, l ->
+                        if (l.services.isEmpty()) return@forEachIndexed
+                        item(key = "linked $li") {
+                            Text(
+                                stringResource(R.string.shared_by, l.network),
+                                Modifier.padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 4.dp),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        itemsIndexed(l.services, key = { i, o -> "linked $li $i ${o.url}" }) { _, offer ->
+                            val app = rememberApp(offer.android)
+                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) {
+                                if (app == null || !app()) onOpen(offer.url, offer.label)
+                            }
+                        }
+                    }
                     if (registry.games.isNotEmpty()) {
                         item { Heading(R.string.games) }
                         itemsIndexed(registry.games, key = { i, g -> "game $i ${g.name}" }) { _, game ->
@@ -304,7 +322,7 @@ private fun Summary(registry: Registry) {
 
 @Composable
 private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val state = if (offer.ok) State.Ok else State.Bad
+    val state = if (!offer.checked) State.Unknown else if (offer.ok) State.Ok else State.Bad
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Letter(offer.label, state.tone(), 48.dp)
@@ -320,7 +338,11 @@ private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifi
                 if (hasApp) Text(stringResource(R.string.in_its_app), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!offer.ok) Text(stringResource(R.string.works_not), color = state.tone().color, style = MaterialTheme.typography.labelMedium)
+                if (!offer.checked) {
+                    Text(stringResource(R.string.not_checked_here), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                } else if (!offer.ok) {
+                    Text(stringResource(R.string.works_not), color = state.tone().color, style = MaterialTheme.typography.labelMedium)
+                }
                 val locale = LocalLocale.current.platformLocale
                 offer.uptime?.let {
                     Text(
