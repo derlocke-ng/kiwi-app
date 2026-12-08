@@ -25,9 +25,14 @@ data class Offer(
     /** In percent over the last days, or null where it was never asked. */
     val uptime: Double?,
     val onion: String,
+    /** The Android app that belongs to the service (its package name), where there is one: it opens instead of the page. */
+    val android: String = "",
 ) {
     val host: String get() = hostIn(url)
 }
+
+/** A package name as Android has them: `com.nextcloud.client`. */
+fun isPackageName(name: String): Boolean = name.length <= 120 && Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+").matches(name)
 
 /** A game server: [address] is what a player types into the game. */
 data class GameServer(val name: String, val title: String, val address: String, val state: Running)
@@ -45,6 +50,8 @@ data class Registry(
     val join: String,
     val play: String,
     val status: String,
+    /** The mark of the network's CA, as the registry gives it (kiwi-server 2.196.0 and newer), or empty. */
+    val caMark: String = "",
 ) {
     /**
      * Whether [host] is a name of this network: one of its private domain, or one the registry
@@ -118,6 +125,7 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
                     ok = (s["ok"] as? JsonPrimitive)?.content == "true",
                     uptime = s.number("uptime"),
                     onion = s.text("onion").orEmpty(),
+                    android = s.text("android")?.takeIf { isPackageName(it) }.orEmpty(),
                 )
             },
             games = json.objects("games").mapNotNull { g ->
@@ -133,7 +141,11 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
             join = json.text("join")?.takeIf { isPage(it) }.orEmpty(),
             play = json.text("play")?.takeIf { isPage(it) }.orEmpty(),
             status = json.text("status")?.takeIf { isPage(it) }.orEmpty(),
-        )
+            caMark = json.text("ca_mark").orEmpty(),
+        ).also {
+            // the registry names another CA than the one this phone took: that network is not this one any more
+            if (it.caMark.isNotEmpty() && it.caMark != visit.caMark) throw KiwiException(Problem.NotTrusted, said = "CA ${it.caMark}, not ${visit.caMark}")
+        }
     }
 
     /** Stop using the network on this phone. */

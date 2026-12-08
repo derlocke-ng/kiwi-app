@@ -133,6 +133,7 @@
     </plurals>
     <string name="offers_none">No services yet.</string>
     <string name="asked_at">Asked %1$s</string>
+    <string name="in_its_app">Opens in its app</string>
     <string name="works">Works</string>
     <string name="works_not">Does not work</string>
     <string name="uptime">%1$s %%</string>

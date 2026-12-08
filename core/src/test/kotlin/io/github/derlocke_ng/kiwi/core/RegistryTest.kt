@@ -24,8 +24,8 @@ class RegistryTest {
          "status": "https://status.gate.home/", "machine": null, "join": "https://join.gate.home/",
          "play": "https://play.gate.home/", "ca": "https://status.gate.home/api/ca",
          "services": [
-           {"label": "Nextcloud", "about": "Files, calendar, contacts", "url": "https://cloud.papaya.home/", "ok": true, "uptime": 99.5, "onion": ""},
-           {"label": "Jellyfin", "about": "", "url": "https://media.sorbet.home/", "ok": false, "uptime": null, "onion": "abc.onion"},
+           {"label": "Nextcloud", "about": "Files, calendar, contacts", "url": "https://cloud.papaya.home/", "ok": true, "uptime": 99.5, "onion": "", "android": "com.nextcloud.client"},
+           {"label": "Jellyfin", "about": "", "url": "https://media.sorbet.home/", "ok": false, "uptime": null, "onion": "abc.onion", "android": "am start -n x"},
            {"label": "Old", "about": "", "url": "http://old.sorbet.home/", "ok": true, "uptime": 100.0, "onion": ""}],
          "games": [
            {"name": "survival", "title": "Minecraft", "address": "play.gate.home:25565", "state": "running"},
@@ -51,7 +51,9 @@ class RegistryTest {
             assertEquals("https://join.gate.home/", found.join)
             // only https pages are offered
             assertEquals(listOf("Nextcloud", "Jellyfin"), found.services.map { it.label })
-            assertEquals(Offer("Nextcloud", "Files, calendar, contacts", "https://cloud.papaya.home/", true, 99.5, ""), found.services[0])
+            assertEquals(Offer("Nextcloud", "Files, calendar, contacts", "https://cloud.papaya.home/", true, 99.5, "", "com.nextcloud.client"), found.services[0])
+            // what is no package name is no app
+            assertEquals("", found.services[1].android)
             assertEquals("cloud.papaya.home", found.services[0].host)
             assertFalse(found.services[1].ok)
             assertNull(found.services[1].uptime)
@@ -103,6 +105,28 @@ class RegistryTest {
         FakeControlNode(shownCa = null).use { node -> assertEquals(Problem.NotANetwork, problem { visitor().find(node.url) }) }
         assertEquals(Problem.NotANetwork, problem { visitor().find("not a name") })
         assertEquals(Problem.NotANetwork, problem { visitor().find("") })
+    }
+
+    @Test
+    fun `a registry that names another CA is not this network's`() {
+        FakeControlNode().use { node ->
+            val mark = sha256Hex(node.ca.pem.toByteArray()).take(8)
+            node.registry = registry.replace("\"version\": 1,", "\"version\": 1, \"ca_mark\": \"$mark\",")
+            val visitor = visitor()
+            val (visit, found) = visitor.find(node.url)
+            assertEquals(mark, found.caMark)
+            node.registry = registry.replace("\"version\": 1,", "\"version\": 1, \"ca_mark\": \"0badc0de\",")
+            val e = assertThrows(KiwiException::class.java) { visitor.registry(visit) }
+            assertEquals(Problem.NotTrusted, e.problem)
+            assertEquals("CA 0badc0de, not $mark", e.detail)
+        }
+    }
+
+    @Test
+    fun `package names are told from anything else`() {
+        assertTrue(isPackageName("com.nextcloud.client"))
+        assertTrue(isPackageName("de.astubenbord.paperless_mobile"))
+        for (bad in listOf("", "nextcloud", ".com.x", "com..x", "com.x;rm", "1com.x")) assertFalse(bad, isPackageName(bad))
     }
 
     @Test

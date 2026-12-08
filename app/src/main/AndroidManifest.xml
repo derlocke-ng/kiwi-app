@@ -25,6 +25,15 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- A service of the network opens in its own app where that is on the phone (the registry
+         names it): the apps one can open are seen, nothing else of them. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".KiwiApplication"
         android:allowBackup="false"
