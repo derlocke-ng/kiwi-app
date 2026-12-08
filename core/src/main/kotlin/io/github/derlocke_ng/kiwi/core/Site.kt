@@ -33,7 +33,7 @@ enum class Where {
  * answers with an address at the site (the control page's, the status page's), and its CA.
  * Nothing here is secret.
  */
-data class Home(val name: String, val caPem: String)
+data class Home(val name: String, val caPem: String, val domain: String = "")
 
 /**
  * The VPN on by itself (kiwi-server, docs/design/phone-vpn.md): on on mobile data and on any
@@ -51,8 +51,9 @@ object ByItself {
 object Site {
     /**
      * Whether the Wi-Fi the phone is on is one of the network's sites: a machine of the fleet
-     * answers there, at an address inside that Wi-Fi, as [Home.name], with a certificate the
-     * fleet's CA signed for that name. Whoever runs a Wi-Fi can make its name server say
+     * answers there, at an address inside that Wi-Fi, with a certificate the fleet's CA signed
+     * for [Home.name], or for any name of the network's [Home.domain]: a site without the
+     * control node has its own machines (its name server is often one). Whoever runs a Wi-Fi can make its name server say
      * anything; a certificate of the fleet's CA they cannot make, so no Wi-Fi can talk the
      * phone's VPN off.
      *
@@ -93,7 +94,9 @@ object Site {
             val tls = anyone.socketFactory.createSocket(plain, home.name, port, true) as SSLSocket
             tls.startHandshake()
             val shown = tls.session.peerCertificates.firstOrNull() as? X509Certificate ?: return false
-            return isOfFleet(home.caPem, shown, home.name)
+            if (isOfFleet(home.caPem, shown, home.name)) return true
+            val domain = home.domain.lowercase().trim('.')
+            return domain.isNotEmpty() && namesOf(shown).any { it.endsWith(".$domain") && isOfFleet(home.caPem, shown, it) }
         } catch (e: Exception) {
             return false
         } finally {

@@ -229,6 +229,7 @@ data class VpnKept(
             exit?.let { "exit" to JsonPrimitive(it) },
             home?.let { "home" to JsonPrimitive(it.name) },
             home?.let { "home_ca" to JsonPrimitive(it.caPem) },
+            home?.takeIf { it.domain.isNotEmpty() }?.let { "home_domain" to JsonPrimitive(it.domain) },
         ).toMap(),
     ).toString()
 
@@ -242,7 +243,7 @@ data class VpnKept(
                 sum = kept.text("sum").orEmpty(),
                 on = (kept["on"] as? JsonPrimitive)?.content == "true",
                 exit = (kept["exit"] as? JsonPrimitive)?.content?.toIntOrNull(),
-                home = kept.text("home")?.let { name -> kept.text("home_ca")?.let { ca -> Home(name, ca) } },
+                home = kept.text("home")?.let { name -> kept.text("home_ca")?.let { ca -> Home(name, ca, kept.text("home_domain").orEmpty()) } },
             ).also { it.wire() }
         } catch (e: Exception) {
             null

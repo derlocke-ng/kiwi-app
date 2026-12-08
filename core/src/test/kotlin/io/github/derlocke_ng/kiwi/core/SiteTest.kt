@@ -47,6 +47,23 @@ class SiteTest {
     }
 
     @Test
+    fun `a site without the control node is known by any machine of the network`() {
+        val ca = TestCa()
+        // the office's name server: a machine of the fleet with its own name, not the control page's
+        FakeControlNode(ca, tls = ca.serverContext("pihole.office.home")).use { node ->
+            val here = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+            val port = URI(node.url).port
+            fun at(home: Home) = Site.isHere(home, listOf(here), emptyList(), port = port, ask = { _, _ -> emptyList() }, inside = { true })
+            assertTrue(at(Home("control.gate.home", ca.pem, domain = "home")))
+            // without the domain only the control page's name counts; another domain is not the network's
+            assertFalse(at(Home("control.gate.home", ca.pem)))
+            assertFalse(at(Home("control.gate.home", ca.pem, domain = "lan")))
+            // and a name of the network under someone else's CA counts for nothing
+            assertFalse(at(Home("control.gate.home", TestCa("someone else").pem, domain = "home")))
+        }
+    }
+
+    @Test
     fun `no Wi-Fi can talk the VPN off`() {
         FakeControlNode().use { node ->
             // nothing of the fleet there, or nothing at all
