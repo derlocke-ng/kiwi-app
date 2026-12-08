@@ -137,6 +137,10 @@ class FakeControlNode(
     /** What `GET /api/federation` answers, and the bodies `POST /api/federation` was sent. */
     var federation = "{}"
 
+    /** What `GET /api/machine-table` answers, and the filter texts it was asked with. */
+    var machineTable = """{"all": 0, "shown": 0, "filtered": false, "q": "", "counts": [], "sites": [], "groups": []}"""
+    val tableAsked = mutableListOf<String>()
+
     /** What `GET /api/hosts/papaya/snapshots` answers. */
     var snapshots = """{"host": "papaya", "parts": {}, "missed": []}"""
 
@@ -378,6 +382,17 @@ class FakeControlNode(
                             x.sendText(200, """{"id": "1", "host": "${text("host")}", "what": "${text("what")}", "state": "waiting"}""")
                         }
                         else -> x.send(200, "command" to "x", "link" to "y", "code" to "control.gate.home/7K2QX-M0PD9")
+                    }
+                }
+                "GET /api/machine-table" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        else -> {
+                            tableAsked += java.net.URLDecoder.decode((x.requestURI.rawQuery ?: "").substringAfter("q=", ""), Charsets.UTF_8)
+                            x.sendText(200, machineTable)
+                        }
                     }
                 }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)

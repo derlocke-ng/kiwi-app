@@ -201,7 +201,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 }
                 composable(Destination.Services.route) { ServicesScreen(model.seen) { model.refresh() } }
-                composable(Destination.Machines.route) { MachinesScreen(model.seen, { model.refresh() }, toMachine) }
+                composable(Destination.Machines.route) {
+                    MachinesScreen(
+                        model.seen, { model.refresh() }, toMachine,
+                        table = model.table.takeUnless { model.noTable }, tableQuery = model.tableQuery, onQuery = model::query,
+                        onDesktop = { navController.navigate("${Destination.More.route}/computers") },
+                    )
+                }
                 composable("${Destination.Machines.route}/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
                     MachineScreen(
