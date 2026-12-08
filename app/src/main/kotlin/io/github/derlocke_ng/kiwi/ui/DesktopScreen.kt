@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -64,11 +65,48 @@ fun DesktopScreen(
     onMedia: (make: Boolean) -> Unit,
     onFetch: () -> Unit,
     onStopFetch: () -> Unit,
+    computer: io.github.derlocke_ng.kiwi.core.Computer? = null,
+    onOrder: ((what: String) -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    firstTab: Int = 0,
 ) {
     LaunchedEffect(name) { onRead() }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    if (removing) ConfirmAction(R.string.desktop_remove_ask, name, onYes = { removing = false; onRemove?.invoke() }, onNo = { removing = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) { Title(name) }
-        MediaSection(media, fetch, starting, onMedia, onFetch, onStopFetch, R.string.media_what_desktop)
+        // as Kiwi Server's desktop page: how it is, Update OS and Apply profile, the rarer ones in its ⋮
+        computer?.let { c ->
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dot(if (c.state == "on") State.Ok else State.Unknown)
+                Text(
+                    listOfNotNull(
+                        stringResource(if (c.state == "on") R.string.computer_on else if (c.state == "never") R.string.computer_never else R.string.computer_away_short),
+                        c.os.takeIf { it.isNotEmpty() },
+                        stringResource(R.string.computer_managed).takeIf { c.managed },
+                    ).joinToString(" · "),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onOrder != null && computer != null && computer.state != "never") {
+                OutlinedButton(onClick = { onOrder("update") }, enabled = !starting) { Text(stringResource(R.string.computer_update)) }
+                OutlinedButton(onClick = { onOrder("profile") }, enabled = !starting) { Text(stringResource(R.string.computer_profile)) }
+            }
+            Spacer(Modifier.weight(1f))
+            if (onRemove != null) RowMenu(listOf(stringResource(R.string.remove) + "…" to { removing = true }), enabled = !starting)
+        }
+        var tab by rememberSaveable(name) { mutableStateOf(firstTab) }
+        androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab) {
+            listOf(R.string.tab_overview, R.string.settings).forEachIndexed { i, label ->
+                androidx.compose.material3.Tab(selected = tab == i, onClick = { tab = i }, text = { Text(stringResource(label)) })
+            }
+        }
+        if (tab == 0) {
+            MediaSection(media, fetch, starting, onMedia, onFetch, onStopFetch, R.string.media_what_desktop)
+            return@Column
+        }
         Heading(R.string.desktop_install)
         Trouble(install?.problem, install?.detail, Modifier.padding(horizontal = 16.dp))
         val i = install?.value
