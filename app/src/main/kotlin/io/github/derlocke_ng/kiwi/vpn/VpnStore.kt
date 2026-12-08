@@ -16,6 +16,10 @@ import javax.crypto.spec.GCMParameterSpec
  * restart, before anyone unlocked anything, and it is what leads to the control node at all.
  */
 class VpnStore(private val file: File) {
+    /** Whether a config is kept that could not be read now (the Keystore said no for a moment): it is not written over. */
+    var unreadable: Boolean = false
+        private set
+
     fun read(): VpnKept? = try {
         if (!file.isFile) {
             null
@@ -25,11 +29,15 @@ class VpnStore(private val file: File) {
             VpnKept.parse(cipher.doFinal(sealed, IV, sealed.size - IV).decodeToString())
         }
     } catch (e: Exception) {
-        // sealed by a key that is gone (the app's data from another phone): there is no VPN here
+        // sealed by a key that is gone, or the Keystore did not answer: nothing to use now, and nothing to write over
+        unreadable = file.isFile
         null
     }
 
-    fun write(kept: VpnKept) = seal(file, kept.json())
+    fun write(kept: VpnKept) {
+        if (unreadable) throw IllegalStateException("the kept VPN could not be read: start the app again, or take the VPN off this phone")
+        seal(file, kept.json())
+    }
 
     /**
      * A key the phone made for its place on the VPN, kept from before it is sent until the config
@@ -67,6 +75,7 @@ class VpnStore(private val file: File) {
     }
 
     fun forget() {
+        unreadable = false
         file.delete()
         pending.delete()
         runCatching { KeyStore.getInstance(STORE).apply { load(null) }.deleteEntry(ALIAS) }

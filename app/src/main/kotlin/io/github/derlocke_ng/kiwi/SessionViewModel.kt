@@ -44,6 +44,7 @@ import io.github.derlocke_ng.kiwi.core.Unlock
 import io.github.derlocke_ng.kiwi.core.Changes
 import io.github.derlocke_ng.kiwi.core.Computer
 import io.github.derlocke_ng.kiwi.core.Computers
+import io.github.derlocke_ng.kiwi.core.Order
 import io.github.derlocke_ng.kiwi.core.Reading
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.Settings
@@ -508,6 +509,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     var shownAsCode: Boolean by mutableStateOf(false)
         private set
 
+    /** Each computer's newest order and what came of it. */
+    var orders: Map<String, Order> by mutableStateOf(emptyMap())
+        private set
+
     fun readComputers() {
         val now = session as? Session.In ?: return
         if (computers.loading) return
@@ -518,13 +523,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else computers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
+            // what came of the orders: no news is no problem
+            orders = runCatching { io { Computers.orders(now.api) } }.getOrNull()?.associateBy { it.host } ?: orders
         }
     }
 
     /** An order for a computer's agent; [said] once it was handed over. */
     fun orderComputer(name: String, what: String, said: String) = computer {
         Computers.order(it, name, what)
-        viewModelScope.launch { computersSaid = said }
+        viewModelScope.launch {
+            computersSaid = said
+            orders = orders + (name to Order(name, what, "waiting", "", System.currentTimeMillis() / 1000))
+        }
     }
 
     fun computerJoinCode(name: String) = computer { api ->

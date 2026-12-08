@@ -149,6 +149,7 @@ class FakeControlNode(
     /** What `GET /api/clients` answers, and the orders and join codes asked for. */
     var clients = """{"clients": []}"""
     val orders = mutableListOf<String>()
+    var ordersAnswer = """{"orders": []}"""
     val federationPosted = mutableListOf<JsonObject>()
     val acked = mutableListOf<String>()
 
@@ -371,6 +372,10 @@ class FakeControlNode(
                             x.sendText(200, """{"saved": true}""")
                         }
                     }
+                }
+                "GET /api/orders" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null) x.send(401, "error" to "log in") else x.sendText(200, ordersAnswer)
                 }
                 "GET /api/clients", "POST /api/orders", "POST /api/client/invite", "POST /api/invite" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
