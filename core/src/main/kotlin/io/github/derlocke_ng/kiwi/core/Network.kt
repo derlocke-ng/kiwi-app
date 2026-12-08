@@ -35,8 +35,27 @@ data class Network(val domain: String, val machines: List<Machine>) {
 /** How a machine was at the last look. */
 enum class State { Ok, Warn, Bad, Down, Unknown }
 
+/**
+ * A container on a machine as the last look saw it. [stack] it belongs to the machine's stack
+ * (only those are started and stopped from here); [asleep] a game server nobody plays on.
+ */
+data class Container(val name: String, val image: String, val state: String, val health: String, val running: Boolean, val asleep: Boolean, val stack: Boolean) {
+    /** Whether it works as it should: running and not unhealthy, or asleep. */
+    val well: Boolean get() = asleep || (running && health != "unhealthy")
+}
+
+/** One of Kiwi's own systemd units on a machine (the update, the runbook, the role): active, failed, inactive. */
+data class KiwiUnit(val name: String, val active: String, val sub: String)
+
 /** What the last look found on one machine: one entry of `kiwi-server status --porcelain`. */
-data class Health(val machine: String, val state: State, val problems: List<String>, val notes: List<String>)
+data class Health(
+    val machine: String,
+    val state: State,
+    val problems: List<String>,
+    val notes: List<String>,
+    val containers: List<Container> = emptyList(),
+    val units: List<KiwiUnit> = emptyList(),
+)
 
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
 data class Look(val at: Long?, val health: Map<String, Health>, val error: String?) {
@@ -91,7 +110,15 @@ object Reading {
                 "down" -> State.Down
                 else -> State.Unknown
             }
-            Health(name, state, h.objects("problems").mapNotNull { it.text("text") }, h.texts("notes"))
+            val facts = h["facts"] as? JsonObject ?: JsonObject(emptyMap())
+            Health(
+                name, state, h.objects("problems").mapNotNull { it.text("text") }, h.texts("notes"),
+                containers = facts.objects("services").mapNotNull { s ->
+                    val container = s.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    Container(container, s.text("image").orEmpty(), s.text("state").orEmpty(), s.text("health").orEmpty(), s.flag("running"), s.flag("asleep"), s.flag("stack"))
+                },
+                units = facts.objects("kiwi_units").mapNotNull { u -> u.text("name")?.takeIf { it.isNotEmpty() }?.let { KiwiUnit(it, u.text("active").orEmpty(), u.text("sub").orEmpty()) } },
+            )
         }
         val at = (json["time"] as? JsonPrimitive)?.doubleOrNull?.toLong()
         return Look(at, health.associateBy { it.machine }, json.text("error"))
@@ -157,3 +184,5 @@ internal fun JsonObject.texts(key: String): List<String> =
     list(key).mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
 
 internal fun JsonObject.objects(key: String): List<JsonObject> = list(key).filterIsInstance<JsonObject>()
+
+internal fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.content == "true"

@@ -320,14 +320,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private var following: kotlinx.coroutines.Job? = null
 
     /** Have the control node run [action] on [hosts]; [then] gets the job's name, to follow it. */
-    fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) {
+    fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) = run(action, hosts, "", "", then)
+
+    /** The same with what the action needs besides: [at] (a container's op, a snapshot's time), [module] (a container, a part). */
+    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) {
         val now = session as? Session.In ?: return
         if (starting) return
         starting = true
         startProblem = null
         viewModelScope.launch {
             try {
-                then(io { Jobs.start(now.api, action, hosts) })
+                then(io { Jobs.start(now.api, action, hosts, at, module) })
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             } finally {

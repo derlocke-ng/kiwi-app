@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.Container
+import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.Service
@@ -329,7 +331,19 @@ fun MachineScreen(
     onRun: ((action: String) -> Unit)? = null,
     starting: Boolean = false,
     onSettings: (() -> Unit)? = null,
+    onService: ((name: String, op: String) -> Unit)? = null,
 ) {
+    // a container stopped, or everything brought back: asked first
+    var askingService by rememberSaveable { mutableStateOf<String?>(null) }
+    askingService?.let { what ->
+        val (op, container) = what.split(' ', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        ConfirmAction(
+            if (op == "restore") R.string.confirm_restore else R.string.confirm_stop,
+            *(if (op == "restore") arrayOf<Any>(name) else arrayOf<Any>(container, name)),
+            onYes = { askingService = null; if (op == "restore") onRun?.invoke("restore") else onService?.invoke(container, "stop") },
+            onNo = { askingService = null },
+        )
+    }
     val machine = seen.network?.machines?.firstOrNull { it.name == name }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     asking?.let { action ->
@@ -385,6 +399,18 @@ fun MachineScreen(
             Lines(R.string.problems, seen.troubleOf(machine))
             Lines(R.string.next, listOf(machine.next).filter { it.isNotBlank() })
             Lines(R.string.notes, seen.look?.health?.get(name)?.notes.orEmpty())
+            val health = seen.look?.health?.get(name)
+            if (onService != null && health != null) {
+                Containers(health.containers, health.units, enabled = !starting, onService = onService, onStop = { askingService = "stop $it" })
+            }
+            if (onRun != null && machine.phase !in FRESH) {
+                Heading(R.string.backups)
+                Text(stringResource(R.string.backups_what), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                FlowRow(Modifier.padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onRun("save") }, enabled = !starting) { Text(stringResource(R.string.save_now)) }
+                    TextButton(onClick = { askingService = "restore" }, enabled = !starting) { Text(stringResource(R.string.restore_all)) }
+                }
+            }
             if (machine.modules.isNotEmpty()) {
                 Heading(R.string.modules)
                 FlowRow(
@@ -406,6 +432,78 @@ fun MachineScreen(
                 }
                 Heading(R.string.logins)
                 Logins(logins, onLogins)
+            }
+        }
+    }
+}
+
+/**
+ * A machine's containers as the last look saw them, with Restart, Stop, Start and Log for those
+ * of its stack; and Kiwi's own units, folded away unless one failed.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Containers(
+    containers: List<Container>,
+    units: List<KiwiUnit>,
+    enabled: Boolean,
+    onService: (name: String, op: String) -> Unit,
+    onStop: (name: String) -> Unit,
+) {
+    @Composable
+    fun Row(name: String, said: String, state: State, ops: List<Pair<String, Int>>) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp)) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dot(state)
+                Text(name, fontWeight = FontWeight.SemiBold)
+                Text(said, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            if (ops.isNotEmpty()) {
+                FlowRow(Modifier.padding(start = 10.dp)) {
+                    ops.forEach { (op, label) ->
+                        TextButton(onClick = { if (op == "stop") onStop(name) else onService(name, op) }, enabled = enabled) { Text(stringResource(label)) }
+                    }
+                }
+            }
+        }
+    }
+    if (containers.isNotEmpty()) {
+        Heading(R.string.containers)
+        containers.forEach { c ->
+            val said = listOfNotNull(
+                if (c.asleep) stringResource(R.string.container_asleep) else c.health.ifEmpty { c.state },
+                stringResource(R.string.container_not_stack).takeIf { !c.stack },
+            ).joinToString(" · ")
+            val ops = if (!c.stack) {
+                emptyList()
+            } else {
+                listOfNotNull(
+                    "restart" to R.string.restart,
+                    ("stop" to R.string.stop).takeIf { c.running },
+                    ("start" to R.string.start).takeIf { !c.running },
+                    "logs" to R.string.log,
+                )
+            }
+            Row(c.name, said, if (c.well) State.Ok else State.Bad, ops)
+        }
+    }
+    if (units.isNotEmpty()) {
+        val failed = units.count { it.active == "failed" }
+        var open by rememberSaveable { mutableStateOf(failed > 0) }
+        TextButton(onClick = { open = !open }, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Text(
+                if (failed > 0) stringResource(R.string.units_failed, units.size, failed) else stringResource(R.string.units, units.size),
+                color = if (failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (open) {
+            units.forEach { u ->
+                val ops = listOfNotNull(
+                    ("restart" to R.string.restart).takeIf { u.active == "active" },
+                    ("start" to R.string.start).takeIf { u.active != "active" },
+                    "logs" to R.string.log,
+                )
+                Row(u.name, "${u.active} · ${u.sub}", when (u.active) { "failed" -> State.Bad; "active" -> State.Ok; else -> State.Unknown }, ops)
             }
         }
     }

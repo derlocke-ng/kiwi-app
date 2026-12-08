@@ -147,5 +147,4 @@ object Settings {
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 
-    private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true
 }

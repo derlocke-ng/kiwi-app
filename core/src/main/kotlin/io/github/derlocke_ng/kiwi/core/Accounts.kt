@@ -94,7 +94,6 @@ object Accounts {
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 
-    private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.content == "true"
 
     private fun JsonObject.int(key: String): Int = (this[key] as? JsonPrimitive)?.intOrNull ?: 0
 
