@@ -47,7 +47,8 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
         shared.newBuilder()
             .dns(lookup)
             .sslSocketFactory(sockets, trust)
-            .apply { if (caPem == null) hostnameVerifier { _, _ -> true } }
+            // a pinned certificate is the very one its screen named, whatever name or address it is reached by
+            .apply { if (caPem == null || pin != null) hostnameVerifier { _, _ -> true } }
             .build()
     } catch (e: Exception) {
         // what was shown as the CA is no certificate

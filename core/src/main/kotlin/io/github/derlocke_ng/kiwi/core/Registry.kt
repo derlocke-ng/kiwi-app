@@ -70,9 +70,14 @@ data class Registry(
     /** The networks linked with this one, with what they share. */
     val linked: List<LinkedNetwork> = emptyList(),
 ) {
-    /** A linked network's domain and CA, for its pages: only where its CA may be taken. */
+    /**
+     * A linked network's domain and CA, for its pages: only where its CA may be taken, and never
+     * for this network's own domain, one above or below it, or a domain of the Internet.
+     */
     val linkedCas: List<Pair<String, String>>
-        get() = linked.mapNotNull { l -> l.caPem?.let { l.domain to it } }.filter { it.first.isNotEmpty() }
+        get() = linked.mapNotNull { l -> l.caPem?.let { l.domain to it } }.filter { (d, _) ->
+            d.isNotEmpty() && d != domain && !domain.endsWith(".$d") && !d.endsWith(".$domain") && d.substringAfterLast('.') !in PUBLIC
+        }
 
     /**
      * Whether [host] is a name of this network: one of its private domain, or one the registry
@@ -300,3 +305,9 @@ internal fun hostIn(url: String): String = try {
 } catch (e: Exception) {
     ""
 }
+
+/** Top-level domains of the Internet: no linked network's private domain is one, or under one of these alone. */
+private val PUBLIC = setOf(
+    "com", "org", "net", "edu", "gov", "io", "dev", "app", "eu", "de", "at", "ch", "nl", "fr", "uk", "us", "info", "biz", "me", "co",
+    "xyz", "online", "site", "cloud", "page", "it", "es", "pl", "se", "no", "dk", "fi", "be", "cz", "ru", "cn", "jp",
+)

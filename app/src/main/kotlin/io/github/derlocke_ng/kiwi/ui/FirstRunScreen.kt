@@ -91,7 +91,8 @@ private fun Find(state: FirstRunState, onAt: (String) -> Unit) {
         BackHandler { scanning = false }
         Box(Modifier.fillMaxSize()) {
             Scanner(
-                onText = { text -> if (runCatching { Starter.parse(text) }.getOrNull()?.pin != null) { scanning = false; onAt(text) } },
+                // its QR code, with its certificate's sum or (an older starter) without: then it is compared by eye
+                onText = { text -> if (text.startsWith("https://") && runCatching { Starter.parse(text) }.isSuccess) { scanning = false; onAt(text) } },
                 modifier = Modifier.fillMaxSize(),
             )
             Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,7 +152,8 @@ private fun Questions(
     // every answer starts as its default: the conditions read them
     val answers = remember(form) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines") put(q.id, q.defaultText) } } }
     var page by rememberSaveable { mutableStateOf(0) }
-    var code by rememberSaveable { mutableStateOf("") }
+    // the setup code opens the machine: never kept in the saved state
+    var code by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }

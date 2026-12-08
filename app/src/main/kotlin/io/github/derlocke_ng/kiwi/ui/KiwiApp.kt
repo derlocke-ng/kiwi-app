@@ -181,6 +181,9 @@ fun KiwiApp(model: SessionViewModel) {
                 model::forget,
                 { vpnOpen = true },
                 vpnOn = vpn?.seen?.on == true,
+                repin = model.repin,
+                onRepinLook = { onLocalNetwork { model.repinLook() } },
+                onRepinSame = model::repinSame,
             )
         }
         is Session.In -> Fleet(session, model, vpn)
@@ -214,6 +217,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         val name = vpn?.seen?.name.orEmpty()
         if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
     }
+    val browser = LocalContext.current
     // a service's page opens inside the app: the phone's browser does not know the fleet's CA
     var open by remember { mutableStateOf<String?>(null) }
     val inApp = remember { object : UriHandler { override fun openUri(uri: String) { open = uri } } }
@@ -289,7 +293,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         steps = model.steps,
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         // a page of the control node, inside the app
-                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
+                        onPage = { path ->
+                            val page = session.membership.url.trimEnd('/') + path
+                            // the first machine's own certificate is not of the network's CA: its pages go to the browser
+                            if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
+                        },
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")
@@ -301,7 +309,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         },
                     )
                 }
-                composable("add") { AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
+                composable("add") {
+                    // a new Add starts empty; turning the phone keeps what was given
+                    var fresh by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
                 composable("add/controller") { AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
                 composable("search") {
                     val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
