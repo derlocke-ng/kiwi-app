@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -148,5 +150,22 @@ fun CarouselSkeleton(title: String) {
 fun BigLoading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.size(64.dp), strokeWidth = 6.dp)
+    }
+}
+
+/** A row's ⋮: its rarer actions, in the control page's order. */
+@Composable
+fun RowMenu(entries: List<Pair<String, () -> Unit>>, enabled: Boolean = true) {
+    if (entries.isEmpty()) return
+    Box {
+        var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        IconButton(onClick = { open = true }, enabled = enabled) {
+            Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.more_actions))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            entries.forEach { (label, go) ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; go() })
+            }
+        }
     }
 }

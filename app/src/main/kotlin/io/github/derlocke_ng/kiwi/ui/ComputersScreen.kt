@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -107,13 +108,19 @@ fun ComputersScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (c.state == "never") {
-                                OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
-                            } else {
-                                OutlinedButton(onClick = { onOrder(c.name, "update") }, enabled = !busy) { Text(stringResource(R.string.computer_update)) }
-                                TextButton(onClick = { onOrder(c.name, "profile") }, enabled = !busy) { Text(stringResource(R.string.computer_profile)) }
-                                TextButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
+                        // not enrolled yet: its code in sight; else the control page's ⋮ for a desktop
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (c.state == "never") OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
+                            Spacer(Modifier.weight(1f))
+                            if (c.state != "never") {
+                                RowMenu(
+                                    listOf(
+                                        stringResource(R.string.computer_update) to { onOrder(c.name, "update") },
+                                        stringResource(R.string.computer_profile) to { onOrder(c.name, "profile") },
+                                        stringResource(R.string.computer_join_code) + "…" to { onJoinCode(c.name) },
+                                    ),
+                                    enabled = !busy,
+                                )
                             }
                         }
                     }

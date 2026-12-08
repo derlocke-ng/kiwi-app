@@ -666,6 +666,8 @@ fun MachineScreen(
     onMedia: ((make: Boolean) -> Unit)? = null,
     onFetch: (() -> Unit)? = null,
     onStopFetch: () -> Unit = {},
+    onRebuild: (() -> Unit)? = null,
+    seenHere: Boolean = false,
 ) {
     LaunchedEffect(name) { onReadMedia() }
     LaunchedEffect(name) { onReadMoves() }
@@ -728,6 +730,7 @@ fun MachineScreen(
             when (action) {
                 "reboot" -> stringResource(R.string.confirm_reboot, name) + big
                 "poweroff" -> stringResource(R.string.confirm_poweroff, name) + big
+                "remove" -> stringResource(R.string.confirm_remove_machine, name)
                 else -> stringResource(R.string.confirm_apply, name)
             },
             onYes = { asking = null; onRun?.invoke(action) },
@@ -807,6 +810,8 @@ fun MachineScreen(
                             DropdownMenuItem(text = { Text(stringResource(R.string.switch_off) + "…") }, onClick = { more = false; asking = "poweroff" })
                             if (machine.role == "node") DropdownMenuItem(text = { Text(stringResource(R.string.measure_mtu)) }, onClick = { more = false; onRun("mtu") })
                             if (!changed) DropdownMenuItem(text = { Text(stringResource(R.string.apply_again) + "…") }, onClick = { more = false; asking = "apply" })
+                            if (onRebuild != null) DropdownMenuItem(text = { Text(stringResource(R.string.rebuild) + "…") }, onClick = { more = false; onRebuild() })
+                            if (!seenHere) DropdownMenuItem(text = { Text(stringResource(R.string.remove) + "…") }, onClick = { more = false; asking = "remove" })
                         }
                     }
                 }
