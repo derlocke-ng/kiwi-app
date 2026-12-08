@@ -182,7 +182,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         ) {
             val toMachine = { name: String -> navController.navigate("${Destination.Machines.route}/$name") }
             val toJob = { id: String -> navController.navigate("job/$id") }
-            model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen) }
+            val inviteTitle = stringResource(R.string.invite_controller)
+            val inviteText = stringResource(R.string.invite_controller_text)
+            val inviteNote = stringResource(R.string.invite_controller_note)
+            model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen, model.shownAsCode) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
@@ -216,6 +219,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }) { changes, apply ->
                         model.saveSettings(name, changes, apply, toJob)
                     }
+                }
+                composable("${Destination.More.route}/computers") {
+                    val ordered = stringResource(R.string.computer_ordered)
+                    ComputersScreen(
+                        model.computers, model.computersBusy, model.computersSaid, model::readComputers,
+                        { name, what -> model.orderComputer(name, what, ordered.format(name)) }, model::computerJoinCode,
+                    )
                 }
                 composable("${Destination.More.route}/linked") {
                     LinkedScreen(model.linked, model.linkedBusy, model::readLinked, { navController.navigate("${Destination.More.route}/access/$it") }, model::saveLinked)
@@ -267,6 +277,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onAccess = { navController.navigate("${Destination.More.route}/access") },
                         onSources = { navController.navigate("${Destination.More.route}/sources") },
                         onLinked = { navController.navigate("${Destination.More.route}/linked") },
+                        onComputers = { navController.navigate("${Destination.More.route}/computers") },
+                        onInvite = { model.inviteController(inviteTitle, inviteText, inviteNote) },
                     )
                 }
                 composable("${Destination.More.route}/accounts") {

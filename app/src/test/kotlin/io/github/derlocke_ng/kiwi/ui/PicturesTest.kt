@@ -13,6 +13,7 @@ import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.Reachable
 import io.github.derlocke_ng.kiwi.core.Who
 import io.github.derlocke_ng.kiwi.core.Choice
+import io.github.derlocke_ng.kiwi.core.Computer
 import io.github.derlocke_ng.kiwi.core.Field
 import io.github.derlocke_ng.kiwi.core.Group
 import io.github.derlocke_ng.kiwi.core.Saved
@@ -248,6 +249,14 @@ class PicturesTest {
 
     @Test
     fun who() = picture("who", dark = true) { WhoScreen(Shown(value = accessView), "family", false) {} }
+
+    @Test
+    fun computers() = picture("computers") {
+        ComputersScreen(
+            Shown(value = listOf(Computer("annas-laptop", "on", 1795000000L, "Fedora Silverblue 43", "14", true, ""), Computer("ben-pc", "never", null, "", "", false, ""))),
+            false, null, {}, { _, _ -> }, {},
+        )
+    }
 
     @Test
     fun linked() = picture("linked") {

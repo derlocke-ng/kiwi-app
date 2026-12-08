@@ -36,6 +36,8 @@ import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Changes
+import io.github.derlocke_ng.kiwi.core.Computer
+import io.github.derlocke_ng.kiwi.core.Computers
 import io.github.derlocke_ng.kiwi.core.Reading
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.Settings
@@ -223,6 +225,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shownOnceSeen() {
         shownOnce = null
+        shownAsCode = false
     }
 
     /** The settings of the machine (or of every machine) whose screen is open. */
@@ -393,6 +396,75 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 linkedBusy = false
                 if (!loggedOut(now, e)) linked = linked.copy(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** People's computers, for their screen; what the last order said. */
+    var computers: Shown<List<Computer>> by mutableStateOf(Shown())
+        private set
+
+    var computersSaid: String? by mutableStateOf(null)
+        private set
+
+    var computersBusy: Boolean by mutableStateOf(false)
+        private set
+
+    /** Whether what is shown once is a link to scan as well: then with its QR code. */
+    var shownAsCode: Boolean by mutableStateOf(false)
+        private set
+
+    fun readComputers() {
+        val now = session as? Session.In ?: return
+        if (computers.loading) return
+        computers = computers.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            computers = try {
+                Shown(value = io { Computers.read(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else computers.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** An order for a computer's agent; [said] once it was handed over. */
+    fun orderComputer(name: String, what: String, said: String) = computer {
+        Computers.order(it, name, what)
+        viewModelScope.launch { computersSaid = said }
+    }
+
+    fun computerJoinCode(name: String) = computer { api ->
+        val shown = Computers.joinCode(api, name)
+        viewModelScope.launch { shownAsCode = false; shownOnce = shown }
+    }
+
+    /** An invite for another computer that manages the network: its link, with its QR code, shown once. */
+    fun inviteController(title: String, text: String, note: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                val link = io { Computers.invite(now.api) }
+                shownAsCode = true
+                shownOnce = ShownOnce(title, link, text, note)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            }
+        }
+    }
+
+    private fun computer(ask: (ControlApi) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (computersBusy) return
+        computersBusy = true
+        computersSaid = null
+        computers = computers.copy(problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                io { ask(now.api) }
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) computers = computers.copy(problem = e.told(), detail = e.detail)
+            } finally {
+                computersBusy = false
             }
         }
     }
@@ -852,6 +924,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         sources = Shown()
         sourcesSaid = null
         linked = Shown()
+        computers = Shown()
+        computersSaid = null
         offered = Shown()
         following?.cancel()
         followed = null

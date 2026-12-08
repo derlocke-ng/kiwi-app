@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -200,7 +202,7 @@ private fun PersonDialog(p: Person, onDo: (AccountOp) -> Unit, onClose: () -> Un
  * and of the keyboard's clipboard preview, and gone when closed.
  */
 @Composable
-fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit) {
+fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = false) {
     val context = LocalContext.current
     val window = LocalActivity.current?.window
     DisposableEffect(window) {
@@ -213,6 +215,17 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (shown.text.isNotEmpty()) Text(shown.text)
+                if (asCode) {
+                    val code = androidx.compose.runtime.remember(shown.value) { qrOf(shown.value) }
+                    if (code != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = code,
+                            contentDescription = null,
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(androidx.compose.ui.graphics.Color.White).padding(8.dp),
+                        )
+                    }
+                }
                 SelectionContainer { Text(shown.value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge) }
                 if (shown.note.isNotEmpty()) Text(shown.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
