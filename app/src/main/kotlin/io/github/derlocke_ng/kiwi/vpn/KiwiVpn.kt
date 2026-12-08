@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.core.Through
 import io.github.derlocke_ng.kiwi.core.VpnKept
 import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,7 +67,10 @@ class KiwiVpn(private val app: Context) {
 
     private val store = VpnStore(File(app.filesDir, "vpn.bin"))
     private val backend by lazy { GoBackend(app) }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // what goes wrong in here is said on the VPN's screen; nothing of it stops the app
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> seen = seen.copy(busy = false, problem = Problem.VpnFailed, detail = e.toString().take(300)) },
+    )
     private val oneAtATime = Mutex()
     private var kept: VpnKept? = null
     private var watching: Job? = null
@@ -114,7 +118,8 @@ class KiwiVpn(private val app: Context) {
         scope.launch {
             val taken = change {
                 Wire.parse(config)
-                VpnKept(config, name = name, sum = sum, on = it?.on == true)
+                // a new config keeps what the owner set: on or off, and on by itself
+                VpnKept(config, name = name, sum = sum, on = it?.on == true, home = it?.home)
             }
             then(taken)
         }
@@ -205,7 +210,9 @@ class KiwiVpn(private val app: Context) {
                 try {
                     if (refit) fit(next)
                 } catch (e: Exception) {
-                    kept = next.copy(on = false).also { store.write(it) }
+                    // the owner said no: off. Anything else (the phone would not start it now, after a
+                    // restart say): the owner's wish stays, and the next start of the app tries again
+                    if (told(e).problem == Problem.VpnNotAllowed) kept = next.copy(on = false).also { store.write(it) }
                     throw e
                 }
                 next
@@ -214,6 +221,7 @@ class KiwiVpn(private val app: Context) {
             next != null
         } catch (e: Exception) {
             show(told(e))
+            seen = seen.copy(on = false)
             false
         }
     }

@@ -41,13 +41,18 @@ data class Reach(
     val apps: Boolean,
     val machines: Map<String, MachineReach>,
     val other: List<String>,
+    /** Every node, also the ones added later (`nodes`): kept as that, never as a list of today's machines. */
+    val nodes: Boolean = false,
 ) {
     fun list(): List<String> {
         if (all) return listOf("all")
         val out = mutableListOf<String>()
         if (apps) out += "apps"
+        if (nodes) out += "nodes"
         for ((name, m) in machines) {
-            if (m.whole) out += name else out += m.services.sorted().map { "$it.$name" }
+            if (!nodes) {
+                if (m.whole) out += name else out += m.services.sorted().map { "$it.$name" }
+            }
             out += m.ports.map { "$name:$it" }
         }
         return out + other
@@ -65,14 +70,14 @@ data class Reach(
                 val machine = host.substringAfter('.', "")
                 when {
                     e == "all" || e == "apps" -> Unit
-                    e == "nodes" -> parts.replaceAll { _, m -> m.copy(whole = true) }
+                    e == "nodes" -> Unit
                     host in parts -> parts[host] = parts.getValue(host).let { if (port.isNotEmpty()) it.copy(ports = it.ports + port) else it.copy(whole = true) }
                     machine in parts && port.isEmpty() && service.isNotEmpty() && !Regex("[0-9.]+").matches(host) ->
                         parts[machine] = parts.getValue(machine).let { it.copy(services = it.services + service) }
                     else -> other += e
                 }
             }
-            return Reach("all" in reach, "apps" in reach, parts, other)
+            return Reach("all" in reach, "apps" in reach, parts, other, nodes = "nodes" in reach)
         }
     }
 }

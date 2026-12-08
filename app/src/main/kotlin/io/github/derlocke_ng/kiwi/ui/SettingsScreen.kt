@@ -64,7 +64,8 @@ fun SettingsScreen(
     onSave: (changes: Map<String, Change>, apply: Boolean) -> Unit,
 ) {
     LaunchedEffect(host) { onRead() }
-    val read = form.value
+    // only this machine's form: one of another machine, read before, is not shown here
+    val read = form.value?.takeIf { it.host == host }
     // what the owner changed, until the form is read again (after a save)
     val edits = remember(read) { mutableStateMapOf<String, Change>() }
     var more by rememberSaveable(host) { mutableStateOf(false) }

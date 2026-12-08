@@ -21,6 +21,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,7 +144,8 @@ fun Web(
         val main = ContextCompat.getMainExecutor(context)
         val through = if (names.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             // the network's own DNS first: it knows where a name of the network is at home
-            runCatching { Tunnel(lookup.networkFirst()) { host, port -> port == 443 && isOfNetwork(host) } }.getOrNull()
+            // any port of the network's names: a service may answer at :8443; nothing else goes through it
+            runCatching { Tunnel(lookup.networkFirst()) { host, _ -> isOfNetwork(host) } }.getOrNull()
         } else {
             null
         }
@@ -232,8 +234,15 @@ fun Web(
             }
             if (progress in 1..99) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             val problem = failed
+            // the page's view stays where it is, under the failure: taken out and put back, Android refuses it
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift) })
+            }
             if (problem != null) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(stringResource(R.string.page_fails), style = MaterialTheme.typography.titleMedium)
                     if (untrusted) Text(stringResource(R.string.page_not_trusted), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
@@ -242,10 +251,6 @@ fun Web(
                         style = if (untrusted) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     )
                     Button(onClick = { context.openOutside(at) }) { Text(stringResource(R.string.in_browser)) }
-                }
-            } else {
-                Box(Modifier.fillMaxSize().clipToBounds()) {
-                    AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift) })
                 }
             }
         }
@@ -293,8 +298,8 @@ private fun newWebView(
                     ofNetwork(to.host.orEmpty()) -> false.also { onPage(to.toString()) }
                     else -> true.also { if (!context.openOutside(to.toString())) onFailed(to.toString(), false) }
                 }
-                "mailto", "tel" -> true.also { context.openOutside(to.toString()) }
-                else -> true
+                // a plain page, mail, a phone number, another app's link: for the phone to open
+                else -> true.also { context.openOutside(to.toString()) }
             }
         }
 

@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -64,14 +65,19 @@ fun jobState(state: String): Pair<Int, State> = when (state) {
 
 /** A job of the control node and its log, followed while the screen is open. */
 @Composable
-fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: () -> Unit) {
+fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: (String) -> Unit) {
     LaunchedEffect(id) { onFollow(id) }
-    DisposableEffect(id) { onDispose { onLeave() } }
+    DisposableEffect(id) { onDispose { onLeave(id) } }
     val log = rememberScrollState()
     // with the log as it grows: to its end, unless the owner scrolled up to read
-    LaunchedEffect(followed?.text?.length) { if (log.value >= log.maxValue - 200) log.scrollTo(log.maxValue) }
+    LaunchedEffect(log) {
+        var bottom = true
+        snapshotFlow { log.value to log.maxValue }.collect { (at, end) ->
+            if (bottom && at < end) log.scrollTo(end) else bottom = at >= end - 8
+        }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        val job = followed?.job
+        val job = followed?.takeIf { it.id == id }?.job
         Title(job?.let { actionText(it.action, it.machines) } ?: id)
         val (word, state) = jobState(followed?.state.orEmpty())
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
