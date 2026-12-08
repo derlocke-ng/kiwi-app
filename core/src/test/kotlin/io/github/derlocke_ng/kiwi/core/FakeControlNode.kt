@@ -203,6 +203,10 @@ class FakeControlNode(
     /** The rekey is made but its answer lost on the way (a gateway's 502). */
     var rekeyAnswerLost = false
 
+    /** The network's SSH CA made; the secret store closed by Close the secret store now. */
+    var sshCaMade = false
+    var storeClosed = false
+
     /** Who joins again after a rekey, and why it cannot be made (`GET /api/store`, kiwi-server's plan). */
     var joinAgain: List<String>? = null
     var rekeyWhy = ""
@@ -597,6 +601,28 @@ class FakeControlNode(
                             if (x.requestMethod == "PUT") desktopPuts += body
                             x.sendText(200, desktopInstall)
                         }
+                    }
+                } else if (x.requestURI.path in setOf("/api/control/password", "/api/sshca", "/api/sshca/sign", "/api/store/close")) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val ca = """{"made": $sshCaMade, "fingerprint": "${if (sshCaMade) "SHA256:abc" else ""}"}"""
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path == "/api/control/password" -> when {
+                            text("old") != controlPassword -> x.send(400, "error" to "the current password is not right")
+                            text("new") != text("again") -> x.send(400, "error" to "the two new passwords are not the same")
+                            else -> { controlPassword = text("new"); x.sendText(200, """{"changed": true}""") }
+                        }
+                        x.requestURI.path == "/api/sshca" && x.requestMethod == "GET" -> x.sendText(200, ca)
+                        x.requestURI.path == "/api/sshca" -> if (sshCaMade) x.send(409, "error" to "the network has an SSH CA already") else {
+                            sshCaMade = true
+                            x.sendText(200, """{"made": true, "fingerprint": "SHA256:abc"}""")
+                        }
+                        x.requestURI.path == "/api/sshca/sign" -> when {
+                            !sshCaMade -> x.send(409, "error" to "the network has no SSH CA yet: create it first")
+                            !text("public_key").startsWith("ssh-ed25519 ") -> x.send(400, "error" to "not a public SSH key")
+                            else -> x.sendText(200, """{"certificate": "ssh-ed25519-cert-v01@openssh.com AAAAcert admin", "days": ${text("days")}}""")
+                        }
+                        else -> { storeClosed = true; x.sendText(200, """{"closed": true}""") }
                     }
                 } else if (x.requestURI.path == "/api/timeline" || x.requestURI.path.matches(Regex("/api/machines/[^/]+/history"))) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]

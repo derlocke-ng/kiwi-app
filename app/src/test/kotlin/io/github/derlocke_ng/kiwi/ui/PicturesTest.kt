@@ -402,6 +402,20 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun controllersSshCa() = picture("controllers-sshca") {
+        ControllersScreen(
+            Shown(value = ControllersView(listOf(ControllerRow("pixel", "", true, false)), Rotation(emptyList(), null, emptyList(), null, emptyList()))),
+            null, false, {}, {},
+            keys = io.github.derlocke_ng.kiwi.KeysShown(
+                sshCa = io.github.derlocke_ng.kiwi.core.SshCa(true, "SHA256:Xq3vT0e9kQ2m"),
+                certificate = io.github.derlocke_ng.kiwi.core.SshCertificate("ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29t admin", 30),
+            ),
+            onRun = { _, _, _ -> },
+        )
+    }
+
+    @Test
     fun machineDown() = picture("machine-down", dark = true) { MachineScreen(seen, "sorbet", null, {}, {}, onRun = {}, onService = { _, _ -> }, onDisks = {}) }
 
     @Test

@@ -1,5 +1,11 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -52,8 +58,14 @@ fun ControllersScreen(
     store: Shown<io.github.derlocke_ng.kiwi.core.StoreKeys> = Shown(),
     onDeleteOldStore: () -> Unit = {},
     onRekey: () -> Unit = {},
+    keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
+    onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
+    onCreateCa: () -> Unit = {},
+    onSign: (key: String, days: Int) -> Unit = { _, _ -> },
     onRun: (action: String, host: String, ring: String) -> Unit,
 ) {
+    var creatingCa by rememberSaveable { mutableStateOf(false) }
+    if (creatingCa) ConfirmAction(R.string.sshca_create_ask, onYes = { creatingCa = false; onCreateCa() }, onNo = { creatingCa = false })
     var deletingOld by rememberSaveable { mutableStateOf(false) }
     if (deletingOld) ConfirmAction(R.string.store_delete_old_ask, onYes = { deletingOld = false; onDeleteOldStore() }, onNo = { deletingOld = false })
     val rows = view
@@ -177,8 +189,12 @@ fun ControllersScreen(
                             }
                         }
                     }
+                    // the page's last step: the control page password, changed here
+                    Text(stringResource(R.string.password_title, if (rot?.rings.isNullOrEmpty()) 3 else 4), fontWeight = FontWeight.SemiBold)
+                    PasswordForm(keys, onPassword)
                 }
             }
+            SshCaPart(keys, onCreate = { creatingCa = true }, onSign = onSign)
         }
     }
 }
@@ -203,5 +219,88 @@ private fun LeaveOut(pending: List<String>?, busy: Boolean, onLeave: (String) ->
     if (pending.isNullOrEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         pending.forEach { n -> TextButton(onClick = { onLeave(n) }, enabled = !busy) { Text(stringResource(R.string.leave_out, n)) } }
+    }
+}
+
+/** The control page password: the current one, the new one twice. Neither is kept. */
+@Composable
+private fun PasswordForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onPassword: (old: String, new: String, again: String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var old by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    if (keys.changed) {
+        Text(stringResource(R.string.password_changed), color = MaterialTheme.colorScheme.primary)
+        return
+    }
+    if (!open) {
+        OutlinedButton(onClick = { open = true }) { Text(stringResource(R.string.password_change) + "…") }
+        return
+    }
+    @Composable
+    fun field(value: String, label: Int, onChange: (String) -> Unit) = OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+    )
+    field(old, R.string.password_old) { old = it }
+    field(new, R.string.password_new) { new = it }
+    field(again, R.string.password_new_again) { again = it }
+    keys.passwordSaid?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Button(onClick = { onPassword(old, new, again) }, enabled = !keys.busy && old.isNotEmpty() && new.length >= 12 && again.isNotEmpty()) {
+        Text(stringResource(R.string.password_change))
+    }
+}
+
+/**
+ * The network's SSH CA, as the page's: none yet with Create…, else its fingerprint and an SSH key
+ * signed for a number of days; the certificate shown once, to copy beside the key.
+ */
+@Composable
+private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onCreate: () -> Unit, onSign: (key: String, days: Int) -> Unit) {
+    val ca = keys.sshCa ?: return
+    Heading(R.string.sshca)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Small(stringResource(R.string.sshca_what))
+        if (!ca.made) {
+            Text(stringResource(R.string.sshca_none))
+            OutlinedButton(onClick = onCreate, enabled = !keys.busy) { Text(stringResource(R.string.sshca_create)) }
+            keys.caSaid?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            return@Column
+        }
+        Text(stringResource(R.string.sshca_fingerprint, ca.fingerprint), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        keys.certificate?.let { cert ->
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            Text(stringResource(R.string.sshca_signed, cert.days), color = MaterialTheme.colorScheme.primary)
+            Card(Modifier.fillMaxWidth()) { Text(cert.certificate, Modifier.padding(12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            Button(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(cert.certificate)) }) { Text(stringResource(R.string.sshca_copy)) }
+        }
+        var key by rememberSaveable { mutableStateOf("") }
+        var days by rememberSaveable { mutableStateOf("30") }
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it.replace("\n", " ") },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.sshca_key)) },
+            placeholder = { Text("ssh-ed25519 AAAA… name@computer") },
+            minLines = 2,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+        )
+        OutlinedTextField(
+            value = days,
+            onValueChange = { days = it.filter(Char::isDigit).take(3) },
+            label = { Text(stringResource(R.string.sshca_days)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        keys.caSaid?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Button(
+            onClick = { onSign(key, days.toInt()) },
+            enabled = !keys.busy && (key.trim().startsWith("ssh-") || key.trim().startsWith("ecdsa-")) && (days.toIntOrNull() ?: 0) in 1..365,
+        ) { Text(stringResource(R.string.sshca_sign)) }
     }
 }

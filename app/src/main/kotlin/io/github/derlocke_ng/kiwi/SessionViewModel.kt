@@ -76,6 +76,9 @@ import io.github.derlocke_ng.kiwi.core.Starter
 import kotlinx.coroutines.delay
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
+import io.github.derlocke_ng.kiwi.core.ControlKeys
+import io.github.derlocke_ng.kiwi.core.SshCa
+import io.github.derlocke_ng.kiwi.core.SshCertificate
 import io.github.derlocke_ng.kiwi.core.Timeline
 import io.github.derlocke_ng.kiwi.core.Timelines
 import io.github.derlocke_ng.kiwi.core.RekeyEnd
@@ -974,6 +977,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         storeKeys = Shown()
         timeline = Shown()
         timelineFor = null
+        keys = KeysShown()
         rekey = RekeyShown()
         openedWith = null
         rekeyedKey = null
@@ -2219,6 +2223,60 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Controllers' forms: the SSH CA, a certificate just signed (shown, not kept), what the control node said. */
+    var keys: KeysShown by mutableStateOf(KeysShown())
+        private set
+
+    fun readSshCa() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val ca = try {
+                io { ControlKeys.sshCa(now.api) }
+            } catch (e: KiwiException) {
+                loggedOut(now, e)
+                null
+            }
+            if (stillIn(now)) keys = keys.copy(sshCa = ca)
+        }
+    }
+
+    fun changePassword(old: String, new: String, again: String) = keysDo({ keys.copy(passwordSaid = it) }) { api ->
+        ControlKeys.changePassword(api, old, new, again)
+        keys.copy(changed = true, passwordSaid = null)
+    }
+
+    fun createSshCa() = keysDo({ keys.copy(caSaid = it) }) { api -> keys.copy(sshCa = ControlKeys.createSshCa(api), caSaid = null) }
+
+    fun signSshKey(key: String, days: Int) = keysDo({ keys.copy(caSaid = it) }) { api -> keys.copy(certificate = ControlKeys.signSshKey(api, key, days), caSaid = null) }
+
+    private fun keysDo(refused: (String) -> KeysShown, block: (ControlApi) -> KeysShown) {
+        val now = session as? Session.In ?: return
+        if (keys.busy) return
+        keys = keys.copy(busy = true, passwordSaid = null, caSaid = null)
+        viewModelScope.launch {
+            val after = try {
+                io { block(now.api) }.copy(busy = false)
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                refused(e.detail ?: e.message.orEmpty()).copy(busy = false)
+            }
+            if (stillIn(now)) keys = after
+        }
+    }
+
+    /** Close the secret store now, as the Audit log page's button: nothing is checked or done by itself until the next login on the page. */
+    fun closeStore(done: () -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { ControlKeys.closeStore(now.api) }
+                done()
+            } catch (e: KiwiException) {
+                loggedOut(now, e)
+            }
+        }
+    }
+
     /** The Audit log by day, or a machine's ([timelineFor]): one at a time. */
     private var timeline: Shown<Timeline> by mutableStateOf(Shown())
     private var timelineFor: String? by mutableStateOf(null)
@@ -2510,4 +2568,14 @@ data class RekeyShown(
     val said: String? = null,
     val dropped: List<String> = emptyList(),
     val locksGone: Boolean = false,
+)
+
+/** Controllers' forms as shown: the SSH CA, a certificate just signed, the password changed, what was refused. */
+data class KeysShown(
+    val sshCa: SshCa? = null,
+    val certificate: SshCertificate? = null,
+    val changed: Boolean = false,
+    val busy: Boolean = false,
+    val passwordSaid: String? = null,
+    val caSaid: String? = null,
 )

@@ -456,13 +456,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 }
                 composable("${Destination.More.route}/controllers") {
-                    LaunchedEffect(Unit) { model.readInvites(); model.readStore() }
+                    LaunchedEffect(Unit) { model.readInvites(); model.readStore(); model.readSshCa() }
                     ControllersScreen(
                         model.controllers, model.controllerRemoved, model.starting, { model.readControllers(); model.readInvites(); model.readStore() }, model::removeController,
                         invites = model.invites.value.orEmpty(), onWithdraw = model::withdrawInvite,
                         store = model.storeKeys,
                         onDeleteOldStore = model::deleteOldStore,
                         onRekey = { navController.navigate("${Destination.More.route}/rekey") },
+                        keys = model.keys,
+                        onPassword = model::changePassword,
+                        onCreateCa = model::createSshCa,
+                        onSign = model::signSshKey,
                     ) { action, host, ring ->
                         // "Leave X out": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
@@ -531,7 +535,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     if (model.noTimeline) {
                         ActivityScreen(model.activity, model::readActivity, toJob)
                     } else {
-                        TimelineScreen(model.timelineOf(null), null, { model.readTimeline(it, null) }, toJob)
+                        TimelineScreen(model.timelineOf(null), null, { model.readTimeline(it, null) }, toJob, onClose = { model.closeStore { model.lock() } })
                     }
                 }
                 composable("${Destination.Machines.route}/{name}/history") { entry ->
