@@ -136,9 +136,16 @@ do, from a phone. It is a front end for the network's control node, not a second
 
 - Kotlin, Jetpack Compose, Material 3, edge to edge, dynamic color with the kiwi green as the
   fallback, dark mode.
-- A bottom bar with few destinations: **Home** (how the network is, its problems),
-  **Services**, **Machines**, **More** (devices, accounts, access rules, backups,
-  audit log, settings).
+- **Where things are is kiwi-server's `lib/kiwiserver/areas.py`**, which the control page and
+  Kiwi Server read too: the bar is its first three, **Home**, **Machines**, **Services**, then
+  **More** with the rest under their groups and words (Access: Devices, Accounts, Access rules,
+  Linked networks; Safety: Backups, Recovery, NBDE, Controllers; More: Audit log, Settings,
+  Module sources, Help), each with its line drawing (`AreaIcons`, made from its `ICONS`), and
+  this phone's own after (its VPN, the service directory, Kiwi's lock). The + menu is its
+  `ADD`, a machine's ⋮ its `MACHINE_MENU`. An area without JSON yet (Recovery) opens the
+  control page itself in Kiwi. Who knows the page or Kiwi Server finds it here.
+- Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
+  leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
 - Without a network Kiwi starts with three ways in: **Start a network** (the starter stick
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.

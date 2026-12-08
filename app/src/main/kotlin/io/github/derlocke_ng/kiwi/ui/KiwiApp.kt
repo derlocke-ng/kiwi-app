@@ -388,6 +388,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.seen, { model.refreshTable() }, toMachine,
                         table = model.table.takeUnless { model.noTable }, tableQuery = model.tableQuery, onQuery = model::query,
                         onDesktop = { navController.navigate("${Destination.More.route}/computers") },
+                        // as Kiwi Server's Machines: Update network… and Add machine beside the list
+                        onUpdate = { model.run("update", emptyList(), toJob) },
+                        onAddMachine = { navController.navigate("add/machine") },
+                        starting = model.starting,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}") { entry ->
@@ -565,20 +569,29 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
-                        onUpdateAll = { model.run("update", emptyList(), toJob) },
-                        starting = model.starting,
                         onDevices = { navController.navigate("${Destination.More.route}/devices") },
                         onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
                         onSettings = { navController.navigate("${Destination.More.route}/settings") },
                         onAccess = { navController.navigate("${Destination.More.route}/access") },
                         onSources = { navController.navigate("${Destination.More.route}/sources") },
                         onLinked = { navController.navigate("${Destination.More.route}/linked") },
-                        onComputers = { navController.navigate("${Destination.More.route}/computers") },
                         onDisks = { navController.navigate("${Destination.More.route}/disks") },
                         onControllers = { navController.navigate("${Destination.More.route}/controllers") },
-                        // one Add for everything: a controller is a phone (or PC) added as one
-                        onInvite = { navController.navigate("add/controller") },
+                        onBackups = { navController.navigate("${Destination.More.route}/backups") },
+                        // no JSON for Recovery yet: the control page's own, in Kiwi
+                        onRecovery = { inApp.openUri(session.membership.url.trimEnd('/') + "/recovery") },
+                        onHelp = { navController.navigate("${Destination.More.route}/help") },
                     )
+                }
+                composable("${Destination.More.route}/backups") {
+                    BackupsScreen(
+                        model.seen, model.starting, model::refresh,
+                        onRun = { action, machine -> model.run(action, listOf(machine), toJob) },
+                        onSnapshots = { navController.navigate("${Destination.Machines.route}/$it/snapshots") },
+                    )
+                }
+                composable("${Destination.More.route}/help") {
+                    HelpScreen { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }
                 composable("${Destination.More.route}/rekey") { entry ->
                     // the recovery key goes from memory when the screen is left
@@ -617,6 +630,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         // its ⋮: the other tunnel (the device's screen shows its new config), Remove
                         onThrough = { name, toFull -> model.changeDevice(name, toFull); navController.navigate("${Destination.More.route}/devices/$name") },
                         onRemove = { name -> model.removeDevice(name) { model.readDevices() } },
+                        // Kiwi Server's Devices has the desktops too
+                        onDesktops = { navController.navigate("${Destination.More.route}/computers") },
                     )
                 }
                 composable("${Destination.More.route}/devices/{name}") { entry ->

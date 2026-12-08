@@ -66,11 +66,11 @@ fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Uni
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (d.ring.isNotEmpty()) {
                                 if (!d.ringOn) OutlinedButton(onClick = { onJob("ring-window", d.name, d.ring) }, enabled = !busy) { Text(stringResource(R.string.ring_window, d.window)) }
-                                TextButton(onClick = { onJob(if (d.ringOn) "ring-off" else "ring-on", d.name, d.ring) }, enabled = !busy) {
+                                OutlinedButton(onClick = { onJob(if (d.ringOn) "ring-off" else "ring-on", d.name, d.ring) }, enabled = !busy) {
                                     Text(stringResource(if (d.ringOn) R.string.ring_off else R.string.ring_on))
                                 }
                             }
-                            if (d.canWindow) TextButton(onClick = { onJob("window", d.name, "") }, enabled = !busy) { Text(stringResource(R.string.open_for_a_while, d.window)) }
+                            if (d.canWindow) OutlinedButton(onClick = { onJob("window", d.name, "") }, enabled = !busy) { Text(stringResource(R.string.open_for_a_while, d.window)) }
                         }
                     }
                 }

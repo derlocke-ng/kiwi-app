@@ -1,6 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import android.Manifest
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -183,7 +185,7 @@ private fun Questions(
             asked.filter { !it.advanced }.forEach { q -> Ask(q, answers, state, code, form.thisMachine, onHoster) }
             val advanced = asked.filter { it.advanced }
             if (advanced.isNotEmpty()) {
-                TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)) }
+                TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
                 if (more) advanced.forEach { q -> Ask(q, answers, state, code, null, onHoster) }
             }
             val missing = asked.any { it.required && answers[it.id].isNullOrBlank() } || (page == 0 && code.isBlank())

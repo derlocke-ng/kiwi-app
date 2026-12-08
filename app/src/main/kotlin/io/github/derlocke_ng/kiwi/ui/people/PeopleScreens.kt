@@ -269,8 +269,8 @@ fun NetworkScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            if (onVpn != null) TextButton(onClick = onVpn, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.vpn)) }
-                            TextButton(onClick = { leaving = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.leave)) }
+                            if (onVpn != null) OutlinedButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
+                            OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.leave)) }
                         }
                     }
                 }

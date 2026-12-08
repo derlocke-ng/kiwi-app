@@ -224,7 +224,7 @@ class PicturesTest {
     fun homeFine() = picture("home-fine") { HomeScreen(fine, "control.gate.home", {}, {}, {}) }
 
     @Test
-    fun machines() = picture("machines") { MachinesScreen(seen, {}, {}) }
+    fun machines() = picture("machines") { MachinesScreen(seen, {}, {}, onUpdate = {}, onAddMachine = {}) }
 
     @Test
     fun machineTable() = picture("machine-table", dark = true) {
@@ -538,11 +538,22 @@ class PicturesTest {
     }
 
     @Test
+    fun backups() = picture("backups") { BackupsScreen(seen, false, {}, { _, _ -> }, {}) }
+
+    @Test
+    fun help() = picture("help") { HelpScreen {} }
+
+    @Test
     fun activity() = picture("activity") { ActivityScreen(Shown(value = activity), {}) }
 
     @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
     fun more() = picture("more") {
-        MoreScreen(Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {})
+        MoreScreen(
+            Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {},
+            onDevices = {}, onAccounts = {}, onSettings = {}, onAccess = {}, onSources = {}, onLinked = {}, onDisks = {}, onControllers = {},
+            onBackups = {}, onRecovery = {}, onHelp = {},
+        )
     }
 
     // the part for the people who use the network

@@ -317,7 +317,7 @@ fun LockedScreen(
         }
         // the VPN is what leads to the control node: it is reached with Kiwi locked
         VpnCard(onVpn, vpnOn)
-        TextButton(onClick = { forgetting = true }, enabled = !state.busy) {
+        OutlinedButton(onClick = { forgetting = true }, enabled = !state.busy) {
             Text(stringResource(R.string.join_again))
         }
     }

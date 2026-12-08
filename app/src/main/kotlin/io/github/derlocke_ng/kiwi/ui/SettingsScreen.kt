@@ -175,6 +175,7 @@ fun SettingsScreen(
                         if (more.isNotEmpty() && q.isEmpty() && !onlySet) {
                             TextButton(onClick = { flip(moreId) }, modifier = Modifier.padding(horizontal = 4.dp)) {
                                 Text(stringResource(if (showMore) R.string.settings_less else R.string.settings_more_n, more.size))
+                                androidx.compose.material3.Icon(if (showMore) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -315,7 +316,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 )
                 if (f.set) {
-                    TextButton(onClick = { onChange(if (change == Change.Clear) null else Change.Clear) }, enabled = enabled) {
+                    OutlinedButton(onClick = { onChange(if (change == Change.Clear) null else Change.Clear) }, enabled = enabled) {
                         Text(stringResource(if (change == Change.Clear) R.string.settings_keep else R.string.settings_clear))
                     }
                 }

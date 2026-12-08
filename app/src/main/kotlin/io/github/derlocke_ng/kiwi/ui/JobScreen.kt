@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,7 +109,7 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
         }
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (onShare != null && followed?.ended == true) {
-            TextButton(onClick = { onShare(id) }) { Text(stringResource(R.string.share_log)) }
+            OutlinedButton(onClick = { onShare(id) }) { Text(stringResource(R.string.share_log)) }
         }
         Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
         Card(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {

@@ -119,7 +119,7 @@ internal fun MediaSection(media: MediaInfo?, fetch: MediaFetch?, starting: Boole
                 media.state == "ready" -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
                 media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
             }
-            if (media.state == "ready" && fetch?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
+            if (media.state == "ready" && fetch?.state != "running") OutlinedButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
         }
     }
 }

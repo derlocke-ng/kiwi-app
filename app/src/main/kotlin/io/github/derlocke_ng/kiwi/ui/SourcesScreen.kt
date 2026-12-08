@@ -82,12 +82,12 @@ fun SourcesScreen(sources: Shown<SourcesView>, busy: Boolean, said: String?, onR
                             } else {
                                 OutlinedButton(onClick = { onDo(SourceOp.Update(s.name, "")) }, enabled = !busy) { Text(stringResource(R.string.source_update)) }
                             }
-                            TextButton(onClick = { removing = s.name }, enabled = !busy) { Text(stringResource(R.string.remove)) }
+                            OutlinedButton(onClick = { removing = s.name }, enabled = !busy) { Text(stringResource(R.string.remove)) }
                         }
                     }
                 }
             }
-            TextButton(onClick = { onRead(true) }, enabled = !busy && !sources.loading, modifier = Modifier.padding(horizontal = 8.dp)) {
+            OutlinedButton(onClick = { onRead(true) }, enabled = !busy && !sources.loading, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(stringResource(R.string.source_check))
             }
 

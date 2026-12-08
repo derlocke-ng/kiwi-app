@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,7 +59,7 @@ fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, on
                 ListItem(
                     headlineContent = { Text(shortTime(s.time)) },
                     supportingContent = { Text(stringResource(R.string.kept_on, s.servers.joinToString(", "))) },
-                    trailingContent = { TextButton(onClick = { asking = "$part ${s.time}" }, enabled = !busy) { Text(stringResource(R.string.bring_back)) } },
+                    trailingContent = { OutlinedButton(onClick = { asking = "$part ${s.time}" }, enabled = !busy) { Text(stringResource(R.string.bring_back)) } },
                 )
             }
         }

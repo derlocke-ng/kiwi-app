@@ -78,6 +78,7 @@ fun DevicesScreen(
     onDevice: (name: String) -> Unit,
     onThrough: ((name: String, everything: Boolean) -> Unit)? = null,
     onRemove: ((name: String) -> Unit)? = null,
+    onDesktops: (() -> Unit)? = null,
 ) {
     // a ⋮ entry that asks first: "what|name|split"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -96,6 +97,16 @@ fun DevicesScreen(
     PullToRefreshBox(isRefreshing = devices.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.devices)) }
+            // as Kiwi Server's Devices: the desktops beside the VPN's devices
+            onDesktops?.let {
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(stringResource(R.string.computers)) },
+                    supportingContent = { Text(stringResource(R.string.computers_short)) },
+                    leadingContent = { androidx.compose.material3.Icon(AreaIcons["screen"], contentDescription = null) },
+                    trailingContent = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = it),
+                )
+            }
             Trouble(devices.problem, devices.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             val list = devices.value
             // adding comes first: with many devices the list is long
@@ -267,7 +278,7 @@ fun DeviceScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        TextButton(onClick = { removing = true }, enabled = !device.loading, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)) {
+        OutlinedButton(onClick = { removing = true }, enabled = !device.loading, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)) {
             Text(stringResource(R.string.device_remove), color = MaterialTheme.colorScheme.error)
         }
     }
