@@ -105,6 +105,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
   downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
   shows) for EtchDroid to write. No VMs, no netboot yet (kiwi-server has neither).
+  A desktop's page (from its row) has its install media the same way and how it is installed
+  (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
+  machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.
 
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: sign-up requests, the people, invite codes, New account). A code or a link

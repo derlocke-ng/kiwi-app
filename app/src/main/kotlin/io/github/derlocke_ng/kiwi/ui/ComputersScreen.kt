@@ -47,6 +47,7 @@ fun ComputersScreen(
     onOrder: (name: String, what: String) -> Unit,
     onJoinCode: (name: String) -> Unit,
     orders: Map<String, io.github.derlocke_ng.kiwi.core.Order> = emptyMap(),
+    onDesktop: ((name: String) -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) { onRead() }
     PullToRefreshBox(isRefreshing = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
@@ -111,6 +112,8 @@ fun ComputersScreen(
                         // not enrolled yet: its code in sight; else the control page's ⋮ for a desktop
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (c.state == "never") OutlinedButton(onClick = { onJoinCode(c.name) }, enabled = !busy) { Text(stringResource(R.string.computer_join_code)) }
+                            // not enrolled yet: its install media are what it needs
+                            if (c.state == "never" && onDesktop != null) TextButton(onClick = { onDesktop(c.name) }) { Text(stringResource(R.string.media)) }
                             Spacer(Modifier.weight(1f))
                             if (c.state != "never") {
                                 RowMenu(
@@ -118,7 +121,7 @@ fun ComputersScreen(
                                         stringResource(R.string.computer_update) to { onOrder(c.name, "update") },
                                         stringResource(R.string.computer_profile) to { onOrder(c.name, "profile") },
                                         stringResource(R.string.computer_join_code) + "…" to { onJoinCode(c.name) },
-                                    ),
+                                    ) + listOfNotNull(onDesktop?.let { stringResource(R.string.desktop_open) to { it(c.name) } }),
                                     enabled = !busy,
                                 )
                             }

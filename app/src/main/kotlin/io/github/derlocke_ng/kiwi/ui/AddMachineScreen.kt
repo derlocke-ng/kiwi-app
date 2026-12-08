@@ -253,3 +253,15 @@ private fun Label(field: FormField, wrong: String?) {
         Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** Which machine an app goes on: the machines that are not masters, their apps under each. */
+@Composable
+fun PickMachine(seen: io.github.derlocke_ng.kiwi.Seen, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Title(stringResource(R.string.add_app))
+        Text(stringResource(R.string.add_app_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        seen.network?.machines.orEmpty().filter { !it.isMaster }.forEach { m ->
+            Choice(m.name, m.modules.joinToString(", ")) { onPick(m.name) }
+        }
+    }
+}

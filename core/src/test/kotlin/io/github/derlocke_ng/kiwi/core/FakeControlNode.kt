@@ -170,6 +170,10 @@ class FakeControlNode(
     val addedBodies = mutableListOf<JsonObject>()
     var media = ByteArray(0)
 
+    /** A desktop's install settings, and what was put (`/api/desktops/{name}/install`). */
+    var desktopInstall = "{}"
+    val desktopPuts = mutableListOf<JsonObject>()
+
     /** Home's "Still to set up" as `/api/steps` gives it. */
     var steps = """{"steps": []}"""
 
@@ -551,7 +555,17 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {
+                else -> if (x.requestURI.path == "/api/desktops/annas-laptop/install") {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestMethod == "PUT" && (body["keymap"] as? JsonPrimitive)?.content == "xx" -> x.sendText(400, """{"error": "Which keyboard?", "wrong": {"keymap": "Which keyboard?"}}""")
+                        else -> {
+                            if (x.requestMethod == "PUT") desktopPuts += body
+                            x.sendText(200, desktopInstall)
+                        }
+                    }
+                } else if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {
                     x.sendText(200, """{"provider": "netcup", "state": "listed", "url": "", "user_code": "", "error": "", "servers": [{"id": "v1", "name": "v2202612", "address": "188.68.1.2"}]}""")
                 } else if (x.requestURI.path == "/api/machines/papaya/media") {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]

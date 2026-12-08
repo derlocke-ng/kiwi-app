@@ -1,0 +1,240 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.MediaFetch
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.DesktopInstall
+import io.github.derlocke_ng.kiwi.core.MediaInfo
+import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.ui.theme.tone
+
+/**
+ * A desktop: its install media (Fedora's installer with Kiwi Agent, made on the control node,
+ * fetched to the phone for a stick) and how it is installed, as its Settings' Installation.
+ */
+@Composable
+fun DesktopScreen(
+    name: String,
+    install: Shown<DesktopInstall>?,
+    wrong: Map<String, String>,
+    media: MediaInfo?,
+    fetch: MediaFetch?,
+    starting: Boolean,
+    onRead: () -> Unit,
+    onSave: (changes: Map<String, String>, network: Triple<String, String, String>?, dhcp: Boolean?, wifiSsid: String?, wifiPassword: String, noWifi: Boolean) -> Unit,
+    onMedia: (make: Boolean) -> Unit,
+    onFetch: () -> Unit,
+    onStopFetch: () -> Unit,
+) {
+    LaunchedEffect(name) { onRead() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) { Title(name) }
+        MediaSection(media, fetch, starting, onMedia, onFetch, onStopFetch, R.string.media_what_desktop)
+        Heading(R.string.desktop_install)
+        Trouble(install?.problem, install?.detail, Modifier.padding(horizontal = 16.dp))
+        val i = install?.value
+        if (i == null) {
+            if (install?.loading != false) BigLoading(Modifier.height(240.dp))
+            return@Column
+        }
+        InstallForm(i, wrong, install.loading, onSave)
+    }
+}
+
+/** Its install media: none, being made, ready to download (resumed, its sum checked), dropped. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MediaSection(media: MediaInfo?, fetch: MediaFetch?, starting: Boolean, onMedia: (Boolean) -> Unit, onFetch: () -> Unit, onStop: () -> Unit, what: Int) {
+    Heading(R.string.media)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (media == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            return@Column
+        }
+        Text(
+            when (media.state) {
+                "ready" -> stringResource(R.string.media_ready, media.file, sizeWords(media.size ?: 0))
+                "building" -> stringResource(R.string.media_building)
+                else -> stringResource(R.string.media_none)
+            },
+        )
+        if (fetch != null) {
+            when (fetch.state) {
+                "running" -> {
+                    Text(stringResource(R.string.media_fetching, fetch.file, sizeWords(fetch.done), sizeWords(fetch.total)), style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(progress = { if (fetch.total > 0) fetch.done.toFloat() / fetch.total else 0f }, modifier = Modifier.fillMaxWidth())
+                }
+                "done" -> Text(stringResource(R.string.media_fetched, fetch.file), color = State.Ok.tone().color)
+                else -> Trouble(fetch.problem, null)
+            }
+        }
+        if (media.state == "ready") Text(stringResource(what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                fetch?.state == "running" -> OutlinedButton(onClick = onStop) { Text(stringResource(R.string.media_stop)) }
+                media.state == "ready" -> Button(onClick = onFetch) { Text(stringResource(R.string.media_download)) }
+                media.state == "none" -> Button(onClick = { onMedia(true) }, enabled = !starting) { Text(stringResource(R.string.media_make)) }
+            }
+            if (media.state == "ready" && fetch?.state != "running") TextButton(onClick = { onMedia(false) }, enabled = !starting) { Text(stringResource(R.string.media_drop)) }
+        }
+    }
+}
+
+/** How it is installed: only what changed is saved; a password is never shown, only typed anew. */
+@Composable
+private fun InstallForm(
+    i: DesktopInstall,
+    wrong: Map<String, String>,
+    busy: Boolean,
+    onSave: (changes: Map<String, String>, network: Triple<String, String, String>?, dhcp: Boolean?, wifiSsid: String?, wifiPassword: String, noWifi: Boolean) -> Unit,
+) {
+    var system by rememberSaveable(i) { mutableStateOf(i.system) }
+    var keymap by rememberSaveable(i) { mutableStateOf(i.keymap) }
+    var timezone by rememberSaveable(i) { mutableStateOf(i.timezone) }
+    var lang by rememberSaveable(i) { mutableStateOf(i.lang) }
+    var disk by rememberSaveable(i) { mutableStateOf(i.disk) }
+    var dhcp by rememberSaveable(i) { mutableStateOf(i.dhcp) }
+    var address by rememberSaveable(i) { mutableStateOf(i.address) }
+    var gateway by rememberSaveable(i) { mutableStateOf(i.gateway) }
+    var dns by rememberSaveable(i) { mutableStateOf(i.dns) }
+    var wifi by rememberSaveable(i) { mutableStateOf(i.wifiSsid != null) }
+    var ssid by rememberSaveable(i) { mutableStateOf(i.wifiSsid.orEmpty()) }
+    var adminKey by rememberSaveable(i) { mutableStateOf(i.adminKey) }
+    // passwords are typed anew, never kept in saved state
+    var wifiPassword by remember(i) { mutableStateOf("") }
+    var diskKey by remember(i) { mutableStateOf("") }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (i.systems.isNotEmpty()) {
+            Text(stringResource(R.string.desktop_system), fontWeight = FontWeight.SemiBold)
+            i.systems.forEach { c ->
+                Row(Modifier.fillMaxWidth().clickable { system = c.value }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = system == c.value, onClick = { system = c.value })
+                    Text(c.label)
+                }
+            }
+        }
+        Line(R.string.desktop_keymap, keymap, wrong["keymap"]) { keymap = it }
+        Line(R.string.desktop_timezone, timezone, wrong["timezone"]) { timezone = it }
+        Line(R.string.desktop_lang, lang, wrong["lang"]) { lang = it }
+        Line(R.string.desktop_disk, disk, wrong["disk"]) { disk = it }
+        OutlinedTextField(
+            value = diskKey,
+            onValueChange = { diskKey = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.desktop_disk_key)) },
+            supportingText = { Text(wrong["disk_key"] ?: stringResource(if (i.diskKeySet) R.string.settings_secret_set else R.string.desktop_disk_key_what)) },
+            isError = wrong.containsKey("disk_key"),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.desktop_dhcp)) },
+            trailingContent = { Switch(checked = dhcp, onCheckedChange = { dhcp = it }) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        if (!dhcp) {
+            Line(R.string.desktop_address, address, wrong["network"]) { address = it }
+            Line(R.string.desktop_gateway, gateway, null) { gateway = it }
+            Line(R.string.desktop_dns, dns, null) { dns = it }
+        }
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.desktop_wifi)) },
+            trailingContent = { Switch(checked = wifi, onCheckedChange = { wifi = it }) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        if (wifi) {
+            Line(R.string.desktop_ssid, ssid, wrong["wifi"]) { ssid = it }
+            OutlinedTextField(
+                value = wifiPassword,
+                onValueChange = { wifiPassword = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.desktop_wifi_password)) },
+                supportingText = { Text(stringResource(if (i.wifiPasswordSet) R.string.settings_secret_set else R.string.desktop_wifi_password_what)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            )
+        }
+        Line(R.string.desktop_admin_key, adminKey, wrong["admin_key"]) { adminKey = it }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Button(
+            onClick = {
+                val changes = buildMap {
+                    if (system != i.system) put("system", system)
+                    if (keymap != i.keymap) put("keymap", keymap)
+                    if (timezone != i.timezone) put("timezone", timezone)
+                    if (lang != i.lang) put("lang", lang)
+                    if (disk != i.disk) put("disk", disk)
+                    if (adminKey != i.adminKey) put("admin_key", adminKey)
+                    if (diskKey.isNotEmpty()) put("disk_key", diskKey)
+                }
+                val netChanged = dhcp != i.dhcp || (!dhcp && (address != i.address || gateway != i.gateway || dns != i.dns))
+                val wifiChanged = wifi != (i.wifiSsid != null) || (wifi && (ssid != i.wifiSsid.orEmpty() || wifiPassword.isNotEmpty()))
+                onSave(
+                    changes,
+                    if (netChanged && !dhcp) Triple(address, gateway, dns) else null,
+                    if (netChanged && dhcp) true else null,
+                    if (wifiChanged && wifi) ssid else null,
+                    wifiPassword,
+                    wifiChanged && !wifi,
+                )
+            },
+            enabled = !busy,
+        ) { Text(stringResource(R.string.save)) }
+        Text(stringResource(R.string.desktop_install_next), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun Line(label: Int, value: String, wrong: String?, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(label)) },
+        supportingText = wrong?.let { { Text(it) } },
+        isError = wrong != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+    )
+}
