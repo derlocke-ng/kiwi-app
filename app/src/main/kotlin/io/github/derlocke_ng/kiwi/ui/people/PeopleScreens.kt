@@ -119,7 +119,12 @@ private fun Way(@StringRes title: Int, @StringRes what: Int, onClick: () -> Unit
 
 /** Find a network by a name of it. */
 @Composable
-fun FindScreen(state: Session.Out, onFind: (name: String) -> Unit) {
+fun FindScreen(
+    state: Session.Out,
+    onFind: (name: String) -> Unit,
+    around: Shown<List<String>> = Shown(),
+    onLook: () -> Unit = {},
+) {
     var name by rememberSaveable { mutableStateOf("") }
     Page {
         Text(stringResource(R.string.start_use), style = MaterialTheme.typography.headlineLarge)
@@ -138,6 +143,25 @@ fun FindScreen(state: Session.Out, onFind: (name: String) -> Unit) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(onClick = { onFind(name) }, enabled = !state.busy && name.isNotBlank()) {
             Text(stringResource(R.string.find))
+        }
+        // or the network's machines on this Wi-Fi are asked: each leads to its network's status page
+        OutlinedButton(onClick = onLook, enabled = !state.busy && !around.loading) { Text(stringResource(R.string.look_around)) }
+        if (around.loading) {
+            Text(stringResource(R.string.looking_around), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        Trouble(around.problem, around.detail)
+        around.value?.let { found ->
+            if (found.isEmpty()) Text(stringResource(R.string.around_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            found.forEach { at ->
+                val host = at.removePrefix("https://")
+                Card(onClick = { onFind(host) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(host, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.around_use), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

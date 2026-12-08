@@ -264,6 +264,10 @@
     <string name="find_how">Type a name of the network: a machine\'s, or its status page\'s. The phone has to be on its Wi-Fi or VPN.</string>
     <string name="find_name">Name</string>
     <string name="find">Find</string>
+    <string name="look_around">Look on this Wi-Fi</string>
+    <string name="looking_around">Asking the addresses of this Wi-Fi…</string>
+    <string name="around_none">No Kiwi network answers on this Wi-Fi.</string>
+    <string name="around_use">Use this network</string>
     <plurals name="offers_all_work">
         <item quantity="one">The service works</item>
         <item quantity="other">All %d services work</item>
@@ -341,6 +345,7 @@
     <string name="problem_no_answer">The control node does not answer. Is the VPN on?</string>
     <string name="problem_not_trusted">The control node answers, but its certificate does not fit the fleet or the name.</string>
     <string name="problem_not_a_control_node">That address is not a control node.</string>
+    <string name="problem_no_lan">The phone is on no Wi-Fi.</string>
     <string name="problem_not_a_network">No Kiwi network answers at that name.</string>
     <string name="problem_nothing_there">Nothing answers at that name. Is the phone on the network\'s Wi-Fi or VPN?</string>
     <string name="problem_not_a_vpn_config">That is no WireGuard config.</string>

@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.InetAddress
 
 class RegistryTest {
     @get:Rule
@@ -81,6 +82,34 @@ class RegistryTest {
                 assertEquals(listOf("GET /.well-known/kiwi"), machine.requests)
             }
         }
+    }
+
+    @Test
+    fun `the networks on a LAN are found by where their machines lead`() {
+        FakeControlNode().use { status ->
+            FakeControlNode(tlsFrom = TestCa("someone else")).use { machine ->
+                machine.lead = status.url + "/api/registry"
+                val port = java.net.URI(machine.url).port
+                val here = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+                val nobody = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 3))
+                assertEquals(listOf(status.url), visitor().look(listOf(nobody, here, here), port))
+                // a machine that leads nowhere is no network's
+                machine.lead = null
+                assertTrue(visitor().look(listOf(here), port).isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun `a LAN's addresses are every other one of its range, for a small one`() {
+        val around = lanAround(InetAddress.getByName("192.168.2.66"), 24)
+        assertEquals(253, around.size)
+        assertEquals("192.168.2.1", around.first().hostAddress)
+        assertEquals("192.168.2.254", around.last().hostAddress)
+        assertFalse(around.any { it.hostAddress == "192.168.2.66" })
+        assertEquals(1022, lanAround(InetAddress.getByName("10.0.5.9"), 22).size + 1)
+        assertTrue(lanAround(InetAddress.getByName("10.0.5.9"), 16).isEmpty())
+        assertTrue(lanAround(InetAddress.getByName("fd00::1"), 64).isEmpty())
     }
 
     @Test
