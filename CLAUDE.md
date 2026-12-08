@@ -94,6 +94,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   app on warm standby elsewhere with Switch over, and Move an app… with the preview shown before
   Move it or Warm standby instead. A problem shows the page's hint and the buttons the app has.
 
+  One Add (`/api/add`, kiwi-server 563): the + on Home opens one menu of what can be added;
+  Smartphone or PC asks what it is first, then its name, its Group (with what it may reach) and
+  Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
+  with Withdraw. A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
+
   More has Devices (`/api/devices`: list, add with its QR code, change, remove) and Accounts
   (`/api/accounts`: sign-up requests, the people, invite codes, New account). A code or a link
   the control node shows once is shown once, kept out of screenshots, and not kept.

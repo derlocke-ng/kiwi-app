@@ -49,6 +49,10 @@ import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
 import io.github.derlocke_ng.kiwi.core.Store
+import io.github.derlocke_ng.kiwi.core.InviteOut
+import io.github.derlocke_ng.kiwi.core.Added
+import io.github.derlocke_ng.kiwi.core.AddChoices
+import io.github.derlocke_ng.kiwi.core.Add
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
 import io.github.derlocke_ng.kiwi.core.HosterSignIn
@@ -358,6 +362,83 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 starting = false
             }
+        }
+    }
+
+    /** What Add offers (what it is, the groups), and what it gave, shown once. */
+    var addChoices: Shown<AddChoices> by mutableStateOf(Shown())
+        private set
+    var added: Added? by mutableStateOf(null)
+        private set
+    var addProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+    var adding by mutableStateOf(false)
+        private set
+
+    fun readAdd() {
+        val now = session as? Session.In ?: return
+        if (addChoices.loading) return
+        added = null
+        addProblem = null
+        addChoices = addChoices.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Add.choices(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else addChoices.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) addChoices = read
+        }
+    }
+
+    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean) {
+        val now = session as? Session.In ?: return
+        if (adding) return
+        adding = true
+        addProblem = null
+        viewModelScope.launch {
+            try {
+                val got = io { Add.add(now.api, kind, name, group, manage, everything) }
+                if (stillIn(now)) added = got
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) addProblem = e.told() to e.detail
+            } finally {
+                adding = false
+            }
+        }
+    }
+
+    /** What Add gave is seen: it goes (a code or a config is shown once). */
+    fun addedSeen() {
+        added = null
+    }
+
+    /** The invites that are out, for Controllers. */
+    var invites: Shown<List<InviteOut>> by mutableStateOf(Shown())
+        private set
+
+    fun readInvites() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Add.invites(now.api) })
+            } catch (e: KiwiException) {
+                // an older control node lists none
+                if (loggedOut(now, e) || e.problem == Problem.OldControlNode) Shown() else Shown(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) invites = read
+        }
+    }
+
+    fun withdrawInvite(id: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Add.withdraw(now.api, id) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) Shown() else invites.copy(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) invites = read
         }
     }
 
@@ -1569,6 +1650,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firmware = null
         controllers = Shown()
         controllerRemoved = null
+        addChoices = Shown()
+        added = null
+        invites = Shown()
         movesRead?.cancel()
         moves = null
         movePlanRead?.cancel()

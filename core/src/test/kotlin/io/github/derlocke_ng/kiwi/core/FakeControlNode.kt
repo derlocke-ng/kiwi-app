@@ -164,6 +164,10 @@ class FakeControlNode(
     /** Whether the store's keys are combined (`pq` in `GET /api/ca`): a key of the other kind is refused. */
     var combined = false
 
+    /** What Add was asked for, and the invites that are out (`/api/add`, `/api/invites`). */
+    val added = mutableListOf<JsonObject>()
+    val invitesOut = mutableListOf<String>()
+
     /** A first machine waiting for its first run (`/api/setup`): its questions, and what was posted. */
     var setupOpen = true
     var setupForm = "{}"
@@ -413,6 +417,34 @@ class FakeControlNode(
                         }.toString())
                     }
                 }
+                "GET /api/add", "POST /api/add", "GET /api/invites" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path == "/api/invites" -> x.sendText(200, """{"invites": [${invitesOut.joinToString()}]}""")
+                        x.requestMethod == "GET" -> x.sendText(
+                            200,
+                            """{"kinds": [{"kind": "phone", "title": "Smartphone", "text": "One QR code."}, {"kind": "pc", "title": "PC or laptop", "text": ""}],
+                               "pc_ways": [{"kind": "desktop", "title": "Desktop", "text": ""}, {"kind": "managed", "title": "Managed desktop", "text": ""}, {"kind": "vpn", "title": "Only its VPN", "text": ""}],
+                               "groups": [{"name": "admins", "says": "everything", "admin": true, "default": false}, {"name": "family", "says": "every app", "admin": false, "default": true}],
+                               "default_group": "family", "vpn": true}""",
+                        )
+                        text("name") in devices -> x.send(409, "error" to "a device called ${text("name")} exists already")
+                        else -> {
+                            added += body
+                            x.sendText(
+                                200,
+                                when (text("kind")) {
+                                    "phone" -> if ((body["manage"] as? JsonPrimitive)?.content == "true") """{"link": "https://control.gate.home/#join=abc.def&as=${text("name")}", "qr": "<svg/>", "until": 1795000900, "vpn": true, "app_link": "kiwi://x"}"""
+                                    else """{"config": "[Interface]\nPrivateKey = x\n", "qr": "<svg/>", "dns_search": ""}"""
+                                    "vpn" -> """{"config": "[Interface]\nPrivateKey = x\n", "qr": "<svg/>", "dns_search": "", "invite": "https://control.gate.home/#join=xyz.def", "invite_qr": "<svg/>"}"""
+                                    else -> """{"join_code": "KIWI-1234-5678"}"""
+                                },
+                            )
+                        }
+                    }
+                }
                 "POST /api/v1/ack" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
@@ -485,7 +517,12 @@ class FakeControlNode(
                         x.close()
                     }
                 }
-                else -> if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/(move|keep-ready)"))) {
+                else -> if (x.requestURI.path.startsWith("/api/invites/") && x.requestMethod == "DELETE") {
+                    val id = x.requestURI.path.removePrefix("/api/invites/")
+                    val before = invitesOut.size
+                    invitesOut.removeAll { it.contains("\"id\": \"$id\"") }
+                    if (invitesOut.size == before) x.send(404, "error" to "no such invite") else x.sendText(200, """{"withdrawn": "$id", "invites": [${invitesOut.joinToString()}]}""")
+                } else if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/(move|keep-ready)"))) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val host = x.requestURI.path.split('/')[3]
                     val q = (x.requestURI.query ?: "").split('&').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }

@@ -1,0 +1,222 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import android.view.WindowManager
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.AddChoices
+import io.github.derlocke_ng.kiwi.core.Added
+import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.isDeviceName
+
+/**
+ * One Add, as the control page's (kiwi-server 563): what it is first (Smartphone, PC or laptop;
+ * a PC's way), then its name, its group (with what that group may reach) and whether it is a
+ * controller; what comes back is shown once.
+ */
+@Composable
+fun AddScreen(
+    choices: Shown<AddChoices>,
+    added: Added?,
+    busy: Boolean,
+    problem: Pair<Problem, String?>?,
+    startAsController: Boolean,
+    onRead: () -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+    onDone: () -> Unit,
+) {
+    LaunchedEffect(Unit) { onRead() }
+    if (added != null) {
+        Given(added, onDone)
+        return
+    }
+    var kind by rememberSaveable { mutableStateOf(if (startAsController) "phone" else "") }
+    var way by rememberSaveable { mutableStateOf("") }
+    BackHandler(enabled = kind.isNotEmpty()) { if (way.isNotEmpty()) way = "" else kind = "" }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Title(stringResource(R.string.add_title))
+        Trouble(choices.problem, choices.detail)
+        if (choices.loading && choices.value == null) {
+            BigLoading(Modifier.padding(top = 48.dp))
+            return@Column
+        }
+        val c = choices.value ?: return@Column
+        when {
+            kind.isEmpty() -> {
+                Text(stringResource(R.string.add_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                c.kinds.forEach { k -> Choice(k.title, k.text) { kind = k.kind } }
+            }
+            kind == "pc" && way.isEmpty() -> {
+                Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                c.pcWays.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
+            }
+            else -> Details(c, if (kind == "pc") way else kind, startAsController, busy, problem, onAdd)
+        }
+    }
+}
+
+@Composable
+private fun Choice(title: String, text: String, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+            if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Its name, its group, a controller or not; the traffic only where it is a computer's own VPN. */
+@Composable
+private fun Details(
+    c: AddChoices,
+    kind: String,
+    asController: Boolean,
+    busy: Boolean,
+    problem: Pair<Problem, String?>?,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf(c.groups.firstOrNull { asController && it.admin }?.name ?: c.defaultGroup.ifEmpty { c.groups.firstOrNull()?.name.orEmpty() }) }
+    val admin = c.groups.firstOrNull { it.name == group }?.admin == true
+    var manage by rememberSaveable { mutableStateOf(asController) }
+    var everything by rememberSaveable { mutableStateOf(true) }
+    // a controller is so only in a group that opens the admin pages; a desktop with the agent is none
+    val mayManage = admin && kind in setOf("phone", "vpn")
+    OutlinedTextField(
+        value = name,
+        onValueChange = { name = it.lowercase() },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.add_name)) },
+        supportingText = { Text(stringResource(R.string.add_name_what)) },
+        isError = name.isNotEmpty() && (!isDeviceName(name) || name.endsWith("-join")),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+    )
+    Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
+    c.groups.forEach { g ->
+        Row(Modifier.fillMaxWidth().clickable { group = g.name }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = g.name == group, onClick = { group = g.name })
+            Column {
+                Text(g.name)
+                if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+    if (kind in setOf("phone", "vpn")) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.add_controller)) },
+            supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
+            trailingContent = { Switch(checked = manage && mayManage, onCheckedChange = { manage = it }, enabled = mayManage) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    // a phone's traffic is Kiwi's to decide (everything); a computer's own VPN is asked
+    if (kind == "vpn") {
+        Text(stringResource(R.string.add_traffic), fontWeight = FontWeight.SemiBold)
+        listOf(true to R.string.vpn_everything, false to R.string.vpn_network).forEach { (all, label) ->
+            Row(Modifier.fillMaxWidth().clickable { everything = all }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = everything == all, onClick = { everything = all })
+                Text(stringResource(label))
+            }
+        }
+    }
+    problem?.let { (p, detail) -> Trouble(p, detail) }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    Button(
+        onClick = { onAdd(kind, name, group, manage && mayManage, everything) },
+        enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty(),
+    ) { Text(stringResource(R.string.add_do)) }
+}
+
+/** What Add gave, once: the code to scan or type; kept out of screenshots. */
+@Composable
+private fun Given(added: Added, onDone: () -> Unit) {
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Title(stringResource(R.string.add_given))
+        when {
+            added.link.isNotEmpty() -> {
+                Text(stringResource(R.string.add_phone_how))
+                Qr(added.link)
+                added.until?.let { Text(stringResource(R.string.add_once_until), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            }
+            added.config.isNotEmpty() -> {
+                Text(stringResource(if (added.ownKey) R.string.add_own_key else R.string.add_config_how))
+                if (!added.ownKey) Qr(added.config)
+                if (added.invite.isNotEmpty()) {
+                    Text(stringResource(R.string.add_invite_how), fontWeight = FontWeight.SemiBold)
+                    Qr(added.invite)
+                }
+            }
+            added.joinCode.isNotEmpty() -> {
+                Text(stringResource(R.string.add_enrol_how))
+                Card(Modifier.fillMaxWidth()) { Text(added.joinCode, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineSmall) }
+            }
+        }
+        OutlinedButton(onClick = onDone) { Text(stringResource(R.string.close)) }
+    }
+}
+
+@Composable
+private fun Qr(text: String) {
+    val code = remember(text) { qrOf(text) } ?: return
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Image(
+            bitmap = code,
+            contentDescription = null,
+            filterQuality = FilterQuality.None,
+            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(12.dp),
+        )
+    }
+}

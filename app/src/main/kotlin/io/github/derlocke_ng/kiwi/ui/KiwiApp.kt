@@ -286,8 +286,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSite = { filter -> model.query(filter); toTab(Destination.Machines) },
                         onSearch = { navController.navigate("search") },
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
+                        onAdd = { what ->
+                            when (what) {
+                                "device" -> navController.navigate("add")
+                                "controller" -> navController.navigate("add/controller")
+                                "account" -> navController.navigate("${Destination.More.route}/accounts")
+                                // a machine, an app, a linked network: the control page has them
+                                else -> inApp.openUri(session.membership.url)
+                            }
+                        },
                     )
                 }
+                composable("add") { AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
+                composable("add/controller") { AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
                 composable("search") {
                     val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
                     SearchScreen(
@@ -359,7 +370,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 }
                 composable("${Destination.More.route}/controllers") {
-                    ControllersScreen(model.controllers, model.controllerRemoved, model.starting, model::readControllers, model::removeController) { action, host, ring ->
+                    LaunchedEffect(Unit) { model.readInvites() }
+                    ControllersScreen(
+                        model.controllers, model.controllerRemoved, model.starting, { model.readControllers(); model.readInvites() }, model::removeController,
+                        invites = model.invites.value.orEmpty(), onWithdraw = model::withdrawInvite,
+                    ) { action, host, ring ->
                         // "Leave X out": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
                     }
@@ -440,7 +455,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onComputers = { navController.navigate("${Destination.More.route}/computers") },
                         onDisks = { navController.navigate("${Destination.More.route}/disks") },
                         onControllers = { navController.navigate("${Destination.More.route}/controllers") },
-                        onInvite = { model.inviteController(inviteTitle, inviteText, inviteNote) },
+                        // one Add for everything: a controller is a phone (or PC) added as one
+                        onInvite = { navController.navigate("add/controller") },
                         store = model.storeKeys,
                         onReadStore = model::readStore,
                         onDeleteOldStore = model::deleteOldStore,
