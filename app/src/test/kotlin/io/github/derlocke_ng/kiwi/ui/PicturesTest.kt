@@ -8,7 +8,10 @@ import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AccountsView
+import io.github.derlocke_ng.kiwi.core.AccessView
 import io.github.derlocke_ng.kiwi.core.Activity
+import io.github.derlocke_ng.kiwi.core.Reachable
+import io.github.derlocke_ng.kiwi.core.Who
 import io.github.derlocke_ng.kiwi.core.Choice
 import io.github.derlocke_ng.kiwi.core.Field
 import io.github.derlocke_ng.kiwi.core.Group
@@ -208,6 +211,22 @@ class PicturesTest {
             false, Saved(2, null, null, emptyMap()), {}, { _, _ -> },
         )
     }
+
+    private val accessView = AccessView(
+        "gate",
+        listOf(
+            Who("group", "family", "10.8.5.0/24", listOf("apps", "papaya", "media.sorbet"), "every app, papaya, media.sorbet", listOf("annas-phone", "pixel"), true, true, false),
+            Who("group", "guests", "10.8.9.0/24", listOf("cloud.papaya"), "cloud.papaya", emptyList(), false, false, false),
+            Who("network", "friends", "10.20.0.0/16", listOf("media.sorbet"), "media.sorbet", emptyList(), false, false, false),
+        ),
+        listOf(Reachable("gate", emptyList(), true), Reachable("papaya", listOf("cloud", "vault", "paperless"), false), Reachable("sorbet", listOf("media", "downloads"), false)),
+    )
+
+    @Test
+    fun access() = picture("access") { AccessScreen(Shown(value = accessView), false, {}, {}, { _, _ -> }) }
+
+    @Test
+    fun who() = picture("who", dark = true) { WhoScreen(Shown(value = accessView), "family", false) {} }
 
     @Test
     fun accounts() = picture("accounts") {
