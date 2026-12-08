@@ -13,6 +13,8 @@ class InviteTest {
         assertEquals("https://control.box.example.org", invite.url)
         assertEquals("abcdefgh.0a1b2c3d", invite.code)
         assertEquals("0a1b2c3d", invite.caMark)
+        // the control page's "Open in Kiwi app" link
+        assertEquals("https://control.box.example.org", Invite.parse("kiwi://control.box.example.org/#join=abcdefgh.0a1b2c3d").url)
     }
 
     // a one-time place, as the masters make it: only the network

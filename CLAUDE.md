@@ -112,7 +112,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - A bottom bar with few destinations: **Home** (how the network is, what needs a look),
   **Services**, **Machines**, **More** (devices, accounts, who may reach what, backups,
   activity, settings).
-- Without a fleet the app starts with two ways in: **Use a network** and **Run a network**.
+- Without a network the app starts with three ways in: **Start a network** (the starter stick
+  on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
+  `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
+  A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.
 - Home in the manner of F-Droid's Discover: horizontal rows of cards, a search field at the top.
   Detail pages have a big header and the main actions right under it.
 - Short texts. The owner finds long ones tiring.
