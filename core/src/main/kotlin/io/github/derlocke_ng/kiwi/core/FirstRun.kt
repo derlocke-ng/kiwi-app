@@ -140,7 +140,8 @@ object FirstRun {
                 "controller" to JsonObject(mapOf("name" to JsonPrimitive(name), "key" to JsonPrimitive(key.public))),
             ) + (hoster?.takeIf { it.isNotEmpty() }?.let { mapOf("hoster" to JsonPrimitive(it)) } ?: emptyMap()),
         )
-        val answer = api.call("POST", "/api/setup", body)
+        // making the network takes a while (its keys, its CA, a server picked at a hoster)
+        val answer = api.call("POST", "/api/setup", body, readSeconds = 300)
         if (answer.status == 400) throw SetupRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
         val j = answered(answer)
         val recovery = j.text("recovery_key")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
