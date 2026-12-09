@@ -57,6 +57,7 @@ fun MoveScreen(
     onKeepReady: (part: String, to: String) -> Unit,
     startPart: String = "",
     startTo: String = "",
+    choiceFailed: Boolean = false,
 ) {
     LaunchedEffect(name) { onRead() }
     DisposableEffect(name) { onDispose { onForget() } }
@@ -78,7 +79,12 @@ fun MoveScreen(
         Title(stringResource(R.string.move_title, name))
         Text(stringResource(R.string.move_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (choice == null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (choiceFailed) {
+                Text(stringResource(R.string.move_unread), color = MaterialTheme.colorScheme.error)
+                androidx.compose.material3.OutlinedButton(onClick = onRead) { Text(stringResource(R.string.try_again)) }
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
             return@Column
         }
         if (choice.targets.isEmpty()) {

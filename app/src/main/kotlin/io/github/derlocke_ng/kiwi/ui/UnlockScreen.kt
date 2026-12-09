@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -40,6 +42,10 @@ import io.github.derlocke_ng.kiwi.ui.theme.tone
 @Composable
 fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Unit, onJob: (action: String, host: String, ring: String) -> Unit) {
     LaunchedEffect(Unit) { onRead() }
+    var ringOff by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    ringOff?.let { ring ->
+        ConfirmAction(R.string.ring_off_ask, ring, onYes = { ringOff = null; onJob("ring-off", "", ring) }, onNo = { ringOff = null })
+    }
     PullToRefreshBox(isRefreshing = disks.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -65,12 +71,13 @@ fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Uni
                         if (d.needs.isNotEmpty()) Text(stringResource(R.string.disk_needs, d.needs.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (d.ring.isNotEmpty()) {
-                                if (!d.ringOn) OutlinedButton(onClick = { onJob("ring-window", d.name, d.ring) }, enabled = !busy) { Text(stringResource(R.string.ring_window, d.window)) }
-                                OutlinedButton(onClick = { onJob(if (d.ringOn) "ring-off" else "ring-on", d.name, d.ring) }, enabled = !busy) {
+                                if (!d.ringOn) OutlinedButton(onClick = { onJob("ring-window", d.name, d.ring) }, enabled = !busy) { Text(stringResource(R.string.ring_window, d.window.coerceIn(1, 120))) }
+                                // off is asked first: it is the ring's, for every machine whose disk opens by it
+                                OutlinedButton(onClick = { if (d.ringOn) ringOff = d.ring else onJob("ring-on", d.name, d.ring) }, enabled = !busy) {
                                     Text(stringResource(if (d.ringOn) R.string.ring_off else R.string.ring_on))
                                 }
                             }
-                            if (d.canWindow) OutlinedButton(onClick = { onJob("window", d.name, "") }, enabled = !busy) { Text(stringResource(R.string.open_for_a_while, d.window)) }
+                            if (d.canWindow) OutlinedButton(onClick = { onJob("window", d.name, "") }, enabled = !busy) { Text(stringResource(R.string.open_for_a_while, d.window.coerceIn(1, 120))) }
                         }
                     }
                 }

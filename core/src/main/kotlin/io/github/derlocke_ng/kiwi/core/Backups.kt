@@ -14,7 +14,8 @@ data class Snapshots(val host: String, val parts: Map<String, List<Snapshot>>, v
 object Backups {
     /** Asks the backup machines: it takes a moment. */
     fun snapshots(api: ControlApi, host: String): Snapshots {
-        if (!isControllerName(host)) throw KiwiException(Problem.BadName)
+        // a machine's name, as long as the control node's (63)
+        if (!isDeviceName(host)) throw KiwiException(Problem.BadName)
         val answer = api.call("GET", "/api/hosts/$host/snapshots")
         val j = when (answer.status) {
             200 -> answer.json

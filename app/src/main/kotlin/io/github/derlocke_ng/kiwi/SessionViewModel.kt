@@ -333,9 +333,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var movesRead: kotlinx.coroutines.Job? = null
 
+    /** The machine whose moves could not be read (older control node, no answer): said, with Try again. */
+    var movesFailed: String? by mutableStateOf(null)
+        private set
+
     fun readMoves(host: String) {
         val now = session as? Session.In ?: return
         movesRead?.cancel()
+        movesFailed = null
         if (moves?.first != host) moves = null
         movesRead = viewModelScope.launch {
             val read = try {
@@ -344,7 +349,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 loggedOut(now, e)
                 null
             }
-            if (stillIn(now)) moves = host to read
+            if (stillIn(now)) {
+                moves = host to read
+                if (read == null) movesFailed = host
+            }
         }
     }
 
@@ -1032,7 +1040,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else disks.copy(loading = false, problem = e.told(), detail = e.detail)
             }
-            if (stillIn(now)) disks = read
+            disks = if (stillIn(now)) read else disks.copy(loading = false)
         }
     }
 
