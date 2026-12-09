@@ -501,6 +501,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val name = entry.arguments?.getString("name").orEmpty()
                     val orderedSaid = stringResource(R.string.computer_ordered)
                     val removedSaid = stringResource(R.string.desktop_removed)
+                    var removing by remember { mutableStateOf(false) }
                     LaunchedEffect(name) { if (model.computers.value == null) model.readComputers() }
                     DesktopScreen(
                         name, model.desktopInstall?.takeIf { it.first == name }?.second, model.desktopWrong,
@@ -514,8 +515,16 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStopFetch = model::stopMediaFetch,
                         computer = model.computers.value?.firstOrNull { it.name == name },
                         onOrder = { what -> model.orderComputer(name, what, orderedSaid.format(name)) },
-                        onRemove = { model.removeComputer(name, removedSaid.format(name)); navController.popIfOn(entry) },
+                        // back to the list only once it is gone there; a refusal is said here
+                        onRemove = { removing = true; model.removeComputer(name, removedSaid.format(name)) },
+                        busy = model.computersBusy,
+                        said = model.computersSaid?.takeIf { it.contains(name) },
+                        problem = model.computers.problem,
+                        detail = model.computers.detail,
                     )
+                    LaunchedEffect(model.computers.value, model.computersBusy) {
+                        if (removing && !model.computersBusy && model.computers.value?.none { it.name == name } == true) navController.popIfOn(entry)
+                    }
                 }
                 composable("${Destination.More.route}/linked") {
                     LinkedScreen(model.linked, model.linkedBusy, model::readLinked, { navController.navigate("${Destination.More.route}/access/$it") }, model::saveLinked)
@@ -590,7 +599,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onControllers = { navController.navigate("${Destination.More.route}/controllers") },
                         onBackups = { navController.navigate("${Destination.More.route}/backups") },
                         // no JSON for Recovery yet: the control page's own, in Kiwi
-                        onRecovery = { inApp.openUri(session.membership.url.trimEnd('/') + "/recovery") },
+                        onRecovery = {
+                            val page = session.membership.url.trimEnd('/') + "/recovery"
+                            // the first machine's own certificate is not of the network's CA: its pages go to the browser
+                            if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
+                        },
                         onHelp = { navController.navigate("${Destination.More.route}/help") },
                     )
                 }

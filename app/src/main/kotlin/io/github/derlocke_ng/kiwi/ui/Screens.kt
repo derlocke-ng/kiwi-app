@@ -297,7 +297,7 @@ fun HomeScreen(
     val elsewhere = stringResource(R.string.elsewhere)
     var applying by rememberSaveable { mutableStateOf(false) }
     val uris = LocalUriHandler.current
-    Refreshing(seen, onRefresh) {
+    Refreshing(seen, onRefresh, skeletons = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             // as F-Droid's Discover: a plain top bar with the search beside the title, then rows
             Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -975,10 +975,13 @@ fun MachineScreen(
             if (onService != null && health != null) {
                 Containers(health.containers, health.units, enabled = !starting, onService = onService, onStop = { askingService = "stop $it" })
             }
-            if (health == null && machine.sites.isEmpty()) NothingYet()
+            if (machine.sites.isEmpty() && (health == null || onService == null)) NothingYet()
             }
             // Backups: its backups, and its apps kept ready on another machine or moved
             if (tab == 3) {
+            // nothing to back up or move on a machine still on its way: said, not a blank tab
+            val anyMoves = moves != null && onMove != null && machine.phase !in FRESH && (moves.standby.isNotEmpty() || moves.targets.isNotEmpty())
+            if ((onRun == null || machine.phase in FRESH) && !anyMoves) NothingYet()
             if (onRun != null && machine.phase !in FRESH) {
                 Heading(R.string.backups)
                 // as the control page's Backups: saved and brought back only where the backup part is
@@ -1174,9 +1177,9 @@ private fun LoginCard(login: Login) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Refreshing(seen: Seen, onRefresh: () -> Unit, content: @Composable () -> Unit) {
-    // read for the first time the skeletons shimmer: no spinner beside them
-    PullToRefreshBox(isRefreshing = seen.loading && seen.network != null, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+internal fun Refreshing(seen: Seen, onRefresh: () -> Unit, skeletons: Boolean = false, content: @Composable () -> Unit) {
+    // read for the first time where skeletons shimmer (Home): no spinner beside them; elsewhere the spinner
+    PullToRefreshBox(isRefreshing = seen.loading && (seen.network != null || !skeletons), onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         content()
     }
 }
