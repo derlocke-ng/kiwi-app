@@ -60,4 +60,41 @@ class ChangesTest {
             assertEquals("which emergency?", problem { haveIt(api, "nothing") }.detail)
         }
     }
+
+    @Test
+    fun `a restored network waits until it is published, once`() {
+        FakeControlNode().use { node ->
+            node.machines = """{"domain": "home", "hosts": [], "restored": {"at": 1765300000}}"""
+            val api = loggedIn(node)
+            assertEquals(Restored(1765300000L), Reading.network(api).restored)
+            assertTrue(publishRestored(api))
+            assertEquals(listOf("phone"), node.published)
+            assertEquals(null, Reading.network(api).restored)
+            // published already (by the page, another controller): nothing waited
+            assertEquals(false, publishRestored(api))
+            assertEquals(listOf("phone"), node.published)
+        }
+    }
+
+    @Test
+    fun `a restored network without its time still waits, none or an older control node does not`() {
+        FakeControlNode().use { node ->
+            node.machines = """{"domain": "home", "hosts": [], "restored": {}}"""
+            val api = loggedIn(node)
+            assertEquals(Restored(null), Reading.network(api).restored)
+            node.machines = """{"domain": "home", "hosts": [], "restored": null}"""
+            assertEquals(null, Reading.network(api).restored)
+            node.machines = """{"domain": "home", "hosts": []}"""
+            assertEquals(null, Reading.network(api).restored)
+        }
+    }
+
+    @Test
+    fun `publishing needs the login`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            api.token = "gone"
+            assertEquals(Problem.LoggedOut, problem { publishRestored(api) }.problem)
+        }
+    }
 }

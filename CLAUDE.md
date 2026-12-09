@@ -85,7 +85,9 @@ do, from a phone. It is a front end for the network's control node, not a second
 
   While the app is on the screen it listens to `/api/v1/events` and reads Home again when the
   control node says something changed. An incident (`emergencies` in `/api/status`) is shown on
-  Home with "Acknowledge" (`POST /api/v1/ack`).
+  Home with "Acknowledge" (`POST /api/v1/ack`). A network restored from a network backup waits
+  (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
+  Publish the restored network, asked first (`POST /api/restored/publish`).
 
   Linked networks (`/api/federation`): the allowed IPs of each and the exits;
   what is shared with each is under access rules. Linking a new one stays the page's.

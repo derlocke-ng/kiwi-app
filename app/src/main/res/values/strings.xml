@@ -17,6 +17,10 @@
     <string name="emergency_told">Sent as notifications, and again every 15 minutes until acknowledged.</string>
     <string name="emergency_has_it">Acknowledged by %1$s. Not sent again.</string>
     <string name="have_it">Acknowledge</string>
+    <string name="restored_title">Restored from a network backup.</string>
+    <string name="restored_text">The machines keep what they run until the restored network is published: a network backup can be older than they are. Check first whether an app was moved or a machine was added since that network backup.</string>
+    <string name="restored_publish">Publish the restored network</string>
+    <string name="restored_confirm">Publish the restored network? Every machine then follows it, as after a change.</string>
     <string name="not_applied">Changes not applied yet: apply all</string>
     <string name="not_applied_what">%1$s: what they get has changed.</string>
     <string name="confirm_apply_all">Apply %1$s now? Apps that changed restart for a moment.</string>
