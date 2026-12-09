@@ -58,9 +58,14 @@ class Invite(
             if (!url.startsWith("https://") || url.length == 8 || !code.contains('.') || text.any { it.isWhitespace() }) {
                 throw KiwiException(Problem.NotAnInvite)
             }
-            val name = parts["as"]?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotEmpty() }
+            fun decoded(text: String): String = try {
+                java.net.URLDecoder.decode(text, "UTF-8")
+            } catch (e: IllegalArgumentException) {
+                throw KiwiException(Problem.NotAnInvite, e)
+            }
+            val name = parts["as"]?.let(::decoded)?.takeIf { it.isNotEmpty() }
             if (name != null && (!isControllerName(name) || !isDeviceName("$name-join"))) throw KiwiException(Problem.NotAnInvite)
-            val group = parts["group"]?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotEmpty() }
+            val group = parts["group"]?.let(::decoded)?.takeIf { it.isNotEmpty() }
             val vpn = parts["vpn"]?.takeIf { it.isNotEmpty() }?.let { unpack(it) }
             if (vpn != null && name == null) throw KiwiException(Problem.NotAnInvite)
             return Invite(url, code, name, group, vpn)

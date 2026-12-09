@@ -261,4 +261,39 @@ class PasswordBoxTest {
     fun refusesAShortPassword() {
         assertEquals(Problem.WeakPassword, problem { PasswordBox.seal("1234567", byteArrayOf(1)) })
     }
+
+    @Test
+    fun `a join whose answer was lost is joined all the same, by the key the control node took`() {
+        FakeControlNode().use { node ->
+            node.joinAnswerLost = true
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "lost.json"), FakeVault())
+            val (me, key) = phone.join(node.newInvite(), "pixel", "a long password")
+            assertEquals("pixel", me.name)
+            assertEquals(me, phone.membership())
+            phone.login(me, key)
+        }
+    }
+
+    @Test
+    fun `a lost answer under a name that was taken finds the name the control node gave`() {
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.joinAnswerLost = true
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "taken.json"), FakeVault())
+            val (me, _) = phone.join(node.newInvite(), "pixel", "a long password")
+            assertEquals("pixel-2", me.name)
+        }
+    }
+
+    @Test
+    fun `a join refused for real keeps nothing`() {
+        FakeControlNode().use { node ->
+            val link = node.newInvite()
+            // used by another phone first
+            Phone(File(kotlin.io.path.createTempDirectory().toFile(), "first.json"), FakeVault()).join(link, "laptop", "a long password")
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "refused.json"), FakeVault())
+            assertEquals(Problem.InviteRefused, problem { phone.join(link, "pixel", "a long password") })
+            assertNull(phone.membership())
+        }
+    }
 }

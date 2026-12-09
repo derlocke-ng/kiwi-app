@@ -123,7 +123,8 @@ fun JoinScreen(
     onOffered: () -> Unit = {},
     onJoin: (link: String, name: String, password: String?) -> Unit,
 ) {
-    var link by rememberSaveable { mutableStateOf("") }
+    // the invite (its code, a one-time config with its key) is never put in saved state
+    var link by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
     // a link handed to the app (kiwi://): filled in, with the name it brings
     LaunchedEffect(offered) {

@@ -76,6 +76,7 @@ import io.github.derlocke_ng.kiwi.core.Starter
 import kotlinx.coroutines.delay
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
+import io.github.derlocke_ng.kiwi.core.isDeviceName
 import io.github.derlocke_ng.kiwi.core.ControlKeys
 import io.github.derlocke_ng.kiwi.core.SshCa
 import io.github.derlocke_ng.kiwi.core.SshCertificate
@@ -1696,14 +1697,20 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         session = Session.Out(busy = true, step = if (oneTime != null) JoinStep.Vpn else JoinStep.Join)
         viewModelScope.launch {
             triedByItself = true
+            // what the VPN was before the one-time place: put back if the join does not come through
+            val before = vpn.keptNow()
             if (oneTime != null && !vpn.use(oneTime, invite.joinPlace ?: return@launch)) {
-                session = Session.Out(problem = vpn.seen.problem ?: Problem.VpnFailed, detail = vpn.seen.detail)
+                val problem = vpn.seen.problem ?: Problem.VpnFailed
+                val detail = vpn.seen.detail
+                vpn.restore(before)
+                session = Session.Out(problem = problem, detail = detail)
                 return@launch
             }
             session = Session.Out(busy = true, step = JoinStep.Join)
             val (me, key) = try {
                 joinTrying(link, name, password, again = oneTime != null)
             } catch (e: KiwiException) {
+                if (oneTime != null) vpn.restore(before)
                 session = Session.Out(problem = e.told(), detail = e.detail)
                 return@launch
             }
@@ -1711,25 +1718,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             val now = try {
                 Session.In(me, io { phone.login(me, key) }, key, locks)
             } catch (e: KiwiException) {
+                // joined: the own place is made at the next login (ownPlaceAfterJoin)
                 session = Session.Locked(me, locks, problem = e.told(), detail = e.detail)
                 return@launch
             }
             if (oneTime != null && invite.joinPlace != null) {
                 session = Session.Out(busy = true, step = JoinStep.OwnPlace)
-                val placeName = invite.name ?: me.name
-                session = try {
-                    val (config, sum) = io { ownPlace(now.api, placeName, invite.group.orEmpty(), everything = true, known = null) }
-                    if (vpn.use(config, placeName, sum)) {
-                        // the one-time place is no longer needed: the control node would take it off within the hour too
-                        io { runCatching { Devices.remove(now.api, invite.joinPlace!!) } }
-                        now
-                    } else {
-                        now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
-                    }
-                } catch (e: KiwiException) {
-                    // joined all the same: the VPN's screen puts this phone on the VPN again
-                    now.copy(problem = e.told())
-                }
+                session = ownPlaceAfterJoin(now, invite.name ?: me.name, invite.group.orEmpty())
             } else {
                 session = now
             }
@@ -1737,12 +1732,40 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Join; over a tunnel just up, the first answers may take a moment: tried again a few times. */
-    private suspend fun joinTrying(link: String, name: String, password: String?, again: Boolean): Pair<Membership, AgeKey> {
+    /**
+     * After a join through a one-time place: the phone's own place made (tried again over a slow
+     * tunnel; a place made by a try whose answer was lost is found by its key), switched to, and
+     * the one-time place taken off. Also at a login after a join that stopped before (the VPN is
+     * still on a `-join` place). The session, with what went wrong said.
+     */
+    private suspend fun ownPlaceAfterJoin(now: Session.In, placeName: String, group: String): Session.In {
+        val vpn = getApplication<KiwiApplication>().vpn
+        val joinPlace = "$placeName-join"
         var tries = 0
         while (true) {
             try {
-                return io { phone.join(link, name, password) }
+                val (config, sum) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
+                if (!vpn.use(config, placeName, sum)) return now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
+                // the one-time place is no longer needed: the control node would take it off within the hour too
+                io { runCatching { Devices.remove(now.api, joinPlace) } }
+                return now
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return now
+                if (++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) return now.copy(problem = e.told())
+                delay(3000)
+            }
+        }
+    }
+
+    /** Join; over a tunnel just up, the first answers may take a moment: tried again a few times, with one key. */
+    private suspend fun joinTrying(link: String, name: String, password: String?, again: Boolean): Pair<Membership, AgeKey> {
+        var tries = 0
+        // the key made once: a try whose answer was lost is then known by it (Phone.finishJoin)
+        var joining: Phone.Joining? = null
+        while (true) {
+            try {
+                val j = joining ?: io { phone.prepareJoin(link, name, password) }.also { joining = it }
+                return io { phone.finishJoin(j) } to j.key
             } catch (e: KiwiException) {
                 if (!again || ++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
                 delay(3000)
@@ -1997,6 +2020,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             refresh()
+            // a join that stopped before the phone's own place was made: the VPN is still on its one-time place
+            val unfinished = getApplication<KiwiApplication>().vpn.seen.name.takeIf { it.endsWith("-join") }?.removeSuffix("-join")
+            val inside = session as? Session.In
+            if (unfinished != null && inside != null && isDeviceName(unfinished)) session = ownPlaceAfterJoin(inside, unfinished, "")
             // a rekey whose end is not known: asked now
             if (session is Session.In && runCatching { io { phone.pendingRekey() } }.getOrNull() != null) {
                 rekey = RekeyShown(step = "unknown")

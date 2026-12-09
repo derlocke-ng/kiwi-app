@@ -115,16 +115,53 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * control node took it.
      */
     fun join(link: String, name: String, password: String? = null): Pair<Membership, AgeKey> {
+        val joining = prepareJoin(link, name, password)
+        return finishJoin(joining) to joining.key
+    }
+
+    /**
+     * A join under way: its key made and wrapped, the network's CA checked against the invite;
+     * nothing sent yet. The same one is used for every try, so that a try whose answer was lost
+     * can be told by the key the control node then knows. In memory only.
+     */
+    class Joining internal constructor(
+        internal val invite: Invite,
+        internal val fleet: Fleet,
+        internal val name: String,
+        val key: AgeKey,
+        internal val lock: Lock,
+        internal val wrapped: ByteArray,
+    ) {
+        override fun toString(): String = "Joining($name)"
+    }
+
+    fun prepareJoin(link: String, name: String, password: String? = null): Joining {
         val invite = Invite.parse(link)
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
         check(lock, password)
         val fleet = Controller.fleetOf(invite, lookup)
         val key = AgeKey.new(combined = fleet.combined)
-        val wrapped = wrap(lock, key, password)
-        val me = Controller.join(invite, fleet, name, key, lookup)
-        write(Kept(me, mapOf(lock to wrapped)))
-        return me to key
+        return Joining(invite, fleet, name, key, lock, wrap(lock, key, password))
+    }
+
+    /**
+     * Send the join and keep the membership. A try whose answer was lost (no answer, or refused
+     * because the code was used: by that very try) is joined all the same where the control node
+     * knows this key: its challenge opens with it, under the name asked or the one it gave instead.
+     */
+    fun finishJoin(j: Joining): Membership {
+        val me = try {
+            Controller.join(j.invite, j.fleet, j.name, j.key, lookup)
+        } catch (e: KiwiException) {
+            if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
+            (listOf(j.name) + (2..5).map { "${j.name}-$it" }).firstNotNullOfOrNull { n ->
+                val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
+                maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }
+            } ?: throw e
+        }
+        write(Kept(me, mapOf(j.lock to j.wrapped)))
+        return me
     }
 
     /**
