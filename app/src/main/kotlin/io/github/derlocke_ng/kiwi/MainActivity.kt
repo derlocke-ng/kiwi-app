@@ -19,7 +19,6 @@ import java.io.File
 // A FragmentActivity: the fingerprint and screen lock prompt needs one.
 class MainActivity : FragmentActivity() {
     private val model: SessionViewModel by viewModels()
-    private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         keepCrashes(File(filesDir, CRASH_FILE))
@@ -83,15 +82,16 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        leftAt = SystemClock.elapsedRealtime()
+        // kept by the model: a new activity (dark theme at night, another wallpaper) still knows it
+        model.leftAt = SystemClock.elapsedRealtime()
         model.foreground(false)
     }
 
     override fun onStart() {
         super.onStart()
         // out of sight for a while: locked again
-        if (leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > LOCK_AFTER_MS) model.lock()
-        leftAt = 0L
+        if (model.leftAt != 0L && SystemClock.elapsedRealtime() - model.leftAt > LOCK_AFTER_MS) model.lock()
+        model.leftAt = 0L
         model.foreground(true)
     }
 

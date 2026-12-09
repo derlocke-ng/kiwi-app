@@ -571,6 +571,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun makeMedia(name: String, make: Boolean, then: (id: String) -> Unit, desktop: Boolean = false) {
         val now = session as? Session.In ?: return
+        // one at a time: a second tap would make it twice (a desktop's join code anew)
+        if (starting) return
+        starting = true
         viewModelScope.launch {
             try {
                 val job = io { Provision.mediaDo(now.api, name, make, desktop) }
@@ -578,6 +581,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 if (job != null) then(job)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+            } finally {
+                starting = false
             }
         }
     }
@@ -1416,9 +1421,23 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         followed = Followed(id)
         following = viewModelScope.launch {
             try {
-                followed = followed?.copy(job = io { Jobs.get(now.api, id) })
+                // how it is: asked again over a connection that blinks, as the log is
                 var wait = FOLLOW_MS
                 while (true) {
+                    try {
+                        followed = followed?.copy(job = io { Jobs.get(now.api, id) })
+                        break
+                    } catch (e: KiwiException) {
+                        if (e.problem !in PASSING) throw e
+                        followed = followed?.copy(problem = e.told(), detail = e.detail, passing = true)
+                        kotlinx.coroutines.delay(wait)
+                        wait = (wait * 2).coerceAtMost(30_000L)
+                    }
+                }
+                wait = FOLLOW_MS
+                while (true) {
+                    // out of sight: nothing asked until Kiwi is looked at again
+                    while (!inFront) kotlinx.coroutines.delay(2_000)
                     val at = followed ?: return@launch
                     val piece = try {
                         io { Jobs.log(now.api, id, at.offset) }
@@ -2137,17 +2156,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * [quiet]: because the control node said something changed, not because the owner asked:
      * no spinner, and a failure keeps what was shown.
      */
+    /** A change came while a read ran: read once more after it. */
+    private var readAgain = false
+
     fun refresh(quiet: Boolean = false) {
         val now = session as? Session.In ?: return
-        if (reading) return
+        if (reading) {
+            readAgain = true
+            return
+        }
         reading = true
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             try {
-                seen = io {
+                val read = io {
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
+                if (!stillIn(now)) return@launch
+                seen = read
                 readTable(quiet = true)
                 readSteps(now)
                 watchChanges()
@@ -2157,6 +2184,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
+                if (readAgain) {
+                    readAgain = false
+                    if (stillIn(now)) refresh(quiet = true) else refresh()
+                }
             }
         }
     }
@@ -2228,9 +2259,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private var inFront = false
     private var changes: Changes? = null
     private var listening: kotlinx.coroutines.Job? = null
+
+    /** The login the stream listens with: a new one (the first machine's page moved) gets its own stream. */
+    private var listeningTo: ControlApi? = null
     private var soon: kotlinx.coroutines.Job? = null
 
     /** The app came to the screen, or left it. */
+    /** When Kiwi went out of sight (elapsed realtime), or 0: kept here, not by an activity that may be made anew. */
+    var leftAt = 0L
+
     fun foreground(on: Boolean) {
         inFront = on
         if (on) watchChanges() else stopWatching()
@@ -2243,7 +2280,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun watchChanges() {
         val now = session as? Session.In ?: return
-        if (!inFront || listening?.isActive == true) return
+        if (!inFront || (listening?.isActive == true && listeningTo === now.api)) return
+        listening?.cancel()
+        changes?.close()
+        listeningTo = now.api
         listening = viewModelScope.launch {
             var wait = 5_000L
             while (stillIn(now) && inFront) {
@@ -2288,14 +2328,22 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         listening = null
     }
 
+    /** The incidents this phone said it has, asked and not answered yet: not asked twice. */
+    var havingIt by mutableStateOf(emptySet<String>())
+        private set
+
     /** "I have it": the emergency is told no more, and the look read again. */
     fun haveIt(key: String) {
         val now = session as? Session.In ?: return
+        if (key in havingIt) return
+        havingIt = havingIt + key
         viewModelScope.launch {
             try {
                 io { io.github.derlocke_ng.kiwi.core.haveIt(now.api, key) }
                 refresh()
             } catch (e: KiwiException) {
+                // not taken: it may be asked again
+                havingIt = havingIt - key
                 if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
             }
         }
@@ -2457,6 +2505,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun forgetWhatWasRead() {
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
+        havingIt = emptySet()
         rekeyLeft = false
         openedWith = null
         rekeyedKey = null
