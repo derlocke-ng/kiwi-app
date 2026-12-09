@@ -1864,6 +1864,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun offerLink(link: String) {
+        // only where Kiwi joins: kept while joined or locked, it would come up later, stale
+        if (session !is Session.Out) return
         if (runCatching { Invite.parse(link) }.isSuccess) offeredLink = link
     }
 
