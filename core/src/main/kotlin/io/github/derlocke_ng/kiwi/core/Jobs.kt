@@ -77,6 +77,8 @@ object Jobs {
         401, 403 -> throw KiwiException(Problem.LoggedOut)
         404 -> throw if (answer.text("error") == null) KiwiException(Problem.OldControlNode) else KiwiException(Problem.JobRefused, said = answer.text("error"))
         405 -> throw KiwiException(Problem.OldControlNode)
+        // a gateway (Kiwi Server restarting, say): the control node is not there for a moment
+        502, 503, 504 -> throw KiwiException(Problem.NoAnswer, said = answer.text("error"))
         else -> throw KiwiException(Problem.JobRefused, said = answer.text("error"))
     }
 }

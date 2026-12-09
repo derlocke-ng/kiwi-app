@@ -80,7 +80,7 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
         }
     }
 
-    fun call(method: String, path: String, body: JsonObject? = null, readSeconds: Long? = null, once: Boolean = false): Answer {
+    fun call(method: String, path: String, body: JsonObject? = null, readSeconds: Long? = null, once: Boolean = method != "GET"): Answer {
         val request = try {
             Request.Builder()
                 .url(base + path)
