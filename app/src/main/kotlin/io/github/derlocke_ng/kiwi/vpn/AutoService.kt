@@ -153,7 +153,8 @@ class AutoService : Service() {
 /** After the phone started: the app is woken, and its VPN comes back as it was left (KiwiVpn's start). */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        // after a start of the phone, and after an update of Kiwi (which ended its process and the tunnel)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         // creating the app's process is all it takes: KiwiApplication starts the VPN's part
     }
 }

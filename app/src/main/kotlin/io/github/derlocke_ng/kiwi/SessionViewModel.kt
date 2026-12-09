@@ -1484,20 +1484,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun ownPlace(api: ControlApi, name: String, group: String, everything: Boolean, known: List<String>?): Pair<String, String> {
         val vpn = getApplication<KiwiApplication>().vpn
         // a place already there: as it is; with an empty key, this phone's only if it made that key
+        // a key this phone made for that name before (an add whose answer was lost), or none
+        val before = vpn.pendingFor(name)
         fun taken(): Pair<String, String> {
             val there = Devices.get(api, name)
             if (WireKey.privateOf(there.config) != null) return there.config to there.sum
-            val mine = vpn.pendingFor(name) ?: throw KiwiException(Problem.KeyElsewhere)
+            val mine = before ?: throw KiwiException(Problem.KeyElsewhere)
             return WireKey.fill(there.config, mine) to there.sum
         }
         if (known != null && name in known) return taken()
         // the key is made here, and kept until its config is taken; only its public half goes to the control node
-        val mine = vpn.keyFor(name)
+        val mine = before ?: vpn.keyFor(name)
         return try {
             WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
         } catch (e: KiwiException) {
-            // made before, its answer lost: the place is there with this phone's key
-            if (e.problem == Problem.DeviceExists) taken() else throw e
+            if (e.problem != Problem.DeviceExists) throw e
+            // made before, its answer lost: the place is there with the key made then; a key made just
+            // now is not that place's (it was there with another): forgotten, and said
+            if (before == null) vpn.forgetPending(name)
+            taken()
         }
     }
 
