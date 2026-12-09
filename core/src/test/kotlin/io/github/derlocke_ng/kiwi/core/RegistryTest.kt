@@ -43,7 +43,7 @@ class RegistryTest {
             val (visit, found) = visitor.find(node.url.removePrefix("https://") + "/status")
             assertEquals(node.url, visit.url)
             assertEquals(node.ca.pem, visit.caPem)
-            assertEquals(sha256Hex(node.ca.pem.toByteArray()).take(8), visit.caMark)
+            assertEquals(sha256Hex(node.ca.pem.toByteArray()).take(32), visit.caMark)
             assertEquals(visit, visitor.visit())
 
             assertEquals("Kiwi", found.network)
@@ -169,11 +169,14 @@ class RegistryTest {
     @Test
     fun `a registry that names another CA is not this network's`() {
         FakeControlNode().use { node ->
-            val mark = sha256Hex(node.ca.pem.toByteArray()).take(8)
+            val mark = sha256Hex(node.ca.pem.toByteArray()).take(32)
             node.registry = registry.replace("\"version\": 1,", "\"version\": 1, \"ca_mark\": \"$mark\",")
             val visitor = visitor()
             val (visit, found) = visitor.find(node.url)
             assertEquals(mark, found.caMark)
+            // an older kiwi-server's 8 digits name it too
+            node.registry = registry.replace("\"version\": 1,", "\"version\": 1, \"ca_mark\": \"${mark.take(8)}\",")
+            visitor.registry(visit)
             node.registry = registry.replace("\"version\": 1,", "\"version\": 1, \"ca_mark\": \"0badc0de\",")
             val e = assertThrows(KiwiException::class.java) { visitor.registry(visit) }
             assertEquals(Problem.NotTrusted, e.problem)

@@ -54,8 +54,9 @@ object Site {
      * answers there, at an address inside that Wi-Fi, with a certificate the fleet's CA signed
      * for [Home.name], or for any name of the network's [Home.domain]: a site without the
      * control node has its own machines (its name server is often one). Whoever runs a Wi-Fi can make its name server say
-     * anything; a certificate of the fleet's CA they cannot make, so no Wi-Fi can talk the
-     * phone's VPN off.
+     * anything; a certificate of the fleet's CA they cannot make. They can relay one, though: a
+     * router that passes 443 on to a machine of the network it can reach talks the VPN off
+     * (kiwi-server's docs/design/phone-vpn.md says the limit).
      *
      * Where to look: what the Wi-Fi's own name servers ([servers]) say for the name, those
      * servers themselves and the Wi-Fi's [gateways] (a site's name server and its router are
