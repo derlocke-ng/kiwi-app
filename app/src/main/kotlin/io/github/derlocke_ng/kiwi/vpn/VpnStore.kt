@@ -26,7 +26,8 @@ class VpnStore(private val file: File) {
         } else {
             val sealed = file.readBytes()
             val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV)) }
-            VpnKept.parse(cipher.doFinal(sealed, IV, sealed.size - IV).decodeToString())
+            // opened but not read (a newer Kiwi reads stricter): the phone's key is in it, so never written over
+            VpnKept.parse(cipher.doFinal(sealed, IV, sealed.size - IV).decodeToString()) ?: throw IllegalStateException("unreadable")
         }
     } catch (e: Exception) {
         // sealed by a key that is gone, or the Keystore did not answer: nothing to use now, and nothing to write over
@@ -61,11 +62,12 @@ class VpnStore(private val file: File) {
         val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val sealed = cipher.iv + cipher.doFinal(text.toByteArray())
         val next = File(to.parentFile, to.name + ".new")
-        next.writeBytes(sealed)
-        if (!next.renameTo(to)) {
-            to.delete()
-            next.renameTo(to)
+        // on the disk before it replaces the old one, in one step: a cut never leaves neither
+        java.io.FileOutputStream(next).use { out ->
+            out.write(sealed)
+            out.fd.sync()
         }
+        java.nio.file.Files.move(next.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
     }
 
     private fun unseal(from: File): String {

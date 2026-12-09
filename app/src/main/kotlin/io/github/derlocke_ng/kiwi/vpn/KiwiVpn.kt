@@ -94,14 +94,20 @@ class KiwiVpn(private val app: Context) {
     )
     private val oneAtATime = Mutex()
     private var kept: VpnKept? = null
+
+    /** Whether the tunnel is up now, as the backend last said: the owner's wish ([VpnKept.on]) is not that. */
+    @Volatile
+    private var up = false
     private var watching: Job? = null
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = "kiwi"
 
         override fun onStateChange(newState: Tunnel.State) {
+            up = newState == Tunnel.State.UP
             scope.launch {
-                seen = seen.copy(on = newState == Tunnel.State.UP)
+                // what is shown is the tunnel as it is (down when the phone took it away), not only the wish
+                show()
                 VpnTile.refresh(app)
                 if (newState == Tunnel.State.UP) lookWhetherItBlocks()
             }
@@ -133,7 +139,11 @@ class KiwiVpn(private val app: Context) {
     /** The system starts the VPN by itself (always-on, or after the app was stopped): bring it up. */
     fun alwaysOn() {
         // on by itself, where the phone is decides: the service that watches its networks says when
-        scope.launch { if (kept != null && kept?.home == null) switch(true) }
+        scope.launch {
+            // what is kept is read first (init holds the lock while it reads): at the app's start it is not yet
+            oneAtATime.withLock { }
+            if (kept != null && kept?.home == null) switch(true)
+        }
     }
 
     /**
@@ -191,6 +201,11 @@ class KiwiVpn(private val app: Context) {
         return WireKey.newPrivate().also { store.writePending(name, it) }
     }
 
+    /** The key made for [name] is not for a place after all (one with another key was there): gone. Blocks. */
+    fun forgetPending(name: String) {
+        if (store.readPending()?.first == name) store.clearPending()
+    }
+
     /** The key made for [name] and not used yet, or null. Blocks. */
     fun pendingFor(name: String): String? = store.readPending()?.takeIf { it.first == name }?.second
 
@@ -219,7 +234,8 @@ class KiwiVpn(private val app: Context) {
         val now = kept ?: return
         if (now.home == null) return
         val wanted = ByItself.wanted(where) ?: return
-        if (wanted == now.on) return
+        // wanted and up, or not wanted and off: nothing to do; wanted, on, but down (it failed): tried again
+        if (wanted == now.on && (!wanted || up)) return
         // off at a site would leave a phone that blocks everything without a VPN with no network at all
         if (!wanted && blocks) return
         if (wanted && consent() != null) {
@@ -324,7 +340,7 @@ class KiwiVpn(private val app: Context) {
             VpnSeen(
                 has = true,
                 name = now.name,
-                on = now.on,
+                on = now.on && up,
                 through = wire.through,
                 addresses = wire.addresses.map { it.substringBefore('/') },
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }) },
@@ -337,7 +353,8 @@ class KiwiVpn(private val app: Context) {
             )
         }
         watching?.cancel()
-        watching = if (now?.on == true && wire != null) scope.launch { watch(wire) } else null
+        // its masters are watched only while the tunnel is up
+        watching = if (now?.on == true && up && wire != null) scope.launch { watch(wire) } else null
     }
 
     /**
@@ -346,6 +363,7 @@ class KiwiVpn(private val app: Context) {
      */
     private suspend fun watch(wire: Wire) {
         val keys = wire.peers.map { runCatching { Key.fromBase64(it.publicKey) }.getOrNull() }
+        val started = System.currentTimeMillis()
         while (true) {
             delay(WATCH_MS)
             val heard = withContext(Dispatchers.IO) {
@@ -357,6 +375,8 @@ class KiwiVpn(private val app: Context) {
             seen = seen.copy(masters = seen.masters.mapIndexed { i, m -> m.copy(heard = heard.getOrNull(i)) })
             val now = kept ?: return
             if (wire.through != Through.Everything || wire.peers.size < 2) continue
+            // just (re)started, nothing shook hands yet: a master unheard is not gone before it could be
+            if (System.currentTimeMillis() - started < Wire.STALE_MS) continue
             val current = now.exit ?: wire.exit
             val exit = Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
             if (exit != current) {
