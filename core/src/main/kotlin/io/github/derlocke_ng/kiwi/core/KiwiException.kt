@@ -76,6 +76,9 @@ enum class Problem {
     /** An invite whose CA mark is too short to trust (an older kiwi-server): a new one is needed. */
     OldInvite,
 
+    /** The Wi-Fi is wider than a /22: too many addresses to ask; a name is typed instead. */
+    LanTooBig,
+
     /** The text is no first machine's QR code or address. */
     NotAStarter,
 

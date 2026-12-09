@@ -146,12 +146,13 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
      * Only the lead is taken from a machine found this way, as with a name typed in. [socket]
      * makes the sockets of the first look (on Android: of the Wi-Fi, not of a VPN).
      */
-    fun look(addresses: List<InetAddress>, port: Int = 443, socket: () -> Socket = { Socket() }): List<String> {
+    fun look(addresses: List<InetAddress>, port: Int = 443, socket: () -> Socket = { Socket() }, sockets: javax.net.SocketFactory? = null): List<String> {
         val asking = Executors.newFixedThreadPool(LOOK_THREADS) { work -> Thread(work, "kiwi-lan").apply { isDaemon = true } }
         try {
             val open = asking.invokeAll(addresses.map { a -> Callable { a.takeIf { answers(it, port, socket) } } }, LOOK_MS, TimeUnit.MILLISECONDS)
                 .mapNotNull { runCatching { it.get() }.getOrNull() }
-            val leads = asking.invokeAll(open.map { a -> Callable { leadOf(a.hostAddress + if (port == 443) "" else ":$port") } }, LOOK_MS, TimeUnit.MILLISECONDS)
+            // asked over the same network the first look went over (the Wi-Fi), not into a VPN
+            val leads = asking.invokeAll(open.map { a -> Callable { leadOf(a.hostAddress + if (port == 443) "" else ":$port", sockets) } }, LOOK_MS, TimeUnit.MILLISECONDS)
                 .mapNotNull { runCatching { it.get() }.getOrNull() }
             return leads.distinct().sorted()
         } finally {
@@ -160,9 +161,9 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
     }
 
     /** Where a machine's `/.well-known/kiwi` leads, as `https://name`; null where it leads nowhere. */
-    fun leadOf(host: String): String? = try {
+    fun leadOf(host: String, sockets: javax.net.SocketFactory? = null): String? = try {
         val first = "https://$host"
-        val lead = ControlApi(first, caPem = null, lookup = lookup).call("GET", "/.well-known/kiwi")
+        val lead = ControlApi(first, caPem = null, lookup = lookup, sockets = sockets).call("GET", "/.well-known/kiwi")
         if (lead.status in 300..399) originOf(first, lead.location) else null
     } catch (e: KiwiException) {
         null
