@@ -152,15 +152,14 @@ fun ControllersScreen(
             // a rotation under way: the machines still on the old keys, and Continue… to Rotate keys
             rows.value?.rotation?.let { rot ->
                 val waits = (rot.pending + rot.seedPending + rot.rings.flatMap { it.pending }).distinct().sorted()
-                if (waits.isNotEmpty()) {
+                if (waits.isNotEmpty() || rot.underWay.isNotEmpty()) {
                     Heading(R.string.rotate_keys)
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.rotate_keys_under_way), fontWeight = FontWeight.SemiBold) },
                         supportingContent = {
-                            Text(
-                                stringResource(R.string.rotate_keys_waits, waits.take(4).joinToString(", ")) +
-                                    (if (waits.size > 4) " " + stringResource(R.string.rotate_keys_more, waits.size - 4) else ""),
-                            )
+                            val still = if (waits.isEmpty()) null else stringResource(R.string.rotate_keys_waits, waits.take(4).joinToString(", ")) +
+                                (if (waits.size > 4) " " + stringResource(R.string.rotate_keys_more, waits.size - 4) else "")
+                            Text((rot.underWay + listOfNotNull(still)).joinToString(" · "))
                         },
                         trailingContent = { OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys_continue)) } },
                     )
@@ -184,9 +183,18 @@ fun RotateKeysScreen(
     onRead: () -> Unit,
     keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
     onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
+    /** A step of the CA's or a master's WireGuard key's rotation: its job (`rotate-ca`, `rotate-wireguard`) with at and module. */
+    onStep: (action: String, at: String, module: String) -> Unit = { _, _, _ -> },
+    onDevices: () -> Unit = {},
     onRun: (action: String, host: String, ring: String) -> Unit,
 ) {
     val rows = view
+    // a step of the CA's or a WireGuard key's rotation, asked first: (question, "action|at|module")
+    var stepping by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    stepping?.let { (question, what) ->
+        val (action, at, module) = what.split('|')
+        ConfirmAction(question, onYes = { stepping = null; onStep(action, at, module) }, onNo = { stepping = null })
+    }
     LaunchedEffect(Unit) { onRead() }
     // "action|machine|ring": what is asked before it runs
     var replacing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -248,6 +256,121 @@ fun RotateKeysScreen(
                     // the page's last step: the control page password, changed here
                     Text(stringResource(R.string.password_title, if (rot?.rings.isNullOrEmpty()) 3 else 4), fontWeight = FontWeight.SemiBold)
                     PasswordForm(keys, onPassword)
+                }
+            }
+            rows.value?.rotation?.ca?.let { ca -> CaPart(ca, busy) { q, what -> stepping = q to what } }
+            rows.value?.rotation?.wireguard?.takeIf { it.isNotEmpty() }?.let { masters ->
+                WirePart(masters, busy, onDevices) { q, what -> stepping = q to what }
+            }
+        }
+    }
+}
+
+/** The page's "who (why); who" of a step that waits. */
+private fun whoWhy(waits: List<io.github.derlocke_ng.kiwi.core.Waiting>): String =
+    waits.joinToString("; ") { if (it.why.isNotEmpty()) "${it.name} (${it.why})" else it.name }
+
+@Composable
+private fun names(xs: List<String>): String =
+    if (xs.size > 4) stringResource(R.string.names_more, xs.take(4).joinToString(", "), xs.size - 4) else xs.joinToString(", ")
+
+/** The network's CA: its kind and when last rotated, Rotate… (⋮: another kind); while under way, Finish now… or what it waits for, ⋮ Undo…. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CaPart(ca: io.github.derlocke_ng.kiwi.core.CaRotation, busy: Boolean, ask: (question: String, what: String) -> Unit) {
+    Heading(R.string.ca_title)
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val kinds = io.github.derlocke_ng.kiwi.core.Controllers.CA_KINDS
+            if (!ca.underWay) {
+                val kind = kinds.firstOrNull { it.first == ca.kind }?.second ?: ca.kind
+                val line = when {
+                    ca.last != null && kind.isNotEmpty() -> stringResource(R.string.ca_kind_last, kind, ca.last!!.take(10))
+                    ca.last != null -> stringResource(R.string.last_replaced, ca.last!!.take(10))
+                    else -> kind
+                }
+                if (line.isNotEmpty()) Small(line)
+                val rotate = stringResource(R.string.ca_rotate_ask)
+                val others = kinds.map { (k, name, _) -> stringResource(R.string.ca_rotate_to, name) to (stringResource(R.string.ca_rotate_to_ask, name) to k) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { ask(rotate, "rotate-ca||") }, enabled = !busy) { Text(stringResource(R.string.ca_rotate)) }
+                    RowMenu(others.map { (label, a) -> label to { ask(a.first, "rotate-ca||${a.second}") } }, enabled = !busy)
+                }
+            } else {
+                Small(stringResource(R.string.ca_under_way, ca.begun?.take(10) ?: "?"))
+                Text(stringResource(R.string.ca_finish), fontWeight = FontWeight.SemiBold)
+                Small(
+                    when {
+                        ca.waits.isNotEmpty() -> stringResource(R.string.waits_for, whoWhy(ca.waits))
+                        ca.finishesWords.isNotEmpty() -> stringResource(R.string.ca_finishes, ca.finishesWords)
+                        else -> stringResource(R.string.ca_finish_then)
+                    },
+                )
+                val finish = stringResource(R.string.ca_finish_ask)
+                val undo = stringResource(R.string.ca_undo_ask)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { ask(finish, "rotate-ca|finish|") }, enabled = !busy && ca.waits.isEmpty()) { Text(stringResource(R.string.finish_now)) }
+                    RowMenu(listOf(stringResource(R.string.ca_undo) to { ask(undo, "rotate-ca|undo|") }), enabled = !busy)
+                }
+            }
+        }
+    }
+}
+
+/** The masters' WireGuard keys: per master Announce new key…, then Switch now… (⋮ Cancel…), then Finish now… (⋮ Back to the old key…). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WirePart(masters: List<io.github.derlocke_ng.kiwi.core.WireRotation>, busy: Boolean, onDevices: () -> Unit, ask: (question: String, what: String) -> Unit) {
+    Heading(R.string.wg_title)
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Small(stringResource(R.string.wg_what))
+            masters.forEach { w ->
+                val m = w.name
+                val job = "rotate-wireguard"
+                Text(m, fontWeight = FontWeight.SemiBold)
+                when {
+                    w.begun == null -> {
+                        Small(w.last?.let { stringResource(R.string.wg_last, it.take(10)) } ?: stringResource(R.string.wg_idle))
+                        val q = stringResource(R.string.wg_announce_ask, m)
+                        OutlinedButton(onClick = { ask(q, "$job||$m") }, enabled = !busy) { Text(stringResource(R.string.wg_announce)) }
+                    }
+                    w.switched == null -> {
+                        Small(
+                            when {
+                                w.switchWaits.isNotEmpty() -> stringResource(R.string.wg_switch_waits, whoWhy(w.switchWaits))
+                                w.switchesWords.isNotEmpty() && w.window.isNotEmpty() -> stringResource(R.string.wg_switches_window, w.switchesWords)
+                                w.switchesWords.isNotEmpty() -> stringResource(R.string.wg_switches, w.switchesWords)
+                                else -> stringResource(R.string.wg_announced, w.begun.orEmpty().take(10))
+                            },
+                        )
+                        val q = stringResource(R.string.wg_switch_ask, m)
+                        val cancel = stringResource(R.string.wg_cancel_ask, m)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { ask(q, "$job|switch|$m") }, enabled = !busy) { Text(stringResource(R.string.wg_switch_now)) }
+                            RowMenu(listOf(stringResource(R.string.wg_cancel) to { ask(cancel, "$job|cancel|$m") }), enabled = !busy)
+                        }
+                    }
+                    else -> {
+                        Small(
+                            when {
+                                w.waits.isNotEmpty() -> stringResource(R.string.wg_switched_waits, whoWhy(w.waits))
+                                w.finishesWords.isNotEmpty() -> stringResource(R.string.wg_finishes, w.finishesWords)
+                                else -> stringResource(R.string.wg_switched, w.switched.orEmpty().take(10))
+                            },
+                        )
+                        val q = stringResource(R.string.wg_finish_ask, m)
+                        val back = stringResource(R.string.wg_back_ask, m)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (w.waits.isEmpty()) Button(onClick = { ask(q, "$job|finish|$m") }, enabled = !busy) { Text(stringResource(R.string.finish_now)) }
+                            RowMenu(listOf(stringResource(R.string.wg_back) to { ask(back, "$job|back|$m") }), enabled = !busy)
+                        }
+                    }
+                }
+                if (w.devices.isNotEmpty() && w.begun != null) {
+                    Text(stringResource(R.string.wg_devices, m), fontWeight = FontWeight.Medium)
+                    Small(stringResource(R.string.wg_devices_what, names(w.devices)))
+                    OutlinedButton(onClick = onDevices) { Text(stringResource(R.string.devices)) }
                 }
             }
         }

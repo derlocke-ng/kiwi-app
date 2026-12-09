@@ -19,6 +19,50 @@ data class Rotation(
     val seedPending: List<String>,
     val seedLast: String?,
     val rings: List<RingRotation>,
+    /** The network's CA (kiwi-server 591); null where it has none, or the control node is older. */
+    val ca: CaRotation? = null,
+    /** The masters whose WireGuard key the network data keeps (kiwi-server 591). */
+    val wireguard: List<WireRotation> = emptyList(),
+) {
+    /** What is under way besides the machines still on old keys: "CA certificate", "WireGuard key of M" (the page's words). */
+    val underWay: List<String>
+        get() = listOfNotNull("CA certificate".takeIf { ca?.underWay == true }) +
+            wireguard.filter { it.begun != null }.map { "WireGuard key of ${it.name}" }
+}
+
+/** Who a step waits for, and why. */
+data class Waiting(val name: String, val why: String)
+
+/**
+ * The network's CA as Rotate keys shows it: its [kind] (rsa4096, ecdsa-p384, ecdsa-p256,
+ * ed25519), when it was [last] rotated; while [underWay] since [begun], who Finish [waits] for, or
+ * when the control node finishes by itself ([finishesWords]).
+ */
+data class CaRotation(
+    val kind: String,
+    val last: String?,
+    val underWay: Boolean,
+    val begun: String?,
+    val waits: List<Waiting>,
+    val finishesWords: String,
+)
+
+/**
+ * A master's WireGuard key: announced ([begun]), [switched], and who each step waits for, or when
+ * the control node takes it by itself ([window]: its maintenance window, in words); the [devices]
+ * with only a WireGuard app, which need a new config.
+ */
+data class WireRotation(
+    val name: String,
+    val last: String?,
+    val begun: String?,
+    val switched: String?,
+    val switchWaits: List<Waiting>,
+    val window: String,
+    val switchesWords: String,
+    val waits: List<Waiting>,
+    val finishesWords: String,
+    val devices: List<String>,
 )
 
 /** The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). */
@@ -41,6 +85,31 @@ object Controllers {
                         val name = g.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                         RingRotation(name, g.texts("pending"), g.flag("under_way"), g.text("last")?.takeIf { it.isNotEmpty() })
                     },
+                    ca = (r["ca"] as? kotlinx.serialization.json.JsonObject)?.let { c ->
+                        CaRotation(
+                            kind = c.text("kind").orEmpty(),
+                            last = c.text("last")?.takeIf { it.isNotEmpty() },
+                            underWay = c.flag("under_way"),
+                            begun = c.text("begun")?.takeIf { it.isNotEmpty() },
+                            waits = waitsOf(c),
+                            finishesWords = c.text("finishes_words").orEmpty(),
+                        )
+                    },
+                    wireguard = r.objects("wireguard").mapNotNull { w ->
+                        val name = w.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                        WireRotation(
+                            name = name,
+                            last = w.text("last")?.takeIf { it.isNotEmpty() },
+                            begun = w.text("begun")?.takeIf { it.isNotEmpty() },
+                            switched = w.text("switched")?.takeIf { it.isNotEmpty() },
+                            switchWaits = waitsOf(w, "switch_waits"),
+                            window = w.text("window").orEmpty(),
+                            switchesWords = w.text("switches_words").orEmpty(),
+                            waits = waitsOf(w),
+                            finishesWords = w.text("finishes_words").orEmpty(),
+                            devices = w.texts("devices"),
+                        )
+                    },
                 )
             },
         )
@@ -54,6 +123,18 @@ object Controllers {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         return rows(answered(api.call("DELETE", "/api/controllers/$name")))
     }
+
+    private fun waitsOf(j: kotlinx.serialization.json.JsonObject, key: String = "waits") = j.objects(key).mapNotNull { w ->
+        w.text("name")?.takeIf { it.isNotEmpty() }?.let { Waiting(it, w.text("why").orEmpty()) }
+    }
+
+    /** The CA's kinds, as the page offers them: (key, name, one line). */
+    val CA_KINDS = listOf(
+        Triple("rsa4096", "RSA-4096", "The default: every browser and phone takes it"),
+        Triple("ecdsa-p384", "ECDSA P-384", "Smaller and faster; browsers and Android take it"),
+        Triple("ecdsa-p256", "ECDSA P-256", "As P-384, shorter"),
+        Triple("ed25519", "Ed25519", "No browser takes it: for curl and the network's own tools only"),
+    )
 
     private fun rows(j: kotlinx.serialization.json.JsonObject) = j.objects("controllers").mapNotNull { c ->
         val name = c.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null

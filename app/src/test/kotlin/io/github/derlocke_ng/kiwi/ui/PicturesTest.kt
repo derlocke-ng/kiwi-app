@@ -471,6 +471,29 @@ class PicturesTest {
         RotateKeysScreen(Shown(value = controllersView), false, {}, onRun = { _, _, _ -> })
     }
 
+    // Rotate keys with the CA under way and the masters' WireGuard keys at each step
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun rotateKeysCaVpn() = picture("rotate-keys-ca-vpn", dark = true) {
+        val rot = controllersView.rotation!!.copy(
+            ca = io.github.derlocke_ng.kiwi.core.CaRotation("rsa4096", null, true, "2026-12-09T10:00:00",
+                listOf(io.github.derlocke_ng.kiwi.core.Waiting("deb2", "has not reported the new CA")), ""),
+            wireguard = listOf(
+                io.github.derlocke_ng.kiwi.core.WireRotation("gate", null, "2026-12-09T10:00:00", null, emptyList(), "Sundays 03:00", "Sunday at 03:00", emptyList(), "", listOf("annas-phone")),
+                io.github.derlocke_ng.kiwi.core.WireRotation("lime", null, "2026-12-01T10:00:00", "2026-12-06T03:00:00", emptyList(), "", "", emptyList(), "Thursday at 03:00", emptyList()),
+                io.github.derlocke_ng.kiwi.core.WireRotation("quince", "2026-11-01T08:00:00", null, null, emptyList(), "", "", emptyList(), "", emptyList()),
+            ),
+        )
+        RotateKeysScreen(Shown(value = controllersView.copy(rotation = rot)), false, {}, onRun = { _, _, _ -> })
+    }
+
+    @Test
+    fun rotateKeysCaIdle() = picture("rotate-keys-ca") {
+        val rot = io.github.derlocke_ng.kiwi.core.Rotation(emptyList(), null, emptyList(), null, emptyList(),
+            ca = io.github.derlocke_ng.kiwi.core.CaRotation("rsa4096", "2026-06-01T10:00:00", false, null, emptyList(), ""))
+        RotateKeysScreen(Shown(value = controllersView.copy(rotation = rot)), false, {}, onRun = { _, _, _ -> })
+    }
+
     private val controllersView = ControllersView(
                 listOf(
                     ControllerRow("control", "this machine (your password)", false, false),

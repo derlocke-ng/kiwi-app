@@ -217,10 +217,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         val home = vpn?.home
         if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
     }
-    // logged in: a config that changed on the control node since is taken
+    // logged in, and every half hour after: a config that changed on the control node since is taken, and a
+    // master's WireGuard key being rotated is learnt ahead of its switch
     LaunchedEffect(session.api) {
-        val name = vpn?.seen?.name.orEmpty()
-        if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+        while (true) {
+            val name = vpn?.seen?.name.orEmpty()
+            if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+            kotlinx.coroutines.delay(30 * 60_000L)
+        }
     }
     val browser = LocalContext.current
     // a service's page opens inside the app: the phone's browser does not know the fleet's CA
@@ -490,7 +494,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable("${Destination.More.route}/controllers/lost") {
-                    RotateKeysScreen(model.controllers, model.starting, model::readControllers, keys = model.keys, onPassword = model::changePassword) { action, host, ring ->
+                    RotateKeysScreen(
+                        model.controllers, model.starting, model::readControllers, keys = model.keys, onPassword = model::changePassword,
+                        onStep = { action, at, module -> model.run(action, emptyList(), at, module, toJob) },
+                        onDevices = { navController.navigate("${Destination.More.route}/devices") },
+                    ) { action, host, ring ->
                         // "Skip X": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
                     }
