@@ -19,6 +19,8 @@ import io.github.derlocke_ng.kiwi.core.AccountsView
 import io.github.derlocke_ng.kiwi.core.Activity
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.CaBundle
+import android.net.Uri
 import io.github.derlocke_ng.kiwi.core.DeviceInfo
 import io.github.derlocke_ng.kiwi.core.ErasePlan
 import io.github.derlocke_ng.kiwi.core.Federation
@@ -208,6 +210,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         const val LOCAL_NETWORK_SINCE = 37
 
         private const val FOLLOW_MS = 1500L
+
+        /** How often the network's CA is asked again while logged in (a rotation's overlap lasts a day or more). */
+        private const val CA_EVERY_MS = 30 * 60_000L
 
         /** What a connection says for a moment: a job's log is asked for again after it. */
         private val PASSING = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.BadAnswer)
@@ -2263,6 +2268,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 seen = read
                 readTable(quiet = true)
                 readSteps(now)
+                caFresh(now)
                 watchChanges()
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there
@@ -2300,6 +2306,34 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (stillIn(now) && rebuild?.first == name) rebuild = name to read
         }
+    }
+
+    /** When the network's CA was last asked for (elapsed time), and over which session. */
+    private var caAskedAt = 0L
+    private var caAskedBy: ControlApi? = null
+
+    /**
+     * The network's CA asked again, after a login and at most every half hour: a rotation's bundle
+     * (or its end) is taken over this session's checked connection, kept, and trusted by the
+     * session, the Service directory and Auto-connect from then on. The membership as it is now.
+     */
+    private suspend fun caFresh(now: Session.In): Membership {
+        val me = now.membership
+        // a first machine's own certificate is pinned: its CA comes another way (readSteps)
+        if (me.pin != null || me.caPem.isBlank()) return me
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (caAskedBy === now.api && at - caAskedAt < CA_EVERY_MS) return me
+        caAskedBy = now.api
+        caAskedAt = at
+        val ca = runCatching { io { CaBundle.fresh(now.api, me.caPem) } }.getOrNull() ?: return me
+        if (!stillIn(now)) return me
+        val current = session as Session.In
+        val moved = current.membership.copy(caPem = ca)
+        runCatching { io { phone.moved(moved) } }
+        now.api.trust(ca)
+        session = current.copy(membership = moved)
+        Uri.parse(moved.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, ca) }
+        return moved
     }
 
     /** The machines still to set up (the control page's Home cards, `/api/steps`). */
@@ -2752,14 +2786,24 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun readRegistry() {
         val now = session
-        val places = when (now) {
-            is Session.Visiting -> listOf(now.visit)
-            is Session.In -> registryPlaces(now.membership.url).map { Visit(it, now.membership.caPem) }
-            else -> return
-        }
+        if (now !is Session.Visiting && now !is Session.In) return
         if (offered.loading) return
         offered = offered.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
+            // the network's CA first: during a rotation the registry names the bundle
+            val places = when (now) {
+                is Session.Visiting -> {
+                    val fresh = runCatching { io { visitor.fresh(now.visit) } }.getOrNull()
+                    if (fresh != null && session == now) {
+                        session = now.copy(visit = fresh)
+                        Uri.parse(fresh.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, fresh.caPem) }
+                    }
+                    listOf(fresh ?: now.visit)
+                }
+                is Session.In -> caFresh(now).let { me -> registryPlaces(me.url).map { Visit(it, me.caPem) } }
+                else -> return@launch
+            }
+            val asked = session
             val read = try {
                 Shown(value = io { firstRegistry(places) })
             } catch (e: KiwiException) {
@@ -2769,7 +2813,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             val same = when (now) {
                 is Session.In -> stillIn(now)
-                else -> session == now
+                else -> session == asked
             }
             offered = if (same) read else offered.copy(loading = false)
         }

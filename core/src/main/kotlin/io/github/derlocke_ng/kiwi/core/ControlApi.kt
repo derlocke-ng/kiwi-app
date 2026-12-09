@@ -48,9 +48,15 @@ class ControlApi(
     sockets: javax.net.SocketFactory? = null,
 ) {
     private val base = url.trimEnd('/')
+    /** The fleet's CA as this connection trusts it, where it is checked against one: [trust] changes it. */
+    private val fleet: FleetTrust? = try {
+        if (pin == null && caPem != null) FleetTrust(caPem) else null
+    } catch (e: Exception) {
+        throw KiwiException(Problem.NotAControlNode, e)
+    }
     private val client: OkHttpClient = try {
         // a first machine's own certificate is known by its SHA-256 ([pin]), from its screen's QR code
-        val trust = if (pin != null) PinnedTrust(pin) else if (caPem != null) FleetTrust(caPem) else Anyone
+        val trust = if (pin != null) PinnedTrust(pin) else fleet ?: Anyone
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }.socketFactory
         shared.newBuilder()
             .apply { sockets?.let { socketFactory(it) } }
@@ -62,6 +68,18 @@ class ControlApi(
     } catch (e: Exception) {
         // what was shown as the CA is no certificate
         throw KiwiException(Problem.NotAControlNode, e)
+    }
+
+    /**
+     * Trust [caPem] from now on (the network's CA bundle as a rotation changes it), for the
+     * connections made after this. Nothing changes where a first machine's certificate is pinned.
+     */
+    fun trust(caPem: String) {
+        try {
+            fleet?.use(caPem)
+        } catch (e: Exception) {
+            throw KiwiException(Problem.NotTrusted, e)
+        }
     }
 
     /** The SHA-256 of the certificate the server shows (its DER), for comparing with a first machine's screen. */
@@ -296,14 +314,21 @@ private class PinnedTrust(private val pin: ByteArray) : X509TrustManager {
 
 private class FleetTrust(caPem: String) : X509TrustManager {
     private val factory = CertificateFactory.getInstance("X.509")
-    private val cas: List<X509Certificate> =
-        factory.generateCertificates(ByteArrayInputStream(caPem.toByteArray())).map { it as X509Certificate }
 
-    init {
-        require(cas.isNotEmpty()) { "no certificate in the CA" }
+    @Volatile
+    private var cas: List<X509Certificate> = read(caPem)
+
+    private fun read(pem: String): List<X509Certificate> =
+        factory.generateCertificates(ByteArrayInputStream(pem.toByteArray())).map { it as X509Certificate }
+            .also { require(it.isNotEmpty()) { "no certificate in the CA" } }
+
+    /** The CA as the network has it now (a rotation's bundle): connections made from now on are checked against it. */
+    fun use(pem: String) {
+        cas = read(pem)
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        val cas = cas
         // what the server sent, without the CA itself: the CA is where the path ends
         val sent = chain.filter { it !in cas }
         if (sent.isEmpty()) throw CertificateException("the server sent no certificate of its own")
@@ -333,9 +358,15 @@ private class FleetTrust(caPem: String) : X509TrustManager {
  * valid now: for a page of the network shown inside the app, where the phone's own list of CAs
  * does not know the fleet's.
  */
-fun isOfFleet(caPem: String, cert: X509Certificate, host: String): Boolean = try {
-    FleetTrust(caPem).checkServerTrusted(arrayOf(cert), "UNKNOWN")
-    cert.isFor(host.lowercase().trimEnd('.'))
+fun isOfFleet(caPem: String, cert: X509Certificate, host: String): Boolean = isOfFleet(caPem, listOf(cert), host)
+
+/**
+ * The same with the [chain] the server sent: during a rotation of the CA a machine's certificate
+ * is signed by the new CA, and the old one vouches for that by a cross certificate in the chain.
+ */
+fun isOfFleet(caPem: String, chain: List<X509Certificate>, host: String): Boolean = try {
+    FleetTrust(caPem).checkServerTrusted(chain.toTypedArray(), "UNKNOWN")
+    chain[0].isFor(host.lowercase().trimEnd('.'))
 } catch (e: Exception) {
     false
 }

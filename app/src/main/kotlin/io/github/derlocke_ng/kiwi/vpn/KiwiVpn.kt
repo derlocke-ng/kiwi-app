@@ -237,6 +237,16 @@ class KiwiVpn(private val app: Context) {
         }
     }
 
+    /**
+     * The network's CA as it is now (a rotation's bundle, or its end), for the network at [name]:
+     * the sites are told by it from now on, or Auto-connect would stop knowing them after Finish.
+     */
+    fun homeCa(name: String, caPem: String) {
+        val now = kept?.home ?: return
+        if (now.name != name || now.caPem == caPem) return
+        scope.launch { change(refit = false) { k -> k?.home?.takeIf { it.name == name }?.let { k.copy(home = it.copy(caPem = caPem)) } } }
+    }
+
     /** Where the phone is now, from the service that watches its networks: the VPN follows. */
     fun at(where: Where) {
         seen = seen.copy(where = where)

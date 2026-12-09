@@ -175,6 +175,15 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
         false
     }
 
+    /**
+     * The network's CA again, from the status name and checked against the one kept: a rotation's
+     * bundle (or its end) is kept from now on. The visit to use, or null where nothing changed.
+     */
+    fun fresh(visit: Visit): Visit? {
+        val ca = CaBundle.fresh(ControlApi(visit.url, visit.caPem, lookup = lookup), visit.caPem) ?: return null
+        return Visit(visit.url, ca).also(::keep)
+    }
+
     /** Read the registry, over a connection checked against the network's CA. */
     fun registry(visit: Visit): Registry {
         val answer = ControlApi(visit.url, visit.caPem, lookup = lookup).call("GET", "/api/registry")
