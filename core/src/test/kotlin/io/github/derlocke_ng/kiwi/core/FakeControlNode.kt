@@ -645,6 +645,8 @@ class FakeControlNode(
                     val rest = x.requestURI.path.removePrefix("/api/store/move").removePrefix("/")
                     when {
                         who == null -> x.send(401, "error" to "who?")
+                        // kiwi-server's keys_move_begin: an id asked before is refused, nothing changes
+                        rest.isEmpty() && text("id") in rekeys -> x.send(409, "error" to "this rekey was asked before (${rekeys[text("id")]?.first}): nothing changed")
                         rest.isEmpty() && text("password") != controlPassword -> {
                             rekeys[text("id")] = "failed" to emptyList()
                             x.send(400, "error" to "the password is not right: nothing changed")

@@ -915,6 +915,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 val key = AgeKey.new(combined = true)
                 val id = Rekey.newId()
                 val kept = io { phone.rekeyBegin(id, key, openedWith ?: kiwiPassword?.takeIf { it.isNotEmpty() }) }
+                // locked meanwhile: nothing sent; the next unlock asks about the noted rekey (unknown there: given up)
+                if (!stillIn(now)) return@launch
                 rekeyedKey = key
                 when (val end = io { Rekey.ask(now.api, id, password, key, recovery) }) {
                     is RekeyEnd.Done -> rekeyDone(now, key, end.dropped, kept)
@@ -964,7 +966,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun settleRekey(now: Session.In, key: AgeKey, kept: Set<Lock>, waitSeconds: Int) {
         val pending = io { phone.pendingRekey() } ?: return
         val until = System.currentTimeMillis() + waitSeconds * 1000L
-        while (true) {
+        while (stillIn(now)) {
             val end = io {
                 // the old login may be over once the rekey is done: logged in with the new key then
                 try {
@@ -1615,6 +1617,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 session = if (visit == null) Session.Out() else Session.Visiting(visit)
             } else {
                 session = Session.Locked(kept.first, kept.second)
+                offeredLink = null
             }
         }
     }
@@ -1889,8 +1892,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun offerLink(link: String) {
-        // only where Kiwi joins: kept while joined or locked, it would come up later, stale
-        if (session !is Session.Out) return
+        // only where Kiwi joins: while joined or locked it would come up later, stale; while Kiwi
+        // starts it is kept, and dropped if Kiwi turns out to be joined (Locked below)
+        if (session is Session.In || session is Session.Locked) return
         if (runCatching { Invite.parse(link) }.isSuccess) offeredLink = link
     }
 
@@ -2287,7 +2291,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 io { block(now.api) }.copy(busy = false)
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
-                refused(e.detail ?: e.message.orEmpty()).copy(busy = false)
+                // no answer in time: the control node does it after its running job, so it may still go through
+                val said = if (e.problem == Problem.NoAnswer) getApplication<Application>().getString(R.string.keys_after_job) else e.detail ?: e.message.orEmpty()
+                refused(said).copy(busy = false)
             }
             if (stillIn(now)) keys = after
         }
@@ -2296,16 +2302,28 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Close the secret store now, as the Audit log page's button: nothing is checked or done by itself until the next login on the page. */
     fun closeStore(done: () -> Unit) {
         val now = session as? Session.In ?: return
+        if (closing) return
+        closing = true
         viewModelScope.launch {
             try {
                 io { ControlKeys.closeStore(now.api) }
-                done()
+                // the login it was asked from only: another one since is not locked by it
+                if (stillIn(now)) done()
             } catch (e: KiwiException) {
                 // said on the Audit log, where the button is
-                if (!loggedOut(now, e)) timeline = timeline.copy(loading = false, problem = e.told(), detail = e.detail)
+                if (!loggedOut(now, e) && stillIn(now)) {
+                    val said = if (e.problem == Problem.NoAnswer) getApplication<Application>().getString(R.string.keys_after_job) else e.detail
+                    timeline = timeline.copy(loading = false, problem = e.told(), detail = said)
+                }
+            } finally {
+                closing = false
             }
         }
     }
+
+    /** Close the secret store was asked and has no answer yet. */
+    var closing by mutableStateOf(false)
+        private set
 
     /** The Audit log by day, or a machine's ([timelineFor]): one at a time. */
     private var timeline: Shown<Timeline> by mutableStateOf(Shown())
@@ -2468,6 +2486,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             session = try {
                 io {
                     if (on) phone.set(lock, now.key, password) else phone.remove(lock)
+                    // the password Kiwi was opened with is the one that opens it now, or none
+                    if (lock == Lock.Password && openedWith != null) openedWith = if (on) password else null
                     now.copy(busy = false, locks = phone.locks())
                 }
             } catch (e: KiwiException) {

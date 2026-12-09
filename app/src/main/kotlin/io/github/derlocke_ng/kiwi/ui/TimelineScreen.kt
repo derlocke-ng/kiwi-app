@@ -38,9 +38,9 @@ import io.github.derlocke_ng.kiwi.core.TimelineItem
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimelineScreen(timeline: Shown<Timeline>, machine: String?, onRead: (show: String) -> Unit, onJob: (id: String) -> Unit, onClose: (() -> Unit)? = null) {
-    val closing = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (closing.value) ConfirmAction(R.string.store_close_ask, onYes = { closing.value = false; onClose?.invoke() }, onNo = { closing.value = false })
+fun TimelineScreen(timeline: Shown<Timeline>, machine: String?, onRead: (show: String) -> Unit, onJob: (id: String) -> Unit, onClose: (() -> Unit)? = null, closing: Boolean = false) {
+    val asking = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (asking.value) ConfirmAction(R.string.store_close_ask, onYes = { asking.value = false; onClose?.invoke() }, onNo = { asking.value = false })
     LaunchedEffect(machine) { onRead(timeline.value?.show ?: "all") }
     val shown = timeline.value
     PullToRefreshBox(isRefreshing = timeline.loading && shown != null, onRefresh = { onRead(shown?.show ?: "all") }, modifier = Modifier.fillMaxSize()) {
@@ -85,7 +85,7 @@ fun TimelineScreen(timeline: Shown<Timeline>, machine: String?, onRead: (show: S
             // as the page's Audit log: the secret store closed at once, for a controller that went astray
             if (onClose != null) {
                 item {
-                    androidx.compose.material3.OutlinedButton(onClick = { closing.value = true }, modifier = Modifier.padding(16.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { asking.value = true }, enabled = !closing, modifier = Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.store_close))
                     }
                 }

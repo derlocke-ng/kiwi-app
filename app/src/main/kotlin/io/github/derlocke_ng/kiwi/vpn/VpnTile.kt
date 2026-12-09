@@ -36,14 +36,19 @@ class VpnTile : TileService() {
         val seen = v.seen
         when {
             !v.loaded || !seen.has || seen.auto || seen.busy || v.consent() != null || (seen.on && seen.blocks) -> openKiwi()
-            else -> v.switch(!seen.on)
+            else -> {
+                v.switch(!seen.on)
+                // the switch takes a moment: the tile shows where it goes at once (the shade binds it anew when opened)
+                show(on = !seen.on)
+                return
+            }
         }
         show()
     }
 
-    private fun show() {
+    private fun show(on: Boolean? = null) {
         val tile = qsTile ?: return
-        val seen = vpn?.takeIf { it.loaded }?.seen
+        val seen = vpn?.takeIf { it.loaded }?.seen?.let { s -> on?.let { s.copy(on = it) } ?: s }
         // no config yet is inactive, not unavailable: a tap on it still opens Kiwi's VPN screen
         tile.state = if (seen?.on == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.vpn_tile)
@@ -71,7 +76,7 @@ class VpnTile : TileService() {
     }
 
     companion object {
-        /** The VPN changed: the tile shows it, where the shade is open. */
+        /** The VPN changed: the tile shows it, where the system takes the request (it binds the tile anew whenever the shade opens). */
         fun refresh(context: Context) {
             runCatching { requestListeningState(context, ComponentName(context, VpnTile::class.java)) }
         }

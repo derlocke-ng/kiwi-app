@@ -45,6 +45,7 @@ object Rekey {
                 jsonOf("id" to id, "password" to password, "key" to key.public, "recovery" to recovery.public, "copy_key" to copyKey(recovery.secret)),
                 // the control node waits up to 15 seconds for a running job, then rekeys: as the desktop app, 120
                 readSeconds = 120,
+                once = true,
             )
         } catch (e: KiwiException) {
             if (e.problem == Problem.LoggedOut) throw e
@@ -54,6 +55,8 @@ object Rekey {
             200 -> RekeyEnd.Done(answer.json.texts("dropped"))
             401 -> throw KiwiException(Problem.LoggedOut)
             404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else RekeyEnd.NotDone(answer.text("error").orEmpty())
+            // asked before (a request that went through, sent again), or busy: only its id tells how it ended
+            409 -> RekeyEnd.NotKnown
             in 400..499 -> RekeyEnd.NotDone(answer.text("error").orEmpty())
             else -> RekeyEnd.NotKnown
         }
