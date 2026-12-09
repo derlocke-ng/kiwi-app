@@ -100,8 +100,12 @@ data class Registry(
 
 /** A network this phone uses: where its registry is and its CA. Nothing here is secret. */
 data class Visit(val url: String, val caPem: String) {
-    /** The first eight hex digits of the SHA-256 of the CA: what an invite of that network ends with. */
-    val caMark: String get() = sha256Hex(caPem.toByteArray()).take(8)
+    /** The first 32 hex digits of the SHA-256 of the CA, as kiwi-server shows its mark (2.339.1 on; 8 before). */
+    val caMark: String get() = sha256Hex(caPem.toByteArray()).take(32)
+
+    /** Whether a mark (8 to 64 hex digits, an older kiwi-server's 8 included) names this CA. */
+    fun isMarkedBy(mark: String): Boolean =
+        Regex("[0-9a-f]{8,64}").matches(mark.lowercase()) && sha256Hex(caPem.toByteArray()).startsWith(mark.lowercase())
 }
 
 /** This phone as a user of a network, as it rests in [file]. Every call blocks. */
@@ -230,7 +234,7 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
             },
         ).also {
             // the registry names another CA than the one this phone took: that network is not this one any more
-            if (it.caMark.isNotEmpty() && it.caMark != visit.caMark) throw KiwiException(Problem.NotTrusted, said = "CA ${it.caMark}, not ${visit.caMark}")
+            if (it.caMark.isNotEmpty() && !visit.isMarkedBy(it.caMark)) throw KiwiException(Problem.NotTrusted, said = "CA ${it.caMark}, not ${visit.caMark}")
         }
     }
 
