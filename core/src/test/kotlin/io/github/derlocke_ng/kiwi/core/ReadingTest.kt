@@ -206,4 +206,17 @@ class ReadingTest {
             assertEquals(Problem.BadAnswer, problem { Reading.network(loggedIn(node)) })
         }
     }
+
+    @Test
+    fun `an answer bigger than any the control node gives is not read to its end`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val fleet = Controller.fleetOf(invite)
+            val key = AgeKey.new(combined = fleet.combined)
+            val api = Controller.login(Controller.join(invite, fleet, "phone", key), key)
+            node.status = "{\"x\": \"" + "a".repeat(8 * 1024 * 1024 + 10) + "\"}"
+            val e = org.junit.Assert.assertThrows(KiwiException::class.java) { api.call("GET", "/api/status") }
+            org.junit.Assert.assertEquals(Problem.BadAnswer, e.problem)
+        }
+    }
 }

@@ -2641,6 +2641,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A way in was chosen, or left again: what went wrong on the other is not shown there. */
     fun startOver() {
+        // a look around still running is ended: its answer would come in over the next
+        looking?.cancel()
         around = Shown()
         if ((session as? Session.Out)?.busy == false) session = Session.Out()
     }
@@ -2650,10 +2652,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Ask the addresses of the Wi-Fi (or cable) the phone is on which network they belong to. */
+    private var looking: kotlinx.coroutines.Job? = null
+
     fun lookAround() {
         if (session !is Session.Out || around.loading) return
         around = Shown(loading = true)
-        viewModelScope.launch {
+        looking?.cancel()
+        looking = viewModelScope.launch {
             around = try {
                 Shown(
                     value = io {
@@ -2661,12 +2666,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                         @Suppress("DEPRECATION")
                         val lan = networks?.allNetworks.orEmpty().firstOrNull { n ->
                             networks?.getNetworkCapabilities(n)?.let {
-                                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                                // a VPN carries the transport of the network under it: not that one
+                                !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                                    (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
                             } == true
                         } ?: throw KiwiException(Problem.NoLan)
                         val own = networks?.getLinkProperties(lan)?.linkAddresses.orEmpty().firstOrNull { it.address is java.net.Inet4Address }
                             ?: throw KiwiException(Problem.NoLan)
-                        visitor.look(lanAround(own.address, own.prefixLength), socket = { lan.socketFactory.createSocket() })
+                        // wider than a /22 (1022 addresses): too many to ask, said
+                        if (own.prefixLength < 22) throw KiwiException(Problem.LanTooBig)
+                        visitor.look(lanAround(own.address, own.prefixLength), socket = { lan.socketFactory.createSocket() }, sockets = lan.socketFactory)
                     },
                 )
             } catch (e: KiwiException) {

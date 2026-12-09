@@ -825,4 +825,5 @@
     <string name="linked_ca_not">Its CA is not taken here: %1$s</string>
     <string name="move_unread">Where its apps can go could not be read.</string>
     <string name="ring_off_ask">Turn automated unlocking off for %1$s? Every machine whose disk opens by it then waits for its LUKS password at each start.</string>
+    <string name="problem_lan_too_big">This Wi-Fi is too big to scan. Type the name of a machine of the network, or its address.</string>
 </resources>

@@ -38,15 +38,24 @@ class Answer(val status: Int, val json: JsonObject, val location: String? = null
  * nothing else; without it nothing is checked, which is only for fetching the CA itself (the
  * invite's code says whether it is the right one). [lookup] finds the address of its name.
  */
-class ControlApi(url: String, private val caPem: String?, var token: String? = null, lookup: Lookup = Lookup(), pin: ByteArray? = null) {
+class ControlApi(
+    url: String,
+    private val caPem: String?,
+    var token: String? = null,
+    lookup: Lookup = Lookup(),
+    pin: ByteArray? = null,
+    /** Sockets of one network (on Android: the Wi-Fi's, for a look around it past a VPN), else the phone's default. */
+    sockets: javax.net.SocketFactory? = null,
+) {
     private val base = url.trimEnd('/')
     private val client: OkHttpClient = try {
         // a first machine's own certificate is known by its SHA-256 ([pin]), from its screen's QR code
         val trust = if (pin != null) PinnedTrust(pin) else if (caPem != null) FleetTrust(caPem) else Anyone
-        val sockets = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }.socketFactory
+        val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }.socketFactory
         shared.newBuilder()
+            .apply { sockets?.let { socketFactory(it) } }
             .dns(lookup)
-            .sslSocketFactory(sockets, trust)
+            .sslSocketFactory(tls, trust)
             // a pinned certificate is the very one its screen named, whatever name or address it is reached by
             .apply { if (caPem == null || pin != null) hostnameVerifier { _, _ -> true } }
             .build()
@@ -96,7 +105,12 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
             (if (readSeconds != null || once) client.newBuilder().apply { readSeconds?.let { readTimeout(it, TimeUnit.SECONDS) } }.retryOnConnectionFailure(!once).build() else client)
                 .newCall(request).execute().use { response ->
                 val json = try {
-                    Json.parseToJsonElement(response.body.string()).jsonObject
+                    // an answer is a few KB, a registry some hundred: a body that does not end is not read to its end
+                    val source = response.body.source()
+                    if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
+                    Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject
+                } catch (e: KiwiException) {
+                    throw e
                 } catch (e: Exception) {
                     JsonObject(emptyMap())
                 }
@@ -236,6 +250,9 @@ class ControlApi(url: String, private val caPem: String?, var token: String? = n
 
     private companion object {
         val JSON = "application/json".toMediaType()
+
+        /** The most of an answer that is read: 8 MB. */
+        const val MOST_READ = 8L * 1024 * 1024
         val EMPTY = ByteArray(0).toRequestBody(null)
 
         /** One pool of connections and threads for every control node client; each sets its own trust. */
