@@ -183,6 +183,7 @@ private fun TableScreen(
     onQuery: (String) -> Unit,
     onDesktop: () -> Unit,
     actions: @Composable () -> Unit = {},
+    onVpn: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -205,6 +206,12 @@ private fun TableScreen(
                     shape = CircleShape,
                     colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 )
+            }
+            // nothing read: said in the middle, with Try again; else a line above what was read
+            val problem = table.problem
+            if (table.value == null && problem != null) {
+                item { CannotReach(problem, table.detail, onRefresh, onVpn) }
+                return@LazyColumn
             }
             item { Trouble(table.problem, table.detail) }
             val t = table.value ?: return@LazyColumn
@@ -284,6 +291,7 @@ fun HomeScreen(
     steps: List<SetupCard> = emptyList(),
     onStep: (action: StepAction, at: String) -> Unit = { _, _ -> },
     onPage: (path: String) -> Unit = {},
+    onVpn: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -297,8 +305,9 @@ fun HomeScreen(
                 IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
                 if (onAdd != null) AddMenu(onAdd)
             }
-            Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
             val network = seen.network
+            // with something shown, a problem is a line above it; with nothing, the page says it in the middle
+            if (network != null) Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
             AnimatedContent(
                 targetState = network == null,
                 transitionSpec = { fadeIn(tween(500, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(500, easing = FastOutSlowInEasing)) using SizeTransform() },
@@ -306,11 +315,14 @@ fun HomeScreen(
             ) { nothingYet ->
                 if (nothingYet || network == null) {
                     // read for the first time: rows that shimmer, as F-Droid's; nothing to read: said
-                    if (seen.problem == null) {
+                    val problem = seen.problem
+                    if (problem == null) {
                         Column(Modifier.padding(top = 8.dp)) {
                             CarouselSkeleton(stringResource(R.string.sites))
                             CarouselSkeleton(stringResource(Destination.Services.label))
                         }
+                    } else {
+                        CannotReach(problem, seen.detail, onRefresh, onVpn)
                     }
                     return@AnimatedContent
                 }
@@ -501,6 +513,7 @@ fun MachinesScreen(
     onUpdate: (() -> Unit)? = null,
     onAddMachine: (() -> Unit)? = null,
     starting: Boolean = false,
+    onVpn: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdate?.invoke() }, onNo = { updating = false })
@@ -513,7 +526,7 @@ fun MachinesScreen(
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop, actions)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop, actions, onVpn)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -526,6 +539,11 @@ fun MachinesScreen(
         ) {
             item { Title(stringResource(Destination.Machines.label)) }
             item { actions() }
+            val problem = seen.problem
+            if (seen.network == null && problem != null) {
+                item { CannotReach(problem, seen.detail, onRefresh, onVpn) }
+                return@LazyColumn
+            }
             item { Trouble(seen.problem, seen.detail) }
             val all = seen.network?.machines.orEmpty()
             if (all.size > 6) {
@@ -585,7 +603,7 @@ fun MachinesScreen(
 
 /** Services: the web addresses the machines serve. A tap opens one. */
 @Composable
-fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null, linked: List<LinkedNetwork> = emptyList()) {
+fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null, linked: List<LinkedNetwork> = emptyList(), onVpn: (() -> Unit)? = null) {
     val uris = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
     val mastersLabel = stringResource(R.string.masters)
@@ -596,6 +614,11 @@ fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = nul
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(Destination.Services.label)) }
+            val problem = seen.problem
+            if (seen.network == null && problem != null) {
+                item { CannotReach(problem, seen.detail, onRefresh, onVpn) }
+                return@LazyColumn
+            }
             item { Trouble(seen.problem, seen.detail) }
             val all = seen.network?.services.orEmpty()
             if (all.size > 8) {

@@ -1,6 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.animation.core.FastOutLinearInEasing
+import io.github.derlocke_ng.kiwi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -171,6 +173,48 @@ fun RowMenu(entries: List<Pair<String, () -> Unit>>, enabled: Boolean = true) {
             entries.forEach { (label, go) ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; go() })
             }
+        }
+    }
+}
+
+/**
+ * Nothing read, because the control node did not answer (or another problem): said in the middle
+ * of the screen instead of a blank page, with Try again, and the VPN where it would lead there.
+ */
+@Composable
+internal fun CannotReach(problem: io.github.derlocke_ng.kiwi.core.Problem, detail: String?, onRetry: () -> Unit, onVpn: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val away = problem in setOf(
+        io.github.derlocke_ng.kiwi.core.Problem.NoAnswer,
+        io.github.derlocke_ng.kiwi.core.Problem.NoName,
+        io.github.derlocke_ng.kiwi.core.Problem.BlankAddress,
+    )
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            AreaIcons[if (away) "server" else "help"],
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(problem.text()),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (!detail.isNullOrEmpty()) {
+            Text(
+                detail,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+            if (away && onVpn != null) androidx.compose.material3.OutlinedButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
         }
     }
 }

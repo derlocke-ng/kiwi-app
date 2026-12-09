@@ -313,6 +313,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             // the first machine's own certificate is not of the network's CA: its pages go to the browser
                             if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
                         },
+                        onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")
@@ -381,7 +382,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable(Destination.Services.route) {
                     // what linked networks share comes with the registry
                     LaunchedEffect(Unit) { if (model.offered.value == null) model.readRegistry() }
-                    ServicesScreen(model.seen, { model.refresh(); model.readRegistry() }, model.overview, linked = model.offered.value?.linked.orEmpty())
+                    ServicesScreen(
+                        model.seen, { model.refresh(); model.readRegistry() }, model.overview, linked = model.offered.value?.linked.orEmpty(),
+                        onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                    )
                 }
                 composable(Destination.Machines.route) {
                     MachinesScreen(
@@ -392,6 +396,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onUpdate = { model.run("update", emptyList(), toJob) },
                         onAddMachine = { navController.navigate("add/machine") },
                         starting = model.starting,
+                        onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                     )
                 }
                 composable("${Destination.Machines.route}/{name}") { entry ->

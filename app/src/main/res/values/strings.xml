@@ -811,4 +811,5 @@
     <string name="doc_gui">Kiwi Server app</string>
     <string name="tab_overview">Overview</string>
     <string name="computer_away_short">Not seen lately</string>
+    <string name="try_again">Try again</string>
 </resources>

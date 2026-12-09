@@ -488,6 +488,11 @@ class PicturesTest {
     }
 
     @Test
+    fun homeAway() = picture("home-away") {
+        HomeScreen(Seen(problem = io.github.derlocke_ng.kiwi.core.Problem.NoAnswer), "control.gate.home", {}, {}, {}, onVpn = {})
+    }
+
+    @Test
     fun homeLoading() = picture("home-loading") { HomeScreen(Seen(loading = true), "control.gate.home", {}, {}, {}) }
 
     @Test
