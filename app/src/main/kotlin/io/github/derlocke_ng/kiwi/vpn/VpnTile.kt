@@ -27,10 +27,15 @@ class VpnTile : TileService() {
 
     override fun onClick() {
         super.onClick()
+        // on a locked phone the owner unlocks first: whoever holds it cannot turn the VPN off
+        if (isLocked) unlockAndRun { tap() } else tap()
+    }
+
+    private fun tap() {
         val v = vpn ?: return
         val seen = v.seen
         when {
-            !seen.has || seen.auto || seen.busy || v.consent() != null || (seen.on && seen.blocks) -> openKiwi()
+            !v.loaded || !seen.has || seen.auto || seen.busy || v.consent() != null || (seen.on && seen.blocks) -> openKiwi()
             else -> v.switch(!seen.on)
         }
         show()
@@ -38,16 +43,14 @@ class VpnTile : TileService() {
 
     private fun show() {
         val tile = qsTile ?: return
-        val seen = vpn?.seen
-        tile.state = when {
-            seen == null || !seen.has -> Tile.STATE_UNAVAILABLE
-            seen.on -> Tile.STATE_ACTIVE
-            else -> Tile.STATE_INACTIVE
-        }
+        val seen = vpn?.takeIf { it.loaded }?.seen
+        // no config yet is inactive, not unavailable: a tap on it still opens Kiwi's VPN screen
+        tile.state = if (seen?.on == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.vpn_tile)
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = when {
-                seen == null || !seen.has -> getString(R.string.vpn_none)
+                seen == null -> ""
+                !seen.has -> getString(R.string.vpn_none)
                 seen.auto -> getString(R.string.vpn_auto)
                 seen.on -> getString(R.string.vpn_on)
                 else -> getString(R.string.vpn_off)

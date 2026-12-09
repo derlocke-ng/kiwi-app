@@ -122,11 +122,34 @@ fun VpnPane(
     val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { byItself() }
     var scanning by rememberSaveable { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
-    // a config shared into Kiwi: taken as a scanned one is
+    // a config shared into Kiwi comes from any app: shown, and taken only when the owner says so;
+    // one without a key of its own is refused (only the control node's configs for this phone are so)
+    var sharedOffer by remember { mutableStateOf<Pair<String, Wire>?>(null) }
     LaunchedEffect(offered) {
         val config = offered ?: return@LaunchedEffect
         onOffered()
-        if (runCatching { Wire.parse(config) }.isSuccess) vpn.take(config, "") { taken -> if (taken) switchOn() }
+        val wire = runCatching { Wire.parse(config) }.getOrNull() ?: return@LaunchedEffect
+        if (wire.privateKey.isNotBlank()) sharedOffer = config to wire
+    }
+    sharedOffer?.let { (config, wire) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { sharedOffer = null },
+            title = { Text(stringResource(R.string.vpn_shared_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.vpn_shared_what, wire.peers.joinToString(", ") { it.endpoint }))
+                    Text(stringResource(if (wire.through == Through.Everything) R.string.vpn_everything else R.string.vpn_network))
+                    if (vpn.seen.has) Text(stringResource(R.string.vpn_shared_replaces), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    sharedOffer = null
+                    vpn.take(config, "") { taken -> if (taken) switchOn() }
+                }) { Text(stringResource(R.string.vpn_shared_use)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { sharedOffer = null }) { Text(stringResource(R.string.not_now)) } },
+        )
     }
     if (scanning) {
         BackHandler { scanning = false }

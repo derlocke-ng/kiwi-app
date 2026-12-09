@@ -69,7 +69,19 @@ data class VpnSeen(
  * moves "everything" to another master while the config's own is gone.
  */
 class KiwiVpn(private val app: Context) {
-    var seen: VpnSeen by mutableStateOf(VpnSeen())
+    private var shown: VpnSeen by mutableStateOf(VpnSeen())
+
+    /** What the VPN's screen and the tile show. A change the tile shows refreshes it, where the shade is open. */
+    var seen: VpnSeen
+        get() = shown
+        private set(value) {
+            val tile = value.has != shown.has || value.on != shown.on || value.auto != shown.auto || value.busy != shown.busy
+            shown = value
+            if (tile) VpnTile.refresh(app)
+        }
+
+    /** Whether what is kept was read yet: before, "no config" is not known (the tile waits for it). */
+    var loaded: Boolean by mutableStateOf(false)
         private set
 
     private val store = VpnStore(File(app.filesDir, "vpn.bin"))
@@ -101,6 +113,8 @@ class KiwiVpn(private val app: Context) {
             oneAtATime.withLock {
                 kept = withContext(Dispatchers.IO) { store.read() }
                 show()
+                loaded = true
+                VpnTile.refresh(app)
             }
             // the app was stopped with the VPN on: on again, where the owner once allowed it
             if (kept?.on == true && consent() == null) switch(true)

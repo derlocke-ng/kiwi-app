@@ -84,7 +84,7 @@ fun KiwiApp(model: SessionViewModel) {
     val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
     var vpnOpen by rememberSaveable { mutableStateOf(false) }
     // the tile's tap, or a config shared into Kiwi: the VPN, where Kiwi is not logged in (logged in: its own route)
-    if (model.vpnAsked && model.session !is Session.In && !vpnOpen) {
+    if (model.vpnAsked && model.session !is Session.In) {
         vpnOpen = true
         model.vpnShown()
     }

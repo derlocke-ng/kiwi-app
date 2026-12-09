@@ -1,6 +1,10 @@
 package io.github.derlocke_ng.kiwi
 
 import android.content.Intent
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -26,7 +30,8 @@ class MainActivity : FragmentActivity() {
                 KiwiApp(model)
             }
         }
-        if (savedInstanceState == null) takeLink(intent)
+        // a task brought back from Recents carries its first intent again: no old link or share taken twice
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) takeLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -45,8 +50,11 @@ class MainActivity : FragmentActivity() {
             return
         }
         if (intent.action == Intent.ACTION_SEND) {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: sharedFile(intent)
-            if (text != null) model.offerShared(text)
+            // a shared file is read away from the screen's thread: a slow or endless one never freezes Kiwi
+            lifecycleScope.launch {
+                val text = withContext(Dispatchers.IO) { sharedFile(intent) } ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                if (text != null) model.offerShared(text)
+            }
             return
         }
         val data = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
@@ -61,10 +69,12 @@ class MainActivity : FragmentActivity() {
             contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(8192)
-                while (out.size() < 64 * 1024) {
+                while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
+                    // more than a config or a link file ever is: no such thing
+                    if (out.size() > MAX_SHARED) return@runCatching null
                 }
                 out.toByteArray().decodeToString()
             }
@@ -86,6 +96,8 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
+        private const val MAX_SHARED = 64 * 1024
+
         /** What the tile asks Kiwi to open. */
         const val OPEN = "open"
         const val OPEN_VPN = "vpn"
