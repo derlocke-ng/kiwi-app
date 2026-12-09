@@ -39,28 +39,31 @@ import javax.net.ssl.SSLContext
 class TestCa(name: String = "kiwi test CA") {
     private val keys: KeyPair = newKeys()
     private val subject = X500Name("CN=$name")
-    val cert: X509Certificate = sign(subject, keys, ca = true, host = null)
+    val cert: X509Certificate = sign(subject, keys.public, ca = true, host = null)
     val pem: String = "-----BEGIN CERTIFICATE-----\n" +
         Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(cert.encoded) +
         "\n-----END CERTIFICATE-----\n"
 
     /** A TLS context for a server called [host]. */
-    fun serverContext(host: String, expired: Boolean = false, forServers: Boolean = true): SSLContext {
+    fun serverContext(host: String, expired: Boolean = false, forServers: Boolean = true, above: List<X509Certificate> = listOf(cert)): SSLContext {
         val leafKeys = newKeys()
-        val leaf = sign(X500Name("CN=$host"), leafKeys, ca = false, host = host, expired = expired, forServers = forServers)
+        val leaf = sign(X500Name("CN=$host"), leafKeys.public, ca = false, host = host, expired = expired, forServers = forServers)
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-        store.setKeyEntry("leaf", leafKeys.private, CharArray(0), arrayOf(leaf, cert))
+        store.setKeyEntry("leaf", leafKeys.private, CharArray(0), (listOf(leaf) + above).toTypedArray())
         val km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }
         return SSLContext.getInstance("TLS").apply { init(km.keyManagers, null, null) }
     }
 
     /** A server's certificate for [host], as a page of the network shows it. */
     fun leaf(host: String, expired: Boolean = false): X509Certificate =
-        sign(X500Name("CN=$host"), newKeys(), ca = false, host = host, expired = expired)
+        sign(X500Name("CN=$host"), newKeys().public, ca = false, host = host, expired = expired)
+
+    /** A cross certificate: this CA vouches for [next]'s key under [next]'s name, as kiwi-server's rotation makes it. */
+    fun vouchFor(next: TestCa): X509Certificate = sign(next.subject, next.cert.publicKey, ca = true, host = null)
 
     private fun sign(
         who: X500Name,
-        whose: KeyPair,
+        whose: java.security.PublicKey,
         ca: Boolean,
         host: String?,
         expired: Boolean = false,
@@ -69,7 +72,7 @@ class TestCa(name: String = "kiwi test CA") {
         val now = System.currentTimeMillis()
         val from = Date(now - if (expired) 3_600_000 else 60_000)
         val until = Date(now + if (expired) -60_000 else 3_600_000)
-        val builder = JcaX509v3CertificateBuilder(subject, BigInteger.valueOf(now + if (ca) 0 else 1), from, until, who, whose.public)
+        val builder = JcaX509v3CertificateBuilder(subject, BigInteger.valueOf(now + if (ca) 0 else 1), from, until, who, whose)
         if (!ca) {
             val use = if (forServers) KeyPurposeId.id_kp_serverAuth else KeyPurposeId.id_kp_emailProtection
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(use))
@@ -92,7 +95,8 @@ class TestCa(name: String = "kiwi test CA") {
 class FakeControlNode(
     val ca: TestCa = TestCa(),
     tlsFrom: TestCa = ca,
-    shownCa: String? = ca.pem,
+    /** What `GET /api/ca` shows: the CA, or a rotation's bundle (null: none yet). */
+    var shownCa: String? = ca.pem,
     val old: Boolean = false,
     tls: SSLContext = tlsFrom.serverContext("localhost"),
 ) : AutoCloseable {
@@ -225,10 +229,14 @@ class FakeControlNode(
     private var invite: String? = null
     private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 
+    // the server's TLS, which a rotation of the CA changes while it runs (the JDK's server takes one context, once)
+    private val switching = Switching(tls)
+    private val serving = object : SSLContext(switching, null, "TLS") {}
+
     val url: String get() = "https://localhost:${server.address.port}"
 
     init {
-        server.httpsConfigurator = HttpsConfigurator(tls)
+        server.httpsConfigurator = HttpsConfigurator(serving)
         server.createContext("/") { x ->
             requests += "${x.requestMethod} ${x.requestURI.path}"
             val body = try {
@@ -890,6 +898,11 @@ class FakeControlNode(
         return "$url/#join=$code"
     }
 
+    /** Serve with another certificate from now on (a rotation of the CA): connections made after this. */
+    fun serveWith(tls: SSLContext) {
+        switching.now = tls
+    }
+
     override fun close() = server.stop(0)
 
     private fun HttpExchange.send(status: Int, vararg pairs: Pair<String, String>) =
@@ -901,4 +914,17 @@ class FakeControlNode(
         sendResponseHeaders(status, raw.size.toLong())
         responseBody.use { it.write(raw) }
     }
+}
+
+/** An SSLContext that hands every new connection to the one it holds [now]. */
+private class Switching(@Volatile var now: SSLContext) : javax.net.ssl.SSLContextSpi() {
+    override fun engineInit(km: Array<out javax.net.ssl.KeyManager>?, tm: Array<out javax.net.ssl.TrustManager>?, sr: java.security.SecureRandom?) = Unit
+    override fun engineGetSocketFactory(): javax.net.ssl.SSLSocketFactory = now.socketFactory
+    override fun engineGetServerSocketFactory(): javax.net.ssl.SSLServerSocketFactory = now.serverSocketFactory
+    override fun engineCreateSSLEngine(): javax.net.ssl.SSLEngine = now.createSSLEngine()
+    override fun engineCreateSSLEngine(host: String?, port: Int): javax.net.ssl.SSLEngine = now.createSSLEngine(host, port)
+    override fun engineGetServerSessionContext(): javax.net.ssl.SSLSessionContext = now.serverSessionContext
+    override fun engineGetClientSessionContext(): javax.net.ssl.SSLSessionContext = now.clientSessionContext
+    override fun engineGetDefaultSSLParameters(): javax.net.ssl.SSLParameters = now.defaultSSLParameters
+    override fun engineGetSupportedSSLParameters(): javax.net.ssl.SSLParameters = now.supportedSSLParameters
 }

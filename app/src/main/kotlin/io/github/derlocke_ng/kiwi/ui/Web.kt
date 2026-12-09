@@ -106,6 +106,9 @@ fun Web(
 ) {
     val context = LocalContext.current
     val isOfNetwork by rememberUpdatedState(ofNetwork)
+    // the network's CA as it is now: a rotation changes it while a page is open
+    val ca by rememberUpdatedState(caPem)
+    val linked by rememberUpdatedState(others)
     var progress by remember { mutableIntStateOf(0) }
     var at by remember { mutableStateOf(url) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -126,10 +129,10 @@ fun Web(
             trusted = { host, cert ->
                 val name = host.lowercase().trimEnd('.')
                 // the network's own CA first; a linked network's only for a name of its own domain
-                (isOfNetwork(host) && isOfFleet(caPem, cert, host)) ||
-                    others.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, cert, host) }
+                (isOfNetwork(host) && isOfFleet(ca, cert, host)) ||
+                    linked.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, cert, host) }
             },
-            ofNetwork = { h -> isOfNetwork(h) || others.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } },
+            ofNetwork = { h -> isOfNetwork(h) || linked.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } },
             onProgress = { progress = it },
             page = { at },
             onPage = { at = it; failed = null; untrusted = false },

@@ -38,6 +38,13 @@ do, from a phone. It is a front end for the network's control node, not a second
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
   names it by at least 32 hex digits of its SHA-256 (128 bits); the 8 of an older kiwi-server
   could be forged on the Wi-Fi where one joins, so such an invite is refused: make a new one.
+  When kiwi-server rotates the CA (pull request 591) `/api/ca` shows a bundle (new, then old) and
+  the machines' chains carry a cross certificate from the old CA: `CaBundle` in `core` takes the
+  bundle, over a connection checked against the CA it trusts, only where it keeps a certificate
+  trusted already (overlap, Finish, Undo) and a new CA in it has a cross certificate the trusted
+  CA signed; after each login, every half hour and when the registry names another CA, for the
+  session, the people's part and Auto-connect. A chain still ending in the cross certificate after
+  Finish counts up to the new CA. A phone off through the whole overlap joins again.
 - **At home the control node answers at its LAN address** (the LAN's DNS gives it). From
   Android 17 on an app is kept off the local network until the owner allows it
   (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"): the app asks before it joins or logs in.

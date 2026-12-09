@@ -94,10 +94,12 @@ object Site {
             // anyone may answer; what counts is the certificate, checked against the CA and the name below
             val tls = anyone.socketFactory.createSocket(plain, home.name, port, true) as SSLSocket
             tls.startHandshake()
-            val shown = tls.session.peerCertificates.firstOrNull() as? X509Certificate ?: return false
-            if (isOfFleet(home.caPem, shown, home.name)) return true
+            // the whole chain: during a rotation of the CA the old one vouches for the new by a cross certificate in it
+            val chain = tls.session.peerCertificates.mapNotNull { it as? X509Certificate }
+            val shown = chain.firstOrNull() ?: return false
+            if (isOfFleet(home.caPem, chain, home.name)) return true
             val domain = home.domain.lowercase().trim('.')
-            return domain.isNotEmpty() && namesOf(shown).any { it.endsWith(".$domain") && isOfFleet(home.caPem, shown, it) }
+            return domain.isNotEmpty() && namesOf(shown).any { it.endsWith(".$domain") && isOfFleet(home.caPem, chain, it) }
         } catch (e: Exception) {
             return false
         } finally {

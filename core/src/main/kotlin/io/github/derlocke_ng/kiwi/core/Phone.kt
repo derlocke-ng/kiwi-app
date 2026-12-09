@@ -71,6 +71,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * lock set, the password's with [password] (Kiwi's own, checked). [Problem.WrongPassword]
      * when the password's lock is set and it does not open the key of now. Returns the locks.
      */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun rekeyBegin(id: String, key: AgeKey, password: String?): Set<Lock> {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
         if (kept.rekey != null) throw KiwiException(Problem.Refused)
@@ -99,6 +101,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** The control node said: [done], the new key holds and the old one goes; else the old one stays. */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun rekeyEnded(done: Boolean) {
         val kept = read() ?: return
         val r = kept.rekey ?: return
@@ -150,6 +154,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * because the code was used: by that very try) is joined all the same where the control node
      * knows this key: its challenge opens with it, under the name asked or the one it gave instead.
      */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun finishJoin(j: Joining): Membership {
         val me = try {
             Controller.join(j.invite, j.fleet, j.name, j.key, lookup)
@@ -169,6 +175,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * first run), with the [key] it made for it. With a [password] the key rests under it, without
      * one under the screen lock.
      */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun keep(me: Membership, key: AgeKey, password: String? = null) {
         val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
         check(lock, password)
@@ -176,6 +184,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** The membership moves (the first machine's page went onto the VPN): its address, its CA, no pin. Its locks stay. */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun moved(me: Membership) {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
         write(Kept(me, kept.locks, kept.rekey))
@@ -193,6 +203,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** Set a lock, or set it anew (another password). [key] is the opened key. */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun set(lock: Lock, key: AgeKey, password: String? = null) {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
         // which key a lock opens is open while a rekey waits: no lock changes until it is settled
@@ -203,6 +215,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** Take a lock away. The last one stays. */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun remove(lock: Lock) {
         val kept = read() ?: return
         if (lock !in kept.locks) return
@@ -216,6 +230,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun login(membership: Membership, key: AgeKey): ControlApi = Controller.login(membership, key, lookup)
 
     /** Drop the membership and the key. The control node still lists this phone until it is removed there. */
+    // one change of the kept file at a time: each reads it, then writes it whole
+    @Synchronized
     fun forget() {
         file.delete()
         Lock.entries.forEach(vault::forget)
