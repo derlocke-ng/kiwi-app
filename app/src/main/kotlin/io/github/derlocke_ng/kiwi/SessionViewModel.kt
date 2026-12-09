@@ -456,6 +456,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun withdrawInvite(id: String) {
         val now = session as? Session.In ?: return
+        // one at a time; what went wrong is said under the invites
+        if (invites.loading) return
+        invites = invites.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             val read = try {
                 Shown(value = io { Add.withdraw(now.api, id) })
@@ -659,6 +662,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         linking = true
         linkProblem = null
         linkedAlready = null
+        // a take before is not this one's answer
+        linkedNow = null
         viewModelScope.launch {
             try {
                 linkedNow = io { Federation.take(now.api, card, again) }
@@ -1979,7 +1984,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val t = text.trim()
         when {
             runCatching { Invite.parse(t) }.isSuccess -> offerLink(t)
-            t.startsWith("kiwi-link") -> sharedLinkFile = t
+            Linked.isLinkFile(t) -> sharedLinkFile = t
             runCatching { Wire.parse(t) }.isSuccess -> {
                 sharedConfig = t
                 vpnAsked = true

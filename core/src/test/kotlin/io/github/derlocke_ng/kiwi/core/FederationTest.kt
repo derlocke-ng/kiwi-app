@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,14 +27,22 @@ class FederationTest {
     fun `a link file is given and another network's taken, once or again`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
-            assertTrue(Federation.linkFile(api).startsWith("kiwi-link"))
+            // a link file as kiwi-server writes it, and as Kiwi knows one shared into it
+            val mine = Federation.linkFile(api)
+            assertTrue(Linked.isLinkFile(mine))
+            assertFalse(Linked.isLinkFile("hello\nfederation: 2\n"))
             val wrong = assertThrows(FormRefused::class.java) { Federation.take(api, "hello") }
             assertEquals("That is no link file.", wrong.wrong["card"])
-            val linked = Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n")
+            val card = "# kiwi2's link file for a linked network. Nothing secret.\nfederation: 1\nnetwork: kiwi2\n"
+            val linked = Federation.take(api, card)
             assertEquals("kiwi2", linked.network)
             assertEquals(listOf("kiwi2 is linked.", "Apply both masters."), linked.said)
-            assertEquals("kiwi2", assertThrows(LinkedAlready::class.java) { Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n") }.network)
-            assertTrue(Federation.take(api, "kiwi-link 1\nnetwork: kiwi2\n", again = true).again)
+            assertEquals("0123456789abcdef0123456789abcdef", linked.caMark)
+            assertEquals("kiwi2", assertThrows(LinkedAlready::class.java) { Federation.take(api, card) }.network)
+            assertTrue(Federation.take(api, card, again = true).again)
+            // a 409 that names no network is a refusal, not "linked already"
+            val clash = assertThrows(KiwiException::class.java) { Federation.take(api, card.replace("kiwi2'", "clash'")) }
+            assertEquals(Problem.Refused, clash.problem)
         }
     }
 

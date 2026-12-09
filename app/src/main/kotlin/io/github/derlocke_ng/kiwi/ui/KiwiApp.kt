@@ -367,7 +367,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
                     AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
-                composable("add/controller") { AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
+                composable("add/controller") {
+                    // a new Add starts empty: what another Add gave once is not shown again here
+                    var fresh by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() }
+                }
                 composable("search") {
                     val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
                     SearchScreen(
@@ -469,6 +474,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     ControllersScreen(
                         model.controllers, model.controllerRemoved, model.starting, { model.readControllers(); model.readInvites(); model.readStore() }, model::removeController,
                         invites = model.invites.value.orEmpty(), onWithdraw = model::withdrawInvite,
+                        invitesBusy = model.invites.loading,
+                        invitesProblem = model.invites.problem to model.invites.detail,
                         store = model.storeKeys,
                         onDeleteOldStore = model::deleteOldStore,
                         onRekey = { navController.navigate("${Destination.More.route}/rekey") },

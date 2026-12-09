@@ -25,7 +25,20 @@ data class Partner(
 
 /** The linked networks through `/api/federation` (kiwi-server 2.213.0 and newer). Linking a new one needs both fleets: that stays with the control page. */
 /** A network linked by its link file: its name and domain, and what the control node said of it. */
-data class Linked(val network: String, val domain: String, val said: List<String>, val again: Boolean)
+data class Linked(
+    val network: String,
+    val domain: String,
+    val said: List<String>,
+    val again: Boolean,
+    /** Its CA's mark (32 hex digits) where its CA is taken here, else empty; [caWhy]: why it is or is not. */
+    val caMark: String = "",
+    val caWhy: String = "",
+) {
+    companion object {
+        /** Whether [text] is a link file of a linked network as kiwi-server writes it (`federation: 1`). */
+        fun isLinkFile(text: String): Boolean = Regex("(?m)^federation(-signed)?:\\s*1\\s*$").containsMatchIn(text)
+    }
+}
 
 /** The link file names a network linked already: taken again only when asked ([network]: which). */
 class LinkedAlready(val network: String, val said: String) : Exception(said)
@@ -59,8 +72,12 @@ object Federation {
                     else -> emptyList()
                 }.filter { it.isNotBlank() },
                 answer.json.flag("again"),
+                caMark = answer.text("ca_mark").orEmpty(),
+                caWhy = answer.text("ca_why").orEmpty(),
             )
-            409 -> throw LinkedAlready(answer.text("network").orEmpty(), answer.text("error").orEmpty())
+            // linked already (it names the network); another 409 (a VPN subnet that clashes, the store closed) is a refusal
+            409 -> answer.text("network")?.takeIf { it.isNotEmpty() }?.let { throw LinkedAlready(it, answer.text("error").orEmpty()) }
+                ?: throw KiwiException(Problem.Refused, said = answer.text("error"))
             400 -> throw FormRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
             401, 403 -> throw KiwiException(Problem.LoggedOut)
             404, 405 -> throw KiwiException(Problem.OldControlNode)

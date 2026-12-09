@@ -52,6 +52,8 @@ fun LinkNetworkScreen(
     onTake: (card: String, again: Boolean) -> Unit,
 ) {
     var card by rememberSaveable { mutableStateOf("") }
+    // the link file the "linked already" answer was about: "again" is offered for that one only
+    var refused by rememberSaveable { mutableStateOf<String?>(null) }
     // a link file shared into Kiwi: filled in
     androidx.compose.runtime.LaunchedEffect(shared) {
         if (shared != null) {
@@ -86,13 +88,18 @@ fun LinkNetworkScreen(
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         problem?.let { (p, d) -> Trouble(p, d) }
         linked?.let { l ->
-            Text(stringResource(R.string.link_done, l.network), color = State.Ok.tone().color)
+            Text(stringResource(if (l.again) R.string.link_done_again else R.string.link_done, l.network), color = State.Ok.tone().color)
+            // its CA, as the page says it: its mark to compare with the other network's, or why it is not taken
+            when {
+                l.caMark.isNotEmpty() -> Text(stringResource(R.string.linked_ca, l.caMark, l.caWhy), style = MaterialTheme.typography.bodySmall)
+                l.caWhy.isNotEmpty() -> Text(stringResource(R.string.linked_ca_not, l.caWhy), style = MaterialTheme.typography.bodySmall)
+            }
             l.said.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onTake(card, false) }, enabled = !busy && card.isNotBlank()) { Text(stringResource(R.string.link_take)) }
-            // linked already: its new address, link key or CA taken only when asked
-            if (already != null) OutlinedButton(onClick = { onTake(card, true) }, enabled = !busy) { Text(stringResource(R.string.link_again, already)) }
+            Button(onClick = { refused = card; onTake(card, false) }, enabled = !busy && card.isNotBlank()) { Text(stringResource(R.string.link_take)) }
+            // linked already: its new address, link key or CA taken only when asked, and only for the file that was refused
+            if (already != null && card == refused) OutlinedButton(onClick = { onTake(card, true) }, enabled = !busy) { Text(stringResource(R.string.link_again, already)) }
         }
     }
 }

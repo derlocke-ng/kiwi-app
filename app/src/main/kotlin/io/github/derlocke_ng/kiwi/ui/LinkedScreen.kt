@@ -75,7 +75,12 @@ private fun PartnerCard(p: Partner, busy: Boolean, onShared: (String) -> Unit, o
                 Text(stringResource(R.string.linked_names, p.domain.ifEmpty { "?" }, p.mesh), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.linked_shared, p.share.joinToString(", ").ifEmpty { stringResource(R.string.nothing) }))
                 OutlinedButton(onClick = { onShared(p.name) }) { Text(stringResource(R.string.linked_change_shared)) }
-                if (p.caMark.isNotEmpty()) Text(stringResource(R.string.linked_ca, p.caMark, p.caWhy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (p.caMark.isNotEmpty()) {
+                    Text(stringResource(R.string.linked_ca, p.caMark, p.caWhy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                } else if (p.caWhy.isNotEmpty()) {
+                    // not taken here: why, as the page says it
+                    Text(stringResource(R.string.linked_ca_not, p.caWhy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(
                     from, { from = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
                     label = { Text(stringResource(R.string.linked_from)) },

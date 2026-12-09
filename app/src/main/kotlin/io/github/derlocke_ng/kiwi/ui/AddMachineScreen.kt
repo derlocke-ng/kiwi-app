@@ -166,7 +166,7 @@ private fun WayForm(
     Button(
         onClick = {
             val apps = way.fields.filter { it.type == "apps" }.associate { it.name to values[it.name].orEmpty().split(',').filter { a -> a.isNotBlank() } }
-            val fields = way.fields.filter { it.type != "apps" && it.type != "check" }.associate { it.name to values[it.name].orEmpty() }.filterValues { it.isNotEmpty() }
+            val fields = way.fields.filter { it.type != "apps" && it.type != "check" }.associate { it.name to values[it.name].orEmpty() }
             // every check sent as true or false, so one turned off is off and not the server's default
             val checks = way.fields.filter { it.type == "check" }.associate { it.name to (values[it.name] in setOf("true", "1", "on")) }
             onAdd(kind, way, fields, apps, checks)
