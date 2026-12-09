@@ -195,6 +195,10 @@ class FakeControlNode(
     /** What `GET /api/hosts/{name}/firmware` offers, by machine: the `firmware` object as JSON. */
     val firmware = mutableMapOf<String, String>()
 
+    /** What `GET /api/machines/{name}/netboot` says, by machine, as JSON (none: nothing under way, it can); the bodies posted. */
+    val netboot = mutableMapOf<String, String>()
+    val netbootPosted = mutableListOf<String>()
+
     /** The control page password; rekeys asked, by id (their state and who joins again); what the last one sent. */
     var controlPassword = "the control password"
     val rekeys = mutableMapOf<String, Pair<String, List<String>>>()
@@ -724,6 +728,42 @@ class FakeControlNode(
                             """{"part": "${q["part"]}", "name": "cloud.papaya.home", "steps": ["${q["part"]} stops on papaya", "${if (q["gone"] == "1") "its newest backup goes to sorbet" else "its data goes to sorbet"}"],
                                "notes": ["the name stays"], "stops": [], $common}""",
                         )
+                    }
+                } else if (x.requestURI.path.matches(Regex("/api/machines/[^/]+/netboot"))) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val host = x.requestURI.path.split('/')[3]
+                    val now = netboot[host] ?: """{"state": "none", "until": null, "node": "sorbet", "mac": "52:54:00:12:34:56", "why": null, "at": null, "job": null, "can": true, "cant_why": null}"""
+                    val st = Json.parseToJsonElement(now) as JsonObject
+                    fun newJob(module: String, at: String): String {
+                        val id = "20261209-0900%02d-e%d".format(jobs.size, jobs.size)
+                        jobs[id] = FakeJob("netboot", listOf(host), at = at, module = module)
+                        return id
+                    }
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        host !in setOf("papaya", "sorbet") -> x.send(404, "error" to "there is no machine called $host")
+                        x.requestMethod == "GET" -> x.sendText(200, now)
+                        x.requestMethod == "POST" -> {
+                            netbootPosted += body.toString()
+                            if ((st["can"] as? JsonPrimitive)?.content != "true") {
+                                x.send(409, "error" to ((st["cant_why"] as? JsonPrimitive)?.content ?: "it cannot"))
+                            } else {
+                                val restart = text("restart") == "true"
+                                val id = newJob(if (restart) "restart" else "", "24")
+                                netboot[host] = """{"state": "waiting", "until": null, "node": "sorbet", "why": null, "job": "$id", "can": true, "cant_why": null}"""
+                                x.send(200, "job" to id)
+                            }
+                        }
+                        x.requestMethod == "DELETE" -> {
+                            if ((st["state"] as? JsonPrimitive)?.content !in setOf("waiting", "held")) {
+                                x.send(409, "error" to "$host waits for no reinstall over the network")
+                            } else {
+                                netboot.remove(host)
+                                x.send(200, "job" to newJob("cancel", ""))
+                            }
+                        }
+                        else -> x.send(405, "error" to "no")
                     }
                 } else if (x.requestURI.path.matches(Regex("/api/hosts/[^/]+/firmware"))) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]

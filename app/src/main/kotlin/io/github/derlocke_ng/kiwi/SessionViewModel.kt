@@ -45,6 +45,8 @@ import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.Controllers
 import io.github.derlocke_ng.kiwi.core.Firmware
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.Netboot
+import io.github.derlocke_ng.kiwi.core.NetbootState
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.MovePlan
 import io.github.derlocke_ng.kiwi.core.Moves
@@ -327,6 +329,48 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 null
             }
             if (stillIn(now)) firmware = host to offer
+        }
+    }
+
+    /** A machine's reinstall over the network, for its page: (its name, what was read; null from an older node or unread). */
+    var netboot: Pair<String, NetbootState?>? by mutableStateOf(null)
+        private set
+    private var netbootRead: kotlinx.coroutines.Job? = null
+
+    fun readNetboot(host: String) {
+        val now = session as? Session.In ?: return
+        netbootRead?.cancel()
+        if (netboot?.first != host) netboot = null
+        netbootRead = viewModelScope.launch {
+            // what cannot be read is not offered: the ⋮ has no entry, the page no line
+            val read = try {
+                io { Netboot.state(now.api, host) }
+            } catch (e: KiwiException) {
+                loggedOut(now, e)
+                null
+            }
+            if (stillIn(now)) netboot = host to read
+        }
+    }
+
+    /** Reinstall [host] over the network ([restart]: at once), or [cancel] the one that waits; [then] gets the job. */
+    fun netboot(host: String, cancel: Boolean, restart: Boolean, then: (id: String) -> Unit) {
+        val now = session as? Session.In ?: return
+        // one at a time: a second tap would ask twice
+        if (starting) return
+        starting = true
+        startProblem = null
+        viewModelScope.launch {
+            try {
+                val job = io { if (cancel) Netboot.cancel(now.api, host) else Netboot.start(now.api, host, restart) }
+                readNetboot(host)
+                then(job)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+                readNetboot(host)
+            } finally {
+                starting = false
+            }
         }
     }
 
@@ -2583,6 +2627,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         storeKeys = Shown()
         firmwareRead?.cancel()
         firmware = null
+        netbootRead?.cancel()
+        netboot = null
         controllers = Shown()
         controllerRemoved = null
         stopFetch = true

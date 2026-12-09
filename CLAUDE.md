@@ -101,7 +101,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   how far each has come and "Skip X"), the control page password (`/api/control/password`) and the SSH CA
   (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
   the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
-  A machine's page also has Power off, and Measure the MTU on a node.
+  A machine's page also has Power off, and Measure the MTU on a node, and in its ⋮ Reinstall over the
+  network… (`/api/machines/{name}/netboot`, kiwi-server 594): asked in the page's words with "Restart
+  it now", greyed with the control node's reason where it cannot be; while it waits, its line on the
+  Overview with Cancel.
   Moving its apps (`/api/hosts/{name}/move`, `/keep-ready`, kiwi-server's pull request 560): an
   app on warm standby elsewhere with Switch over, and Move an app… with the preview shown before
   Move it or Warm standby instead. A problem shows the page's hint and the buttons the app has.
@@ -116,7 +119,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   does (take-in, adopt, routers, add; a password only in that body), signs in at netcup and
   lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
   downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
-  shows) for EtchDroid to write. No VMs, no netboot yet (kiwi-server has neither).
+  shows) for EtchDroid to write. No VMs yet (kiwi-server has none).
   A desktop's page (from its row) has its install media the same way and how it is installed
   (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
   machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.

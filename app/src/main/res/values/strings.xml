@@ -826,4 +826,23 @@
     <string name="move_unread">Where its apps can go could not be read.</string>
     <string name="ring_off_ask">Turn automated unlocking off for %1$s? Every machine whose disk opens by it then waits for its LUKS password at each start.</string>
     <string name="problem_lan_too_big">This Wi-Fi is too big to scan. Type the name of a machine of the network, or its address.</string>
+    <!-- a reinstall over the network (kiwi-server's netboot), in the page's words -->
+    <string name="netboot_menu">Reinstall over the network…</string>
+    <string name="netboot_menu_line">Its disk is wiped at its next network boot</string>
+    <string name="netboot_ask">Reinstall %1$s over the network?</string>
+    <string name="netboot_ask_body">Its disk is wiped at its next network boot, and %1$s installs it again.</string>
+    <string name="netboot_restart">Restart it now</string>
+    <string name="netboot_reinstall">Reinstall</string>
+    <string name="netboot_again">Reinstall…</string>
+    <string name="netboot_its_node">its netboot node</string>
+    <string name="netboot_waits">Waits for its reinstall on %1$s until %2$s</string>
+    <string name="netboot_waits_tomorrow">Waits for its reinstall on %1$s until tomorrow %2$s</string>
+    <string name="netboot_prepared">Its reinstall on %1$s is being prepared</string>
+    <string name="netboot_fetched">Reinstalls itself now: it fetched its installer from %1$s</string>
+    <string name="netboot_failed">Not reinstalled: %1$s</string>
+    <string name="netboot_failed_why">its installer could not be made</string>
+    <string name="netboot_not_now">Not possible now</string>
+    <string name="job_netboot">Prepare a reinstall over the network of</string>
+    <string name="job_netboot_cancel">Cancel the reinstall over the network of</string>
+    <string name="job_netboot_any">A reinstall over the network of</string>
 </resources>
