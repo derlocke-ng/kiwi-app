@@ -35,4 +35,12 @@ class BackupsTest {
             assertEquals(Problem.OldControlNode, assertThrows(KiwiException::class.java) { Backups.snapshots(loggedIn(node), "papaya") }.problem)
         }
     }
+
+    @Test
+    fun `a machine with a long name has its snapshots asked for too`() {
+        // as long as the control node takes a machine's name: not refused here as no name
+        val long = "backup-server-in-the-basement-01"
+        val e = runCatching { Backups.snapshots(ControlApi("https://localhost:1", null), long) }.exceptionOrNull() as? KiwiException
+        org.junit.Assert.assertNotEquals(Problem.BadName, e?.problem)
+    }
 }

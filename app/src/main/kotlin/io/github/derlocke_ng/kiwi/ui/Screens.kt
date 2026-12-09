@@ -887,7 +887,10 @@ fun MachineScreen(
                     a.run == "switch" && a.part.isNotEmpty() && onRunPart != null -> ({ askingSwitch = "${a.label}|${a.part}" })
                     a.run in setOf("wake", "save", "status") && onRun != null -> ({ onRun(a.run) })
                     a.app == "unlock-picture" && onDisks != null -> onDisks
-                    // "Unlock it" is above already; Recovery and Backups are the control page's and the desktop app's
+                    // the disk waits for its password where the problem says so (a rebuilt machine's first start too);
+                    // where its words say "disk is locked", "Unlock it" is above already
+                    a.run == "unlock" && onRun != null && seen.troubleOf(machine).none { "disk is locked" in it.lowercase() } -> ({ onRun("unlock") })
+                    // Recovery and Backups are the control page's and the desktop app's
                     else -> null
                 }
             }

@@ -455,6 +455,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onForget = model::forgetMovePlan,
                         onMove = { part, to, gone -> model.run(if (gone) "move-gone" else "move", listOf(name, to), "", part) { job -> navController.popIfOn(entry); toJob(job) } },
                         onKeepReady = { part, to -> model.keepReady(name, part, to) { job -> navController.popIfOn(entry); toJob(job) } },
+                        choiceFailed = model.movesFailed == name,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/snapshots") { entry ->

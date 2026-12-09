@@ -32,7 +32,8 @@ import io.github.derlocke_ng.kiwi.core.Snapshots
  */
 @Composable
 fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, onRead: () -> Unit, onRestore: (part: String, time: String) -> Unit) {
-    LaunchedEffect(host) { if (snapshots.value?.host != host) onRead() }
+    // read anew each time: a backup or a prune since changes which is the newest
+    LaunchedEffect(host) { onRead() }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     asking?.let { what ->
         val (part, time) = what.split(' ', limit = 2)
@@ -48,7 +49,11 @@ fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, on
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
         Trouble(snapshots.problem, snapshots.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        val seen = snapshots.value?.takeIf { it.host == host } ?: return@Column
+        if (snapshots.problem != null && !snapshots.loading) {
+            androidx.compose.material3.OutlinedButton(onClick = onRead, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.try_again)) }
+        }
+        // none shown while it is read anew: a list from before is not restored from
+        val seen = snapshots.value?.takeIf { it.host == host && !snapshots.loading } ?: return@Column
         if (seen.missed.isNotEmpty()) {
             Text(stringResource(R.string.backups_missed, seen.missed.joinToString(", ")), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
         }
