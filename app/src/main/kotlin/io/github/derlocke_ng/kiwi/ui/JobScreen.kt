@@ -69,12 +69,16 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "rotate" -> R.string.job_rotate
     "rotate-seed" -> R.string.job_rotate_seed
     "rotate-ring" -> R.string.job_rotate_ring
+    "rotate-ca" -> R.string.job_rotate_ca
+    "rotate-wireguard" -> R.string.job_rotate_wireguard
     else -> null
 }
 
 @Composable
 fun actionText(action: String, hosts: List<String>, module: String? = null): String =
-    listOf(actionLabel(action, module)?.let { stringResource(it) } ?: action, hosts.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" ")
+    // a master's WireGuard key is named by its module (the job names no machine)
+    listOf(actionLabel(action, module)?.let { stringResource(it) } ?: action, hosts.ifEmpty { listOfNotNull(module?.takeIf { action == "rotate-wireguard" && it.isNotEmpty() }) }.joinToString(", "))
+        .filter { it.isNotEmpty() }.joinToString(" ")
 
 /** How a job is, in words and in a state's color. */
 fun jobState(state: String): Pair<Int, State> = when (state) {

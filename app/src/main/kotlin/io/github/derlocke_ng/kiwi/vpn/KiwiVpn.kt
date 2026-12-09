@@ -19,6 +19,8 @@ import io.github.derlocke_ng.kiwi.core.Through
 import io.github.derlocke_ng.kiwi.core.VpnKept
 import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
+import io.github.derlocke_ng.kiwi.core.NextKey
+import io.github.derlocke_ng.kiwi.core.Silence
 import io.github.derlocke_ng.kiwi.core.WireKey
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -151,14 +153,16 @@ class KiwiVpn(private val app: Context) {
      * [sum] the control node gave with it. What was there is replaced; a tunnel that was up
      * comes up again with the new config. Says whether it was a config.
      */
-    fun take(config: String, name: String, sum: String = "", then: (taken: Boolean) -> Unit = {}) {
+    fun take(config: String, name: String, sum: String = "", next: List<NextKey>? = null, then: (taken: Boolean) -> Unit = {}) {
         scope.launch {
             val taken = change {
                 // the control node keeps no private key of a phone that made its own: this phone fills it in
                 val full = mine(config, it)
-                Wire.parse(full)
-                // a new config keeps what the owner set: on or off, and on by itself
-                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home)
+                val wire = Wire.parse(full)
+                // a new config keeps what the owner set: on or off, and on by itself; a master's key being rotated
+                // (as the control node says it now, else as known) and one followed, where it still is one
+                val rotating = next ?: it?.next.orEmpty()
+                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home, next = rotating, keys = Wire.keysFor(wire, rotating, it?.keys.orEmpty()))
             }
             // the key it was made with is in the config now
             if (taken) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
@@ -190,14 +194,27 @@ class KiwiVpn(private val app: Context) {
      * What the control node has for this device now. A config that changed there (what goes
      * through the VPN, a second master) is taken; one that did not leaves the tunnel alone.
      */
-    fun follow(config: String, sum: String) {
+    fun follow(config: String, sum: String, next: List<NextKey> = emptyList()) {
         val now = kept ?: return
         val full = mine(config, now)
-        if (now.sum == sum && now.config == full) return
+        // a master's key being rotated: both kept, ahead of its switch (the tunnel may be the only way to the
+        // control node once it switched); a key followed stays only while that master is still rotated
+        val keys = runCatching { Wire.keysFor(Wire.parse(full), next, now.keys) }.getOrDefault(emptyMap())
+        if (now.sum == sum && now.config == full && now.next == next && now.keys == keys) return
         if (now.config == full) {
-            scope.launch { change(refit = false) { it?.copy(sum = sum) } }
+            scope.launch {
+                // what is kept then, not now: a key changed by the watch meanwhile is not lost
+                var refit = false
+                change(refit = false) { k ->
+                    k ?: return@change null
+                    val fresh = Wire.keysFor(Wire.parse(k.config), next, k.keys)
+                    refit = fresh != k.keys
+                    k.copy(sum = sum, next = next, keys = fresh)
+                }
+                if (refit) change { it }
+            }
         } else {
-            take(config, now.name, sum)
+            take(config, now.name, sum, next)
         }
     }
 
@@ -376,9 +393,26 @@ class KiwiVpn(private val app: Context) {
         watching = if (now?.on == true && up && wire != null) scope.launch { watch(wire) } else null
     }
 
+    /** How long each master whose key is rotated has been silent: kept across the tunnel's restarts. */
+    private val silence = Silence()
+
+    /** Whether the phone has a network that reaches the Internet, besides this VPN (Android checked it). */
+    private fun online(): Boolean = runCatching {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        cm.allNetworks.any { n ->
+            cm.getNetworkCapabilities(n)?.let { c ->
+                !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) &&
+                    c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            } == true
+        }
+    }.getOrDefault(true)
+
     /**
      * While the tunnel is up: when each master was last heard of. With everything through the
-     * tunnel and its master gone while another answers, everything moves to that one.
+     * tunnel and its master gone while another answers, everything moves to that one. A master
+     * whose WireGuard key is being rotated and that is silent long enough ([Silence]) takes its
+     * other key, as the machines' agents do. Both in one change: the tunnel starts again with it.
      */
     private suspend fun watch(wire: Wire) {
         val keys = wire.peers.map { runCatching { Key.fromBase64(it.publicKey) }.getOrNull() }
@@ -393,16 +427,29 @@ class KiwiVpn(private val app: Context) {
             } ?: continue
             seen = seen.copy(masters = seen.masters.mapIndexed { i, m -> m.copy(heard = heard.getOrNull(i)) })
             val now = kept ?: return
-            if (wire.through != Through.Everything || wire.peers.size < 2) continue
-            // just (re)started, nothing shook hands yet: a master unheard is not gone before it could be
-            if (System.currentTimeMillis() - started < Wire.STALE_MS) continue
+            // the keys to change: masters rotated and silent, on a clock that stands still while the phone sleeps
+            val awake = android.os.SystemClock.uptimeMillis()
+            val due = if (now.next.isEmpty()) emptyList() else silence.note(wire.peers.map { it.publicKey }, heard, now.next, awake, online())
+            val swaps = due.mapNotNull { (i, to) -> runCatching { Wire.parse(now.config).peers[i].publicKey to (wire.peers[i].publicKey to to) }.getOrNull() }
+            // everything through the tunnel and its master gone: through another (not in the first minutes of a start)
             val current = now.exit ?: wire.exit
-            val exit = Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
-            if (exit != current) {
-                // this watch ends with the change: the next one starts with the tunnel
-                scope.launch { change { it?.copy(exit = exit.takeIf { e -> e != wire.exit }) } }
-                return
+            val exit = if (wire.through == Through.Everything && wire.peers.size >= 2 && System.currentTimeMillis() - started >= Wire.STALE_MS) {
+                Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
+            } else {
+                current
             }
+            if (swaps.isEmpty() && exit == current) continue
+            swaps.forEach { (_, used) -> silence.swapped(used.first, used.second, awake) }
+            // this watch ends with the change: the next one starts with the tunnel
+            scope.launch {
+                change { k ->
+                    k?.copy(
+                        exit = exit.takeIf { e -> e != wire.exit },
+                        keys = Wire.keysFor(Wire.parse(k.config), k.next, k.keys + swaps.associate { (from, used) -> from to used.second }),
+                    )
+                }
+            }
+            return
         }
     }
 

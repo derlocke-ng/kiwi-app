@@ -1683,11 +1683,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         device({ api -> Devices.through(api, name, split = !everything) }) { to(it.config, it.sum) }
 
     /** Look whether the control node has another config for this phone's device by now: a problem here is no news. */
-    fun lookAtDevice(name: String, to: (config: String, sum: String) -> Unit) {
+    fun lookAtDevice(name: String, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>) -> Unit) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             val info = runCatching { io { Devices.get(now.api, name) } }.getOrNull() ?: return@launch
-            if (stillIn(now)) to(info.config, info.sum)
+            if (stillIn(now)) to(info.config, info.sum, info.next)
         }
     }
 

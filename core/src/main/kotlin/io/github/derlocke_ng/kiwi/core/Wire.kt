@@ -37,6 +37,12 @@ data class WirePeer(
     override fun toString(): String = "WirePeer($endpoint)"
 }
 
+/**
+ * A master whose WireGuard key is being rotated (kiwi-server 591, `vpn_next` of
+ * `GET /api/devices/{name}`): its VPN address and both public keys. Public keys only.
+ */
+data class NextKey(val address: String, val old: String, val new: String)
+
 /** A WireGuard config: the phone's key, its addresses and name servers, and the masters. */
 data class Wire(
     val privateKey: String,
@@ -47,6 +53,10 @@ data class Wire(
 ) {
     /** Never the key, wherever this is written out. */
     override fun toString(): String = "Wire(${addresses.joinToString()}; ${peers.joinToString { it.endpoint }})"
+
+    /** The same with each master's public key as [keys] says (the config's key to the one used now); the others as they are. */
+    fun withKeys(keys: Map<String, String>): Wire =
+        if (keys.isEmpty()) this else copy(peers = peers.map { p -> keys[p.publicKey]?.let { p.copy(publicKey = it) } ?: p })
 
     /** What the config sends through the tunnel: everything when a master takes all that no range names. */
     val through: Through
@@ -164,6 +174,20 @@ data class Wire(
 
         /** A master shakes hands at least every two minutes while anything is sent, the keepalive included. */
         const val STALE_MS = 180_000L
+
+        /** The keys still to use beside [config]: only for masters [next] names, and only where they differ from the config's. */
+        fun keysFor(config: Wire, next: List<NextKey>, keys: Map<String, String>): Map<String, String> =
+            keys.filter { (from, to) ->
+                from != to && config.peers.any { it.publicKey == from } &&
+                    next.any { e -> setOf(e.old, e.new) == setOf(from, to) }
+            }
+
+        /** [vpn_next] as the device API gives it: entries with an address and two WireGuard keys; anything else is left out. */
+        fun nextOf(entries: List<Triple<String?, String?, String?>>): List<NextKey> = entries.mapNotNull { (address, old, new) ->
+            if (address == null || old == null || new == null || old == new) return@mapNotNull null
+            if (!isKey(old) || !isKey(new) || Range.parse(address) == null) return@mapNotNull null
+            NextKey(address, old, new)
+        }
     }
 }
 
@@ -215,10 +239,15 @@ data class VpnKept(
     val on: Boolean = false,
     val exit: Int? = null,
     val home: Home? = null,
+    /** The masters whose WireGuard key is being rotated, as the control node last said. */
+    val next: List<NextKey> = emptyList(),
+    /** A master's key taken in place of the config's while it is rotated: the config's key to the one used. */
+    val keys: Map<String, String> = emptyMap(),
 ) {
-    override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on, by itself ${home != null})"
+    override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on, by itself ${home != null}, ${keys.size} key(s) followed)"
 
-    fun wire(): Wire = Wire.parse(config)
+    /** The config as the tunnel uses it: with the masters' keys followed through a rotation. */
+    fun wire(): Wire = Wire.parse(config).withKeys(keys)
 
     fun json(): String = JsonObject(
         listOfNotNull(
@@ -230,6 +259,10 @@ data class VpnKept(
             home?.let { "home" to JsonPrimitive(it.name) },
             home?.let { "home_ca" to JsonPrimitive(it.caPem) },
             home?.takeIf { it.domain.isNotEmpty() }?.let { "home_domain" to JsonPrimitive(it.domain) },
+            next.takeIf { it.isNotEmpty() }?.let { n ->
+                "next" to kotlinx.serialization.json.JsonArray(n.map { e -> JsonObject(mapOf("address" to JsonPrimitive(e.address), "old" to JsonPrimitive(e.old), "new" to JsonPrimitive(e.new))) })
+            },
+            keys.takeIf { it.isNotEmpty() }?.let { k -> "keys" to JsonObject(k.mapValues { JsonPrimitive(it.value) }) },
         ).toMap(),
     ).toString()
 
@@ -244,9 +277,61 @@ data class VpnKept(
                 on = (kept["on"] as? JsonPrimitive)?.content == "true",
                 exit = (kept["exit"] as? JsonPrimitive)?.content?.toIntOrNull(),
                 home = kept.text("home")?.let { name -> kept.text("home_ca")?.let { ca -> Home(name, ca, kept.text("home_domain").orEmpty()) } },
-            ).also { it.wire() }
+                next = Wire.nextOf(
+                    (kept["next"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                        .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
+                ),
+                keys = (kept["keys"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap(),
+            ).let { it.copy(keys = Wire.keysFor(Wire.parse(it.config), it.next, it.keys)) }.also { it.wire() }
         } catch (e: Exception) {
             null
         }
+    }
+}
+
+/**
+ * Whether a master whose WireGuard key is being rotated has gone silent, as the machines' agents
+ * tell it (kiwi-server 591): then its other key is tried. Measured on a clock that stands still
+ * while the phone sleeps ([note]'s `now`: Android's uptime), and only while the phone has a
+ * network: a handshake that did not come for [stale] of that, by the key in use. A key that did
+ * not answer either waits twice as long before the next try (at most [most]); one that answers
+ * starts over. Kept across the tunnel's restarts.
+ */
+class Silence(private val stale: Long = Wire.STALE_MS, private val most: Long = 15 * 60_000L) {
+    private class Mark(val handshake: Long?, val since: Long, val wait: Long)
+
+    private val marks = mutableMapOf<String, Mark>()
+
+    /**
+     * What each master ([keys] in use, [heard]: its last handshake) showed at [now]. The masters
+     * [next] names that are silent long enough: their index and the key each takes.
+     */
+    @Synchronized
+    fun note(keys: List<String>, heard: List<Long?>, next: List<NextKey>, now: Long, online: Boolean): List<Pair<Int, String>> {
+        val due = mutableListOf<Pair<Int, String>>()
+        keys.forEachIndexed { i, k ->
+            val h = heard.getOrNull(i)
+            val before = marks[k]
+            val mark = when {
+                // no network: nothing is heard from anyone, and that says nothing of the master
+                !online -> Mark(h, now, before?.wait ?: stale)
+                before == null -> Mark(h, now, stale)
+                // it shook hands: it answers with this key
+                before.handshake != h && h != null -> Mark(h, now, stale)
+                else -> before
+            }
+            marks[k] = mark
+            val e = next.firstOrNull { it.old == k || it.new == k } ?: return@forEachIndexed
+            if (online && now - mark.since >= mark.wait) due += i to if (k == e.new) e.old else e.new
+        }
+        return due
+    }
+
+    /** [from] was given up for [to]: [to] is tried from [now] on, and if it stays silent, waits twice as long. */
+    @Synchronized
+    fun swapped(from: String, to: String, now: Long) {
+        val wait = ((marks[from]?.wait ?: stale) * 2).coerceAtMost(most)
+        marks.remove(from)
+        marks[to] = Mark(null, now, wait)
     }
 }

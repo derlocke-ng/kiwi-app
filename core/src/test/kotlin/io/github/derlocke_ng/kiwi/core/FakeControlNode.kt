@@ -112,6 +112,9 @@ class FakeControlNode(
 
     /** The config of a device whose everything goes through the VPN; and whether `/api/devices/<name>` is there yet. */
     var deviceConfigFull = ""
+
+    /** What `GET /api/devices/<name>` says of masters whose WireGuard key is being rotated (`vpn_next`), as JSON. */
+    var vpnNext = "[]"
     var deviceRows = "[]"
     var devicesByName = true
     var groups = """["family", "guests"]"""
@@ -335,7 +338,7 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build") -> x.send(400, "error" to "unknown action")
+                        action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build", "rotate-ca", "rotate-wireguard") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                             jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"), only = (body["only"] as? JsonPrimitive)?.content == "true")
@@ -868,6 +871,7 @@ class FakeControlNode(
                                 "config" to JsonPrimitive(devices.getValue(name)),
                                 "split" to JsonPrimitive(devices.getValue(name) == deviceConfig),
                                 "sum" to JsonPrimitive(sha256Hex(devices.getValue(name).toByteArray()).take(16)),
+                                "vpn_next" to Json.parseToJsonElement(vpnNext),
                             ),
                         ).toString(),
                     )

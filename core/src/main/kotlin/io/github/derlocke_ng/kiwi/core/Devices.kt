@@ -26,7 +26,7 @@ data class DeviceList(val devices: List<String>, val groups: List<String>, val d
  * A device as the control node hands it to the app that carries its VPN: its config (with its
  * key), whether only the network goes through it, and a sum that changes with the config.
  */
-class DeviceInfo(val name: String, val config: String, val split: Boolean, val sum: String) {
+class DeviceInfo(val name: String, val config: String, val split: Boolean, val sum: String, val next: List<NextKey> = emptyList()) {
     override fun toString(): String = "DeviceInfo($name, sum $sum)"
 }
 
@@ -96,6 +96,11 @@ object Devices {
         config = json.text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer),
         split = (json["split"] as? JsonPrimitive)?.content == "true",
         sum = json.text("sum").orEmpty(),
+        // a master's WireGuard key being rotated (kiwi-server 591): followed by the phone's VPN
+        next = Wire.nextOf(
+            (json["vpn_next"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
+        ),
     )
 
     /** Take a device off the VPN: the masters forget its key at once. */

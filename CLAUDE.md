@@ -106,8 +106,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   manage the network, each but this phone with Lost or stolen… and Remove… in its ⋮; Lost or stolen…
   opens Rotate keys, a screen of its own as the page's `/controllers/lost` (the `rotate`, `rotate-seed`
   and `rotate-ring` jobs: SSH keys, service secrets, Tang keys, with how far each has come and "Skip
-  X", then the control page password, `/api/control/password`). Controllers shows "Rotate keys · Under
-  way" only while a rotation waits; no group for a lost controller. And the SSH CA
+  X", then the control page password, `/api/control/password`), then the CA certificate (Rotate…,
+  another kind in its ⋮, Finish now… or what it waits for, Undo…) and the masters' WireGuard keys
+  (Announce, Switch now… or Cancel…, Finish now… or Back…, the devices to update): the `rotate-ca`
+  and `rotate-wireguard` jobs, kiwi-server 591. Controllers shows "Rotate keys · Under way" only
+  while a rotation waits or the CA or a master's key is under way; no group for a lost controller. And the SSH CA
   (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
   the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
   A machine's page also has Power off, and Measure the MTU on a node, and in its ⋮ Reinstall over the
@@ -244,6 +247,13 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **The one thing the app decides**: with a full tunnel and the master it leaves through
   gone while another answers, the full tunnel moves to that one, and back when the
   config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`).
+- **A master's key rotated** (kiwi-server 591): `GET /api/devices/{name}` says `vpn_next`
+  (its address, old and new key) from Announce on; the app keeps both, asked at login and every
+  half hour while it is open. A master so named without a handshake for 3 minutes awake and online
+  (`Silence`: uptime, a validated network) takes its other key, as the agents do; a key that does not
+  answer either waits twice as long, at most 15 minutes. The key followed is kept beside the config,
+  never in it, and goes when the rotation does. A phone not opened between Announce and Switch needs
+  a new config (the page lists it).
 - **Kept apart from both parts**: `vpn/` in `app` and `Wire.kt` in `core` know nothing of a
   controller. It works with the app locked, and is reached from the start, the lock screen,
   the people's part and More. The config (it holds the phone's WireGuard key) rests sealed by
