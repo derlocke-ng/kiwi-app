@@ -158,6 +158,8 @@ data class FirstRunState(
     val wrong: Map<String, String> = emptyMap(),
     val made: Made? = null,
     val hoster: HosterSignIn? = null,
+    /** The phone keeps its membership of the network made already (kept as soon as it was made). */
+    val kept: Boolean = false,
 )
 
 /** A download of install media to the phone: how far, and how it ended. */
@@ -730,8 +732,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     now.api.download(
                         Provision.mediaPath(name, desktop), from,
                         open = { append -> resolver.openOutputStream(uri, if (append) "wa" else "wt") ?: throw KiwiException(Problem.Unexpected) },
+                        // how far is the file's own size (resumed from it): nothing written per megabyte besides
                         onProgress = { done, total ->
-                            fetched.edit().putLong("$key done", done).apply()
                             mediaFetch = mediaFetch?.copy(done = done, total = if (total > 0) total else info.size ?: 0)
                         },
                         // stopped by the owner, by a lock, or with the app
@@ -1910,6 +1912,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
+        val starter = firstRun.starter ?: return
         viewModelScope.launch {
             // the key of the kind the answers chose for the secret store: classic unless hybrid was chosen
             val combined = answers["store_keys"] == "combined"
@@ -1919,7 +1922,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 madeKey = key
                 madePassword = phonePassword
                 madeName = name
-                firstRun.copy(busy = false, made = made)
+                // the network takes this key now: the phone keeps its membership at once, not only once the
+                // recovery key is written down (a process ended meanwhile would lose the only key on the phone)
+                val kept = runCatching { io { phone.keep(membershipOf(starter, made, name), key, phonePassword) } }.isSuccess
+                firstRun.copy(busy = false, made = made, starter = starter, kept = kept)
             } catch (e: SetupRefused) {
                 firstRun.copy(busy = false, wrong = e.wrong, problem = Problem.Refused, detail = e.said)
             } catch (e: KiwiException) {
@@ -1936,14 +1942,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val made = firstRun.made ?: return
         val starter = firstRun.starter ?: return
         val key = madeKey ?: return
+        // one tap: a second would wrap the key anew under a new Keystore key while the first is written
+        if (firstRun.busy) return
+        firstRun = firstRun.copy(busy = true)
         viewModelScope.launch {
-            val pin = starter.pin?.let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
-            val me = Membership(starter.url, madeName, "", made.ca.orEmpty(), pin, next = made.controlUrl)
-            try {
-                io { phone.keep(me, key, madePassword) }
-            } catch (e: KiwiException) {
-                firstRun = firstRun.copy(problem = e.told(), detail = e.detail)
-                return@launch
+            val me = membershipOf(starter, made, madeName)
+            if (!firstRun.kept) {
+                try {
+                    io { phone.keep(me, key, madePassword) }
+                } catch (e: KiwiException) {
+                    firstRun = firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+                    return@launch
+                }
             }
             val locks = runCatching { io { phone.locks() } }.getOrDefault(emptySet())
             val api = ControlApi(starter.url, null, made.token, pin = starter.pin)
@@ -1956,8 +1966,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun firstRunAgain() {
+        // not while the network is being made: its answer is this phone's membership
+        if (firstRun.busy) return
         hosterFollow?.cancel()
         firstRun = FirstRunState()
+    }
+
+    /** This phone's membership of a network made on its first machine: there, by its certificate's sum, until its page moves. */
+    private fun membershipOf(starter: Starter, made: Made, name: String): Membership {
+        val pin = starter.pin?.let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        return Membership(starter.url, name, "", made.ca.orEmpty(), pin, next = made.controlUrl)
     }
 
     /** A link handed to the app (kiwi://…): offered on Join as controller while the phone is in no network. */

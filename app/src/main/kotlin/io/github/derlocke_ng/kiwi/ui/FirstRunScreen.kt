@@ -161,7 +161,8 @@ private fun Questions(
     var again by remember { mutableStateOf("") }
     var more by rememberSaveable { mutableStateOf(false) }
     val last = form.steps.size
-    BackHandler { if (page > 0) page-- else onAgain() }
+    // not while the network is being made: the phone would not keep its answer
+    BackHandler(enabled = !state.busy) { if (page > 0) page-- else onAgain() }
     Page {
         LinearProgressIndicator(progress = { (page + 1f) / (last + 1) }, modifier = Modifier.fillMaxWidth())
         if (page < last) {
