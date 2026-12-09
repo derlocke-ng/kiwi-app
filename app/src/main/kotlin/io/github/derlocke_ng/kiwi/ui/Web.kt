@@ -151,8 +151,10 @@ fun Web(
         val main = ContextCompat.getMainExecutor(context)
         val through = if (names.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             // the network's own DNS first: it knows where a name of the network is at home
-            // any port of the network's names: a service may answer at :8443; nothing else goes through it
-            runCatching { Tunnel(lookup.networkFirst()) { host, _ -> isOfNetwork(host) } }.getOrNull()
+            // the network's names on web ports only (443, 8443, the opened page's): any app on the phone can
+            // knock at the door, and must not reach a machine's SSH or the like through Kiwi
+            val opened = runCatching { java.net.URI(url).port }.getOrDefault(-1)
+            runCatching { Tunnel(lookup.networkFirst()) { host, port -> (port == 443 || port == 8443 || port == opened) && isOfNetwork(host) } }.getOrNull()
         } else {
             null
         }

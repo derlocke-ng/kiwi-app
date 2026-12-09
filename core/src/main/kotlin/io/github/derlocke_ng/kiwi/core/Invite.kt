@@ -20,10 +20,16 @@ class Invite(
     /** The one-time config, as text; it holds a private key: it is never logged and kept nowhere. */
     val vpn: String? = null,
 ) {
-    /** The first eight hex digits of the SHA-256 of the CA's PEM text. */
-    val caMark: String get() = code.substringAfterLast('.')
+    /**
+     * The start of the SHA-256 of the CA's PEM text, all of it compared. At least 32 hex digits (128
+     * bits): the 8 an older kiwi-server put there could be forged by someone on the Wi-Fi where one joins.
+     */
+    val caMark: String get() = code.substringAfterLast('.').lowercase()
 
-    fun isFrom(caPem: String): Boolean = caMark == sha256Hex(caPem.toByteArray()).take(8)
+    /** Made by a kiwi-server that names its CA by too few digits: refused, a new invite is needed. */
+    val tooOld: Boolean get() = !Regex("[0-9a-f]{32,64}").matches(caMark)
+
+    fun isFrom(caPem: String): Boolean = !tooOld && sha256Hex(caPem.toByteArray()).startsWith(caMark)
 
     /** The name of the one-time place on the VPN. */
     val joinPlace: String? get() = name?.let { "$it-join" }

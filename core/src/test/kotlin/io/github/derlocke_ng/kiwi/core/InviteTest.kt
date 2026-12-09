@@ -83,9 +83,28 @@ class InviteTest {
     @Test
     fun knowsItsFleetByTheCa() {
         val ca = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
-        val mark = sha256Hex(ca.toByteArray()).take(8)
+        val mark = sha256Hex(ca.toByteArray()).take(32)
         assertTrue(Invite("https://x.example", "code.$mark").isFrom(ca))
         assertFalse(Invite("https://x.example", "code.$mark").isFrom(ca + "\n"))
+        // the 8 digits an older kiwi-server gave: forgeable, so refused
+        val short = Invite("https://x.example", "code.${mark.take(8)}")
+        assertTrue(short.tooOld)
+        assertFalse(short.isFrom(ca))
+    }
+
+    @Test
+    fun aLongerMarkIsComparedWhole() {
+        val ca = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+        val sum = sha256Hex(ca.toByteArray())
+        // a control node that names its CA by 128 bits: all of them must match
+        assertTrue(Invite("https://x.example", "code.${sum.take(32)}").isFrom(ca))
+        assertTrue(Invite("https://x.example", "code.${sum.uppercase()}").isFrom(ca))
+        val other = sum.take(31) + (if (sum[31] == '0') '1' else '0')
+        assertFalse(Invite("https://x.example", "code.$other").isFrom(ca))
+        // too short or not hex: nothing is taken for a mark
+        assertFalse(Invite("https://x.example", "code.${sum.take(31)}").isFrom(ca))
+        assertFalse(Invite("https://x.example", "code.").isFrom(ca))
+        assertFalse(Invite("https://x.example", "code.zzzzzzzz").isFrom(ca))
     }
 
     @Test

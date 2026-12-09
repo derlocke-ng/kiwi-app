@@ -73,7 +73,7 @@ class ControllerTest {
         // the address answers with another CA than the invite names
         FakeControlNode().use { node ->
             val other = TestCa("someone else")
-            val link = node.newInvite().substringBeforeLast('.') + "." + sha256Hex(other.pem.toByteArray()).take(8)
+            val link = node.newInvite().substringBeforeLast('.') + "." + sha256Hex(other.pem.toByteArray()).take(32)
             assertEquals(Problem.WrongFleet, problem { Controller.fleetOf(Invite.parse(link)) })
             assertEquals(listOf("GET /api/ca"), node.requests)
         }
@@ -137,7 +137,7 @@ class ControllerTest {
 
     @Test
     fun nothingAnswers() {
-        val invite = Invite.parse("https://localhost:1/#join=abc.def")
+        val invite = Invite.parse("https://localhost:1/#join=abc.0123456789abcdef0123456789abcdef")
         val e = assertThrows(KiwiException::class.java) { Controller.fleetOf(invite) }
         assertEquals(Problem.NoAnswer, e.problem)
         assertTrue(e.detail, e.detail!!.startsWith("ConnectException"))
@@ -146,7 +146,7 @@ class ControllerTest {
     @Test
     fun aNameThePhoneDoesNotFind() {
         // .invalid never resolves (RFC 6761)
-        val invite = Invite.parse("https://control.gate.invalid/#join=abc.def")
+        val invite = Invite.parse("https://control.gate.invalid/#join=abc.0123456789abcdef0123456789abcdef")
         val e = assertThrows(KiwiException::class.java) { Controller.fleetOf(invite) }
         assertEquals(Problem.NoName, e.problem)
         assertTrue(e.detail, e.detail!!.contains("control.gate.invalid"))
@@ -156,7 +156,7 @@ class ControllerTest {
     fun aBlankAddressIsToldApart() {
         // what a phone's resolver gave for a name of the network, and no DNS server to ask instead
         val blank = Lookup(own = { arrayOf(InetAddress.getByName("0.0.0.0")) })
-        val e = assertThrows(KiwiException::class.java) { Controller.fleetOf(Invite.parse("https://control.gate.test/#join=abc.def"), blank) }
+        val e = assertThrows(KiwiException::class.java) { Controller.fleetOf(Invite.parse("https://control.gate.test/#join=abc.0123456789abcdef0123456789abcdef"), blank) }
         assertEquals(Problem.BlankAddress, e.problem)
     }
 
@@ -199,6 +199,16 @@ class ControllerTest {
     fun withoutATokenTheNodeAsksWho() {
         FakeControlNode().use { node ->
             assertEquals(401, ControlApi(node.url, node.ca.pem).call("GET", "/api/fleet/revision").status)
+        }
+    }
+
+    @Test
+    fun `an invite with an older kiwi-server's short mark is refused before anything is asked`() {
+        FakeControlNode().use { node ->
+            val link = node.newInvite().let { it.substringBeforeLast('.') + "." + it.substringAfterLast('.').take(8) }
+            val e = assertThrows(KiwiException::class.java) { Controller.fleetOf(Invite.parse(link)) }
+            assertEquals(Problem.OldInvite, e.problem)
+            assertEquals(emptyList<String>(), node.requests)
         }
     }
 }

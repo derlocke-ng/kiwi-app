@@ -32,6 +32,8 @@ object Controller {
      * of this phone is sent. The connection is not trusted yet; the invite's code decides.
      */
     fun fleetOf(invite: Invite, lookup: Lookup = Lookup()): Fleet {
+        // nothing is asked with an invite whose mark could be forged
+        if (invite.tooOld) throw KiwiException(Problem.OldInvite)
         val answer = ControlApi(invite.url, caPem = null, lookup = lookup).call("GET", "/api/ca")
         val ca = answer.text("ca")
         val store = answer.text("store")

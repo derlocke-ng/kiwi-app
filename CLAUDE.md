@@ -35,7 +35,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
-  against the network's CA (`GET /api/ca`).
+  against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
+  names it by at least 32 hex digits of its SHA-256 (128 bits); the 8 of an older kiwi-server
+  could be forged on the Wi-Fi where one joins, so such an invite is refused: make a new one.
 - **At home the control node answers at its LAN address** (the LAN's DNS gives it). From
   Android 17 on an app is kept off the local network until the owner allows it
   (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"): the app asks before it joins or logs in.
@@ -246,7 +248,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   for the control page's name or any name of the network's domain (`Site`: a site without
   the control node has its own machines, its name server often one): what the Wi-Fi's name servers say for the name, those
   servers and the router are asked, over the Wi-Fi itself. A name server can be made to say
-  anything, a certificate of the network's CA cannot be made: no Wi-Fi can talk the VPN off.
+  anything, a certificate of the network's CA cannot be made. It can be relayed, though: a
+  router that passes 443 on to a machine of the network it can reach (over a linked network, a
+  public name) talks the VPN off. kiwi-server's `docs/design/phone-vpn.md` says the limit.
   `AutoService` watches the phone's networks, as a foreground service with its own note,
   because at home nothing else of the app is alive to notice the phone leaving.
 - **A phone that blocks everything without a VPN** ("Block connections without VPN", on by

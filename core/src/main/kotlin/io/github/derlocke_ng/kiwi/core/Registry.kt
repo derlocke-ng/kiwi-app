@@ -85,12 +85,15 @@ data class Registry(
      */
     /** The same names as a web view's rules want them: `*.home`, and each name the registry itself names. */
     val names: List<String>
-        get() = listOfNotNull("*.$domain".takeIf { domain.isNotEmpty() }) +
+        get() = listOfNotNull("*.$ownDomain".takeIf { ownDomain.isNotEmpty() }) +
             (services.map { it.url } + listOf(join, play, status)).filter { it.isNotEmpty() }.map { hostIn(it) }.distinct()
+
+    /** The network's private domain, where it may be one: never a domain of the Internet itself (`com`, `org`…). */
+    private val ownDomain: String get() = domain.takeIf { it.contains('.') || it !in PUBLIC }.orEmpty()
 
     fun has(host: String): Boolean {
         val name = host.lowercase().trimEnd('.')
-        return (domain.isNotEmpty() && name.endsWith(".$domain")) ||
+        return (ownDomain.isNotEmpty() && name.endsWith(".$ownDomain")) ||
             name in (services.map { it.url } + listOf(join, play, status)).filter { it.isNotEmpty() }.map { hostIn(it) }
     }
 }
