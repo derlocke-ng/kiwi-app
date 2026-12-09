@@ -640,9 +640,9 @@ class FakeControlNode(
                                 (if (machine != null) """, "own_answered": false}""" else "}"),
                         )
                     }
-                } else if (x.requestURI.path == "/api/store/rekey" || x.requestURI.path.startsWith("/api/store/rekey/")) {
+                } else if (x.requestURI.path == "/api/store/move" || x.requestURI.path.startsWith("/api/store/move/")) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
-                    val rest = x.requestURI.path.removePrefix("/api/store/rekey").removePrefix("/")
+                    val rest = x.requestURI.path.removePrefix("/api/store/move").removePrefix("/")
                     when {
                         who == null -> x.send(401, "error" to "who?")
                         rest.isEmpty() && text("password") != controlPassword -> {

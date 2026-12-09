@@ -76,6 +76,7 @@ fun Problem.text(): Int = when (this) {
     Problem.WrongFleet -> R.string.problem_wrong_fleet
     Problem.InviteRefused -> R.string.problem_invite_refused
     Problem.SetUpAlready -> R.string.problem_set_up_already
+    Problem.RekeyPending -> R.string.problem_rekey_pending
     Problem.NoMedia -> R.string.problem_no_media
     Problem.MediaBuilding -> R.string.problem_media_building
     Problem.Stopped -> R.string.problem_stopped

@@ -615,6 +615,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onRekey = model::rekeyNow,
                         onAskAgain = model::rekeyAskAgain,
                         onDone = { navController.popIfOn(entry) },
+                        needsKiwiPassword = model.rekeyNeedsPassword,
                     )
                 }
                 composable("${Destination.More.route}/accounts") {

@@ -45,9 +45,10 @@ fun RekeyScreen(
     joinAgain: List<String>?,
     why: String?,
     onShowKey: () -> Unit,
-    onRekey: (typed: String, password: String) -> Unit,
+    onRekey: (typed: String, password: String, kiwiPassword: String?) -> Unit,
     onAskAgain: () -> Unit,
     onDone: () -> Unit,
+    needsKiwiPassword: Boolean = false,
 ) {
     val secret = rekey.recovery
     if (secret != null) {
@@ -72,6 +73,7 @@ fun RekeyScreen(
             }
             "unknown" -> {
                 Text(stringResource(R.string.rekey_unknown))
+                Trouble(rekey.problem, rekey.said)
                 if (rekey.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(onClick = onAskAgain, enabled = !rekey.busy) { Text(stringResource(R.string.rekey_ask_again)) }
             }
@@ -92,6 +94,7 @@ fun RekeyScreen(
             } else {
                 var typed by remember { mutableStateOf("") }
                 var password by remember { mutableStateOf("") }
+                var kiwiPassword by remember { mutableStateOf("") }
                 Text(stringResource(R.string.rekey_write_down), fontWeight = FontWeight.SemiBold)
                 Card(Modifier.fillMaxWidth()) {
                     Text(secret, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace)
@@ -115,11 +118,27 @@ fun RekeyScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 )
-                rekey.said?.let { Text(it.ifEmpty { stringResource(R.string.rekey_refused) }, color = MaterialTheme.colorScheme.error) }
+                // Kiwi's own password, where its lock is set and Kiwi was opened another way: the new key goes under it too
+                if (needsKiwiPassword) {
+                    OutlinedTextField(
+                        value = kiwiPassword,
+                        onValueChange = { kiwiPassword = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.rekey_kiwi_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    )
+                }
+                if (rekey.problem != null) {
+                    Trouble(rekey.problem, rekey.said)
+                } else {
+                    rekey.said?.let { Text(it.ifEmpty { stringResource(R.string.rekey_refused) }, color = MaterialTheme.colorScheme.error) }
+                }
                 if (rekey.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(
-                    onClick = { onRekey(typed, password) },
-                    enabled = !rekey.busy && Rekey.typedRight(secret, typed) && password.isNotEmpty(),
+                    onClick = { onRekey(typed, password, kiwiPassword.takeIf { needsKiwiPassword }) },
+                    enabled = !rekey.busy && Rekey.typedRight(secret, typed) && password.isNotEmpty() && (!needsKiwiPassword || kiwiPassword.isNotEmpty()),
                 ) { Text(stringResource(R.string.rekey_do)) }
             }
         }

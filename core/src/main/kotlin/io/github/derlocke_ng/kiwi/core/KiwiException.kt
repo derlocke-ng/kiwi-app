@@ -70,6 +70,9 @@ enum class Problem {
     /** The first machine's first run is done already, or it is being taken into a network. */
     SetUpAlready,
 
+    /** A rekey waits for the control node's answer: the locks stay as they are until it is settled. */
+    RekeyPending,
+
     /** The text is no first machine's QR code or address. */
     NotAStarter,
 

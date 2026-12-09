@@ -817,4 +817,6 @@
     <string name="vpn_shared_replaces">It replaces this phone\'s VPN, and the phone\'s own key in it.</string>
     <string name="vpn_shared_use">Use it</string>
     <string name="not_now">Not now</string>
+    <string name="problem_rekey_pending">A rekey waits for the control node\'s answer: ask again under Controllers first.</string>
+    <string name="rekey_kiwi_password">Kiwi\'s password</string>
 </resources>

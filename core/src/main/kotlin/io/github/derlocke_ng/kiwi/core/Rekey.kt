@@ -13,10 +13,10 @@ sealed class RekeyEnd {
 }
 
 /**
- * The secret store rekeyed to hybrid keys from this phone (`POST /api/store/rekey`, as the
+ * The secret store rekeyed to hybrid keys from this phone (`POST /api/store/move`, as the
  * desktop app does it): the phone makes its new key and the new recovery key; the control node
  * gets the public halves, the control page password and the copy key, never the recovery key
- * itself. The request has an id the phone notes first: an answer that does not come is asked
+ * itself (`/api/store/move`: kiwi-server 2.338 and later; 2.339's `/rekey` is the same). The request has an id the phone notes first: an answer that does not come is asked
  * for by it, and decided only on the control node's word.
  */
 object Rekey {
@@ -41,7 +41,7 @@ object Rekey {
         require(key.combined && recovery.combined)
         val answer = try {
             api.call(
-                "POST", "/api/store/rekey",
+                "POST", "/api/store/move",
                 jsonOf("id" to id, "password" to password, "key" to key.public, "recovery" to recovery.public, "copy_key" to copyKey(recovery.secret)),
                 // the control node waits up to 15 seconds for a running job, then rekeys: as the desktop app, 120
                 readSeconds = 120,
@@ -67,8 +67,8 @@ object Rekey {
     fun state(api: ControlApi, id: String, newPublic: String): RekeyEnd {
         if (!Regex("[0-9a-f]{32}").matches(id)) throw KiwiException(Problem.BadAnswer)
         val answer = try {
-            api.call("GET", "/api/store/rekey/$id").let {
-                if (it.status == 404) api.call("POST", "/api/store/rekey/$id/cancel", jsonOf("key" to newPublic)) else it
+            api.call("GET", "/api/store/move/$id").let {
+                if (it.status == 404) api.call("POST", "/api/store/move/$id/cancel", jsonOf("key" to newPublic)) else it
             }
         } catch (e: KiwiException) {
             if (e.problem == Problem.LoggedOut) throw e
