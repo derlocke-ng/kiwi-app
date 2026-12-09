@@ -274,6 +274,12 @@ class PicturesTest {
         )
     }
 
+    // a network restored from a network backup that waits to be published: the page's banner, first
+    @Test
+    fun homeRestored() = picture("home-restored") {
+        HomeScreen(fine.copy(network = network.copy(restored = io.github.derlocke_ng.kiwi.core.Restored(1765300000L))), "control.gate.home", {}, {}, {}, onPublishRestored = {})
+    }
+
     @Test
     fun homeDark() = picture("home-dark", dark = true) { HomeScreen(seen, "control.gate.home", {}, {}, {}) }
 

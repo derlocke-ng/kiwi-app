@@ -318,6 +318,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
                         },
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                        onPublishRestored = model::publishRestored,
+                        publishing = model.publishing,
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")

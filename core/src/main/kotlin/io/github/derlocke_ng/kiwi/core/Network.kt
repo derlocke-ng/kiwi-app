@@ -53,10 +53,15 @@ data class Network(
     val exits: Map<String, String> = emptyMap(),
     /** Machines that differ only by a newer kiwi-server release: Update everything brings it (not Apply). */
     val newerRelease: List<String> = emptyList(),
+    /** Restored from a network backup and not yet published: nothing reaches the machines until then. */
+    val restored: Restored? = null,
 ) {
     val services: List<Service>
         get() = machines.flatMap { m -> m.sites.map { Service(it, m.name, it in m.adminSites) } }
 }
+
+/** A network restored from a network backup that waits to be published; [at] in seconds since 1970, where said. */
+data class Restored(val at: Long?)
 
 /** How a machine was at the last look. */
 enum class State { Ok, Warn, Bad, Down, Unknown }
@@ -148,7 +153,9 @@ object Reading {
         val masters = json.objects("masters").mapNotNull { m -> m.text("name")?.let { MasterInUse(it, m.text("mesh").orEmpty()) } }
         val exits = (json["exits"] as? JsonObject).orEmpty().mapNotNull { (g, m) -> (m as? JsonPrimitive)?.takeIf { it.isString }?.let { g to it.content } }.toMap()
         val newer = json.texts("newer_release").filter { n -> machines.any { it.name == n } }
-        return Network(json.text("domain").orEmpty(), machines, changed, masters, exits, newer)
+        // any object, even one without its time, means it waits: the control node publishes nothing until then
+        val restored = (json["restored"] as? JsonObject)?.let { Restored((it["at"] as? JsonPrimitive)?.doubleOrNull?.toLong()?.takeIf { at -> at > 0 }) }
+        return Network(json.text("domain").orEmpty(), machines, changed, masters, exits, newer, restored)
     }
 
     /** The last look at the machines (`GET /api/status`), or null when the control node has not looked yet. */

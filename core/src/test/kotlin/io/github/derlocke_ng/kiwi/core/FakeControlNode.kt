@@ -163,6 +163,9 @@ class FakeControlNode(
     val federationPosted = mutableListOf<JsonObject>()
     val acked = mutableListOf<String>()
 
+    /** Who published the restored network (`POST /api/restored/publish`): [machines] then says `"restored": null`. */
+    val published = mutableListOf<String>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -537,6 +540,22 @@ class FakeControlNode(
                                     else -> """{"join_code": "KIWI-1234-5678"}"""
                                 },
                             )
+                        }
+                    }
+                }
+                "POST /api/restored/publish" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        else -> {
+                            // as Control.publish_restored: false where nothing waited
+                            val waited = Regex("\"restored\":\\s*\\{").containsMatchIn(machines)
+                            if (waited) {
+                                published += who
+                                machines = machines.replace(Regex("\"restored\":\\s*\\{[^}]*\\}"), "\"restored\": null")
+                            }
+                            x.sendText(200, """{"published": $waited}""")
                         }
                     }
                 }

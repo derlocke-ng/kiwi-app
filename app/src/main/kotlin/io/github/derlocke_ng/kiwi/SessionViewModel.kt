@@ -2476,6 +2476,27 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** "Publish the restored network" asked and not answered yet: not asked twice. */
+    var publishing by mutableStateOf(false)
+        private set
+
+    /** The network restored from a network backup reaches the machines; Home read again. */
+    fun publishRestored() {
+        val now = session as? Session.In ?: return
+        if (publishing) return
+        publishing = true
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.publishRestored(now.api) }
+                refresh()
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
+            } finally {
+                publishing = false
+            }
+        }
+    }
+
     /** Controllers' forms: the SSH CA, a certificate just signed (shown, not kept), what the control node said. */
     var keys: KeysShown by mutableStateOf(KeysShown())
         private set

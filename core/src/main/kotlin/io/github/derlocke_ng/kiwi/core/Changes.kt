@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.core
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import okhttp3.Call
 
@@ -59,6 +60,20 @@ fun haveIt(api: ControlApi, key: String) {
     val answer = api.call("POST", "/api/v1/ack", JsonObject(mapOf("key" to JsonPrimitive(key))))
     when (answer.status) {
         200 -> Unit
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> throw KiwiException(Problem.OldControlNode)
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}
+
+/**
+ * "Publish the restored network": a network restored from a network backup reaches the machines,
+ * as after any change. False where nothing waited (someone published it already).
+ */
+fun publishRestored(api: ControlApi): Boolean {
+    val answer = api.call("POST", "/api/restored/publish", JsonObject(emptyMap()))
+    return when (answer.status) {
+        200 -> (answer.json["published"] as? JsonPrimitive)?.booleanOrNull ?: throw KiwiException(Problem.BadAnswer)
         401, 403 -> throw KiwiException(Problem.LoggedOut)
         404, 405 -> throw KiwiException(Problem.OldControlNode)
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))

@@ -298,6 +298,8 @@ fun HomeScreen(
     onStep: (action: StepAction, at: String) -> Unit = { _, _ -> },
     onPage: (path: String) -> Unit = {},
     onVpn: (() -> Unit)? = null,
+    onPublishRestored: (() -> Unit)? = null,
+    publishing: Boolean = false,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -333,6 +335,8 @@ fun HomeScreen(
                     return@AnimatedContent
                 }
                 Column {
+                    // said first, as the page's banner: nothing reaches the machines until it is published
+                    if (network.restored != null) RestoredCard(onPublishRestored, publishing)
                     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
                     Summary(seen, title)
                     val changed = network.changed
@@ -466,6 +470,28 @@ internal fun NetbootCard(netboot: NetbootState, enabled: Boolean, onCancel: () -
                 netboot.waits -> OutlinedButton(onClick = onCancel, enabled = enabled) { Text(stringResource(R.string.cancel)) }
                 netboot.state == "failed" && onAgain != null -> FilledTonalButton(onClick = onAgain, enabled = enabled) { Text(stringResource(R.string.netboot_again)) }
             }
+        }
+    }
+}
+
+/**
+ * A network restored from a network backup that waits: the machines keep what they run until
+ * it is published, which is asked first (the page's banner and confirm).
+ */
+@Composable
+private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking && onPublish != null) ConfirmAction(R.string.restored_confirm, onYes = { asking = false; onPublish() }, onNo = { asking = false })
+    val tone = State.Warn.tone()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.restored_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.restored_text), style = MaterialTheme.typography.bodyMedium)
+            if (onPublish != null) Button(onClick = { asking = true }, enabled = !publishing) { Text(stringResource(R.string.restored_publish)) }
         }
     }
 }
