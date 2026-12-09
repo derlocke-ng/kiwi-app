@@ -780,6 +780,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             val there = runCatching { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } }.getOrNull()
             if (there != null && there >= 0) return uri to there
         }
+        // a half file of this machine's media of before (made anew since, another sum): gone, not left hidden
+        val base = key.substringBeforeLast(' ') + " "
+        fetched.all.keys.filter { it.startsWith(base) && it != key }.forEach { old ->
+            (fetched.all[old] as? String)?.let { saved ->
+                runCatching {
+                    val gone = android.net.Uri.parse(saved)
+                    if (gone.scheme == "content") resolver.delete(gone, null, null) else gone.path?.let { File(it).delete() }
+                }
+            }
+            fetched.edit().remove(old).apply()
+        }
         val uri = if (Build.VERSION.SDK_INT >= 29) {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Downloads.DISPLAY_NAME, file)
@@ -2212,6 +2223,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there
                 if (e.problem in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NotTrusted) && followMove(now)) return@launch
+                // the first machine shows another certificate (its starter started anew): compared again on
+                // the lock screen, where Kiwi offers it, before anything more is sent there
+                if (e.problem == Problem.NotTrusted && now.membership.pin != null && stillIn(now)) {
+                    session = Session.Locked(now.membership, now.locks, problem = e.told(), detail = e.detail)
+                    forgetWhatWasRead()
+                    return@launch
+                }
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
