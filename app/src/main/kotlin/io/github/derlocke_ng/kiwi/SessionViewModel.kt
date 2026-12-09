@@ -1121,6 +1121,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Save what changed; with [apply] the job that applies it is followed ([toJob]). */
+    /** Settings saved so far: a save clears what was typed, whatever the form reads back. */
+    var settingsSaves by mutableStateOf(0)
+        private set
+
     fun saveSettings(host: String?, changes: Map<String, Change>, apply: Boolean, toJob: (String) -> Unit) {
         val now = session as? Session.In ?: return
         if (settingsBusy || changes.isEmpty()) return
@@ -1132,6 +1136,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 saved = done
                 settingsBusy = false
                 if (done.wrong.isEmpty()) {
+                    // what was typed goes, a password too, also where the form reads back the same
+                    settingsSaves++
                     readSettings(host)
                     saved = done
                     done.job?.let(toJob)
@@ -1513,6 +1519,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Put another device on the VPN; its config is shown on its screen, [then]. */
     fun addDevice(name: String, group: String, everything: Boolean, then: (name: String) -> Unit) =
         device({ api -> Devices.add(api, name, group, split = !everything) }) { config ->
+            // its screen's: the config (its key in it) goes when that screen closes (forgetDevice)
+            deviceRead?.cancel()
+            deviceName = name
             device = Shown(value = DeviceInfo(name, config, split = !everything, sum = ""))
             devices = devices.copy(value = devices.value?.let { it.copy(devices = (it.devices + name).sorted()) })
             then(name)
@@ -1527,16 +1536,20 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Take a device off the VPN: its key no longer works. [then] when it is done. */
     fun removeDevice(name: String, then: () -> Unit) {
         val now = session as? Session.In ?: return
-        if (device.loading) return
-        device = device.copy(loading = true, problem = null, detail = null)
+        // the list's busy and problem (from its ⋮ no device's screen is open); its screen's too where it is
+        if (devices.loading) return
+        devices = devices.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             try {
                 io { Devices.remove(now.api, name) }
-                if (deviceName == name) device = Shown()
-                devices = devices.copy(value = devices.value?.let { it.copy(devices = it.devices - name) })
+                if (!stillIn(now)) return@launch
+                devices = devices.copy(loading = false, value = devices.value?.let { it.copy(devices = it.devices - name) })
+                if (deviceName == name) forgetDevice(name)
                 then()
             } catch (e: KiwiException) {
-                if (!loggedOut(now, e) && deviceName == name) device = device.copy(loading = false, problem = e.told(), detail = e.detail)
+                if (loggedOut(now, e) || !stillIn(now)) return@launch
+                devices = devices.copy(loading = false, problem = e.told(), detail = e.detail)
+                if (deviceName == name) device = device.copy(loading = false, problem = e.told(), detail = e.detail)
             }
         }
     }

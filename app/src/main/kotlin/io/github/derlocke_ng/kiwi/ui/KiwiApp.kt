@@ -460,9 +460,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.Machines.route}/{name}/settings") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }) { changes, apply ->
+                    SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }, { changes, apply ->
                         model.saveSettings(name, changes, apply, toJob)
-                    }
+                    }, saves = model.settingsSaves)
                 }
                 composable("${Destination.More.route}/controllers") {
                     LaunchedEffect(Unit) { model.readInvites(); model.readStore(); model.readSshCa() }
@@ -544,16 +544,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/access/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    LaunchedEffect(Unit) { if (model.access.value == null) model.readAccess() }
+                    // read anew: what is saved here is the whole of this group's reach, never an old copy of it
+                    LaunchedEffect(Unit) { model.readAccess() }
                     val network = model.seen.network
                     WhoScreen(model.access, name, model.accessBusy, network?.exits?.get(name)?.takeIf { (network.masters.size) > 1 }.orEmpty()) { who ->
                         model.changeAccess({ api -> Access.save(api, who) }) { navController.popIfOn(entry) }
                     }
                 }
                 composable("${Destination.More.route}/settings") {
-                    SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null) }) { changes, apply ->
+                    SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null) }, { changes, apply ->
                         model.saveSettings(null, changes, apply, toJob)
-                    }
+                    }, saves = model.settingsSaves)
                 }
                 composable("${Destination.More.route}/activity") {
                     // the page's Audit log by day; an older control node: its jobs and lines as before
@@ -633,7 +634,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable("${Destination.More.route}/accounts") {
-                    AccountsScreen(model.accounts, model.accountBusy, model::readAccounts, model::account) {
+                    // busy also while the list is read anew: a request just accepted shows no Accept meanwhile
+                    AccountsScreen(model.accounts, model.accountBusy || model.accounts.loading, model::readAccounts, model::account) {
                         navController.navigate("${Destination.More.route}/accounts/erase/$it")
                     }
                 }
@@ -668,7 +670,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         device = model.device,
                         thisPhone = name == vpn?.seen?.name,
                         onRead = { model.readDevice(name) },
-                        onThrough = { everything -> model.changeDevice(name, everything) },
+                        onThrough = { everything ->
+                            // this phone's own place: its new config goes to its running VPN too
+                            if (vpn != null && name == vpn.seen.name) {
+                                // and the page shows the new one once it is made
+                                model.changeThrough(name, everything) { config, sum -> vpn.take(config, name, sum); model.readDevice(name) }
+                            } else {
+                                model.changeDevice(name, everything)
+                            }
+                        },
                         onRemove = { model.removeDevice(name) { navController.popIfOn(entry) } },
                     )
                 }

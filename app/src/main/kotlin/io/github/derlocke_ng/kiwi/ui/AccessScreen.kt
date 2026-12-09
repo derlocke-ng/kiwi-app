@@ -185,7 +185,8 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, exit: Stri
         val now = who.copy(reach = reach.list(), peers = peers, internet = internet, admin = admin)
         Button(
             onClick = { onSave(now) },
-            enabled = !busy && (now.reach.toSet() != who.reach.toSet() || now.peers != who.peers || now.internet != who.internet || now.admin != who.admin),
+            // not while it is read anew: saved is the whole reach, and only the newest is saved over
+            enabled = !busy && !access.loading && (now.reach.toSet() != who.reach.toSet() || now.peers != who.peers || now.internet != who.internet || now.admin != who.admin),
             modifier = Modifier.padding(16.dp),
         ) {
             Text(stringResource(R.string.save))
