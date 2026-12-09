@@ -244,4 +244,14 @@ class RegistryTest {
         assertFalse(isOfFleet(ca.pem, wide, "papaya.home"))
         assertFalse(isOfFleet(ca.pem, wide, "a.cloud.papaya.home"))
     }
+
+    @Test
+    fun `a registry that calls a domain of the Internet its own gets no name of it`() {
+        val rogue = Registry("Kiwi", "com", null, emptyList(), emptyList(), "", "", "https://status.gate.home/")
+        assertFalse(rogue.has("accounts.example.com"))
+        assertFalse(rogue.names.contains("*.com"))
+        // the names it names itself stay its own; a private domain stays one
+        assertTrue(rogue.has("status.gate.home"))
+        assertTrue(Registry("Kiwi", "home", null, emptyList(), emptyList(), "", "", "").has("cloud.papaya.home"))
+    }
 }

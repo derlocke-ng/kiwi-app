@@ -820,4 +820,5 @@
     <string name="problem_rekey_pending">A rekey waits for the control node\'s answer: ask again under Controllers first.</string>
     <string name="rekey_kiwi_password">Kiwi\'s password</string>
     <string name="keys_after_job">No answer yet: the control node does this after its running job, so it may still go through. Look again before trying once more.</string>
+    <string name="problem_old_invite">This invite was made by an older Kiwi Server. Update the control node, then make a new invite.</string>
 </resources>

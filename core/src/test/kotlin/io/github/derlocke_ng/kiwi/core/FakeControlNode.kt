@@ -840,7 +840,7 @@ class FakeControlNode(
 
     /** An invite link as the page's "Add a computer" makes it. */
     fun newInvite(): String {
-        val code = "abcdefghjkmnpqrstuvw.${sha256Hex(ca.pem.toByteArray()).take(8)}"
+        val code = "abcdefghjkmnpqrstuvw.${sha256Hex(ca.pem.toByteArray()).take(32)}"
         invite = code
         return "$url/#join=$code"
     }

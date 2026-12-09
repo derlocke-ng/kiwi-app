@@ -73,6 +73,9 @@ enum class Problem {
     /** A rekey waits for the control node's answer: the locks stay as they are until it is settled. */
     RekeyPending,
 
+    /** An invite whose CA mark is too short to trust (an older kiwi-server): a new one is needed. */
+    OldInvite,
+
     /** The text is no first machine's QR code or address. */
     NotAStarter,
 
