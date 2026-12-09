@@ -366,20 +366,20 @@ class PicturesTest {
 
     @Test
     fun rekey() = picture("rekey") {
-        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(), listOf("laptop"), null, {}, { _, _ -> }, {}, {})
+        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(), listOf("laptop"), null, {}, { _, _, _ -> }, {}, {})
     }
 
     @Test
     fun rekeyKey() = picture("rekey-key") {
         RekeyScreen(
             io.github.derlocke_ng.kiwi.RekeyShown(step = "key", recovery = "AGE-SECRET-KEY-PQ-1QQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSN7ZUY2YQSZZQQQSYQCYQ5RQWZQ"),
-            listOf("laptop"), null, {}, { _, _ -> }, {}, {},
+            listOf("laptop"), null, {}, { _, _, _ -> }, {}, {}, needsKiwiPassword = true,
         )
     }
 
     @Test
     fun rekeyDone() = picture("rekey-done") {
-        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(step = "done", dropped = listOf("laptop")), null, null, {}, { _, _ -> }, {}, {})
+        RekeyScreen(io.github.derlocke_ng.kiwi.RekeyShown(step = "done", dropped = listOf("laptop")), null, null, {}, { _, _, _ -> }, {}, {})
     }
 
     @Test

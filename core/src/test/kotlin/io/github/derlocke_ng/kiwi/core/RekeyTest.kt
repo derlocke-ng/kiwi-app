@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -97,20 +98,56 @@ class RekeyTest {
     }
 
     @Test
-    fun `the screen lock's new key is wrapped beside the old one, and a lock without its password goes`() {
+    fun `the new key is wrapped beside the old one under every lock, the password's only with the password`() {
         FakeControlNode().use { node ->
             val phone = Phone(File(folder.root, "phone.json"), FakeVault())
             val (me, old) = joined(node, phone)
             phone.set(Lock.ScreenLock, old)
             val key = AgeKey.new(combined = true)
-            // opened by the screen lock: the password is not at hand
-            assertEquals(setOf(Lock.ScreenLock), phone.rekeyBegin(Rekey.newId(), key, null))
+            // opened by the screen lock, Kiwi's password not typed: refused, nothing noted
+            assertEquals(Problem.WrongPassword, assertThrows(KiwiException::class.java) { phone.rekeyBegin(Rekey.newId(), key, null) }.problem)
+            assertEquals(Problem.WrongPassword, assertThrows(KiwiException::class.java) { phone.rekeyBegin(Rekey.newId(), key, "not it at all") }.problem)
+            assertNull(phone.pendingRekey())
+            assertEquals(setOf(Lock.Password, Lock.ScreenLock), phone.rekeyBegin(Rekey.newId(), key, "a long password"))
+            // both keys open by both locks until the control node says
             assertEquals(old.public, phone.open(Lock.ScreenLock).public)
             assertEquals(key.public, phone.openRekeyed(Lock.ScreenLock).public)
+            assertEquals(key.public, phone.openRekeyed(Lock.Password, "a long password").public)
             phone.rekeyEnded(true)
-            assertEquals(setOf(Lock.ScreenLock), phone.locks())
+            assertEquals(setOf(Lock.Password, Lock.ScreenLock), phone.locks())
             assertEquals(key.public, phone.open(Lock.ScreenLock).public)
+            assertEquals(key.public, phone.open(Lock.Password, "a long password").public)
             assertEquals(me, phone.membership())
+        }
+    }
+
+    @Test
+    fun `no lock changes while a rekey waits, so the new key never ends without one`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(File(folder.root, "phone.json"), FakeVault())
+            val (_, old) = joined(node, phone)
+            phone.set(Lock.ScreenLock, old)
+            phone.rekeyBegin(Rekey.newId(), AgeKey.new(combined = true), "a long password")
+            assertEquals(Problem.RekeyPending, assertThrows(KiwiException::class.java) { phone.set(Lock.Password, old, "another long password") }.problem)
+            assertEquals(Problem.RekeyPending, assertThrows(KiwiException::class.java) { phone.remove(Lock.ScreenLock) }.problem)
+            phone.rekeyEnded(false)
+            phone.remove(Lock.ScreenLock)
+            assertEquals(setOf(Lock.Password), phone.locks())
+        }
+    }
+
+    @Test
+    fun `the requests go where the desktop app sends them, which 2338 serves too`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(File(folder.root, "phone.json"), FakeVault())
+            val (me, old) = joined(node, phone)
+            val api = phone.login(me, old)
+            val key = AgeKey.new(combined = true)
+            val id = Rekey.newId()
+            phone.rekeyBegin(id, key, "a long password")
+            Rekey.ask(api, id, "the control password", key, AgeKey.new(combined = true))
+            assertTrue(node.requests.contains("POST /api/store/move"))
+            assertFalse(node.requests.any { it.contains("/api/store/rekey") })
         }
     }
 

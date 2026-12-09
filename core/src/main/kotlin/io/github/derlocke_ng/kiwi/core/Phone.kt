@@ -68,22 +68,22 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
 
     /**
      * Note a rekey before it is asked: [key], the new one, wrapped beside the old one under every
-     * lock set; the password's only with [password] (when that is how Kiwi was opened). Returns
-     * the locks the new key has: the others go once the rekey is done.
+     * lock set, the password's with [password] (Kiwi's own, checked). [Problem.WrongPassword]
+     * when the password's lock is set and it does not open the key of now. Returns the locks.
      */
     fun rekeyBegin(id: String, key: AgeKey, password: String?): Set<Lock> {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
         if (kept.rekey != null) throw KiwiException(Problem.Refused)
         val secret = key.secret.toByteArray()
-        val locks = kept.locks.keys.mapNotNull { lock ->
-            when {
-                lock != Lock.Password -> lock to vault.wrapBeside(lock, secret)
-                password != null && runCatching { open(Lock.Password, password) }.isSuccess ->
-                    lock to vault.wrapBeside(lock, PasswordBox.seal(password, secret))
-                else -> null
+        // under every lock that is set: the password's needs the password (checked: it opens the key of now)
+        val locks = kept.locks.keys.associateWith { lock ->
+            if (lock != Lock.Password) {
+                vault.wrapBeside(lock, secret)
+            } else {
+                if (password == null || runCatching { open(Lock.Password, password) }.isFailure) throw KiwiException(Problem.WrongPassword)
+                vault.wrapBeside(lock, PasswordBox.seal(password, secret))
             }
-        }.toMap()
-        if (locks.isEmpty()) throw KiwiException(Problem.WrongPassword)
+        }
         write(Kept(kept.membership, kept.locks, Rekeying(id, key.public, locks)))
         return locks.keys
     }
@@ -102,8 +102,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun rekeyEnded(done: Boolean) {
         val kept = read() ?: return
         val r = kept.rekey ?: return
-        write(Kept(kept.membership, if (done) r.locks else kept.locks))
-        if (done && Lock.Password in kept.locks && Lock.Password !in r.locks) vault.forget(Lock.Password)
+        // the new key's locks are every one set (rekeyBegin, and none changes while it waits): never none
+        write(Kept(kept.membership, if (done && r.locks.isNotEmpty()) r.locks else kept.locks))
     }
 
     /** The ways to unlock that are set. */
@@ -158,6 +158,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     /** Set a lock, or set it anew (another password). [key] is the opened key. */
     fun set(lock: Lock, key: AgeKey, password: String? = null) {
         val kept = read() ?: throw KiwiException(Problem.KeyLost)
+        // which key a lock opens is open while a rekey waits: no lock changes until it is settled
+        if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
         check(lock, password)
         // a lock set anew while a rekey is asked: the new key is not under it, the old one is
         write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password)), kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
@@ -167,6 +169,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun remove(lock: Lock) {
         val kept = read() ?: return
         if (lock !in kept.locks) return
+        if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
         if (kept.locks.size == 1) throw KiwiException(Problem.LastLock)
         write(Kept(kept.membership, kept.locks - lock, kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
         vault.forget(lock)
