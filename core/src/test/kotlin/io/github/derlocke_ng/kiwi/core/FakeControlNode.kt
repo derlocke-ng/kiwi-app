@@ -200,6 +200,9 @@ class FakeControlNode(
     val rekeys = mutableMapOf<String, Pair<String, List<String>>>()
     var rekeyAsked: JsonObject? = null
 
+    /** A join is made but its answer lost on the way (a gateway's 502). */
+    var joinAnswerLost = false
+
     /** The rekey is made but its answer lost on the way (a gateway's 502). */
     var rekeyAnswerLost = false
 
@@ -254,7 +257,7 @@ class FakeControlNode(
                         while (name in controllers) name = "$base-${n++}"
                         invite = null
                         controllers[name] = text("key")
-                        x.send(200, "name" to name)
+                        if (joinAnswerLost) x.send(502, "error" to "bad gateway") else x.send(200, "name" to name)
                     }
                 }
                 "POST /api/controller/hello" -> {

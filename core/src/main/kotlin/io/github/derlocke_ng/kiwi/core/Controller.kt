@@ -53,7 +53,8 @@ object Controller {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val answer = ControlApi(fleet.url, fleet.caPem, lookup = lookup)
             // "kiwi-app": Controllers on the page says what each controller is (kiwi-server 576); older ones ignore it
-            .call("POST", "/api/join", jsonOf("code" to invite.code, "name" to name, "key" to key.public, "client" to "kiwi-app"))
+            // never sent twice by the client: a second one would be refused, the code used by the first
+            .call("POST", "/api/join", jsonOf("code" to invite.code, "name" to name, "key" to key.public, "client" to "kiwi-app"), once = true)
         val got = answer.text("name")
         // a key of the other kind than the store's is said in words ("refused" alone says nothing)
         if (answer.status != 200 || got.isNullOrEmpty()) {

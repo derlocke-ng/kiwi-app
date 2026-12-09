@@ -172,9 +172,18 @@ class KiwiVpn(private val app: Context) {
      * allowed the app to be the phone's VPN before ([consent]).
      */
     suspend fun use(config: String, name: String, sum: String = ""): Boolean {
-        val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home) }
+        // on by itself only where it was for this same place: another network's sites are not this one's
+        val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }) }
         if (up) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
         return up && seen.problem == null
+    }
+
+    /** What is kept now: put back with [restore] where a join through a one-time place does not come through. */
+    fun keptNow(): VpnKept? = kept
+
+    /** [previous] back as it was (the phone's own key in it), or the one-time place gone where there was none. */
+    suspend fun restore(previous: VpnKept?) {
+        if (previous == null) forget() else change { previous }
     }
 
     /**
