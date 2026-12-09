@@ -74,6 +74,12 @@ class ControlApi(
      * Trust [caPem] from now on (the network's CA bundle as a rotation changes it), for the
      * connections made after this. Nothing changes where a first machine's certificate is pinned.
      */
+    /**
+     * The cross certificates seen on this connection's checked chains: by them a CA trusted now
+     * vouches for a rotation's new CA. Empty where nothing is checked against a CA.
+     */
+    fun vouched(): List<X509Certificate> = fleet?.vouched().orEmpty()
+
     fun trust(caPem: String) {
         try {
             fleet?.use(caPem)
@@ -318,6 +324,12 @@ private class FleetTrust(caPem: String) : X509TrustManager {
     @Volatile
     private var cas: List<X509Certificate> = read(caPem)
 
+    /** The cross certificates seen in chains checked here: a trusted CA vouching for another CA's key (a rotation). */
+    private val crosses = java.util.concurrent.ConcurrentLinkedDeque<X509Certificate>()
+
+    /** What [crosses] holds now. */
+    fun vouched(): List<X509Certificate> = crosses.toList()
+
     private fun read(pem: String): List<X509Certificate> =
         factory.generateCertificates(ByteArrayInputStream(pem.toByteArray())).map { it as X509Certificate }
             .also { require(it.isNotEmpty()) { "no certificate in the CA" } }
@@ -332,15 +344,33 @@ private class FleetTrust(caPem: String) : X509TrustManager {
         // what the server sent, without the CA itself: the CA is where the path ends
         val sent = chain.filter { it !in cas }
         if (sent.isEmpty()) throw CertificateException("the server sent no certificate of its own")
-        try {
-            val rules = PKIXParameters(cas.map { TrustAnchor(it, null) }.toSet()).apply { isRevocationEnabled = false }
-            CertPathValidator.getInstance("PKIX").validate(factory.generateCertPath(sent), rules)
-        } catch (e: GeneralSecurityException) {
-            throw CertificateException("not signed by the fleet's CA: ${e.message}", e)
+        val rules = PKIXParameters(cas.map { TrustAnchor(it, null) }.toSet()).apply { isRevocationEnabled = false }
+        // the chain as sent; else shorter, where a CA trusted now signed an earlier certificate of it: after a
+        // rotation's Finish a machine sends the cross certificate until it is applied again, and the old CA it
+        // leads to is no longer trusted
+        var failed: GeneralSecurityException? = null
+        val path = (sent.size downTo 1).firstNotNullOfOrNull { n ->
+            try {
+                CertPathValidator.getInstance("PKIX").validate(factory.generateCertPath(sent.take(n)), rules)
+                sent.take(n)
+            } catch (e: GeneralSecurityException) {
+                if (failed == null) failed = e
+                null
+            }
+        } ?: throw CertificateException("not signed by the fleet's CA: ${failed?.message}", failed)
+        // a CA certificate in the path that a trusted CA signed: kept, as what vouches for a rotation's new CA
+        path.drop(1).filter { it.basicConstraints >= 0 && cas.any { ca -> signs(ca, it) } }.forEach { c ->
+            if (crosses.none { it.encoded.contentEquals(c.encoded) }) {
+                crosses.addFirst(c)
+                while (crosses.size > 8) crosses.pollLast()
+            }
         }
         val uses = sent[0].extendedKeyUsage
         if (uses != null && SERVER !in uses && ANY_USE !in uses) throw CertificateException("not a server's certificate")
     }
+
+    private fun signs(ca: X509Certificate, cert: X509Certificate): Boolean =
+        ca.subjectX500Principal == cert.issuerX500Principal && runCatching { cert.verify(ca.publicKey) }.isSuccess
 
     override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
         throw CertificateException("the app is no server")

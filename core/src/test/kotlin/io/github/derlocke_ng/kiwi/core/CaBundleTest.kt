@@ -76,17 +76,52 @@ class CaBundleTest {
     }
 
     @Test
-    fun `a CA put in place of the network's, or anything but CA certificates, is not taken`() {
+    fun `a CA put in place of the network's, one the old CA did not vouch for, or anything but CA certificates, is not taken`() {
         val old = TestCa()
+        val next = TestCa()
         val other = TestCa("someone else's CA")
-        assertTrue(CaBundle.takes(old.pem, TestCa().pem + old.pem))
-        assertFalse(CaBundle.takes(old.pem, other.pem))
-        assertFalse(CaBundle.takes(old.pem, other.pem + TestCa().pem))
-        assertFalse(CaBundle.takes(old.pem, old.pem))
+        val vouched = listOf(old.vouchFor(next))
+        assertTrue(CaBundle.takes(old.pem, next.pem + old.pem, vouched))
+        // the new CA without the old one's cross certificate, or with someone else's
+        assertFalse(CaBundle.takes(old.pem, next.pem + old.pem, emptyList()))
+        assertFalse(CaBundle.takes(old.pem, next.pem + old.pem, listOf(other.vouchFor(next))))
+        assertFalse(CaBundle.takes(old.pem, other.pem + old.pem, vouched))
+        // Finish and Undo bring in nothing new: nothing to vouch for
+        assertTrue(CaBundle.takes(next.pem + old.pem, next.pem, emptyList()))
+        assertTrue(CaBundle.takes(next.pem + old.pem, old.pem, emptyList()))
+        assertFalse(CaBundle.takes(old.pem, other.pem, vouched))
+        assertFalse(CaBundle.takes(old.pem, old.pem, vouched))
         // a server's certificate is no CA, even beside the trusted one
-        assertFalse(CaBundle.takes(old.pem, pem(old.leaf("localhost")) + old.pem))
-        assertFalse(CaBundle.takes(old.pem, "not a certificate"))
-        assertFalse(CaBundle.takes(old.pem, List(4) { TestCa().pem }.joinToString("") + old.pem))
+        assertFalse(CaBundle.takes(old.pem, pem(old.leaf("localhost")) + old.pem, vouched))
+        assertFalse(CaBundle.takes(old.pem, "not a certificate", vouched))
+        assertFalse(CaBundle.takes(old.pem, List(4) { TestCa().pem }.joinToString("") + old.pem, vouched))
+    }
+
+    @Test
+    fun `whoever holds the control node's certificate still cannot bring in a CA of their own`() {
+        FakeControlNode().use { node ->
+            val (me, key) = joined(node)
+            node.shownCa = TestCa().pem + node.ca.pem
+            assertNull(CaBundle.fresh(Controller.login(me, key), me.caPem))
+        }
+    }
+
+    @Test
+    fun `after Finish a machine not applied yet still sends the cross certificate, and the new CA alone takes it`() {
+        FakeControlNode().use { node ->
+            val (me, key) = joined(node)
+            // kiwi-server names a rotated CA anew
+            val next = TestCa("kiwi test CA 2026-12-09")
+            val bundle = begin(node, next)
+            val during = me.copy(caPem = CaBundle.fresh(Controller.login(me, key), me.caPem)!!)
+            assertEquals(bundle, during.caPem)
+            // Finish: /api/ca shows the new CA alone, the control node still serves leaf and cross certificate
+            node.shownCa = next.pem
+            val after = during.copy(caPem = CaBundle.fresh(Controller.login(during, key), during.caPem)!!)
+            assertEquals(next.pem, after.caPem)
+            Controller.login(after, key)
+            assertTrue(isOfFleet(next.pem, listOf(next.leaf("localhost"), node.ca.vouchFor(next)), "localhost"))
+        }
     }
 
     @Test
@@ -125,6 +160,9 @@ class CaBundleTest {
             val bundle = begin(node, TestCa())
             val fresh = visitor.fresh(visit)!!
             assertEquals(bundle, fresh.caPem)
+            // kept only when the network is still the one used
+            assertNull(visitor.visit())
+            visitor.keep(fresh)
             assertEquals(fresh, visitor.visit())
         }
     }

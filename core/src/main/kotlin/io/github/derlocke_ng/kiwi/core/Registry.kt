@@ -177,11 +177,11 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
 
     /**
      * The network's CA again, from the status name and checked against the one kept: a rotation's
-     * bundle (or its end) is kept from now on. The visit to use, or null where nothing changed.
+     * bundle (or its end), to [keep] for the network still used. The visit, or null where nothing changed.
      */
     fun fresh(visit: Visit): Visit? {
         val ca = CaBundle.fresh(ControlApi(visit.url, visit.caPem, lookup = lookup), visit.caPem) ?: return null
-        return Visit(visit.url, ca).also(::keep)
+        return Visit(visit.url, ca)
     }
 
     /** Read the registry, over a connection checked against the network's CA. */
@@ -253,7 +253,8 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
         file.delete()
     }
 
-    private fun keep(visit: Visit) {
+    /** Keep [visit] as the network this phone uses. */
+    fun keep(visit: Visit) {
         val json = JsonObject(mapOf("url" to JsonPrimitive(visit.url), "ca" to JsonPrimitive(visit.caPem)))
         val next = File(file.parentFile, file.name + ".new")
         next.writeText(json.toString())

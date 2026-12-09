@@ -2317,21 +2317,21 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * (or its end) is taken over this session's checked connection, kept, and trusted by the
      * session, the Service directory and Auto-connect from then on. The membership as it is now.
      */
-    private suspend fun caFresh(now: Session.In): Membership {
-        val me = now.membership
+    private suspend fun caFresh(now: Session.In, force: Boolean = false): Membership {
+        val me = (session as? Session.In)?.takeIf { stillIn(now) }?.membership ?: now.membership
         // a first machine's own certificate is pinned: its CA comes another way (readSteps)
         if (me.pin != null || me.caPem.isBlank()) return me
         val at = android.os.SystemClock.elapsedRealtime()
-        if (caAskedBy === now.api && at - caAskedAt < CA_EVERY_MS) return me
+        if (!force && caAskedBy === now.api && at - caAskedAt < CA_EVERY_MS) return me
         caAskedBy = now.api
         caAskedAt = at
         val ca = runCatching { io { CaBundle.fresh(now.api, me.caPem) } }.getOrNull() ?: return me
         if (!stillIn(now)) return me
-        val current = session as Session.In
-        val moved = current.membership.copy(caPem = ca)
-        runCatching { io { phone.moved(moved) } }
+        val moved = (session as Session.In).membership.copy(caPem = ca)
         now.api.trust(ca)
-        session = current.copy(membership = moved)
+        // the session first, before anything waits: a lock or a leave meanwhile is not undone by it
+        session = (session as Session.In).copy(membership = moved)
+        runCatching { io { phone.moved(moved) } }
         Uri.parse(moved.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, ca) }
         return moved
     }
@@ -2794,8 +2794,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             val places = when (now) {
                 is Session.Visiting -> {
                     val fresh = runCatching { io { visitor.fresh(now.visit) } }.getOrNull()
+                    // kept only for the network still used: one found or left meanwhile stays as it is
                     if (fresh != null && session == now) {
                         session = now.copy(visit = fresh)
+                        runCatching { io { visitor.keep(fresh) } }
                         Uri.parse(fresh.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, fresh.caPem) }
                     }
                     listOf(fresh ?: now.visit)
@@ -2803,10 +2805,24 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 is Session.In -> caFresh(now).let { me -> registryPlaces(me.url).map { Visit(it, me.caPem) } }
                 else -> return@launch
             }
-            val asked = session
+            val asked = if (now is Session.Visiting && (session as? Session.Visiting)?.visit?.url == now.visit.url) session else now
             val read = try {
                 Shown(value = io { firstRegistry(places) })
             } catch (e: KiwiException) {
+                // the registry names a CA this phone has not taken yet (a rotation begun since it last asked): asked now, read again
+                if (e.problem == Problem.NotTrusted && now is Session.In && stillIn(now)) {
+                    val before = (session as Session.In).membership.caPem
+                    val me = caFresh(now, force = true)
+                    if (me.caPem != before) {
+                        val again = try {
+                            Shown(value = io { firstRegistry(registryPlaces(me.url).map { Visit(it, me.caPem) }) })
+                        } catch (e2: KiwiException) {
+                            offered.copy(loading = false, problem = e2.told(), detail = e2.detail)
+                        }
+                        offered = if (stillIn(now)) again else offered.copy(loading = false)
+                        return@launch
+                    }
+                }
                 // a control node without a registry is an older one
                 val problem = if (now is Session.In && e.problem == Problem.NotANetwork) Problem.OldControlNode else e.told()
                 offered.copy(loading = false, problem = problem, detail = e.detail)

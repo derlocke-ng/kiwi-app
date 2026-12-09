@@ -12,9 +12,9 @@ import java.security.cert.X509Certificate
  * the old CA still reaches everything and can learn the new one.
  *
  * The phone takes what `/api/ca` shows only over a connection checked against the CA it trusts
- * now, and only where it keeps a certificate the phone trusts already: the overlap, Finish and
- * Undo each keep one, a CA put in place of the network's keeps none. Trust is then the bundle
- * last taken. A phone that slept through the whole overlap knows only the old CA after Finish
+ * now, and only where it keeps a certificate the phone trusts already (the overlap, Finish and
+ * Undo each keep one, a CA put in place of the network's keeps none) and a CA new to it is vouched
+ * for by a cross certificate the trusted CA signed. Trust is then the bundle last taken. A phone that slept through the whole overlap knows only the old CA after Finish
  * and joins again.
  */
 object CaBundle {
@@ -30,12 +30,24 @@ object CaBundle {
         null
     }
 
-    /** Whether [shown] (read over a connection checked against [trusted]) takes the place of [trusted]. */
-    fun takes(trusted: String, shown: String): Boolean {
+    /**
+     * Whether [shown] (read over a connection checked against [trusted]) takes the place of
+     * [trusted]: it keeps a certificate trusted now, and each CA in it that is new is vouched for
+     * by a cross certificate in [vouched] that a CA trusted now signed, for its very name and key.
+     * So the server's own certificate alone can bring in no CA: the old CA's key must have signed.
+     */
+    fun takes(trusted: String, shown: String, vouched: List<X509Certificate>): Boolean {
         if (shown.trim() == trusted.trim()) return false
         val now = certificates(trusted) ?: return false
         val next = certificates(shown) ?: return false
-        return next.any { n -> now.any { it.encoded.contentEquals(n.encoded) } }
+        fun known(c: X509Certificate) = now.any { it.encoded.contentEquals(c.encoded) }
+        if (next.none(::known)) return false
+        return next.filterNot(::known).all { n ->
+            vouched.any { x ->
+                x.basicConstraints >= 0 && x.subjectX500Principal == n.subjectX500Principal && x.publicKey == n.publicKey &&
+                    now.any { ca -> ca.subjectX500Principal == x.issuerX500Principal && runCatching { x.verify(ca.publicKey) }.isSuccess }
+            }
+        }
     }
 
     /**
@@ -45,6 +57,6 @@ object CaBundle {
     fun fresh(api: ControlApi, trusted: String): String? {
         val answer = api.call("GET", "/api/ca")
         val shown = answer.text("ca") ?: return null
-        return shown.takeIf { answer.status == 200 && takes(trusted, it) }
+        return shown.takeIf { answer.status == 200 && takes(trusted, it, api.vouched()) }
     }
 }
