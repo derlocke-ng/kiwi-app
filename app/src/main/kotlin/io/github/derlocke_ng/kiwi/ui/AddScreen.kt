@@ -74,6 +74,8 @@ fun AddScreen(
 ) {
     LaunchedEffect(Unit) { onRead() }
     if (added != null) {
+        // shown once: Back leaves it as Close does
+        BackHandler { onDone() }
         Given(added, onDone)
         return
     }

@@ -49,6 +49,11 @@ class FormRefused(val said: String, val wrong: Map<String, String>) : Exception(
 object Provision {
     fun form(api: ControlApi): AddMachineForm {
         val j = answered(api.call("GET", "/api/machines/add"))
+        // the picker's apps, by category: for an apps field that names none itself (the page's picker)
+        val apps = j.objects("apps").flatMap { g ->
+            g.objects("apps").mapNotNull { a -> a.text("name")?.takeIf { it.isNotEmpty() }?.let { Choice(it, a.text("title").orEmpty().ifEmpty { it }, a.text("text").orEmpty()) } }
+        }
+        fun withApps(f: FormField) = if (f.type == "apps" && f.choices.isEmpty()) f.copy(choices = apps) else f
         return AddMachineForm(
             kinds = j.objects("kinds").mapNotNull { k ->
                 val kind = k.text("kind")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
@@ -56,7 +61,7 @@ object Provision {
                     kind, k.text("title").orEmpty(), k.text("text").orEmpty(),
                     k.objects("ways").mapNotNull { w ->
                         val way = w.text("way")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                        AddWay(way, w.text("title").orEmpty(), w.text("text").orEmpty(), w.objects("fields").mapNotNull(::field), w.text("form").orEmpty())
+                        AddWay(way, w.text("title").orEmpty(), w.text("text").orEmpty(), w.objects("fields").mapNotNull(::field).map(::withApps), w.text("form").orEmpty())
                     },
                 )
             },
@@ -118,7 +123,13 @@ object Provision {
             ),
         )
         "debian" -> added(
-            api.call("POST", "/api/machines/adopt", JsonObject((fields + mapOf("kind" to (if (kind == "board") "board" else "home"))).mapValues { JsonPrimitive(it.value) } + checks.mapValues { JsonPrimitive(it.value) })),
+            api.call(
+                "POST", "/api/machines/adopt",
+                JsonObject(
+                    (fields + mapOf("kind" to (if (kind == "board") "board" else "home"))).mapValues { JsonPrimitive(it.value) } +
+                        apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) } + checks.mapValues { JsonPrimitive(it.value) },
+                ),
+            ),
         )
         "router" -> added(api.call("POST", "/api/routers", JsonObject(fields.mapValues { JsonPrimitive(it.value) } + checks.mapValues { JsonPrimitive(it.value) })))
         else -> add(api, kind, way.way, fields, apps, checks)

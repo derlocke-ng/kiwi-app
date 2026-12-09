@@ -28,7 +28,8 @@ class ProvisionTest {
               {"name": "plain", "label": "Not encrypted", "type": "check", "advanced": true, "info": "Only without a TPM."}]}]},
           {"kind": "rented", "title": "A rented server", "text": "", "ways": [{"way": "netcup", "title": "At netcup", "fields": [{"name": "hoster", "type": "sign-in"}, {"name": "provider_server", "type": "server"}]}]},
           {"title": "nameless"}],
-         "providers": [{"provider": "netcup", "name": "netcup", "login_kept": false}]}
+         "providers": [{"provider": "netcup", "name": "netcup", "login_kept": false}],
+         "apps": [{"category": "Files", "apps": [{"name": "cloud", "title": "Nextcloud", "text": "Files and photos"}, {"name": "paperless", "title": "Paperless", "text": ""}]}]}
     """
 
     @Test
@@ -42,6 +43,9 @@ class ProvisionTest {
             assertEquals(listOf("name", "preset", "modules", "plain"), fields.map { it.name })
             assertEquals(listOf("cloud", "minimal"), fields[1].choices.map { it.value })
             assertEquals("cloud", fields[2].default)
+            // the picker's apps, from the form's own list where the field names none
+            assertEquals(listOf("cloud", "paperless"), fields[2].choices.map { it.value })
+            assertEquals("Nextcloud", fields[2].choices[0].label)
             assertTrue(fields[3].advanced)
             assertEquals("Only without a TPM.", fields[3].help)
             assertEquals(listOf("sorbet", "lychee"), fields[0].suggestions)

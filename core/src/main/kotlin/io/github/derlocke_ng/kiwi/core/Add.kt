@@ -50,7 +50,9 @@ object Add {
                 "name" to JsonPrimitive(name),
                 "group" to JsonPrimitive(group),
                 "manage" to JsonPrimitive(manage),
-                "traffic" to JsonPrimitive(if (everything) "everything" else "network"),
+            ) + (
+                // a phone's traffic is Kiwi's to choose, a computer's own VPN is asked; a desktop's is the control node's default
+                if (kind == "phone" || kind == "vpn") mapOf("traffic" to JsonPrimitive(if (everything) "everything" else "network")) else emptyMap()
             ),
         )
         val answer = api.call("POST", "/api/add", body)

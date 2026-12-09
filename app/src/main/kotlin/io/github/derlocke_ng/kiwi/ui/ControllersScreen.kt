@@ -55,6 +55,8 @@ fun ControllersScreen(
     onRemove: (name: String) -> Unit,
     invites: List<InviteOut> = emptyList(),
     onWithdraw: (id: String) -> Unit = {},
+    invitesBusy: Boolean = false,
+    invitesProblem: Pair<io.github.derlocke_ng.kiwi.core.Problem?, String?> = null to null,
     store: Shown<io.github.derlocke_ng.kiwi.core.StoreKeys> = Shown(),
     onDeleteOldStore: () -> Unit = {},
     onRekey: () -> Unit = {},
@@ -152,9 +154,10 @@ fun ControllersScreen(
                                 ).joinToString(" · "),
                             )
                         },
-                        trailingContent = { OutlinedButton(onClick = { onWithdraw(i.id) }, enabled = !busy) { Text(stringResource(R.string.withdraw)) } },
+                        trailingContent = { OutlinedButton(onClick = { onWithdraw(i.id) }, enabled = !busy && !invitesBusy) { Text(stringResource(R.string.withdraw)) } },
                     )
                 }
+                Trouble(invitesProblem.first, invitesProblem.second, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
             Heading(R.string.lost_or_stolen)
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

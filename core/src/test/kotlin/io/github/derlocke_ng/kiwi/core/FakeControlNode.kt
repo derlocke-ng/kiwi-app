@@ -478,12 +478,14 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
-                        x.requestURI.path.endsWith("/invite") -> x.sendText(200, """{"card": "kiwi-link 1\nnetwork: gate\n", "qr": "", "until": null}""")
-                        !text("card").startsWith("kiwi-link") -> x.sendText(400, """{"error": "That is no link file.", "wrong": {"card": "That is no link file."}}""")
+                        x.requestURI.path.endsWith("/invite") -> x.sendText(200, """{"card": "# gate's link file for a linked network (kiwi-server link NETWORK --accept THIS). Nothing secret.\nfederation: 1\nnetwork: gate\n", "qr": "", "until": null}""")
+                        !Linked.isLinkFile(text("card")) -> x.sendText(400, """{"error": "That is no link file.", "wrong": {"card": "That is no link file."}}""")
+                        // kiwi-server: a VPN subnet that clashes with another linked network's
+                        text("card").contains("clash") -> x.sendText(409, """{"error": "its VPN subnet is aunt's already."}""")
                         text("card") in linkedCards && (body["again"] as? JsonPrimitive)?.content != "true" -> x.sendText(409, """{"error": "kiwi2 is linked already.", "network": "kiwi2"}""")
                         else -> {
                             linkedCards += text("card")
-                            x.sendText(200, """{"network": "kiwi2", "domain": "internal", "said": ["kiwi2 is linked.", "Apply both masters."], "again": ${(body["again"] as? JsonPrimitive)?.content == "true"}}""")
+                            x.sendText(200, """{"network": "kiwi2", "domain": "internal", "said": ["kiwi2 is linked.", "Apply both masters."], "again": ${(body["again"] as? JsonPrimitive)?.content == "true"}, "ca_mark": "0123456789abcdef0123456789abcdef", "ca_why": "it signs only its own names"}""")
                         }
                     }
                 }
