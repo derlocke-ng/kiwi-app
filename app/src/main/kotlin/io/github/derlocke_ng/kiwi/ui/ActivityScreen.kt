@@ -85,7 +85,7 @@ private fun JobCard(job: Job, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(actionText(job.action, job.machines), style = MaterialTheme.typography.titleMedium)
+                Text(actionText(job.action, job.machines, job.module), style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = listOf(job.user, whenOf(job.id)).filter { it.isNotEmpty() }.joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

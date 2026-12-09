@@ -105,7 +105,8 @@ data class Look(val at: Long?, val health: Map<String, Health>, val error: Strin
 }
 
 /** A task the control node ran or runs: an apply, an update, a backup. */
-data class Job(val id: String, val action: String, val machines: List<String>, val user: String, val state: String)
+/** [module] tells actions apart that share a name (a netboot job with "cancel" cancels a reinstall); null where the control node does not say. */
+data class Job(val id: String, val action: String, val machines: List<String>, val user: String, val state: String, val module: String? = null)
 
 /** One line of who did what, as the control node wrote it down. [time] is its own text. */
 data class Entry(val time: String, val user: String, val what: String, val machines: List<String>)
@@ -202,7 +203,7 @@ object Reading {
         val json = ask(api, "/api/activity")
         return Activity(
             json.objects("jobs").map { j ->
-                Job(j.text("id").orEmpty(), j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty())
+                Job(j.text("id").orEmpty(), j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"))
             },
             json.objects("entries").map { e ->
                 Entry(e.text("time").orEmpty(), e.text("user").orEmpty(), e.text("what").orEmpty(), e.texts("hosts") + listOfNotNull(e.text("host")))

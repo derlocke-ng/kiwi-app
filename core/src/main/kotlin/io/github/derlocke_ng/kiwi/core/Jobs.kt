@@ -39,7 +39,7 @@ object Jobs {
     fun get(api: ControlApi, id: String): Job {
         if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
         val j = answered(api.call("GET", "/api/jobs/$id"))
-        return Job(j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty())
+        return Job(j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"))
     }
 
     /** The log of a job from [offset] on: called again with the offset it gives, it follows the job. */
@@ -69,7 +69,7 @@ object Jobs {
         "switch" to "change", "remove" to "change", "adopt" to "change", "rotate" to "change", "rotate-seed" to "change",
         "rotate-ring" to "change", "erase" to "change", "update" to "update", "backup" to "backup", "save" to "backup",
         "prune" to "backup", "start-new" to "backup", "reboot" to "start", "wake" to "start", "poweroff" to "start", "unlock" to "start",
-        "firmware" to "update", "firmware-now" to "update",
+        "firmware" to "update", "firmware-now" to "update", "netboot" to "change",
     )
 
     private fun answered(answer: Answer): JsonObject = when (answer.status) {

@@ -37,7 +37,13 @@ import io.github.derlocke_ng.kiwi.core.State
 
 /** What a job does, in the page's words: a verb for each action, and a plain name for what it is not known for. */
 @StringRes
-fun actionLabel(action: String): Int? = when (action) {
+fun actionLabel(action: String, module: String? = null): Int? = when (action) {
+    // the same action makes a reinstall or cancels it: told apart by its module, where the control node says it
+    "netboot" -> when (module) {
+        null -> R.string.job_netboot_any
+        "cancel" -> R.string.job_netboot_cancel
+        else -> R.string.job_netboot
+    }
     "apply" -> R.string.job_apply
     "plan" -> R.string.job_plan
     "update" -> R.string.job_update
@@ -67,8 +73,8 @@ fun actionLabel(action: String): Int? = when (action) {
 }
 
 @Composable
-fun actionText(action: String, hosts: List<String>): String =
-    listOf(actionLabel(action)?.let { stringResource(it) } ?: action, hosts.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" ")
+fun actionText(action: String, hosts: List<String>, module: String? = null): String =
+    listOf(actionLabel(action, module)?.let { stringResource(it) } ?: action, hosts.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" ")
 
 /** How a job is, in words and in a state's color. */
 fun jobState(state: String): Pair<Int, State> = when (state) {
@@ -97,7 +103,7 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val job = followed?.takeIf { it.id == id }?.job
-        Title(job?.let { actionText(it.action, it.machines) } ?: id)
+        Title(job?.let { actionText(it.action, it.machines, it.module) } ?: id)
         val (word, state) = jobState(followed?.state.orEmpty())
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Dot(state)

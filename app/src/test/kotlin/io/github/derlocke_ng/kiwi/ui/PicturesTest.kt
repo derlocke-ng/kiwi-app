@@ -3,6 +3,9 @@ package io.github.derlocke_ng.kiwi.ui
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
+import io.github.derlocke_ng.kiwi.core.NetbootState
 import org.junit.Rule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -183,6 +186,59 @@ class PicturesTest {
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().captureRoboImage("build/pictures/$name.png")
+    }
+
+    /** The same with the whole screen, a dialog or a menu over the page: [first] opens it. */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun screen(name: String, first: (androidx.compose.ui.test.junit4.ComposeContentTestRule) -> Unit = {}, content: @Composable () -> Unit) {
+        val compose = compose ?: return
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+                KiwiTheme(darkTheme = false) { Surface { content() } }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        first(compose)
+        // a menu's popup is a window of its own: it opens once the main looper has run
+        repeat(20) {
+            compose.mainClock.advanceTimeByFrame()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/pictures/$name.png")
+    }
+
+    // a reinstall over the network (kiwi-server's netboot): waiting with Cancel, failed with Reinstall…, the question, the ⋮ greyed
+    private val waits = NetbootState("held", System.currentTimeMillis() / 1000 + 2 * 3600, "sorbet", "", "20261209-090000-n0", true, "")
+
+    @Test
+    fun machineNetboot() = picture("machine-netboot") {
+        MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> }, netboot = waits, onNetboot = { _, _ -> })
+    }
+
+    @Test
+    fun machineNetbootFailed() = picture("machine-netboot-failed", dark = true) {
+        MachineScreen(
+            seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> },
+            netboot = NetbootState("failed", null, "sorbet", "sorbet did not answer: its netboot app is not running", "", true, ""), onNetboot = { _, _ -> },
+        )
+    }
+
+    @Test
+    fun netbootAsk() = screen("netboot-ask") {
+        MachineScreen(seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> })
+        NetbootAsk("papaya", waits.copy(state = "none", until = null), {}, {})
+    }
+
+    @Test
+    fun netbootMenuOff() = screen("netboot-menu-off", first = {
+        it.onNodeWithContentDescription("More").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) {
+        MachineScreen(
+            seen, "papaya", null, {}, {}, onRun = {}, onService = { _, _ -> },
+            netboot = NetbootState("none", null, "", "", "", false, "No machine at its site (home) runs the netboot app: add netboot to a node there"),
+            onNetboot = { _, _ -> },
+        )
     }
 
     private val logins = listOf(

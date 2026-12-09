@@ -411,7 +411,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         name = name,
                         logins = model.logins?.takeIf { it.first == name }?.second,
                         // a pull reads the firmware offer and the parts' ways again too
-                        onRefresh = { model.refresh(); model.readFirmware(name); model.readMoves(name) },
+                        onRefresh = { model.refresh(); model.readFirmware(name); model.readMoves(name); model.readNetboot(name) },
                         onLogins = { show -> if (show) model.showLogins(name) else model.hideLogins() },
                         onRun = { action -> model.run(action, listOf(name), toJob) },
                         starting = model.starting,
@@ -434,6 +434,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStopFetch = model::stopMediaFetch,
                         onRebuild = { navController.navigate("${Destination.Machines.route}/$name/rebuild") },
                         onHistory = { navController.navigate("${Destination.Machines.route}/$name/history") },
+                        netboot = model.netboot?.takeIf { it.first == name }?.second,
+                        onReadNetboot = { model.readNetboot(name) },
+                        onNetboot = { cancel, restart -> model.netboot(name, cancel, restart, toJob) },
                         // the machine the control page runs on cannot remove itself
                         seenHere = model.seen.network?.machines?.firstOrNull { it.name == name }?.modules?.contains("control") != false,
                     )

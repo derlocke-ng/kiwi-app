@@ -6,6 +6,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import io.github.derlocke_ng.kiwi.core.MediaInfo
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import io.github.derlocke_ng.kiwi.core.StepAction
 import io.github.derlocke_ng.kiwi.core.SetupCard
 import androidx.compose.material.icons.filled.MoreVert
@@ -105,6 +109,8 @@ import io.github.derlocke_ng.kiwi.core.Container
 import io.github.derlocke_ng.kiwi.core.Emergency
 import io.github.derlocke_ng.kiwi.core.KiwiUnit
 import io.github.derlocke_ng.kiwi.core.FirmwareOffer
+import io.github.derlocke_ng.kiwi.core.Netboot
+import io.github.derlocke_ng.kiwi.core.NetbootState
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.Trouble
@@ -397,6 +403,68 @@ fun HomeScreen(
                     }
                     if (network.machines.isEmpty() && services.isEmpty()) NothingYet()
                 }
+            }
+        }
+    }
+}
+
+/** The question before a machine is reinstalled over the network, as the page asks it: its switch says whether it restarts at once. */
+@Composable
+internal fun NetbootAsk(name: String, netboot: NetbootState, onYes: (restart: Boolean) -> Unit, onNo: () -> Unit) {
+    var restart by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(stringResource(R.string.netboot_ask, name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.netboot_ask_body, netboot.node.ifEmpty { stringResource(R.string.netboot_its_node) }))
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = restart, role = Role.Switch, onValueChange = { restart = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.netboot_restart), Modifier.weight(1f))
+                    Switch(checked = restart, onCheckedChange = null)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onYes(restart) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text(stringResource(R.string.netboot_reinstall)) }
+        },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * A machine's reinstall over the network in one card, as the page's line: it waits on its netboot
+ * node (Cancel), it installs itself, or it did not happen (why; Reinstall… where it can).
+ */
+@Composable
+internal fun NetbootCard(netboot: NetbootState, enabled: Boolean, onCancel: () -> Unit, onAgain: (() -> Unit)?, now: Long = System.currentTimeMillis() / 1000) {
+    val node = netboot.node.ifEmpty { stringResource(R.string.netboot_its_node) }
+    val until = netboot.until
+    val (state, title) = when {
+        netboot.waits && until != null -> {
+            val (clock, otherDay) = Netboot.clockAt(until, now, java.time.ZoneId.systemDefault())
+            State.Warn to stringResource(if (otherDay) R.string.netboot_waits_tomorrow else R.string.netboot_waits, node, clock)
+        }
+        netboot.waits -> State.Warn to stringResource(R.string.netboot_prepared, node)
+        netboot.state == "fetched" -> State.Ok to stringResource(R.string.netboot_fetched, node)
+        netboot.state == "failed" -> State.Bad to stringResource(R.string.netboot_failed, netboot.why.ifEmpty { stringResource(R.string.netboot_failed_why) })
+        else -> return
+    }
+    val tone = state.tone()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title)
+            when {
+                netboot.waits -> OutlinedButton(onClick = onCancel, enabled = enabled) { Text(stringResource(R.string.cancel)) }
+                netboot.state == "failed" && onAgain != null -> FilledTonalButton(onClick = onAgain, enabled = enabled) { Text(stringResource(R.string.netboot_again)) }
             }
         }
     }
@@ -711,8 +779,17 @@ fun MachineScreen(
     seenHere: Boolean = false,
     onHistory: (() -> Unit)? = null,
     firstTab: Int = 0,
+    netboot: NetbootState? = null,
+    onReadNetboot: () -> Unit = {},
+    onNetboot: ((cancel: Boolean, restart: Boolean) -> Unit)? = null,
 ) {
     LaunchedEffect(name) { onReadMedia() }
+    LaunchedEffect(name) { onReadNetboot() }
+    // a reinstall over the network: asked first, in the page's words, with "Restart it now"
+    var askingNetboot by rememberSaveable { mutableStateOf(false) }
+    if (askingNetboot && netboot != null && onNetboot != null) {
+        NetbootAsk(name, netboot, onYes = { restart -> askingNetboot = false; onNetboot(false, restart) }, onNo = { askingNetboot = false })
+    }
     LaunchedEffect(name) { onReadMoves() }
     // a part given to the machine that keeps it ready, from its row: asked as the page asks
     var givingTo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -853,6 +930,20 @@ fun MachineScreen(
                             DropdownMenuItem(text = { Text(stringResource(R.string.switch_off) + "…") }, onClick = { more = false; asking = "poweroff" })
                             if (machine.role == "node") DropdownMenuItem(text = { Text(stringResource(R.string.measure_mtu)) }, onClick = { more = false; onRun("mtu") })
                             if (!changed) DropdownMenuItem(text = { Text(stringResource(R.string.apply_again) + "…") }, onClick = { more = false; asking = "apply" })
+                            // the page's: greyed with the control node's reason where it cannot be
+                            if (netboot != null && onNetboot != null) DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(stringResource(R.string.netboot_menu))
+                                        Text(
+                                            if (netboot.can) stringResource(R.string.netboot_menu_line) else netboot.cantWhy.ifEmpty { stringResource(R.string.netboot_not_now) },
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                },
+                                onClick = { more = false; askingNetboot = true },
+                                enabled = netboot.can,
+                            )
                             if (onRebuild != null) DropdownMenuItem(text = { Text(stringResource(R.string.rebuild) + "…") }, onClick = { more = false; onRebuild() })
                             if (!seenHere) DropdownMenuItem(text = { Text(stringResource(R.string.remove) + "…") }, onClick = { more = false; asking = "remove" })
                         }
@@ -876,6 +967,9 @@ fun MachineScreen(
             }
             // the last look's problems with the page's hint and buttons; the fleet's own errors and warnings around them
             if (tab == 0) {
+            if (netboot != null && onNetboot != null) {
+                NetbootCard(netboot, enabled = !starting, onCancel = { onNetboot(true, false) }, onAgain = { askingNetboot = true }.takeIf { netboot.can })
+            }
             val troubles = seen.look?.health?.get(name)?.let { h -> h.troubles.ifEmpty { h.problems.map { Trouble(it, "", emptyList()) } } }.orEmpty()
             Problems(
                 machine.errors.map { Trouble(it, "", emptyList()) } + troubles + machine.warnings.map { Trouble(it, "", emptyList()) },
