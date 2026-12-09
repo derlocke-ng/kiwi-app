@@ -74,12 +74,13 @@ fun SettingsScreen(
     saved: Saved?,
     onRead: () -> Unit,
     onSave: (changes: Map<String, Change>, apply: Boolean) -> Unit,
+    saves: Int = 0,
 ) {
     LaunchedEffect(host) { onRead() }
     // only this machine's form: one of another machine, read before, is not shown here
     val read = form.value?.takeIf { it.host == host }
     // what the owner changed, until the form is read again (after a save)
-    val edits = remember(read) { mutableStateMapOf<String, Change>() }
+    val edits = remember(read, saves) { mutableStateMapOf<String, Change>() }
     // as the page: the everyday groups open, the others folded to their title; "More settings" per group
     var opened by rememberSaveable(host) { mutableStateOf(listOf<String>()) }
     var onlySet by rememberSaveable(host) { mutableStateOf(false) }
@@ -202,8 +203,8 @@ fun SettingsScreen(
                 }
                 said?.let { Text(it, color = if (saved?.wrong?.isNotEmpty() == true || saved?.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { onSave(edits.toMap(), true) }, enabled = !busy && edits.isNotEmpty()) { Text(stringResource(R.string.save_apply)) }
-                    OutlinedButton(onClick = { onSave(edits.toMap(), false) }, enabled = !busy && edits.isNotEmpty()) { Text(stringResource(R.string.save)) }
+                    Button(onClick = { onSave(edits.toMap(), true) }, enabled = !busy && !form.loading && edits.isNotEmpty()) { Text(stringResource(R.string.save_apply)) }
+                    OutlinedButton(onClick = { onSave(edits.toMap(), false) }, enabled = !busy && !form.loading && edits.isNotEmpty()) { Text(stringResource(R.string.save)) }
                 }
             }
         }
