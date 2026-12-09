@@ -96,9 +96,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   A machine's page offers the firmware updates fwupd has for it (`GET /api/hosts/{name}/firmware`,
   kiwi-server's pull request 558), asked in the page's own words; the job installs exactly the
   updates shown (`at`). More has Controllers (`/api/controllers`): the phones and computers that
-  manage the network, Remove for any but this phone, and the page's steps for a lost controller
-  (the `rotate`, `rotate-seed` and `rotate-ring` jobs: SSH keys, service secrets, Tang keys, with
-  how far each has come and "Skip X"), the control page password (`/api/control/password`) and the SSH CA
+  manage the network, each but this phone with Lost or stolen… and Remove… in its ⋮; Lost or stolen…
+  opens Rotate keys, a screen of its own as the page's `/controllers/lost` (the `rotate`, `rotate-seed`
+  and `rotate-ring` jobs: SSH keys, service secrets, Tang keys, with how far each has come and "Skip
+  X", then the control page password, `/api/control/password`). Controllers shows "Rotate keys · Under
+  way" only while a rotation waits; no group for a lost controller. And the SSH CA
   (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
   the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
   A machine's page also has Power off, and Measure the MTU on a node, and in its ⋮ Reinstall over the

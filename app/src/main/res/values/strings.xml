@@ -495,8 +495,13 @@
     <string name="controllers_short">Phones and computers that manage this network</string>
     <string name="controllers_what">Each manages this network with its own controller key.</string>
     <string name="controller_remove_ask">Remove %1$s? It can no longer open the network.</string>
-    <string name="controller_removed">%1$s is removed: it gets nothing new. If it was lost or stolen, it still knows the keys it saw: rotate them below.</string>
-    <string name="lost_or_stolen">Lost controller</string>
+    <string name="controller_removed">%1$s is removed: it gets nothing new. If it was lost or stolen, it still knows the keys it saw.</string>
+    <string name="lost_or_stolen_menu">Lost or stolen…</string>
+    <string name="rotate_keys">Rotate keys</string>
+    <string name="rotate_keys_under_way">Under way</string>
+    <string name="rotate_keys_waits">%1$s still on the old keys</string>
+    <string name="rotate_keys_more">and %1$d more</string>
+    <string name="rotate_keys_continue">Continue…</string>
     <string name="lost_or_stolen_what">Removing it stops it from getting anything new. It still knows the keys it saw. Rotate them here, one after the other.</string>
     <string name="rotate_title">1. SSH keys</string>
     <string name="rotate_what">Every machine gets a new SSH key; the old one stops working when the last machine has changed. Nothing restarts.</string>

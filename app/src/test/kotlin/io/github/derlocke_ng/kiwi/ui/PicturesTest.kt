@@ -4,6 +4,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.derlocke_ng.kiwi.core.NetbootState
 import org.junit.Rule
@@ -448,7 +449,29 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun controllers() = picture("controllers") {
         ControllersScreen(
-            ControllersView(
+            Shown(value = controllersView),
+            "old-laptop", false, {}, {},
+            invites = listOf(InviteOut("a1", "annas-phone", "pixel", 1795000000L, 1795000900L, true)),
+            store = Shown(value = StoreKeys(combined = false, old = listOf("fleet.sops.yaml.classic"))),
+        )
+    }
+
+    // a controller's ⋮: Lost or stolen… and Remove…
+    @Test
+    fun controllerMenu() = screen("controller-menu", first = {
+        it.onAllNodesWithContentDescription("More")[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) {
+        ControllersScreen(Shown(value = controllersView), null, false, {}, {})
+    }
+
+    // Rotate keys (a lost or stolen controller): the page's /controllers/lost
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun rotateKeys() = picture("rotate-keys") {
+        RotateKeysScreen(Shown(value = controllersView), false, {}, onRun = { _, _, _ -> })
+    }
+
+    private val controllersView = ControllersView(
                 listOf(
                     ControllerRow("control", "this machine (your password)", false, false),
                     ControllerRow("recovery", "your recovery key, on paper", false, false),
@@ -460,13 +483,7 @@ class PicturesTest {
                     listOf("sorbet"), null, emptyList(), "2026-12-01T10:00:00",
                     listOf(RingRotation("house", listOf("papaya"), true, null), RingRotation("attic", emptyList(), false, "2026-11-20T08:00:00")),
                 ),
-            ).let { Shown(value = it) },
-            "old-laptop", false, {}, {},
-            invites = listOf(InviteOut("a1", "annas-phone", "pixel", 1795000000L, 1795000900L, true)),
-            store = Shown(value = StoreKeys(combined = false, old = listOf("fleet.sops.yaml.classic"))),
-            onRun = { _, _, _ -> },
-        )
-    }
+            )
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp-420dpi")
@@ -478,7 +495,6 @@ class PicturesTest {
                 sshCa = io.github.derlocke_ng.kiwi.core.SshCa(true, "SHA256:Xq3vT0e9kQ2m"),
                 certificate = io.github.derlocke_ng.kiwi.core.SshCertificate("ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29t admin", 30),
             ),
-            onRun = { _, _, _ -> },
         )
     }
 

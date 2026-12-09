@@ -484,11 +484,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onDeleteOldStore = model::deleteOldStore,
                         onRekey = { navController.navigate("${Destination.More.route}/rekey") },
                         keys = model.keys,
-                        onPassword = model::changePassword,
                         onCreateCa = model::createSshCa,
                         onSign = model::signSshKey,
-                    ) { action, host, ring ->
-                        // "Leave X out": the same job with the machine named, as the page's forms
+                        onRotateKeys = { navController.navigate("${Destination.More.route}/controllers/lost") },
+                    )
+                }
+                composable("${Destination.More.route}/controllers/lost") {
+                    RotateKeysScreen(model.controllers, model.starting, model::readControllers, keys = model.keys, onPassword = model::changePassword) { action, host, ring ->
+                        // "Skip X": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
                     }
                 }
