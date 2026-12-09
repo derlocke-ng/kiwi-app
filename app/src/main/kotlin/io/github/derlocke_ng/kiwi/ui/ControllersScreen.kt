@@ -42,8 +42,9 @@ import io.github.derlocke_ng.kiwi.core.ControllersView
 import io.github.derlocke_ng.kiwi.core.InviteOut
 
 /**
- * The computers that manage the network, as the control page's Controllers: each with Remove,
- * never this phone; then, for one that was lost or stolen, the keys it saw replaced.
+ * The computers that manage the network, as the control page's Controllers: each with Lost or
+ * stolen… and Remove…, never this phone. Rotate keys is a screen of its own, shown here only while
+ * a rotation waits (kiwi-server, 9 Dec 2026: no group for a lost controller).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -64,7 +65,7 @@ fun ControllersScreen(
     onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
     onCreateCa: () -> Unit = {},
     onSign: (key: String, days: Int) -> Unit = { _, _ -> },
-    onRun: (action: String, host: String, ring: String) -> Unit,
+    onRotateKeys: () -> Unit = {},
 ) {
     var creatingCa by rememberSaveable { mutableStateOf(false) }
     if (creatingCa) ConfirmAction(R.string.sshca_create_ask, onYes = { creatingCa = false; onCreateCa() }, onNo = { creatingCa = false })
@@ -75,21 +76,6 @@ fun ControllersScreen(
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     removing?.let { name ->
         ConfirmAction(R.string.controller_remove_ask, name, onYes = { removing = null; onRemove(name) }, onNo = { removing = null })
-    }
-    // "action|machine|ring": what is asked before it runs
-    var replacing by rememberSaveable { mutableStateOf<String?>(null) }
-    replacing?.let { what ->
-        val (action, host, ring) = what.split('|')
-        ConfirmAction(
-            when {
-                action == "rotate-ring" && host.isNotEmpty() -> stringResource(R.string.rotate_ring_leave_ask, host)
-                action == "rotate-ring" -> stringResource(R.string.rotate_ring_ask, ring)
-                host.isNotEmpty() -> stringResource(if (action == "rotate") R.string.rotate_leave_ask else R.string.rotate_seed_leave_ask, host)
-                else -> stringResource(if (action == "rotate") R.string.rotate_ask else R.string.rotate_seed_ask)
-            },
-            onYes = { replacing = null; onRun(action, host, ring) },
-            onNo = { replacing = null },
-        )
     }
     PullToRefreshBox(isRefreshing = rows.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -104,18 +90,22 @@ fun ControllersScreen(
                 return@Column
             }
             removed?.let {
-                Text(
-                    stringResource(R.string.controller_removed, it),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.controller_removed, it), color = MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys) + "…") }
+                }
             }
             rows.value?.rows?.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) },
                     supportingContent = (if (c.me) stringResource(R.string.this_phone) else c.words).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                     trailingContent = if (c.removable) {
-                        { RowMenu(listOf(stringResource(R.string.remove) + "…" to { removing = c.name }), enabled = !busy && !rows.loading) }
+                        {
+                            RowMenu(
+                                listOf(stringResource(R.string.lost_or_stolen_menu) to onRotateKeys, stringResource(R.string.remove) + "…" to { removing = c.name }),
+                                enabled = !busy && !rows.loading,
+                            )
+                        }
                     } else {
                         null
                     },
@@ -159,8 +149,71 @@ fun ControllersScreen(
                 }
                 Trouble(invitesProblem.first, invitesProblem.second, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
-            Heading(R.string.lost_or_stolen)
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            // a rotation under way: the machines still on the old keys, and Continue… to Rotate keys
+            rows.value?.rotation?.let { rot ->
+                val waits = (rot.pending + rot.seedPending + rot.rings.flatMap { it.pending }).distinct().sorted()
+                if (waits.isNotEmpty()) {
+                    Heading(R.string.rotate_keys)
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.rotate_keys_under_way), fontWeight = FontWeight.SemiBold) },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.rotate_keys_waits, waits.take(4).joinToString(", ")) +
+                                    (if (waits.size > 4) " " + stringResource(R.string.rotate_keys_more, waits.size - 4) else ""),
+                            )
+                        },
+                        trailingContent = { OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys_continue)) } },
+                    )
+                }
+            }
+            SshCaPart(keys, onCreate = { creatingCa = true }, onSign = onSign)
+        }
+    }
+}
+
+/**
+ * Rotate keys, for a controller that was lost or stolen (the page's /controllers/lost): its SSH keys,
+ * the service secrets and the Tang keys rotated one after the other, how far each has come with
+ * "Skip X", and the control page password.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun RotateKeysScreen(
+    view: Shown<ControllersView>,
+    busy: Boolean,
+    onRead: () -> Unit,
+    keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
+    onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
+    onRun: (action: String, host: String, ring: String) -> Unit,
+) {
+    val rows = view
+    LaunchedEffect(Unit) { onRead() }
+    // "action|machine|ring": what is asked before it runs
+    var replacing by rememberSaveable { mutableStateOf<String?>(null) }
+    replacing?.let { what ->
+        val (action, host, ring) = what.split('|')
+        ConfirmAction(
+            when {
+                action == "rotate-ring" && host.isNotEmpty() -> stringResource(R.string.rotate_ring_leave_ask, host)
+                action == "rotate-ring" -> stringResource(R.string.rotate_ring_ask, ring)
+                host.isNotEmpty() -> stringResource(if (action == "rotate") R.string.rotate_leave_ask else R.string.rotate_seed_leave_ask, host)
+                else -> stringResource(if (action == "rotate") R.string.rotate_ask else R.string.rotate_seed_ask)
+            },
+            onYes = { replacing = null; onRun(action, host, ring) },
+            onNo = { replacing = null },
+        )
+    }
+    PullToRefreshBox(isRefreshing = rows.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Title(stringResource(R.string.rotate_keys))
+            }
+            Trouble(rows.problem, rows.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (rows.loading && rows.value == null) {
+                BigLoading(Modifier.height(320.dp))
+                return@Column
+            }
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.lost_or_stolen_what))
                     val rot = rows.value?.rotation
@@ -197,7 +250,6 @@ fun ControllersScreen(
                     PasswordForm(keys, onPassword)
                 }
             }
-            SshCaPart(keys, onCreate = { creatingCa = true }, onSign = onSign)
         }
     }
 }
