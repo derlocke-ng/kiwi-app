@@ -2301,7 +2301,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 io { ControlKeys.closeStore(now.api) }
                 done()
             } catch (e: KiwiException) {
-                loggedOut(now, e)
+                // said on the Audit log, where the button is
+                if (!loggedOut(now, e)) timeline = timeline.copy(loading = false, problem = e.told(), detail = e.detail)
             }
         }
     }

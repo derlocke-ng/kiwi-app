@@ -300,7 +300,7 @@ private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onCreate: () -
         keys.caSaid?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = { onSign(key, days.toInt()) },
-            enabled = !keys.busy && (key.trim().startsWith("ssh-") || key.trim().startsWith("ecdsa-")) && (days.toIntOrNull() ?: 0) in 1..365,
+            enabled = !keys.busy && Regex("(ssh|ecdsa|sk)-\\S+ .+").matches(key.trim()) && (days.toIntOrNull() ?: 0) in 1..365,
         ) { Text(stringResource(R.string.sshca_sign)) }
     }
 }

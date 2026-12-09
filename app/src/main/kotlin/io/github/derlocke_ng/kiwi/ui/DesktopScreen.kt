@@ -69,6 +69,10 @@ fun DesktopScreen(
     onOrder: ((what: String) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     firstTab: Int = 0,
+    busy: Boolean = false,
+    said: String? = null,
+    problem: io.github.derlocke_ng.kiwi.core.Problem? = null,
+    detail: String? = null,
 ) {
     LaunchedEffect(name) { onRead() }
     var removing by rememberSaveable { mutableStateOf(false) }
@@ -91,12 +95,16 @@ fun DesktopScreen(
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onOrder != null && computer != null && computer.state != "never") {
-                OutlinedButton(onClick = { onOrder("update") }, enabled = !starting) { Text(stringResource(R.string.computer_update)) }
-                OutlinedButton(onClick = { onOrder("profile") }, enabled = !starting) { Text(stringResource(R.string.computer_profile)) }
+                OutlinedButton(onClick = { onOrder("update") }, enabled = !busy) { Text(stringResource(R.string.computer_update)) }
+                OutlinedButton(onClick = { onOrder("profile") }, enabled = !busy) { Text(stringResource(R.string.computer_profile)) }
             }
             Spacer(Modifier.weight(1f))
-            if (onRemove != null) RowMenu(listOf(stringResource(R.string.remove) + "…" to { removing = true }), enabled = !starting)
+            if (onRemove != null) RowMenu(listOf(stringResource(R.string.remove) + "…" to { removing = true }), enabled = !busy)
         }
+        // what came of an order or a removal, here where it was asked
+        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        said?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
+        Trouble(problem, detail, Modifier.padding(horizontal = 16.dp))
         var tab by rememberSaveable(name) { mutableStateOf(firstTab) }
         androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab) {
             listOf(R.string.tab_overview, R.string.settings).forEachIndexed { i, label ->

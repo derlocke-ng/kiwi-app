@@ -18,13 +18,14 @@ class SshCertificate(val certificate: String, val days: Int) {
 object ControlKeys {
     /** The control page's password: [old], then the [new] one (12 characters or more, checked there). Neither is kept. */
     fun changePassword(api: ControlApi, old: String, new: String, again: String) {
-        answered(api.call("POST", "/api/control/password", jsonOf("old" to old, "new" to new, "again" to again)))
+        // the control node changes it after the running job: an apply may take a while
+        answered(api.call("POST", "/api/control/password", jsonOf("old" to old, "new" to new, "again" to again), readSeconds = WAITS))
     }
 
     fun sshCa(api: ControlApi): SshCa = ca(answered(api.call("GET", "/api/sshca")))
 
     /** Create the network's SSH CA: each machine takes it at its next apply. */
-    fun createSshCa(api: ControlApi): SshCa = ca(answered(api.call("POST", "/api/sshca", JsonObject(emptyMap()))))
+    fun createSshCa(api: ControlApi): SshCa = ca(answered(api.call("POST", "/api/sshca", JsonObject(emptyMap()), readSeconds = WAITS)))
 
     /** Sign [publicKey] (one line of a .pub file) for [days] days, 1 to 365. */
     fun signSshKey(api: ControlApi, publicKey: String, days: Int): SshCertificate {
@@ -37,8 +38,11 @@ object ControlKeys {
 
     /** Close the secret store now: nothing is checked or done by itself until the next login on the page. */
     fun closeStore(api: ControlApi) {
-        answered(api.call("POST", "/api/store/close", JsonObject(emptyMap())))
+        answered(api.call("POST", "/api/store/close", JsonObject(emptyMap()), readSeconds = WAITS))
     }
+
+    /** How long an answer that comes after the running job is waited for. */
+    private const val WAITS = 600L
 
     private fun ca(j: JsonObject) = SshCa(j.flag("made"), j.text("fingerprint").orEmpty())
 
