@@ -501,7 +501,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val name = entry.arguments?.getString("name").orEmpty()
                     val orderedSaid = stringResource(R.string.computer_ordered)
                     val removedSaid = stringResource(R.string.desktop_removed)
-                    var removing by remember { mutableStateOf(false) }
+                    var removing by rememberSaveable { mutableStateOf(false) }
                     LaunchedEffect(name) { if (model.computers.value == null) model.readComputers() }
                     DesktopScreen(
                         name, model.desktopInstall?.takeIf { it.first == name }?.second, model.desktopWrong,
@@ -522,8 +522,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         problem = model.computers.problem,
                         detail = model.computers.detail,
                     )
-                    LaunchedEffect(model.computers.value, model.computersBusy) {
-                        if (removing && !model.computersBusy && model.computers.value?.none { it.name == name } == true) navController.popIfOn(entry)
+                    // back only on the control node's yes (said only then); a refusal stays said here
+                    LaunchedEffect(model.computersSaid) {
+                        if (removing && model.computersSaid == removedSaid.format(name)) navController.popIfOn(entry)
                     }
                 }
                 composable("${Destination.More.route}/linked") {
@@ -559,7 +560,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     if (model.noTimeline) {
                         ActivityScreen(model.activity, model::readActivity, toJob)
                     } else {
-                        TimelineScreen(model.timelineOf(null), null, { model.readTimeline(it, null) }, toJob, onClose = { model.closeStore { model.lock() } })
+                        TimelineScreen(model.timelineOf(null), null, { model.readTimeline(it, null) }, toJob, onClose = { model.closeStore { model.lock() } }, closing = model.closing)
                     }
                 }
                 composable("${Destination.Machines.route}/{name}/history") { entry ->

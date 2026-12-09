@@ -152,6 +152,25 @@ class RekeyTest {
     }
 
     @Test
+    fun `the same rekey sent twice is not taken for a refusal, its id tells how it ended`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(File(folder.root, "phone.json"), FakeVault())
+            val (me, old) = joined(node, phone)
+            val api = phone.login(me, old)
+            val key = AgeKey.new(combined = true)
+            val recovery = AgeKey.new(combined = true)
+            val id = Rekey.newId()
+            phone.rekeyBegin(id, key, "a long password")
+            node.rekeyAnswerLost = true
+            assertEquals(RekeyEnd.NotKnown, Rekey.ask(api, id, "the control password", key, recovery))
+            // a second sending of the same request (a client that sent it again): 409, never "not done"
+            val again = phone.login(me, key)
+            assertEquals(RekeyEnd.NotKnown, Rekey.ask(again, id, "the control password", key, recovery))
+            assertEquals(RekeyEnd.Done(emptyList()), Rekey.state(again, id, key.public))
+        }
+    }
+
+    @Test
     fun `the plan is read where the control node gives it`() {
         FakeControlNode().use { node ->
             val phone = Phone(File(folder.root, "phone.json"), FakeVault())

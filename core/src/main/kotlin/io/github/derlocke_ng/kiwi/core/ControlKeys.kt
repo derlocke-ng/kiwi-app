@@ -41,8 +41,11 @@ object ControlKeys {
         answered(api.call("POST", "/api/store/close", JsonObject(emptyMap()), readSeconds = WAITS))
     }
 
-    /** How long an answer that comes after the running job is waited for. */
-    private const val WAITS = 600L
+    /**
+     * How long an answer that comes after the running job is waited for: two minutes, then the
+     * app says it may still go through (the control node waits for the job however long it takes).
+     */
+    private const val WAITS = 120L
 
     private fun ca(j: JsonObject) = SshCa(j.flag("made"), j.text("fingerprint").orEmpty())
 
