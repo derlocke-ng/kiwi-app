@@ -57,7 +57,7 @@ class PagesTest {
         )
         assertEquals(null, home.map)
         val map = Pages.homeOf(
-            """{"map": {"w": 10, "h": 10, "boxes": [], "zones": [], "lines": [
+            """{"map": {"w": 340, "h": 100, "boxes": [], "zones": [], "lines": [
                 {"d": [["M", 1, 2], ["C", 1, 2]], "kind": "stub"},
                 {"d": [["L", 1, 2]], "kind": "stub"},
                 {"d": [["M", 1, 2], ["L", 3, 4]], "kind": "trunk", "up": null}]}}""",
@@ -127,6 +127,49 @@ class PagesTest {
     fun `an older control node has no Mute`() {
         FakeControlNode(old = true).use { node ->
             assertEquals(Problem.OldControlNode, problem { mute(loggedIn(node), "quince", "clock") }.problem)
+        }
+    }
+
+    @Test
+    fun `a button's question comes as the page asks it, a list or a line`() {
+        val home = Pages.homeOf(
+            """{"problems": [{"machine": "quince", "level": "warn", "text": "Not applied.", "buttons": [
+                {"label": "Apply", "do": "run:apply:quince", "ask": ["Apply to quince now?", "Apps that changed restart for a moment.", "Apply"]},
+                {"label": "Check", "do": "run:status:quince", "ask": "Check quince now?"},
+                {"label": "Backups", "do": "/backups", "ask": null},
+                {"label": "Bad", "do": "javascript:alert(1)"},
+                {"label": "Bad too", "do": "run:apply:../x"}]}]}""",
+        )
+        val (apply, check, backups) = home.problems.single().buttons
+        assertEquals(PageButton("Apply", "run:apply:quince", "Apply to quince now?", "Apps that changed restart for a moment.", "Apply"), apply)
+        assertEquals("Check quince now?", check.ask)
+        assertEquals("", backups.ask)
+        assertEquals(3, home.problems.single().buttons.size)
+    }
+
+    @Test
+    fun `a map out of a phone's measure is not drawn, and its boxes stay inside it`() {
+        assertEquals(null, Pages.homeOf("""{"map": {"w": 0.001, "h": 900}}""").map)
+        assertEquals(null, Pages.homeOf("""{"map": {"w": 340, "h": 1e40}}""").map)
+        assertEquals(null, Pages.homeOf("""{"map": {"w": 340, "h": 340000}}""").map)
+        val map = Pages.homeOf(
+            """{"map": {"w": 340, "h": 400, "zones": [], "lines": [],
+                "boxes": [{"name": "far", "x": 5000, "y": -20, "w": 1e30, "h": 54}, {"name": "ok", "x": 10, "y": 20, "w": 100, "h": 50}]}}""",
+        ).map!!
+        assertEquals(MapBox("far", "", "", "", 340f, 0f, 0f, 54f, ""), map.boxes[0])
+        assertEquals(MapBox("ok", "", "", "", 10f, 20f, 100f, 50f, ""), map.boxes[1])
+    }
+
+    @Test
+    fun `Check now asks the control node to look, where it can`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            assertEquals(false, lookNow(api))
+            node.looks = true
+            assertTrue(lookNow(api))
+            assertEquals(1, node.looked)
+            api.token = "gone"
+            assertEquals(Problem.LoggedOut, problem { lookNow(api) }.problem)
         }
     }
 }

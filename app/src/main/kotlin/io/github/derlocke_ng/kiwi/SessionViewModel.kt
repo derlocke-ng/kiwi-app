@@ -2367,6 +2367,22 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Check now, as the page's header bar: the control node looks at every machine anew (a
+     * control node without it: read again only), then what is shown is read again.
+     */
+    fun checkNow() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.lookNow(now.api) }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+            }
+            refresh()
+        }
+    }
+
     /** Mute on Home: the warning is left out from now on, and Home read again. */
     fun mute(machine: String, key: String) {
         val now = session as? Session.In ?: return

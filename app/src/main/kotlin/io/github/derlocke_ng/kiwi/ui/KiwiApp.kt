@@ -277,11 +277,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 val tab = Destination.entries.firstOrNull { it.route == route }
                 when {
                     // a link to the Machines table with its filter: the tab, filtered so
-                    tab == Destination.Machines -> { machinesFilter(to)?.let { model.query(it) }; toTab(tab) }
+                    // the Machines table with the link's filter, or none: a filter left from before would hide what it leads to
+                    tab == Destination.Machines -> { model.query(machinesFilter(to).orEmpty()); toTab(tab) }
                     tab != null -> toTab(tab)
                     route != null -> navController.navigate(route)
                     to.startsWith("/") -> openPage(to)
-                    // a page of the network: inside Kiwi, checked against the network's CA
+                    // a page of the network: inside Kiwi, checked against the network's CA (the web view sends any other to the browser)
                     to.startsWith("https://") -> inApp.openUri(to)
                 }
                 Unit
@@ -341,6 +342,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onTo = toPage,
                         onRun = { action, machine -> model.run(action, listOf(machine), toJob) },
                         onMute = model::mute,
+                        onCheckNow = model::checkNow,
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")
@@ -420,6 +422,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         page = model.servicesPage,
                         onTo = toPage,
                         onLogins = toMachine,
+                        onCheckNow = model::checkNow,
                     )
                 }
                 composable(Destination.Machines.route) {
@@ -432,6 +435,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onAddMachine = { navController.navigate("add/machine") },
                         starting = model.starting,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                        onCheckNow = model::checkNow,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}") { entry ->

@@ -28,6 +28,7 @@
     <string name="service_down">Down</string>
     <string name="service_pending">Pending</string>
     <string name="service_tor">Tor</string>
+    <string name="service_internet">Internet</string>
     <string name="open_service">Open %1$s</string>
     <string name="machines_all">%1$d machines</string>
     <string name="all_ok">all OK</string>

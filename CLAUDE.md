@@ -175,8 +175,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),
   `GET /api/services` (tiles, each machine's services with Up, Down or Pending, Tor, uptime, ⋮) and
-  the Machines table's rows (`tags`, `backup`). The page's header bar: Check now, the title and
-  "checked …", then search and the +. Kiwi draws what comes (`Pages` in `core`, `PageScreens`);
+  the Machines table's rows (`tags`, `backup`). The page's header bar: Check now (`POST /api/look`,
+  kiwi-server 617; older: read again), the title and "checked …", then search and the +. Kiwi draws what comes (`Pages` in `core`, `PageScreens`);
   a page path leads to Kiwi's screen for it (`kiwiRoute`), else the page inside Kiwi; a button
   Kiwi has no way for is left out; Mute is `POST /api/hosts/{name}/quiet` (kiwi-server 614). Kiwi's own stay above: the restored
   banner, incidents, changes not applied, setup steps. An older control node: Kiwi's own Home

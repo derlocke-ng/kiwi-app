@@ -204,6 +204,8 @@ private fun TableScreen(
     onAddMachine: (() -> Unit)?,
     onUpdate: (() -> Unit)?,
     onVpn: (() -> Unit)? = null,
+    starting: Boolean = false,
+    onCheckNow: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -215,7 +217,7 @@ private fun TableScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { PageBar(stringResource(Destination.Machines.label), checked, onRefresh) }
+            item { PageBar(stringResource(Destination.Machines.label), checked, onCheckNow ?: onRefresh) }
             val t = table.value
             // the counts: all of them, then each state; a tap filters by it, again takes it out
             if (t != null && (t.all > 0 || t.counts.isNotEmpty())) {
@@ -254,7 +256,7 @@ private fun TableScreen(
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(AreaIcons["dots"], contentDescription = stringResource(R.string.more_actions)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.update_network)) }, onClick = { menu = false; onUpdate() })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.update_network)) }, onClick = { menu = false; onUpdate() }, enabled = !starting)
                             }
                         }
                     }
@@ -382,6 +384,7 @@ fun HomeScreen(
     onTo: (String) -> Unit = {},
     onRun: ((action: String, machine: String) -> Unit)? = null,
     onMute: ((machine: String, key: String) -> Unit)? = null,
+    onCheckNow: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -395,7 +398,7 @@ fun HomeScreen(
     Refreshing(seen, onRefresh, skeletons = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             // the control page's header bar: Check now, the title and when the machines were checked; then search and the +
-            PageBar(stringResource(Destination.Home.label), seen.look?.at, onRefresh, page?.sub.orEmpty()) {
+            PageBar(stringResource(Destination.Home.label), seen.look?.at, onCheckNow ?: onRefresh, page?.sub.orEmpty()) {
                 IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
                 if (onAdd != null) AddMenu(onAdd)
             }
@@ -426,6 +429,8 @@ fun HomeScreen(
                     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
                     if (page != null) {
                         page.banner?.let { BannerCard(it) }
+                        // what went wrong at the last look, as Kiwi's own Home says it
+                        seen.look?.error?.let { Text(it, Modifier.padding(horizontal = Gutter, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         TileGrid(page.tiles, onTo)
                     } else {
                         Summary(seen, title)
@@ -468,7 +473,7 @@ fun HomeScreen(
                                 b.act.startsWith("/") -> ({ onTo(b.act) })
                                 // the jobs the page starts from a problem, asked where the page asks; the others on the machine's page
                                 verb == "run" && what in DIRECT_JOBS && host.isNotEmpty() && onRun != null ->
-                                    if (b.ask.isNotEmpty()) ({ asking = listOf(b.ask, what, host) }) else ({ onRun(what, host) })
+                                    if (b.ask.isNotEmpty()) ({ asking = listOf(listOf(b.ask, b.askDetail).filter { it.isNotEmpty() }.joinToString("\n\n"), what, host) }) else ({ onRun(what, host) })
                                 verb == "run" && host.isNotEmpty() -> ({ onMachine(host) })
                                 // mute:MACHINE:KEY, as the page: at once, the warning then stays a note
                                 verb == "mute" && what.isNotEmpty() && host.isNotEmpty() && onMute != null -> ({ onMute(what, host) })
@@ -724,6 +729,7 @@ fun MachinesScreen(
     onAddMachine: (() -> Unit)? = null,
     starting: Boolean = false,
     onVpn: (() -> Unit)? = null,
+    onCheckNow: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdate?.invoke() }, onNo = { updating = false })
@@ -736,7 +742,7 @@ fun MachinesScreen(
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, seen.look?.at, onRefresh, onMachine, onQuery, onDesktop, onAddMachine, onUpdate?.let { { updating = true } }, onVpn)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, seen.look?.at, onRefresh, onMachine, onQuery, onDesktop, onAddMachine, onUpdate?.let { { updating = true } }, onVpn, starting, onCheckNow)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -822,6 +828,7 @@ fun ServicesScreen(
     page: ServicesPage? = null,
     onTo: (String) -> Unit = {},
     onLogins: (machine: String) -> Unit = {},
+    onCheckNow: (() -> Unit)? = null,
 ) {
     val uris = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -831,7 +838,7 @@ fun ServicesScreen(
         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         Refreshing(seen, onRefresh) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                PageBar(stringResource(Destination.Services.label), seen.look?.at, onRefresh)
+                PageBar(stringResource(Destination.Services.label), seen.look?.at, onCheckNow ?: onRefresh)
                 Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
                 PageServices(page, onTo, { uris.openUri(it) }, onLogins) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
                 linked.filter { it.services.isNotEmpty() }.forEach { l ->

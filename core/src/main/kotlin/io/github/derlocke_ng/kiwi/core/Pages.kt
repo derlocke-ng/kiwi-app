@@ -22,9 +22,10 @@ data class DownService(val title: String, val text: String, val machine: String,
 
 /**
  * A button of the page: its label, what it does ([act]: a page path, `run:apply:quince`,
- * `mute:lime:disk-plain` …; each side does what it has a way for) and the question asked first.
+ * `mute:lime:disk-plain` …; each side does what it has a way for) and what is asked first: the
+ * question, a line under it and the word of its button ("" where nothing is asked).
  */
-data class PageButton(val label: String, val act: String, val ask: String)
+data class PageButton(val label: String, val act: String, val ask: String, val askDetail: String = "", val askYes: String = "")
 
 /** A machine's problem on Home: what it is, the page's hint, its buttons. */
 data class PageProblem(val machine: String, val level: String, val key: String, val text: String, val hint: String, val buttons: List<PageButton>)
@@ -117,7 +118,10 @@ object Pages {
                 val buttons = p.objects("buttons").mapNotNull { b ->
                     val label = b.text("label")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                     val act = b.text("do")?.takeIf { it.startsWith("/") || Regex("(run|mute|add):[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?").matches(it) } ?: return@mapNotNull null
-                    PageButton(label, act, b.text("ask").orEmpty())
+                    // what is asked first: [question, detail, the confirm button's word] (ui.button), or a question alone
+                    val ask = (b["ask"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content.orEmpty() }
+                        ?: listOf(b.text("ask").orEmpty())
+                    PageButton(label, act, ask.getOrElse(0) { "" }, ask.getOrElse(1) { "" }, ask.getOrElse(2) { "" })
                 }
                 PageProblem(p.text("machine").orEmpty(), p.text("level").orEmpty(), p.text("key").orEmpty(), text, p.text("hint").orEmpty(), buttons)
             },
@@ -130,17 +134,22 @@ object Pages {
         )
     }
 
-    private fun JsonObject.num(key: String): Float = (this[key] as? JsonPrimitive)?.content?.toFloatOrNull() ?: 0f
+    /** A number of the map, finite and within what a phone can draw; anything else 0. */
+    private fun JsonObject.num(key: String): Float =
+        (this[key] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { it.isFinite() && it in -100_000f..100_000f } ?: 0f
 
     private fun map(m: JsonObject): NetworkMap? {
         val w = m.num("w")
         val h = m.num("h")
-        if (w <= 0f || h <= 0f) return null
+        // a map is about as wide as a phone and at most some screens long; another is not drawn
+        if (w < 50f || h <= 0f || h / w > 40f) return null
         return NetworkMap(
             w, h,
             boxes = m.objects("boxes").mapNotNull { b ->
                 val name = b.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                MapBox(name, b.text("kind").orEmpty(), b.text("state").orEmpty(), b.text("cap").orEmpty(), b.num("x"), b.num("y"), b.num("w"), b.num("h"), target(b.text("to")))
+                val x = b.num("x").coerceIn(0f, w)
+                val y = b.num("y").coerceIn(0f, h)
+                MapBox(name, b.text("kind").orEmpty(), b.text("state").orEmpty(), b.text("cap").orEmpty(), x, y, b.num("w").coerceIn(0f, w - x), b.num("h").coerceIn(0f, h - y), target(b.text("to")))
             },
             lines = m.objects("lines").mapNotNull { l ->
                 // each step: its letter, then its numbers (M and L two, C six)
@@ -149,14 +158,18 @@ object Pages {
                 val steps = raw.mapNotNull { step ->
                     val parts = (step as? JsonArray) ?: return@mapNotNull null
                     val letter = (parts.firstOrNull() as? JsonPrimitive)?.content?.singleOrNull()?.takeIf { it in "MLC" } ?: return@mapNotNull null
-                    val numbers = parts.drop(1).mapNotNull { (it as? JsonPrimitive)?.content?.toFloatOrNull() }
+                    val numbers = parts.drop(1).mapNotNull { (it as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { n -> n.isFinite() }?.coerceIn(-w, w + h) }
                     if (numbers.size != parts.size - 1 || numbers.size != if (letter == 'C') 6 else 2) return@mapNotNull null
                     letter to numbers
                 }
                 if (steps.isEmpty() || steps.size != raw.size || steps.first().first != 'M') return@mapNotNull null
                 MapLine(steps, l.text("kind").orEmpty(), (l["up"] as? JsonPrimitive)?.booleanOrNull)
             },
-            zones = m.objects("zones").map { z -> MapZone(z.text("label").orEmpty(), z.flag("away"), z.text("partner").orEmpty(), z.num("x"), z.num("y"), z.num("w"), z.num("h")) },
+            zones = m.objects("zones").map { z ->
+                val x = z.num("x").coerceIn(0f, w)
+                val y = z.num("y").coerceIn(0f, h)
+                MapZone(z.text("label").orEmpty(), z.flag("away"), z.text("partner").orEmpty(), x, y, z.num("w").coerceIn(0f, w - x), z.num("h").coerceIn(0f, h - y))
+            },
         )
     }
 
@@ -241,6 +254,20 @@ fun mute(api: ControlApi, machine: String, key: String): List<String> {
         401, 403 -> throw KiwiException(Problem.LoggedOut)
         // a control node from before it answers 404 without words of its own
         404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}
+
+/**
+ * Check now, as the page's header bar: the control node looks at every machine anew
+ * (`POST /api/look`). False from a control node without it: only read again then.
+ */
+fun lookNow(api: ControlApi): Boolean {
+    val answer = api.call("POST", "/api/look", JsonObject(emptyMap()))
+    return when (answer.status) {
+        in 200..299 -> true
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> false
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 }

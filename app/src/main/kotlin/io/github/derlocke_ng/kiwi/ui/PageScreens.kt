@@ -91,8 +91,9 @@ internal fun PageBar(title: String, checked: Long?, onRefresh: () -> Unit, sub: 
             if (sub.isNotEmpty()) {
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else if (checked != null) {
-                val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").format(java.time.Instant.ofEpochSecond(checked).atZone(java.time.ZoneId.systemDefault()))
-                Text(stringResource(R.string.checked_at, clock), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                runCatching { java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").format(java.time.Instant.ofEpochSecond(checked).atZone(java.time.ZoneId.systemDefault())) }.getOrNull()?.let { clock ->
+                    Text(stringResource(R.string.checked_at, clock), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         // at least as wide as Check now, so the title stays in the middle
@@ -323,6 +324,7 @@ private fun ServiceRow(s: PageService, onTo: (String) -> Unit, onOpen: (String) 
                     false -> LevelPill(stringResource(R.string.service_down), "bad")
                     null -> LevelPill(stringResource(R.string.service_pending), "plain")
                 }
+                if (s.public) LevelPill(stringResource(R.string.service_internet), "plain")
                 if (s.tor) LevelPill(stringResource(R.string.service_tor), "plain")
                 if (s.uptime.isNotEmpty()) Text(s.uptime, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
