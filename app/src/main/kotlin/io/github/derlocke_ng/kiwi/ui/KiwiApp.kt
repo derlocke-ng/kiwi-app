@@ -352,6 +352,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.machinesPlace(path)
                     } else if (kiwiRoute(path)?.endsWith("settings") == true) {
                         openPlace(path)
+                    } else if (navController.previousBackStackEntry?.arguments?.getString("to") == path) {
+                        // a form's page sends back where it came from (New account → Accounts): back to it, read again
+                        navController.popBackStack()
+                        model.readPlace(path)
                     } else {
                         navController.navigate(placeRoute(path)) { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } }
                     }
