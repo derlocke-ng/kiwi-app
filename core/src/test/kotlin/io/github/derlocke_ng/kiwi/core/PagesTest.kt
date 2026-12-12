@@ -184,4 +184,22 @@ class PagesTest {
             assertEquals(false, storeClosed(api))
         }
     }
+
+    @Test
+    fun `the closed store opens with the page's password`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.storeLocked = true
+            assertEquals(false, openStore(api, "page-pw"))
+            node.storeOpens = true
+            val wrong = problem { openStore(api, "nope") }
+            assertEquals(Problem.Refused, wrong.problem)
+            assertTrue(storeClosed(api))
+            assertTrue(openStore(api, "page-pw"))
+            assertEquals(false, storeClosed(api))
+            assertTrue(openStore(api, "anything"))
+            api.token = "gone"
+            assertEquals(Problem.LoggedOut, problem { openStore(api, "page-pw") }.problem)
+        }
+    }
 }

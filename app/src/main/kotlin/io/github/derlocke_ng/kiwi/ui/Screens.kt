@@ -643,6 +643,48 @@ private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.pa
     }
 }
 
+/**
+ * The control page's password, to open the closed secret store. Typed only, never kept, and the
+ * screen kept out of screenshots while it is asked.
+ */
+@Composable
+fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    // (not where it is only drawn: a picture has no window to keep)
+    val window = androidx.activity.compose.LocalActivity.current?.window?.takeUnless { androidx.compose.ui.platform.LocalInspectionMode.current }
+    DisposableEffect(window) {
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!opening) onDismiss() },
+        title = { Text(stringResource(R.string.store_closed_open)) },
+        text = { StorePasswordForm(password, { password = it }, opening, problem) { if (password.isNotEmpty() && !opening) onOpen(password) } },
+        confirmButton = { Button(onClick = { onOpen(password) }, enabled = password.isNotEmpty() && !opening) { Text(stringResource(R.string.store_open)) } },
+        dismissButton = { OutlinedButton(onClick = onDismiss, enabled = !opening) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** What the store's password dialog asks: the password, and what went wrong with the last one. */
+@Composable
+internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onDone: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.store_password_what))
+        OutlinedTextField(
+            value = password,
+            onValueChange = onChange,
+            label = { Text(stringResource(R.string.store_password)) },
+            singleLine = true,
+            enabled = !opening,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        problem?.let { (p, detail) -> Trouble(p, detail) }
+    }
+}
+
 /** An emergency the control node told: until someone says "I have it", every 15 minutes again. */
 @Composable
 private fun EmergencyCard(emergency: Emergency, onHaveIt: (String) -> Unit) {

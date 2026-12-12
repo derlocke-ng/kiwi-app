@@ -283,3 +283,19 @@ fun storeClosed(api: ControlApi): Boolean {
     if (answer.status !in 200..299) return false
     return (answer.json["locked"] as? JsonPrimitive)?.booleanOrNull == true
 }
+
+/**
+ * The closed secret store opened with the control page's password (`POST /api/store/open`,
+ * kiwi-server 626), with the page login's checks. True when it is open; false where the control
+ * node has no way for it (an older one: the page's own login opens it). A wrong password, or
+ * five in ten minutes: [Problem.Refused] with the control node's words.
+ */
+fun openStore(api: ControlApi, password: String): Boolean {
+    val answer = api.call("POST", "/api/store/open", JsonObject(mapOf("password" to JsonPrimitive(password))))
+    return when (answer.status) {
+        in 200..299 -> true
+        401 -> throw KiwiException(Problem.LoggedOut)
+        404, 405 -> false
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}

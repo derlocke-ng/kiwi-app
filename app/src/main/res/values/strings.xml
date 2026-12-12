@@ -41,7 +41,10 @@
     <string name="restored_publish">Publish the restored network</string>
     <string name="store_closed_title">The secret store is closed.</string>
     <string name="store_closed_text">That is normal after a reboot or a power cut. The control page\'s password opens it; until then the control node shows nothing.</string>
-    <string name="store_closed_open">Open and log in</string>
+    <string name="store_closed_open">Open the secret store</string>
+    <string name="store_password_what">The control page\'s password.</string>
+    <string name="store_password">Password</string>
+    <string name="store_open">Open</string>
     <string name="restored_confirm">Publish the restored network? Every machine then follows it, as after a change.</string>
     <string name="not_applied">Changes not applied yet: apply all</string>
     <string name="not_applied_what">%1$s: what they get has changed.</string>
@@ -316,8 +319,11 @@
     <string name="confirm_delete_account">Delete the account %1$s? Its person can no longer log in anywhere on the network.</string>
     <string name="unlock_picture">NBDE</string>
     <string name="unlock_picture_short">Network-Bound Disk Encryption</string>
-    <string name="unlock_picture_what">How each machine\'s encrypted disk is unlocked after a reboot. Those that would wait for you after a power cut come first.</string>
-    <string name="waits_after_power_cut">Waits after a power cut</string>
+    <string name="unlock_picture_what">How each machine\'s encrypted disk is unlocked after a reboot. Those that would wait for you after a restart come first.</string>
+    <string name="waits_after_power_cut">After a restart it waits for you: no machine that could unlock it is up</string>
+    <string name="after_restart_you">After a restart you unlock it (Unlock disk, or its LUKS password)</string>
+    <string name="after_restart_empty">Starts empty after a restart: %1$s applies its role again</string>
+    <string name="after_restart_empty_none">Starts empty after a restart: nothing applies its role again until a controller does</string>
     <string name="disk_needs">Needs: %1$s</string>
     <string name="ring_window">Unlock window: %1$d min</string>
     <string name="ring_on">Automated unlocking on</string>

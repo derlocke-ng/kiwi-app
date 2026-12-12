@@ -1,5 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -292,6 +295,14 @@ class PicturesTest {
     @Test
     fun homeStoreClosed() = picture("home-store-closed") {
         HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+    }
+
+    @Test
+    fun storePassword() = picture("store-password") {
+        // the dialog's content: a text field in a dialog never settles in a picture
+        androidx.compose.foundation.layout.Box(Modifier.padding(24.dp)) {
+            StorePasswordForm("secret", {}, false, io.github.derlocke_ng.kiwi.core.Problem.Refused to "the password did not open it (or too many tries: wait ten minutes)") {}
+        }
     }
 
     @Test
@@ -852,6 +863,8 @@ class PicturesTest {
                     DiskOpens("gate", "not encrypted", "Not encrypted.", false, emptyList(), emptyList(), "", false, 5, false),
                     DiskOpens("papaya", "rings", "By itself when gate answers; after a power cut it waits for gate.", true, listOf("gate"), listOf("gate"), "papaya-own", true, 10, true),
                     DiskOpens("sorbet", "rings", "By itself from the LAN, or from gate.", false, emptyList(), listOf("gate"), "", false, 5, false),
+                    DiskOpens("lychee", "password", "Its LUKS password at the console.", false, emptyList(), emptyList(), "", false, 5, false, "you"),
+                    DiskOpens("crumble", "in RAM", "In memory.", false, emptyList(), emptyList(), "", false, 5, false, "empty", "damson"),
                 ),
             ),
             false, {}, { _, _, _ -> },
