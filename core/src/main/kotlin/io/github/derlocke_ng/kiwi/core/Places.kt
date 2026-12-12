@@ -13,7 +13,17 @@ import kotlinx.serialization.json.JsonPrimitive
  * to it, and Kiwi draws what it knows and leaves out the rest. [acts] says what each `do` and `go`
  * is on the page, where the control node says it; [said] is the page's line after an action.
  */
-data class PlaceAnswer(val place: JsonObject, val said: String, val here: String, val acts: Map<String, Act?>?)
+data class PlaceAnswer(
+    val place: JsonObject?,
+    val said: String,
+    val here: String,
+    val acts: Map<String, Act?>?,
+    /** What the control node shows once (an invite code, a QR code): never part of [place], never kept. */
+    val once: List<OnceShown> = emptyList(),
+)
+
+/** A code shown once (`shown_once`, kiwi-server 639), and whether it is shown as a QR code. */
+class OnceShown(val shown: ShownOnce, val qr: Boolean)
 
 /** What a `do` is on the page: a place to open, a form to send (asked first where [confirm] says), text to copy. */
 sealed interface Act {
@@ -27,6 +37,9 @@ sealed interface Sent {
     data class Job(val id: String) : Sent
     data class Place(val to: String) : Sent
     data class Said(val text: String, val bad: Boolean) : Sent
+
+    /** The page stayed and shows something once (a new invite code): [once] for Kiwi's dialog. */
+    class Shown(val once: List<OnceShown>, val said: String) : Sent
 }
 
 object Places {
@@ -51,10 +64,15 @@ object Places {
 
     /** The answer of a place as JSON; null where it is none (the page's HTML, an older control node). */
     fun of(json: JsonObject): PlaceAnswer? {
-        val place = json["place"] as? JsonObject ?: return null
-        if (place["parts"] !is JsonArray) return null
+        val once = (json["shown_once"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { o ->
+            val code = o.str("code").ifEmpty { return@mapNotNull null }
+            OnceShown(ShownOnce(o.str("title"), code, o.str("text"), o.str("note")), o.str("qr").isNotEmpty())
+        }
+        val place = (json["place"] as? JsonObject)?.takeIf { it["parts"] is JsonArray }
+        // an answer that is no place carries only what is shown once (a device's config, a LUKS password)
+        if (place == null && once.isEmpty()) return null
         val acts = (json["acts"] as? JsonObject)?.mapValues { (_, v) -> actOf(v) }
-        return PlaceAnswer(place, json.str("said"), json.str("here"), acts)
+        return PlaceAnswer(place, json.str("said"), json.str("here"), acts, once)
     }
 
     /** What a `do` is, asked of the control node (`POST /api/act`); null where the page has no way for it. */
@@ -100,7 +118,8 @@ object Places {
                 }
             }
             answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
-            answer.status in 200..299 -> of(answer.json)?.let { Sent.Said(it.said, false) } ?: Sent.Said(answer.text("said").orEmpty(), false)
+            answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false) }
+                ?: Sent.Said(answer.text("said").orEmpty(), false)
             else -> Sent.Said(answer.text("error") ?: of(answer.json)?.said.orEmpty(), true)
         }
     }
