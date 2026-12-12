@@ -168,5 +168,6 @@ fun ConfirmAction(@StringRes question: Int, vararg args: Any, onYes: () -> Unit,
  */
 internal fun readableLog(text: String): String =
     text.replace(Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]"), "")
-        .lineSequence()
+        // (only \n ends a line: a lone \r redraws it, which Kotlin's lines() would split)
+        .split('\n')
         .joinToString("\n") { line -> line.split('\r').lastOrNull { it.isNotBlank() } ?: "" }
