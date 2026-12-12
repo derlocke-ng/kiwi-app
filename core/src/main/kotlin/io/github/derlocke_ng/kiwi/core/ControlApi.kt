@@ -145,6 +145,36 @@ class ControlApi(
         }
     }
 
+    /**
+     * A form sent as the control page's own form is (`application/x-www-form-urlencoded`), with this
+     * controller's token instead of the page's login: a field may come more than once (a switch of
+     * several). Never sent twice on a broken connection. The answer is the page's: a redirect
+     * ([Answer.location]: a job or the next place) or a page with what went wrong.
+     */
+    fun form(path: String, fields: List<Pair<String, String>>): Answer {
+        val body = okhttp3.FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
+        val request = try {
+            Request.Builder()
+                .url(base + path)
+                .header("Accept", "application/json")
+                .apply { token?.let { header("Authorization", "Bearer $it") } }
+                .post(body)
+                .build()
+        } catch (e: IllegalArgumentException) {
+            throw KiwiException(Problem.NoAnswer, e)
+        }
+        try {
+            client.newBuilder().retryOnConnectionFailure(false).build().newCall(request).execute().use { response ->
+                val source = response.body.source()
+                if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
+                val json = runCatching { Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject }.getOrElse { JsonObject(emptyMap()) }
+                return Answer(response.code, json, response.header("Location"))
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
     /** A GET whose answer is text, not JSON (a job's whole log): the status and the text. */
     fun text(path: String): Pair<Int, String> {
         val request = Request.Builder()

@@ -286,6 +286,109 @@ class PicturesTest {
     // Home, Machines and Services as the control page shows them on a phone, from what kiwi-server's page preview answers
     private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
 
+    /** A place of the control page as Kiwi draws it, from what kiwi-server's page preview answered (test/resources/places). */
+    private fun place(name: String) = io.github.derlocke_ng.kiwi.core.Places.of(
+        kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/places/$name.json")!!.readText()) as kotlinx.serialization.json.JsonObject,
+    )!!
+
+    private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
+
+    @Test
+    @Config(qualifiers = "w411dp-h4200dp-420dpi")
+    fun placeHome() = picture("place-home", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3600dp-420dpi")
+    fun placeServices() = picture("place-services", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("services")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun placeMachines() = picture("place-machines", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("machines")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun placeDevices() = picture("place-devices", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("devices")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h4200dp-420dpi")
+    fun placeAccounts() = picture("place-accounts", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("accounts")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun placeAccess() = picture("place-access", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("access")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun placeMachine() = picture("place-machine", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3600dp-420dpi")
+    fun placeMachineServices() = picture("place-machine-services", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince_tab=services")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun placeMachineDown() = picture("place-machine-down", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_medlar")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun placeBackups() = picture("place-backups", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("backups")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun placeControllers() = picture("place-controllers", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("controllers")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3000dp-420dpi")
+    fun placeActivity() = picture("place-activity", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("activity")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-420dpi")
+    fun placeHelp() = picture("place-help", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("help")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun placeModules() = picture("place-modules", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("modules")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun placeDesktop() = picture("place-desktop", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("desktops_desk")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun placeLinked() = picture("place-linked", dark = true) {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("federation")), {}, noWays)
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h4200dp-420dpi")
     fun homePage() = picture("home-page", dark = true) {

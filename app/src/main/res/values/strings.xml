@@ -441,6 +441,15 @@
     <string name="leave_what">What its pages kept on this phone, logins too, is deleted.</string>
 
     <string name="back">Back</string>
+    <string name="more_about">More about this</string>
+    <string name="sheet_changed">%1$d changed</string>
+    <string name="set_here">set here</string>
+    <string name="remove_it">Remove it</string>
+    <string name="for_every_machine">For every machine</string>
+    <string name="details_role">Role</string>
+    <string name="details_system">System</string>
+    <string name="details_vpn">VPN address</string>
+    <string name="details_apps">Apps</string>
     <string name="more">More</string>
     <string name="reload">Refresh</string>
     <string name="in_browser">Open in the browser</string>

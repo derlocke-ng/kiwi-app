@@ -1,0 +1,109 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * A place of the control page, as kiwi-server's `ui.py` says it (kiwi-server 632): the page's own
+ * description of what it shows, in its words and order, which Kiwi draws as the page does. [place]
+ * stays the JSON it came as ({key, title, sub, back, hero, tabs, tab, menu, parts}): the page adds
+ * to it, and Kiwi draws what it knows and leaves out the rest. [acts] says what each `do` and `go`
+ * is on the page, where the control node says it; [said] is the page's line after an action.
+ */
+data class PlaceAnswer(val place: JsonObject, val said: String, val here: String, val acts: Map<String, Act?>?)
+
+/** What a `do` is on the page: a place to open, a form to send (asked first where [confirm] says), text to copy. */
+sealed interface Act {
+    data class Open(val to: String) : Act
+    data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act
+    data class Copy(val text: String) : Act
+}
+
+/** What sending a form led to: a job to follow, another place, or the page's words of what went wrong. */
+sealed interface Sent {
+    data class Job(val id: String) : Sent
+    data class Place(val to: String) : Sent
+    data class Said(val text: String, val bad: Boolean) : Sent
+}
+
+object Places {
+    /** A path of the control page Kiwi may ask: its own, never another host's or a scheme. */
+    fun pathOk(path: String): Boolean =
+        path.startsWith("/") && !path.startsWith("//") && '\\' !in path && path.length <= 512 && path.none { it.isISOControl() }
+
+    /** A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). */
+    fun read(api: ControlApi, path: String): PlaceAnswer? {
+        if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
+        val answer = api.call("GET", path)
+        return when (answer.status) {
+            200 -> of(answer.json) ?: throw KiwiException(Problem.OldControlNode)
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            // a control node from before places: its page sends a token it does not take to its login
+            in 300..399 -> throw KiwiException(Problem.OldControlNode)
+            406 -> null
+            404 -> throw KiwiException(Problem.Refused, said = answer.text("error") ?: answer.text("detail"))
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
+    /** The answer of a place as JSON; null where it is none (the page's HTML, an older control node). */
+    fun of(json: JsonObject): PlaceAnswer? {
+        val place = json["place"] as? JsonObject ?: return null
+        if (place["parts"] !is JsonArray) return null
+        val acts = (json["acts"] as? JsonObject)?.mapValues { (_, v) -> actOf(v) }
+        return PlaceAnswer(place, json.str("said"), json.str("here"), acts)
+    }
+
+    /** What a `do` is, asked of the control node (`POST /api/act`); null where the page has no way for it. */
+    fun act(api: ControlApi, doing: String, here: String): Act? {
+        val answer = api.call("POST", "/api/act", JsonObject(mapOf("do" to JsonPrimitive(doing), "here" to JsonPrimitive(here))))
+        return when (answer.status) {
+            in 200..299 -> actOf(answer.json)
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404 -> null
+            405 -> throw KiwiException(Problem.OldControlNode)
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
+    /** {href} or {post, fields, confirm} or {get} or {copy}, as page_act says it; anything else (or a foreign link): none. */
+    fun actOf(e: JsonElement?): Act? {
+        val o = e as? JsonObject ?: return null
+        o.str("href").takeIf { it.isNotEmpty() }?.let { to ->
+            return if (pathOk(to) || to.startsWith("https://")) Act.Open(to) else null
+        }
+        o.str("copy").takeIf { o.containsKey("copy") }?.let { return Act.Copy(it) }
+        val fields = (o["fields"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.let { k to it.content } }.orEmpty()
+        o.str("post").takeIf { it.isNotEmpty() }?.let { return if (pathOk(it)) Act.Send(it, fields, o.str("confirm")) else null }
+        o.str("get").takeIf { it.isNotEmpty() }?.let { return if (pathOk(it)) Act.Send(it, fields, get = true) else null }
+        return null
+    }
+
+    /**
+     * A form sent where the page sends it, with what was typed: its answer, a redirect to a job
+     * (`/jobs/ID`) or to the next place, or the page's words where it stayed (an error).
+     */
+    fun send(api: ControlApi, path: String, fields: List<Pair<String, String>>): Sent {
+        if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
+        val answer = api.form(path, fields)
+        val to = answer.location?.let { loc -> loc.substringAfter("://", "").let { if (it.isEmpty()) loc else "/" + it.substringAfter('/', "") } }
+        return when {
+            answer.status in 300..399 && to != null -> {
+                val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(to.substringBefore('?'))?.groupValues?.get(1)
+                when {
+                    job != null -> Sent.Job(job)
+                    pathOk(to) -> Sent.Place(to)
+                    else -> Sent.Said("", false)
+                }
+            }
+            answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
+            answer.status in 200..299 -> of(answer.json)?.let { Sent.Said(it.said, false) } ?: Sent.Said(answer.text("said").orEmpty(), false)
+            else -> Sent.Said(answer.text("error") ?: of(answer.json)?.said.orEmpty(), true)
+        }
+    }
+
+    private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
+}
