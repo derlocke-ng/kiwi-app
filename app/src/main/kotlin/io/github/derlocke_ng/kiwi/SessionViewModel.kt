@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.derlocke_ng.kiwi.core.HomePage
+import io.github.derlocke_ng.kiwi.core.Pages
+import io.github.derlocke_ng.kiwi.core.ServicesPage
 import io.github.derlocke_ng.kiwi.core.Access
 import io.github.derlocke_ng.kiwi.core.AccessView
 import io.github.derlocke_ng.kiwi.core.Accounts
@@ -2268,6 +2271,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 seen = read
                 readTable(quiet = true)
                 readSteps(now)
+                readPages(now)
                 caFresh(now)
                 watchChanges()
             } catch (e: KiwiException) {
@@ -2334,6 +2338,62 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { io { phone.moved(moved) } }
         Uri.parse(moved.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, ca) }
         return moved
+    }
+
+    /** Home and Services as the control page shows them on a phone (`/api/home`, `/api/services`); null from an older control node. */
+    var homePage: HomePage? by mutableStateOf(null)
+        private set
+    var servicesPage: ServicesPage? by mutableStateOf(null)
+        private set
+
+    /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
+    private var noPages = false
+
+    private suspend fun readPages(now: Session.In) {
+        if (noPages) return
+        try {
+            val home = io { Pages.home(now.api) }
+            val services = io { Pages.services(now.api) }
+            if (!stillIn(now)) return
+            homePage = home
+            servicesPage = services
+        } catch (e: KiwiException) {
+            // older: as before; anything else keeps what was shown, the next read tries again
+            if (e.problem == Problem.OldControlNode && stillIn(now)) {
+                noPages = true
+                homePage = null
+                servicesPage = null
+            }
+        }
+    }
+
+    /**
+     * Check now, as the page's header bar: the control node looks at every machine anew (a
+     * control node without it: read again only), then what is shown is read again.
+     */
+    fun checkNow() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.lookNow(now.api) }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+            }
+            refresh()
+        }
+    }
+
+    /** Mute on Home: the warning is left out from now on, and Home read again. */
+    fun mute(machine: String, key: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.mute(now.api, machine, key) }
+                refresh(quiet = true)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
+            }
+        }
     }
 
     /** The machines still to set up (the control page's Home cards, `/api/steps`). */
@@ -2668,6 +2728,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         settingsRead?.cancel()
         deviceRead?.cancel()
         seen = Seen()
+        homePage = null
+        servicesPage = null
+        noPages = false
         overview = null
         table = Shown()
         tableQuery = ""

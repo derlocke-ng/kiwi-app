@@ -264,6 +264,29 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         ) {
             val toMachine = { name: String -> navController.navigate("${Destination.Machines.route}/$name") }
             val toJob = { id: String -> navController.navigate("job/$id") }
+            // a page of the control node, inside the app
+            val openPage = { path: String ->
+                val page = session.membership.url.trimEnd('/') + path
+                // the first machine's own certificate is not of the network's CA: its pages go to the browser
+                if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
+                Unit
+            }
+            // where the page's own links lead: Kiwi's screen for it where there is one, else the page itself
+            val toPage = { to: String ->
+                val route = kiwiRoute(to)
+                val tab = Destination.entries.firstOrNull { it.route == route }
+                when {
+                    // a link to the Machines table with its filter: the tab, filtered so
+                    // the Machines table with the link's filter, or none: a filter left from before would hide what it leads to
+                    tab == Destination.Machines -> { model.query(machinesFilter(to).orEmpty()); toTab(tab) }
+                    tab != null -> toTab(tab)
+                    route != null -> navController.navigate(route)
+                    to.startsWith("/") -> openPage(to)
+                    // a page of the network: inside Kiwi, checked against the network's CA (the web view sends any other to the browser)
+                    to.startsWith("https://") -> inApp.openUri(to)
+                }
+                Unit
+            }
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
@@ -311,15 +334,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
                         steps = model.steps,
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
-                        // a page of the control node, inside the app
-                        onPage = { path ->
-                            val page = session.membership.url.trimEnd('/') + path
-                            // the first machine's own certificate is not of the network's CA: its pages go to the browser
-                            if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
-                        },
+                        onPage = openPage,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onPublishRestored = model::publishRestored,
                         publishing = model.publishing,
+                        page = model.homePage,
+                        onTo = toPage,
+                        onRun = { action, machine -> model.run(action, listOf(machine), toJob) },
+                        onMute = model::mute,
+                        onCheckNow = model::checkNow,
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")
@@ -396,6 +419,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     ServicesScreen(
                         model.seen, { model.refresh(); model.readRegistry() }, model.overview, linked = model.offered.value?.linked.orEmpty(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                        page = model.servicesPage,
+                        onTo = toPage,
+                        onLogins = toMachine,
+                        onCheckNow = model::checkNow,
                     )
                 }
                 composable(Destination.Machines.route) {
@@ -408,6 +435,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onAddMachine = { navController.navigate("add/machine") },
                         starting = model.starting,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                        onCheckNow = model::checkNow,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}") { entry ->

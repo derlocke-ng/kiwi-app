@@ -1,0 +1,810 @@
+{
+ "sub": "checked 15:16:26",
+ "banner": {
+  "text": "1 of 9 machines is critical or unreachable",
+  "level": "bad"
+ },
+ "tiles": [
+  {
+   "value": "7/9",
+   "words": "machines reachable",
+   "level": "bad",
+   "to": "/machines?q=state:down",
+   "tip": "Not reachable now: 1 unreachable, 1 suspended"
+  },
+  {
+   "value": "49/49",
+   "words": "containers running",
+   "level": "plain",
+   "to": "/services",
+   "tip": "The services"
+  },
+  {
+   "value": "2",
+   "words": "with warnings",
+   "level": "warn",
+   "to": "/machines?q=state:warn",
+   "tip": "Machines with problems"
+  },
+  {
+   "value": "3 d",
+   "words": "oldest backup: quince",
+   "level": "bad",
+   "to": "/backups",
+   "tip": "Backups"
+  },
+  {
+   "value": "3",
+   "words": "devices on your VPN",
+   "level": "plain",
+   "to": "/devices",
+   "tip": "Devices"
+  },
+  {
+   "value": "open",
+   "words": "secret store",
+   "level": "plain",
+   "to": null,
+   "tip": ""
+  }
+ ],
+ "masters": [],
+ "carries": "",
+ "down": [
+  {
+   "title": "Documents (Paperless)",
+   "text": "It does not answer at paperless.papaya.example, for 41 min.",
+   "machine": "papaya",
+   "url": "https://paperless.papaya.example"
+  }
+ ],
+ "problems": [
+  {
+   "machine": "quince",
+   "level": "warn",
+   "key": "backup-old",
+   "text": "Its last backup is 3 days old.",
+   "hint": "Backups: Back up now at this machine, and check whether its backup server answers.",
+   "target": "",
+   "actions": [
+    {
+     "label": "Backups",
+     "page": "/backups",
+     "app": "backups"
+    }
+   ],
+   "buttons": [
+    {
+     "label": "Backups",
+     "do": "/backups",
+     "ask": null
+    }
+   ]
+  },
+  {
+   "machine": "medlar",
+   "level": "bad",
+   "key": "unreachable",
+   "text": "Unreachable. Is it powered on and online?",
+   "hint": "",
+   "target": "",
+   "actions": [
+    {
+     "label": "Recovery",
+     "page": "/recovery",
+     "app": "recovery"
+    }
+   ],
+   "buttons": [
+    {
+     "label": "Recovery",
+     "do": "/recovery",
+     "ask": null
+    }
+   ]
+  },
+  {
+   "machine": "lime",
+   "level": "warn",
+   "key": "disk-plain",
+   "text": "The disk is not encrypted: whoever takes it can read everything on it",
+   "hint": "Rebuild it with encryption when it suits you, or mute this warning in its settings.",
+   "target": "",
+   "actions": [],
+   "buttons": [
+    {
+     "label": "Mute",
+     "do": "mute:lime:disk-plain",
+     "ask": null
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "label": "Domain",
+   "value": ".example"
+  },
+  {
+   "label": "VPN subnet",
+   "value": "10.9.0.0/24"
+  },
+  {
+   "label": "Master",
+   "value": "sorbet, 10.9.0.1"
+  },
+  {
+   "label": "Standby master",
+   "value": "sorbet-b"
+  }
+ ],
+ "shortcuts": [
+  {
+   "to": "/machines",
+   "title": "Machines",
+   "text": "The state of each, add one, update the network"
+  },
+  {
+   "to": "/services",
+   "title": "Services",
+   "text": "Open what runs on them, with its logins"
+  },
+  {
+   "to": "add:device",
+   "title": "Add smartphone or PC",
+   "text": "A smartphone or a PC: its VPN, a desktop, or a controller"
+  },
+  {
+   "to": "/access",
+   "title": "Access rules",
+   "text": "Which groups and linked networks reach which machine or service"
+  }
+ ],
+ "map": {
+  "w": 340,
+  "h": 922,
+  "boxes": [
+   {
+    "name": "sorbet",
+    "state": "ok",
+    "cap": "master · 3 devices on its VPN",
+    "reached": [],
+    "kind": "master",
+    "x": 10,
+    "y": 8,
+    "w": 260,
+    "h": 58,
+    "up": null,
+    "net": "",
+    "hosts": [
+     "sorbet"
+    ],
+    "to": "/hosts/sorbet"
+   },
+   {
+    "name": "sorbet-b",
+    "state": "ok",
+    "cap": "standby master: failover for sorbet",
+    "reached": [],
+    "kind": "standby",
+    "x": 58,
+    "y": 82,
+    "w": 272,
+    "h": 48,
+    "up": null,
+    "net": "",
+    "hosts": [
+     "sorbet-b"
+    ],
+    "to": "/hosts/sorbet-b"
+   },
+   {
+    "name": "kiwi2",
+    "state": "",
+    "reach": [
+     "cloud.papaya",
+     "git.medlar"
+    ],
+    "theirs": [
+     "git.damson",
+     "cloud.damson",
+     "crumble:22"
+    ],
+    "cap": "linked network · crumble.internal",
+    "kind": "linked",
+    "x": 58,
+    "y": 140,
+    "w": 272,
+    "h": 48,
+    "up": null,
+    "net": "",
+    "reached": [],
+    "hosts": [],
+    "to": "/federation"
+   },
+   {
+    "name": "crumble",
+    "state": "",
+    "cap": "the whole machine",
+    "net": "kiwi2",
+    "up": null,
+    "kind": "partner",
+    "x": 104,
+    "y": 224,
+    "w": 226,
+    "h": 54,
+    "reached": [],
+    "hosts": [
+     "crumble"
+    ],
+    "to": "/federation"
+   },
+   {
+    "name": "damson",
+    "state": "",
+    "cap": "git, cloud",
+    "net": "kiwi2",
+    "up": null,
+    "kind": "partner",
+    "x": 104,
+    "y": 288,
+    "w": 226,
+    "h": 54,
+    "reached": [],
+    "hosts": [
+     "damson"
+    ],
+    "to": "/federation"
+   },
+   {
+    "name": "papaya",
+    "state": "ok",
+    "cap": "control node, gateway",
+    "site": "home",
+    "up": true,
+    "reached": [
+     "kiwi2"
+    ],
+    "kind": "machine",
+    "x": 58,
+    "y": 406,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "papaya"
+    ],
+    "to": "/hosts/papaya"
+   },
+   {
+    "name": "lychee",
+    "state": "ok",
+    "cap": "backup server",
+    "site": "home",
+    "up": true,
+    "reached": [],
+    "kind": "machine",
+    "x": 58,
+    "y": 470,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "lychee"
+    ],
+    "to": "/hosts/lychee"
+   },
+   {
+    "name": "quince",
+    "state": "warn",
+    "cap": "gateway",
+    "site": "home",
+    "up": true,
+    "reached": [],
+    "kind": "machine",
+    "x": 58,
+    "y": 534,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "quince"
+    ],
+    "to": "/hosts/quince"
+   },
+   {
+    "name": "medlar",
+    "state": "down",
+    "cap": "node",
+    "site": "home",
+    "up": false,
+    "reached": [
+     "kiwi2"
+    ],
+    "kind": "machine",
+    "x": 58,
+    "y": 598,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "medlar"
+    ],
+    "to": "/hosts/medlar"
+   },
+   {
+    "name": "lime",
+    "state": "warn",
+    "cap": "gateway",
+    "site": "home",
+    "up": true,
+    "reached": [],
+    "kind": "machine",
+    "x": 58,
+    "y": 662,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "lime"
+    ],
+    "to": "/hosts/lime"
+   },
+   {
+    "name": "guava",
+    "state": "asleep",
+    "cap": "node",
+    "site": "home",
+    "up": false,
+    "reached": [],
+    "kind": "machine",
+    "x": 58,
+    "y": 726,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "guava"
+    ],
+    "to": "/hosts/guava"
+   },
+   {
+    "name": "kumquat",
+    "state": "ok",
+    "cap": "node",
+    "site": "friend",
+    "up": true,
+    "reached": [],
+    "kind": "machine",
+    "x": 58,
+    "y": 840,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "kumquat"
+    ],
+    "to": "/hosts/kumquat"
+   }
+  ],
+  "lines": [
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      106.0
+     ],
+     [
+      "L",
+      58.0,
+      106.0
+     ]
+    ],
+    "kind": "standby",
+    "up": null,
+    "hosts": [
+     "sorbet-b",
+     "sorbet"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      164.0
+     ],
+     [
+      "L",
+      58.0,
+      164.0
+     ]
+    ],
+    "kind": "link",
+    "up": null,
+    "hosts": [
+     "sorbet"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      78.0,
+      241.0
+     ],
+     [
+      "C",
+      78.0,
+      247.7,
+      81.3,
+      251.0,
+      88.0,
+      251.0
+     ],
+     [
+      "L",
+      104.0,
+      251.0
+     ]
+    ],
+    "kind": "fed",
+    "up": null,
+    "hosts": [
+     "crumble"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      78.0,
+      305.0
+     ],
+     [
+      "C",
+      78.0,
+      311.7,
+      81.3,
+      315.0,
+      88.0,
+      315.0
+     ],
+     [
+      "L",
+      104.0,
+      315.0
+     ]
+    ],
+    "kind": "fed",
+    "up": null,
+    "hosts": [
+     "damson"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      78.0,
+      188.0
+     ],
+     [
+      "L",
+      78.0,
+      305.0
+     ]
+    ],
+    "kind": "fed",
+    "up": null,
+    "hosts": [
+     "crumble",
+     "damson"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      423.0
+     ],
+     [
+      "C",
+      32.0,
+      429.7,
+      35.3,
+      433.0,
+      42.0,
+      433.0
+     ],
+     [
+      "L",
+      58.0,
+      433.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "papaya"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      487.0
+     ],
+     [
+      "C",
+      32.0,
+      493.7,
+      35.3,
+      497.0,
+      42.0,
+      497.0
+     ],
+     [
+      "L",
+      58.0,
+      497.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "lychee"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      551.0
+     ],
+     [
+      "C",
+      32.0,
+      557.7,
+      35.3,
+      561.0,
+      42.0,
+      561.0
+     ],
+     [
+      "L",
+      58.0,
+      561.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "quince"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      615.0
+     ],
+     [
+      "C",
+      32.0,
+      621.7,
+      35.3,
+      625.0,
+      42.0,
+      625.0
+     ],
+     [
+      "L",
+      58.0,
+      625.0
+     ]
+    ],
+    "kind": "stub",
+    "up": false,
+    "hosts": [
+     "medlar"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      679.0
+     ],
+     [
+      "C",
+      32.0,
+      685.7,
+      35.3,
+      689.0,
+      42.0,
+      689.0
+     ],
+     [
+      "L",
+      58.0,
+      689.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "lime"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      743.0
+     ],
+     [
+      "C",
+      32.0,
+      749.7,
+      35.3,
+      753.0,
+      42.0,
+      753.0
+     ],
+     [
+      "L",
+      58.0,
+      753.0
+     ]
+    ],
+    "kind": "stub",
+    "up": false,
+    "hosts": [
+     "guava"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      857.0
+     ],
+     [
+      "C",
+      32.0,
+      863.7,
+      35.3,
+      867.0,
+      42.0,
+      867.0
+     ],
+     [
+      "L",
+      58.0,
+      867.0
+     ]
+    ],
+    "kind": "away",
+    "up": true,
+    "hosts": [
+     "kumquat"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      66.0
+     ],
+     [
+      "L",
+      32.0,
+      857.0
+     ]
+    ],
+    "kind": "trunk",
+    "up": null,
+    "hosts": [
+     "sorbet",
+     "papaya",
+     "lychee",
+     "quince",
+     "medlar",
+     "lime",
+     "guava",
+     "kumquat"
+    ],
+    "nets": []
+   }
+  ],
+  "zones": [
+   {
+    "label": "kiwi2 · opened to you",
+    "site": "fed:kiwi2",
+    "away": false,
+    "partner": "kiwi2",
+    "x": 52,
+    "y": 194,
+    "w": 284,
+    "h": 162,
+    "lx": 90,
+    "hosts": [
+     "crumble",
+     "damson"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "label": "At home",
+    "site": "home",
+    "away": false,
+    "partner": "",
+    "x": 4,
+    "y": 376,
+    "w": 332,
+    "h": 418,
+    "hosts": [
+     "papaya",
+     "lychee",
+     "quince",
+     "medlar",
+     "lime",
+     "guava"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "label": "Friend · over the Internet",
+    "site": "friend",
+    "away": true,
+    "partner": "",
+    "x": 4,
+    "y": 810,
+    "w": 332,
+    "h": 98,
+    "hosts": [
+     "kumquat"
+    ],
+    "nets": []
+   }
+  ]
+ }
+}

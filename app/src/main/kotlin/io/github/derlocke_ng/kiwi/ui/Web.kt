@@ -150,6 +150,14 @@ fun Web(
         )
     }
     DisposableEffect(view) {
+        // the first page too only where it is of the network (or a linked one): any other goes to the browser
+        val first = Uri.parse(url)
+        val home = first.host.orEmpty()
+        if (first.scheme != "https" || !(isOfNetwork(home) || linked.any { (domain, _) -> home.lowercase().trimEnd('.').endsWith(".$domain") })) {
+            context.openOutside(url)
+            onClose()
+            return@DisposableEffect onDispose {}
+        }
         var gone = false
         val main = ContextCompat.getMainExecutor(context)
         val through = if (names.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {

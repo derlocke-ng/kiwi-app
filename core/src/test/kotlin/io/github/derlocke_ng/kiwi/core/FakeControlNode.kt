@@ -150,6 +150,17 @@ class FakeControlNode(
     var unlock = """{"machines": []}"""
 
     /** What `GET /api/machine-table` answers, and the filter texts it was asked with. */
+    /** What `GET /api/home` and `GET /api/services` answer; null: a control node from before them (404). */
+    var homePage: String? = null
+
+    /** Whether `POST /api/look` is there (kiwi-server after 614), and how often it was asked. */
+    var looks = false
+    var looked = 0
+
+    /** Each machine's muted warnings (`POST /api/hosts/{name}/quiet`). */
+    val quiet = mutableMapOf<String, MutableList<String>>()
+    var servicesPage: String? = null
+
     var machineTable = """{"all": 0, "shown": 0, "filtered": false, "q": "", "counts": [], "sites": [], "groups": []}"""
     val tableAsked = mutableListOf<String>()
 
@@ -599,6 +610,41 @@ class FakeControlNode(
                             x.sendText(200, """{"id": "1", "host": "${text("host")}", "what": "${text("what")}", "state": "waiting"}""")
                         }
                         else -> x.send(200, "command" to "x", "link" to "y", "code" to "control.gate.home/7K2QX-M0PD9")
+                    }
+                }
+                "POST /api/hosts/quince/quiet", "POST /api/hosts/nobody/quiet" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val name = x.requestURI.path.split('/')[3]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        name == "nobody" -> x.send(404, "error" to "No machine nobody.")
+                        text("key") !in setOf("disk-plain", "clock", "memory") -> x.send(400, "error" to "That warning cannot be muted.")
+                        else -> {
+                            val list = quiet.getOrPut(name) { mutableListOf() }
+                            if (text("key") !in list) list += text("key")
+                            x.sendText(200, """{"quiet": [${list.joinToString(",") { "\"$it\"" }}]}""")
+                        }
+                    }
+                }
+                "POST /api/look" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old || !looks -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        else -> {
+                            looked++
+                            x.sendText(200, """{"looking": true}""")
+                        }
+                    }
+                }
+                "GET /api/home", "GET /api/services" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val page = if (x.requestURI.path == "/api/home") homePage else servicesPage
+                    when {
+                        old || page == null -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "log in")
+                        else -> x.sendText(200, page)
                     }
                 }
                 "GET /api/machine-table" -> {
