@@ -207,7 +207,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Kiwi Server's tabs: Overview, Services (open one, its logins, its containers), Settings,
   Backups (with its apps kept ready or moved), Audit log; Settings and the Audit log are pages
   of their own.
-- Short texts. The owner finds long ones tiring.
+- Short texts. The owner finds long ones tiring. kiwi-server's `docs/design/look.md` ("Words") sets the
+  limits: a button, tab, menu entry or field label at most 30 characters, everything else of Kiwi's own at
+  most 80 (`ShortTextsTest` fails on more). What does not fit goes into the docs.
 - Keep the project's words: master, node, control node, machine, network, apply, module,
   module source, app. Never use friendlier synonyms. One name per thing, the same as the control
   page's; the state words are OK, Warning, Critical, Unreachable, Pending. What runs on a
