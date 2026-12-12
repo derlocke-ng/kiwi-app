@@ -88,6 +88,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Home with "Acknowledge" (`POST /api/v1/ack`). A network restored from a network backup waits
   (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
   Publish the restored network, asked first (`POST /api/restored/publish`).
+  A closed secret store (after a reboot or an update; `locked` in `GET /healthz`) is said on Home,
+  Machines and Services, with Open and log in: the control page's login inside Kiwi (only its password
+  opens the store; asked of kiwi-server: a controller's login opening it with its own key).
 
   Linked networks (`/api/federation`): the allowed IPs of each and the exits;
   what is shared with each is under access rules. Linking a new one stays the page's.

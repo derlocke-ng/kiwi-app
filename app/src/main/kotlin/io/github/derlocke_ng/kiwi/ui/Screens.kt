@@ -206,6 +206,7 @@ private fun TableScreen(
     onVpn: (() -> Unit)? = null,
     starting: Boolean = false,
     onCheckNow: (() -> Unit)? = null,
+    onOpenStore: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -218,6 +219,7 @@ private fun TableScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { PageBar(stringResource(Destination.Machines.label), checked, onCheckNow ?: onRefresh) }
+            onOpenStore?.let { item { StoreClosedCard(it) } }
             val t = table.value
             // the counts: all of them, then each state; a tap filters by it, again takes it out
             if (t != null && (t.all > 0 || t.counts.isNotEmpty())) {
@@ -385,6 +387,7 @@ fun HomeScreen(
     onRun: ((action: String, machine: String) -> Unit)? = null,
     onMute: ((machine: String, key: String) -> Unit)? = null,
     onCheckNow: (() -> Unit)? = null,
+    onOpenStore: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -402,6 +405,8 @@ fun HomeScreen(
                 IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
                 if (onAdd != null) AddMenu(onAdd)
             }
+            // the secret store closed: the control node knows nothing of the network until it is opened
+            onOpenStore?.let { StoreClosedCard(it) }
             val network = seen.network
             // with something shown, a problem is a line above it; with nothing, the page says it in the middle
             if (network != null) Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
@@ -617,6 +622,27 @@ private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
     }
 }
 
+/**
+ * The control node's secret store is closed (after a reboot or an update): it knows nothing of the
+ * network until the control page's password opens it, so everything here is empty. The page's
+ * words, and its login opened inside Kiwi.
+ */
+@Composable
+private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.padding(horizontal = Gutter)) {
+    val tone = State.Warn.tone()
+    Card(
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.store_closed_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.store_closed_text), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onOpen) { Text(stringResource(R.string.store_closed_open)) }
+        }
+    }
+}
+
 /** An emergency the control node told: until someone says "I have it", every 15 minutes again. */
 @Composable
 private fun EmergencyCard(emergency: Emergency, onHaveIt: (String) -> Unit) {
@@ -730,6 +756,7 @@ fun MachinesScreen(
     starting: Boolean = false,
     onVpn: (() -> Unit)? = null,
     onCheckNow: (() -> Unit)? = null,
+    onOpenStore: (() -> Unit)? = null,
 ) {
     var updating by rememberSaveable { mutableStateOf(false) }
     if (updating) ConfirmAction(R.string.confirm_update, onYes = { updating = false; onUpdate?.invoke() }, onNo = { updating = false })
@@ -742,7 +769,7 @@ fun MachinesScreen(
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, seen.look?.at, onRefresh, onMachine, onQuery, onDesktop, onAddMachine, onUpdate?.let { { updating = true } }, onVpn, starting, onCheckNow)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, seen.look?.at, onRefresh, onMachine, onQuery, onDesktop, onAddMachine, onUpdate?.let { { updating = true } }, onVpn, starting, onCheckNow, onOpenStore)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -754,6 +781,7 @@ fun MachinesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(Destination.Machines.label)) }
+            onOpenStore?.let { item { StoreClosedCard(it, Modifier) } }
             item { actions() }
             val problem = seen.problem
             if (seen.network == null && problem != null) {
@@ -829,6 +857,7 @@ fun ServicesScreen(
     onTo: (String) -> Unit = {},
     onLogins: (machine: String) -> Unit = {},
     onCheckNow: (() -> Unit)? = null,
+    onOpenStore: (() -> Unit)? = null,
 ) {
     val uris = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -839,6 +868,7 @@ fun ServicesScreen(
         Refreshing(seen, onRefresh) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 PageBar(stringResource(Destination.Services.label), seen.look?.at, onCheckNow ?: onRefresh)
+                onOpenStore?.let { StoreClosedCard(it) }
                 Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
                 PageServices(page, onTo, { uris.openUri(it) }, onLogins) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
                 linked.filter { it.services.isNotEmpty() }.forEach { l ->
@@ -858,6 +888,7 @@ fun ServicesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Title(stringResource(Destination.Services.label)) }
+            onOpenStore?.let { item { StoreClosedCard(it, Modifier) } }
             val problem = seen.problem
             if (seen.network == null && problem != null) {
                 item { CannotReach(problem, seen.detail, onRefresh, onVpn) }

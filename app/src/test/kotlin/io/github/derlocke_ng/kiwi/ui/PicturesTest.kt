@@ -290,6 +290,11 @@ class PicturesTest {
     }
 
     @Test
+    fun homeStoreClosed() = picture("home-store-closed") {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+    }
+
+    @Test
     fun homePageLight() = picture("home-page-light") {
         HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {})
     }

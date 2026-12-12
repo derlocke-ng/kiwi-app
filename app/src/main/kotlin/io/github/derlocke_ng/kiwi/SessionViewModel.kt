@@ -2272,6 +2272,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 readTable(quiet = true)
                 readSteps(now)
                 readPages(now)
+                readStore(now)
                 caFresh(now)
                 watchChanges()
             } catch (e: KiwiException) {
@@ -2345,6 +2346,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var servicesPage: ServicesPage? by mutableStateOf(null)
         private set
+
+    /** The control node's secret store is closed: it shows nothing until the control page's password opens it. */
+    var storeClosed by mutableStateOf(false)
+        private set
+
+    private suspend fun readStore(now: Session.In) {
+        // not known: as before (a card that is wrong is worse than none)
+        val closed = runCatching { io { io.github.derlocke_ng.kiwi.core.storeClosed(now.api) } }.getOrDefault(false)
+        if (stillIn(now)) storeClosed = closed
+    }
 
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
@@ -2731,6 +2742,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         homePage = null
         servicesPage = null
         noPages = false
+        storeClosed = false
         overview = null
         table = Shown()
         tableQuery = ""

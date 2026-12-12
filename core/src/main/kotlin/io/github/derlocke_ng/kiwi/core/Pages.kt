@@ -271,3 +271,15 @@ fun checkNow(api: ControlApi): Boolean {
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 }
+
+/**
+ * Whether the control node's secret store is closed (`locked` in `GET /healthz`, which every
+ * kiwi-server answers): after a reboot or an update it knows nothing of the network until the
+ * control page's password opens it again, and answers a controller with an empty network.
+ * False where it says nothing.
+ */
+fun storeClosed(api: ControlApi): Boolean {
+    val answer = api.call("GET", "/healthz")
+    if (answer.status !in 200..299) return false
+    return (answer.json["locked"] as? JsonPrimitive)?.booleanOrNull == true
+}

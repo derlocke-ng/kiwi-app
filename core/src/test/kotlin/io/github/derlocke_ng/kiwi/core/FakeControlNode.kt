@@ -157,6 +157,9 @@ class FakeControlNode(
     var checks = false
     var checked = 0
 
+    /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
+    var storeLocked: Boolean? = false
+
     /** Each machine's muted warnings (`POST /api/hosts/{name}/quiet`). */
     val quiet = mutableMapOf<String, MutableList<String>>()
     var servicesPage: String? = null
@@ -627,6 +630,7 @@ class FakeControlNode(
                         }
                     }
                 }
+                "GET /healthz" -> x.sendText(200, """{"ok": true${storeLocked?.let { ", \"locked\": $it" } ?: ""}}""")
                 "POST /api/check" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
