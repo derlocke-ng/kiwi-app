@@ -1,5 +1,16 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -200,15 +211,18 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = backStackEntry?.destination
+    // the tab a screen was opened from (Add machine from Home's +): its tab stays the chosen one
+    var lastTab by rememberSaveable { mutableStateOf(Destination.Home.route) }
+    // a tab always opens at its start, as the page's menu: what was opened in it before is closed,
+    // never kept to come back over it later (the owner, 12 Dec 2026)
     val toTab = { destination: Destination ->
+        lastTab = destination.route
         navController.navigate(destination.route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
+            popUpTo(navController.graph.findStartDestination().id)
             launchSingleTop = true
-            restoreState = true
         }
     }
+    val tabOf = { route: String? -> Destination.entries.firstOrNull { it.route == route?.substringBefore('/') }?.route ?: lastTab }
 
     // "On by itself" set before the network's domain was known: the domain added, so a site without the control node counts
     val networkDomain = model.seen.network?.domain.orEmpty()
@@ -236,6 +250,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalUriHandler provides inApp) {
     Scaffold(
+        // a screen opened from a tab: back, as the page's header bar has it (Android's back does the same)
+        topBar = {
+            if (current != null && Destination.entries.none { it.route == current.route }) {
+                val previous = navController.previousBackStackEntry?.destination?.route
+                val tab = Destination.entries.firstOrNull { it.route == previous }
+                BackBar(if (tab != null) stringResource(tab.label) else stringResource(R.string.back))
+            }
+        },
         bottomBar = {
             NavigationBar {
                 Destination.entries.forEach { destination ->
@@ -246,8 +268,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
                         ),
-                        // a machine's page belongs to Machines
-                        selected = current?.route?.substringBefore('/') == destination.route,
+                        // a machine's page belongs to Machines; Add machine to the tab it was opened from
+                        selected = tabOf(current?.route) == destination.route,
                         onClick = { toTab(destination) },
                         icon = {
                             Icon(painterResource(destination.icon), contentDescription = null)
@@ -868,6 +890,27 @@ private fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
         } else {
             waiting = then
             ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
+}
+
+/**
+ * The page's back (its header bar's go-previous), on every screen opened from a tab: it does what
+ * Android's back does, so a screen with steps of its own goes back a step first.
+ */
+@Composable
+private fun BackBar(label: String) {
+    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(48.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { dispatcher?.onBackPressed() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(label)
+            }
         }
     }
 }
