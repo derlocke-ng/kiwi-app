@@ -2,7 +2,6 @@ package io.github.derlocke_ng.kiwi.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.State
@@ -124,12 +124,16 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
         Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
         Card(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
             SelectionContainer {
+                // a phone's width: every line wraps, small and tight, without a terminal's colours and redraws
+                val text = followed?.text?.ifEmpty { null }
+                val shown = androidx.compose.runtime.remember(text) { text?.let(::readableLog) }
                 Text(
-                    text = followed?.text?.ifEmpty { null } ?: stringResource(R.string.job_no_log),
-                    modifier = Modifier.fillMaxSize().verticalScroll(log).horizontalScroll(rememberScrollState()).padding(12.dp),
+                    text = shown ?: stringResource(R.string.job_no_log),
+                    modifier = Modifier.fillMaxSize().verticalScroll(log).padding(horizontal = 10.dp, vertical = 8.dp),
                     fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    softWrap = false,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    softWrap = true,
                 )
             }
         }
@@ -157,3 +161,13 @@ fun ConfirmAction(@StringRes question: Int, vararg args: Any, onYes: () -> Unit,
         dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/**
+ * A job's log as a phone can read it: a terminal's colour codes left out, and of a line redrawn in
+ * place (a progress bar's \r) only what it says last.
+ */
+internal fun readableLog(text: String): String =
+    text.replace(Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]"), "")
+        // (only \n ends a line: a lone \r redraws it, which Kotlin's lines() would split)
+        .split('\n')
+        .joinToString("\n") { line -> line.split('\r').lastOrNull { it.isNotBlank() } ?: "" }

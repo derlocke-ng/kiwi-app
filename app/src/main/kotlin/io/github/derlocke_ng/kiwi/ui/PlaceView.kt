@@ -668,6 +668,7 @@ private fun Counts(p: JsonObject, hands: PlaceHands) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
     Counts(p, hands)
@@ -680,10 +681,11 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { hands.doIt("/machines" + if (q.isBlank()) "" else "?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"), emptyList(), null) }),
         )
-        AdwMenu(p.objs("buttons").filter { it.s("narrow") == "menu" }.map { JsonObject(it + ("line" to JsonPrimitive(it.s("tip")))) } + p.objs("menu"), hands, stringResource(R.string.for_every_machine))
+        AdwMenu(p.objs("menu"), hands, stringResource(R.string.for_every_machine))
     }
-    Row(Modifier.padding(horizontal = Side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        p.objs("buttons").filter { it.s("narrow") != "menu" }.forEach { AdwButton(it, hands) }
+    // every button of the table in sight, Update network too: never folded into the ⋮ on a phone
+    FlowRow(Modifier.padding(horizontal = Side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        p.objs("buttons").forEach { AdwButton(it, hands) }
     }
     p.objs("groups").forEach { g ->
         var folded by rememberSaveable(g.s("title")) { mutableStateOf(false) }

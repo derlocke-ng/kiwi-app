@@ -327,7 +327,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
             val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
-            val openPlace: (String) -> Unit = { path ->
+            val openPlace: (String) -> Unit = { asked ->
+                // a place on a page (/settings#documents): the page itself, as Kiwi has no place within one
+                val path = asked.substringBefore('#').ifEmpty { "/" }
                 val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(path.substringBefore('?'))?.groupValues?.get(1)
                 val route = kiwiRoute(path)
                 when {
@@ -784,6 +786,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
                         },
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
+                        onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
                     )
                 }
                 composable("${Destination.More.route}/backups") {

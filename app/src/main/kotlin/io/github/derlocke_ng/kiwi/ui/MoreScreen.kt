@@ -60,6 +60,7 @@ fun MoreScreen(
     onBackups: (() -> Unit)? = null,
     onRecovery: (() -> Unit)? = null,
     onHelp: (() -> Unit)? = null,
+    onCompliance: (() -> Unit)? = null,
 ) {
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
@@ -87,6 +88,7 @@ fun MoreScreen(
         onRecovery?.let { AreaRow("buoy", R.string.recovery, it, outside = true) }
         onDisks?.let { AreaRow("lock", R.string.unlock_picture, it) }
         onControllers?.let { AreaRow("screen", R.string.controllers, it) }
+        onCompliance?.let { AreaRow("shield", R.string.compliance, it) }
         AreaGroup(R.string.area_more)
         AreaRow("pulse", R.string.activity, onActivity)
         onSettings?.let { AreaRow("sliders", R.string.settings, it) }
