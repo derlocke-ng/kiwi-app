@@ -160,6 +160,10 @@ class FakeControlNode(
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
+    /** Whether `POST /api/store/open` is there (kiwi-server 626), and the control page's password it takes. */
+    var storeOpens = false
+    var pagePassword = "page-pw"
+
     /** Each machine's muted warnings (`POST /api/hosts/{name}/quiet`). */
     val quiet = mutableMapOf<String, MutableList<String>>()
     var servicesPage: String? = null
@@ -631,6 +635,20 @@ class FakeControlNode(
                     }
                 }
                 "GET /healthz" -> x.sendText(200, """{"ok": true${storeLocked?.let { ", \"locked\": $it" } ?: ""}}""")
+                "POST /api/store/open" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old || !storeOpens -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        text("password").isEmpty() -> x.send(400, "error" to "a JSON object: {password}")
+                        storeLocked == true && text("password") != pagePassword ->
+                            x.send(403, "error" to "the password did not open it (or too many tries: wait ten minutes)")
+                        else -> {
+                            storeLocked = false
+                            x.sendText(200, """{"open": true}""")
+                        }
+                    }
+                }
                 "POST /api/check" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {

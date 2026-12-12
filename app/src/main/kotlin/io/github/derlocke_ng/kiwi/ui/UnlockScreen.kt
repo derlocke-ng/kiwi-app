@@ -59,14 +59,28 @@ fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Uni
                 return@Column
             }
             val rows = disks.value ?: return@Column
-            rows.sortedWith(compareBy({ !it.attention }, { it.name })).forEach { d ->
+            // what a restart does, as the control node says it (kiwi-server 625): waiting for a machine that is down,
+            // for a person, or starting empty in memory are each said; an older control node: attention only
+            fun after(d: DiskOpens) = d.afterRestart.ifEmpty { if (d.attention) "waits" else "" }
+            rows.sortedWith(compareBy({ after(it) !in setOf("waits", "you", "empty") }, { it.name })).forEach { d ->
+                val waits = after(d) in setOf("waits", "you", "empty")
                 Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Dot(if (d.attention) State.Warn else if (d.way == "not encrypted") State.Unknown else State.Ok)
+                            Dot(if (waits) State.Warn else if (d.way == "not encrypted") State.Unknown else State.Ok)
                             Text(d.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                         }
-                        if (d.attention) Text(stringResource(R.string.waits_after_power_cut), color = State.Warn.tone().color, style = MaterialTheme.typography.labelLarge)
+                        when (after(d)) {
+                            "waits" -> R.string.waits_after_power_cut
+                            "you" -> R.string.after_restart_you
+                            else -> null
+                        }?.let { Text(stringResource(it), color = State.Warn.tone().color, style = MaterialTheme.typography.labelLarge) }
+                        if (after(d) == "empty") {
+                            Text(
+                                if (d.refill.isNotEmpty()) stringResource(R.string.after_restart_empty, d.refill) else stringResource(R.string.after_restart_empty_none),
+                                color = State.Warn.tone().color, style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                         Text(d.line)
                         if (d.needs.isNotEmpty()) Text(stringResource(R.string.disk_needs, d.needs.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

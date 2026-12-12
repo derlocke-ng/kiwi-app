@@ -2357,6 +2357,47 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (stillIn(now)) storeClosed = closed
     }
 
+    /** The control page's password asked to open the closed store; being sent; what went wrong. */
+    var storeAsking by mutableStateOf(false)
+        private set
+    var storeOpening by mutableStateOf(false)
+        private set
+    var storeProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+
+    fun askStore(asking: Boolean) {
+        storeAsking = asking
+        storeProblem = null
+    }
+
+    /**
+     * The closed secret store opened with the control page's password (`POST /api/store/open`);
+     * then everything read again. A control node without it: [onOlder] (the page's own login).
+     */
+    fun openStore(password: String, onOlder: () -> Unit) {
+        val now = session as? Session.In ?: return
+        if (storeOpening) return
+        storeOpening = true
+        storeProblem = null
+        viewModelScope.launch {
+            try {
+                val opened = io { io.github.derlocke_ng.kiwi.core.openStore(now.api, password) }
+                if (!stillIn(now)) return@launch
+                storeAsking = false
+                if (opened) {
+                    storeClosed = false
+                    refresh()
+                } else {
+                    onOlder()
+                }
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) storeProblem = e.told() to e.detail
+            } finally {
+                storeOpening = false
+            }
+        }
+    }
+
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
 
@@ -2743,6 +2784,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         servicesPage = null
         noPages = false
         storeClosed = false
+        storeAsking = false
+        storeProblem = null
         overview = null
         table = Shown()
         tableQuery = ""
