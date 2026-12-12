@@ -2417,6 +2417,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 if (read == null) {
                     placeShown[path] = Shown(problem = Problem.OldControlNode)
                 } else {
+                    if (places != true) lookForAreas(now)
                     places = true
                     showOnce(read.once)
                     // what is shown once is never kept with the place
@@ -2427,6 +2428,19 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 if (e.problem == Problem.OldControlNode && path == "/") places = false
                 placeShown[path] = (placeShown[path] ?: Shown()).copy(loading = false, problem = e.told(), detail = e.detail)
             }
+        }
+    }
+
+    /** Areas of the page that only some control nodes have (Compliance): there where their place answers. */
+    var areasThere: Set<String> by mutableStateOf(emptySet())
+        private set
+
+    private fun lookForAreas(now: Session.In) {
+        viewModelScope.launch {
+            val there = listOf("/compliance").filter { path ->
+                runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }?.place != null }.getOrDefault(false)
+            }.toSet()
+            if (stillIn(now)) areasThere = there
         }
     }
 
@@ -2903,6 +2917,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         noPages = false
         storeClosed = false
         places = null
+        areasThere = emptySet()
         placeShown.clear()
         storeAsking = false
         storeProblem = null

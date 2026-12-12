@@ -211,7 +211,6 @@ private fun TableScreen(
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
     var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var menu by remember { mutableStateOf(false) }
     PullToRefreshBox(isRefreshing = table.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -253,14 +252,14 @@ private fun TableScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                     )
-                    onAddMachine?.let { Button(onClick = it) { Text(stringResource(R.string.add_machine_page)) } }
-                    if (onUpdate != null) {
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(AreaIcons["dots"], contentDescription = stringResource(R.string.more_actions)) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.update_network)) }, onClick = { menu = false; onUpdate() }, enabled = !starting)
-                            }
-                        }
+                }
+            }
+            // what one comes here for, in sight: never only behind a ⋮ (the owner, 12 Dec 2026)
+            if (onAddMachine != null || onUpdate != null) {
+                item {
+                    Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        onAddMachine?.let { Button(onClick = it) { Text(stringResource(R.string.add_machine_page)) } }
+                        onUpdate?.let { FilledTonalButton(onClick = it, enabled = !starting) { Text(stringResource(R.string.update_network)) } }
                     }
                 }
             }
