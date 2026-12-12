@@ -2273,6 +2273,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 readSteps(now)
                 readPages(now)
                 readStore(now)
+                if (places != false) readPlace("/", quiet = true)
                 caFresh(now)
                 watchChanges()
             } catch (e: KiwiException) {
@@ -2355,6 +2356,92 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         // not known: as before (a card that is wrong is worse than none)
         val closed = runCatching { io { io.github.derlocke_ng.kiwi.core.storeClosed(now.api) } }.getOrDefault(false)
         if (stillIn(now)) storeClosed = closed
+    }
+
+    /**
+     * Whether the control node serves its places (kiwi-server 632): then Kiwi draws every area as
+     * the page does, from the page's own description; null until asked, false for an older one.
+     */
+    var places: Boolean? by mutableStateOf(null)
+        private set
+
+    /** Each place read, by its path (`/devices`, `/hosts/quince?tab=services`). */
+    val placeShown = androidx.compose.runtime.mutableStateMapOf<String, Shown<io.github.derlocke_ng.kiwi.core.PlaceAnswer>>()
+
+    /** The Machines table's place with its filter (`/machines?q=state:warn`), as the page's address has it. */
+    var machinesPath by mutableStateOf("/machines")
+        private set
+
+    fun machinesPlace(path: String) {
+        machinesPath = path
+        readPlace(path)
+    }
+
+    /** Something of a place being sent now: its buttons wait. */
+    var placeBusy by mutableStateOf(false)
+        private set
+
+    fun readPlace(path: String, quiet: Boolean = false) {
+        val now = session as? Session.In ?: return
+        val before = placeShown[path]
+        if (!quiet || before == null) placeShown[path] = (before ?: Shown()).copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            try {
+                val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }
+                if (!stillIn(now)) return@launch
+                if (read == null) {
+                    placeShown[path] = Shown(problem = Problem.OldControlNode)
+                } else {
+                    places = true
+                    placeShown[path] = Shown(value = read)
+                }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e) || !stillIn(now)) return@launch
+                if (e.problem == Problem.OldControlNode && path == "/") places = false
+                placeShown[path] = (placeShown[path] ?: Shown()).copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    /** What a `do` is on the page: from the place's own list where it has one, else asked of the control node. */
+    fun placeAct(here: String, doing: String, then: (io.github.derlocke_ng.kiwi.core.Act?) -> Unit) {
+        val known = placeShown[here]?.value?.acts
+        if (known != null && known.containsKey(doing)) return then(known[doing])
+        if (doing.startsWith("/") || doing.startsWith("https://")) return then(io.github.derlocke_ng.kiwi.core.Act.Open(doing))
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val act = try {
+                io { io.github.derlocke_ng.kiwi.core.Places.act(now.api, doing, here) }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                startProblem = e.told() to e.detail
+                return@launch
+            }
+            if (stillIn(now)) then(act)
+        }
+    }
+
+    /** A form of the page sent where the page sends it, with what was typed; then where it led. */
+    fun placeSend(here: String, act: io.github.derlocke_ng.kiwi.core.Act.Send, typed: List<Pair<String, String>>, then: (io.github.derlocke_ng.kiwi.core.Sent) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (placeBusy) return
+        placeBusy = true
+        viewModelScope.launch {
+            try {
+                val sent = io { io.github.derlocke_ng.kiwi.core.Places.send(now.api, act.path, act.fields + typed) }
+                if (!stillIn(now)) return@launch
+                if (sent is io.github.derlocke_ng.kiwi.core.Sent.Said) {
+                    // stayed: the place again, with the page's words
+                    readPlace(here, quiet = true)
+                }
+                then(sent)
+                refresh(quiet = true)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            } finally {
+                placeBusy = false
+            }
+        }
     }
 
     /** The control page's password asked to open the closed store; being sent; what went wrong. */
@@ -2784,6 +2871,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         servicesPage = null
         noPages = false
         storeClosed = false
+        places = null
+        placeShown.clear()
         storeAsking = false
         storeProblem = null
         overview = null

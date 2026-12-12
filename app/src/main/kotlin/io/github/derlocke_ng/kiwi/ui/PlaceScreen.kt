@@ -1,0 +1,150 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.Act
+import io.github.derlocke_ng.kiwi.core.PlaceAnswer
+import io.github.derlocke_ng.kiwi.core.Sent
+
+/** What a place's buttons lead to in Kiwi: another place, the browser, a job, Kiwi's own screens. */
+internal class PlaceWays(
+    val act: (here: String, doing: String, then: (Act?) -> Unit) -> Unit,
+    val send: (here: String, act: Act.Send, typed: List<Pair<String, String>>, then: (Sent) -> Unit) -> Unit,
+    /** A path of the page: Kiwi's screen for it, or its place. */
+    val open: (String) -> Unit,
+    /** The same, in place of the one shown (another tab of a machine, a filter). */
+    val replace: (String) -> Unit,
+    val openUri: (String) -> Unit,
+    val job: (String) -> Unit,
+    val busy: Boolean = false,
+)
+
+/**
+ * A place of the control page, as the page shows it on a phone: its header bar (Check now, the
+ * title and its line, its ⋮), what the page said after the last action, a machine's head and tabs,
+ * then its parts. [above] is Kiwi's own that comes first (a closed store, an incident).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlaceScreen(
+    path: String,
+    shown: Shown<PlaceAnswer>?,
+    onRead: () -> Unit,
+    ways: PlaceWays,
+    slot: @Composable (name: String, part: kotlinx.serialization.json.JsonObject) -> Unit = { _, _ -> },
+    onCheckNow: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    above: @Composable () -> Unit = {},
+) {
+    LaunchedEffect(path) { onRead() }
+    val clipboard = LocalClipboardManager.current
+    // a question first, in the page's words: [heading, body, verb] and what then happens
+    var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
+    var said by remember(path) { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val answer = shown?.value
+    val place = answer?.place
+    val acts = answer?.acts
+    val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? ->
+        ways.act(path, doing) { act ->
+            when (act) {
+                null -> Unit
+                is Act.Open -> if (act.to.startsWith("https://")) ways.openUri(act.to) else ways.open(act.to)
+                is Act.Copy -> clipboard.setText(AnnotatedString(act.text))
+                is Act.Send -> {
+                    val go = {
+                        if (act.get) {
+                            ways.open(act.path + if (typed.isEmpty()) "" else "?" + typed.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") })
+                        } else {
+                            ways.send(path, act, typed) { sent ->
+                                when (sent) {
+                                    is Sent.Job -> ways.job(sent.id)
+                                    is Sent.Place -> if (sent.to.substringBefore('#') == path) onRead() else ways.replace(sent.to)
+                                    is Sent.Said -> said = sent.text.takeIf { it.isNotEmpty() }?.let { it to sent.bad }
+                                }
+                            }
+                        }
+                    }
+                    val question = ask ?: act.confirm.takeIf { it.isNotEmpty() }?.let { c ->
+                        val heading = c.substringBefore("? ", c).let { if ("? " in c) "$it?" else it }
+                        listOf(heading, c.substringAfter("? ", ""), "")
+                    }
+                    if (question != null) asking = question to go else go()
+                }
+            }
+        }
+    }
+    asking?.let { (q, go) ->
+        val verb = q.getOrNull(2).orEmpty().ifEmpty { stringResource(R.string.yes) }
+        // the page's red verbs (uihtml.DESTRUCTIVE): what cannot be taken back
+        val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw")
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(q[0]) },
+            text = { if (q.getOrNull(1).orEmpty().isNotEmpty()) Text(q[1]) },
+            confirmButton = {
+                Button(
+                    onClick = { asking = null; go() },
+                    colors = if (red) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors(),
+                ) { Text(verb.trimEnd('…')) }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    val hands = PlaceHands(
+        has = { doing -> acts == null || !acts.containsKey(doing) || acts[doing] != null },
+        doIt = doIt,
+        slot = slot,
+        busy = ways.busy,
+    )
+    PullToRefreshBox(isRefreshing = shown?.loading == true && answer != null, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            PageBar(place?.s("title").orEmpty(), null, onCheckNow ?: onRead, place?.s("sub").orEmpty()) {
+                actions()
+                place?.objs("menu")?.let { AdwMenu(it, hands, stringResource(R.string.more)) }
+            }
+            above()
+            Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            (said ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
+                Text(
+                    text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (place == null) {
+                if (shown?.loading != false && shown?.problem == null) BigLoading(Modifier.padding(top = 120.dp))
+                return@Column
+            }
+            place.o("hero")?.let { PlaceHero(it) }
+            PlaceTabs(place.objs("tabs"), place.s("tab")) { ways.replace(it) }
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
+        }
+    }
+}

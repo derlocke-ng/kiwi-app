@@ -623,6 +623,27 @@ private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
 }
 
 /**
+ * Kiwi's own above the page's Home: the secret store closed, a network restored from a network
+ * backup, the incidents nobody has yet, the machines still to set up.
+ */
+@Composable
+internal fun KiwiOwnTop(
+    seen: Seen,
+    onOpenStore: (() -> Unit)?,
+    onPublishRestored: (() -> Unit)?,
+    publishing: Boolean,
+    onHaveIt: (String) -> Unit,
+    steps: List<SetupCard>,
+    onStep: (action: StepAction, at: String) -> Unit,
+    onPage: (String) -> Unit,
+) {
+    onOpenStore?.let { StoreClosedCard(it) }
+    if (seen.network?.restored != null) RestoredCard(onPublishRestored, publishing)
+    seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
+    if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
+}
+
+/**
  * The control node's secret store is closed (after a reboot or an update): it knows nothing of the
  * network until the control page's password opens it, so everything here is empty. The page's
  * words, and its login opened inside Kiwi.

@@ -75,6 +75,8 @@ android {
 
 dependencies {
     implementation(libs.androidx.core)
+    // a place of the control page stays the JSON it came as: Kiwi draws what it knows of it
+    implementation(libs.serialization.json)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.navigation.compose)

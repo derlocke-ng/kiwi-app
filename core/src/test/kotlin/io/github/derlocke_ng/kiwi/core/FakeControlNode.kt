@@ -157,6 +157,10 @@ class FakeControlNode(
     var checks = false
     var checked = 0
 
+    /** What `GET /devices` answers as JSON (a place, kiwi-server 632); null: only the page's HTML. The forms sent to the page. */
+    var placeDevices: String? = null
+    val formsSent = mutableListOf<String>()
+
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
@@ -263,8 +267,9 @@ class FakeControlNode(
         server.httpsConfigurator = HttpsConfigurator(serving)
         server.createContext("/") { x ->
             requests += "${x.requestMethod} ${x.requestURI.path}"
+            val raw = x.requestBody.readBytes().decodeToString()
             val body = try {
-                Json.parseToJsonElement(x.requestBody.readBytes().decodeToString()).jsonObject
+                Json.parseToJsonElement(raw).jsonObject
             } catch (e: Exception) {
                 JsonObject(emptyMap())
             }
@@ -631,6 +636,37 @@ class FakeControlNode(
                             val list = quiet.getOrPut(name) { mutableListOf() }
                             if (text("key") !in list) list += text("key")
                             x.sendText(200, """{"quiet": [${list.joinToString(",") { "\"$it\"" }}]}""")
+                        }
+                    }
+                }
+                "GET /devices" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        old || placeDevices == null -> x.sendText(200, "<html>the page</html>")
+                        else -> x.sendText(200, placeDevices!!)
+                    }
+                }
+                "POST /api/act" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        text("do") == "device-remove:laptop" ->
+                            x.sendText(200, """{"post": "/devices/remove", "fields": {"name": "laptop"}, "confirm": "Remove laptop? It cannot reach the network then."}""")
+                        else -> x.send(404, "error" to "the page has no way for that")
+                    }
+                }
+                "POST /devices/remove", "POST /accounts/invite" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    formsSent += raw
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        x.requestURI.path == "/accounts/invite" -> x.send(400, "error" to "Uses: a number from 1 to 99.")
+                        else -> {
+                            x.responseHeaders.add("Location", "/jobs/20261212-1")
+                            x.sendResponseHeaders(303, -1)
+                            x.close()
                         }
                     }
                 }

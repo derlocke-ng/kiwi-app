@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.Icons
@@ -286,7 +287,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            val toMachine = { name: String -> navController.navigate("${Destination.Machines.route}/$name") }
+            val toMachine = { name: String ->
+                if (model.places == true) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")
+            }
             val toJob = { id: String -> navController.navigate("job/$id") }
             // a page of the control node, inside the app
             val openPage = { path: String ->
@@ -320,6 +323,63 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onOpen = { password -> model.openStore(password) { openingStore = true; openPage("/login") } },
                     onDismiss = { model.askStore(false) },
                 )
+            }
+            // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
+            // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
+            val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
+            val openPlace: (String) -> Unit = { path ->
+                val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(path.substringBefore('?'))?.groupValues?.get(1)
+                val route = kiwiRoute(path)
+                when {
+                    job != null -> toJob(job)
+                    path.startsWith("/machines") -> { model.machinesPlace(path); toTab(Destination.Machines) }
+                    path == "/" || path == "/services" -> toTab(if (path == "/") Destination.Home else Destination.Services)
+                    // Settings: Kiwi's own until the page's sections come as a place on every control node
+                    route != null && route.endsWith("settings") -> navController.navigate(route)
+                    else -> navController.navigate(placeRoute(path))
+                }
+            }
+            val placeWays = PlaceWays(
+                act = { here, doing, then ->
+                    // adding: Kiwi's own pages with their steps
+                    val add = doing.takeIf { it.startsWith("add:") }?.let { kiwiRoute(it) }
+                    if (add != null) navController.navigate(add) else model.placeAct(here, doing, then)
+                },
+                send = { here, act, typed, then -> model.placeSend(here, act, typed, then) },
+                open = openPlace,
+                replace = { path ->
+                    if (path.startsWith("/machines")) {
+                        model.machinesPlace(path)
+                    } else if (kiwiRoute(path)?.endsWith("settings") == true) {
+                        openPlace(path)
+                    } else {
+                        navController.navigate(placeRoute(path)) { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } }
+                    }
+                },
+                openUri = { inApp.openUri(it) },
+                job = toJob,
+                busy = model.placeBusy,
+            )
+            val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
+                when (name) {
+                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it, toPage) }
+                    "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
+                        ?.let { MachineDetails(it) }
+                }
+            }
+            val usePlaces = model.places == true
+            val homeAdd: (String) -> Unit = { what ->
+                when (what) {
+                    "device" -> navController.navigate("add")
+                    "controller" -> navController.navigate("add/controller")
+                    "account" -> if (usePlaces) openPlace("/accounts") else navController.navigate("${Destination.More.route}/accounts")
+                    "machine" -> navController.navigate("add/machine")
+                    "app" -> navController.navigate("add/app")
+                    "linked" -> navController.navigate("add/linked")
+                    // anything else: the control page has it
+                    else -> inApp.openUri(session.membership.url)
+                }
             }
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
@@ -359,6 +419,23 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 popExitTransition = { if (tabToTab(initialState, targetState)) fadeOut(tween(300)) else slideOutHorizontally(tween(350)) { it / 2 } + fadeOut(tween(350)) },
             ) {
                 composable(Destination.Home.route) {
+                    if (usePlaces) {
+                        PlaceScreen(
+                            "/", model.placeShown["/"], { model.readPlace("/") }, placeWays, placeSlot,
+                            onCheckNow = { model.checkNow(); model.readPlace("/") },
+                            actions = {
+                                IconButton(onClick = { navController.navigate("search") }) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
+                                AddMenu { what -> homeAdd(what) }
+                            },
+                            above = {
+                                KiwiOwnTop(
+                                    model.seen, openStore, model::publishRestored, model.publishing, model::haveIt, model.steps,
+                                    { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) }, openPage,
+                                )
+                            },
+                        )
+                        return@composable
+                    }
                     HomeScreen(
                         model.seen, session.membership.url.removePrefix("https://"), { model.refresh() }, toMachine, toTab, model::haveIt,
                         onApplyAll = { names -> model.run("apply", names, toJob) },
@@ -378,18 +455,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onMute = model::mute,
                         onCheckNow = model::checkNow,
                         onOpenStore = openStore,
-                        onAdd = { what ->
-                            when (what) {
-                                "device" -> navController.navigate("add")
-                                "controller" -> navController.navigate("add/controller")
-                                "account" -> navController.navigate("${Destination.More.route}/accounts")
-                                "machine" -> navController.navigate("add/machine")
-                                "app" -> navController.navigate("add/app")
-                                "linked" -> navController.navigate("add/linked")
-                                // a machine, an app, a linked network: the control page has them
-                                else -> inApp.openUri(session.membership.url)
-                            }
-                        },
+                        onAdd = homeAdd,
                     )
                 }
                 composable("add/linked") {
@@ -449,6 +515,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable(Destination.Services.route) {
+                    if (usePlaces) {
+                        PlaceScreen("/services", model.placeShown["/services"], { model.readPlace("/services") }, placeWays, placeSlot,
+                            onCheckNow = { model.checkNow(); model.readPlace("/services") }, above = { openStore?.let { KiwiOwnTop(model.seen, it, null, false, {}, emptyList(), { _, _ -> }, {}) } })
+                        return@composable
+                    }
                     // what linked networks share comes with the registry
                     LaunchedEffect(Unit) { if (model.offered.value == null) model.readRegistry() }
                     ServicesScreen(
@@ -462,6 +533,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable(Destination.Machines.route) {
+                    if (usePlaces) {
+                        val path = model.machinesPath
+                        PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot,
+                            onCheckNow = { model.checkNow(); model.readPlace(path) }, above = { openStore?.let { KiwiOwnTop(model.seen, it, null, false, {}, emptyList(), { _, _ -> }, {}) } })
+                        return@composable
+                    }
                     MachinesScreen(
                         model.seen, { model.refreshTable() }, toMachine,
                         table = model.table.takeUnless { model.noTable }, tableQuery = model.tableQuery, onQuery = model::query,
@@ -493,7 +570,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onReadFirmware = { model.readFirmware(name) },
                         onFirmware = { now, only -> model.run(if (now) "firmware-now" else "firmware", listOf(name), only, "", toJob) },
                         onRunPart = { action, part -> model.run(action, listOf(name), "", part, toJob) },
-                        onDisks = { navController.navigate("${Destination.More.route}/disks") },
+                        onDisks = { if (usePlaces) openPlace("/unlock") else navController.navigate("${Destination.More.route}/disks") },
                         moves = model.moves?.takeIf { it.first == name }?.second,
                         onReadMoves = { model.readMoves(name) },
                         onMove = { navController.navigate("${Destination.Machines.route}/$name/move") },
@@ -564,7 +641,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     RotateKeysScreen(
                         model.controllers, model.starting, model::readControllers, keys = model.keys, onPassword = model::changePassword,
                         onStep = { action, at, module -> model.run(action, emptyList(), at, module, toJob) },
-                        onDevices = { navController.navigate("${Destination.More.route}/devices") },
+                        onDevices = { if (usePlaces) openPlace("/devices") else navController.navigate("${Destination.More.route}/devices") },
                     ) { action, host, ring ->
                         // "Skip X": the same job with the machine named, as the page's forms
                         model.run(action, listOfNotNull(host.takeIf { it.isNotEmpty() }), "", ring, toJob)
@@ -658,6 +735,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     TimelineScreen(model.timelineOf(name), name, { model.readTimeline(it, name) }, toJob)
                 }
                 // a job of the control node, followed; it belongs to no tab
+                composable("place?to={to}") { entry ->
+                    val path = entry.arguments?.getString("to").orEmpty().takeIf { io.github.derlocke_ng.kiwi.core.Places.pathOk(it) } ?: "/"
+                    PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot)
+                }
                 composable("job/{id}") { entry ->
                     val context = LocalContext.current
                     JobScreen(model.followed?.takeIf { it.id == entry.arguments?.getString("id") }, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow) { id ->
@@ -676,26 +757,27 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         can = model::can,
                         onSetLock = model::setLock,
                         onLock = model::lock,
-                        onActivity = { navController.navigate("${Destination.More.route}/activity") },
+                        onActivity = { if (usePlaces) openPlace("/activity") else navController.navigate("${Destination.More.route}/activity") },
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
-                        onDevices = { navController.navigate("${Destination.More.route}/devices") },
-                        onAccounts = { navController.navigate("${Destination.More.route}/accounts") },
+                        onDevices = { if (usePlaces) openPlace("/devices") else navController.navigate("${Destination.More.route}/devices") },
+                        onAccounts = { if (usePlaces) openPlace("/accounts") else navController.navigate("${Destination.More.route}/accounts") },
                         onSettings = { navController.navigate("${Destination.More.route}/settings") },
-                        onAccess = { navController.navigate("${Destination.More.route}/access") },
-                        onSources = { navController.navigate("${Destination.More.route}/sources") },
-                        onLinked = { navController.navigate("${Destination.More.route}/linked") },
-                        onDisks = { navController.navigate("${Destination.More.route}/disks") },
-                        onControllers = { navController.navigate("${Destination.More.route}/controllers") },
-                        onBackups = { navController.navigate("${Destination.More.route}/backups") },
+                        onAccess = { if (usePlaces) openPlace("/access") else navController.navigate("${Destination.More.route}/access") },
+                        onSources = { if (usePlaces) openPlace("/modules") else navController.navigate("${Destination.More.route}/sources") },
+                        onLinked = { if (usePlaces) openPlace("/federation") else navController.navigate("${Destination.More.route}/linked") },
+                        onDisks = { if (usePlaces) openPlace("/unlock") else navController.navigate("${Destination.More.route}/disks") },
+                        onControllers = { if (usePlaces) openPlace("/controllers") else navController.navigate("${Destination.More.route}/controllers") },
+                        onBackups = { if (usePlaces) openPlace("/backups") else navController.navigate("${Destination.More.route}/backups") },
                         // no JSON for Recovery yet: the control page's own, in Kiwi
                         onRecovery = {
+                            if (usePlaces) { openPlace("/recovery"); return@MoreScreen }
                             val page = session.membership.url.trimEnd('/') + "/recovery"
                             // the first machine's own certificate is not of the network's CA: its pages go to the browser
                             if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
                         },
-                        onHelp = { navController.navigate("${Destination.More.route}/help") },
+                        onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                     )
                 }
                 composable("${Destination.More.route}/backups") {

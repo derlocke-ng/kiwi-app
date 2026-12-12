@@ -175,6 +175,16 @@ do, from a phone. It is a front end for the network's control node, not a second
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
   A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.
+- **Every area is the control page's place** (kiwi-server 632): a place path asked with
+  `Accept: application/json` answers ui.py's place ({key, title, sub, back, hero, tabs, menu, parts}) with
+  `acts` (what each `do` and `go` is on the page: {href}, {post, fields, confirm}, {copy}, {get}, or null:
+  left out). `Places` in `core`, `PlaceView`/`PlaceScreen` draw it in libadwaita's look as the page does
+  (groups with boxed lists, rows, tiles, tables, forms, sheets, a machine's hero and tabs); a button
+  posts the page's own form with the controller's token (`POST /api/act` for a `do` not in `acts`), a
+  redirect to `/jobs/ID` is followed as the job. Kiwi's own stay: adding (its pages with steps),
+  Settings (until `pages` is drawn), the VPN, the lock, the service directory, Kiwi's cards above Home.
+  A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
+  opened from a tab has a back bar.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),
