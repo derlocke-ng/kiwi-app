@@ -259,11 +259,11 @@ fun mute(api: ControlApi, machine: String, key: String): List<String> {
 }
 
 /**
- * Check now, as the page's header bar: the control node looks at every machine anew
- * (`POST /api/look`). False from a control node without it: only read again then.
+ * Check now, as the page's header bar: the control node checks every machine anew
+ * (`POST /api/check`). False from a control node without it: only read again then.
  */
-fun lookNow(api: ControlApi): Boolean {
-    val answer = api.call("POST", "/api/look", JsonObject(emptyMap()))
+fun checkNow(api: ControlApi): Boolean {
+    val answer = api.call("POST", "/api/check", JsonObject(emptyMap()))
     return when (answer.status) {
         in 200..299 -> true
         401, 403 -> throw KiwiException(Problem.LoggedOut)

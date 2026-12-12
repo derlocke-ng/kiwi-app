@@ -2368,14 +2368,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Check now, as the page's header bar: the control node looks at every machine anew (a
+     * Check now, as the page's header bar: the control node checks every machine anew (a
      * control node without it: read again only), then what is shown is read again.
      */
     fun checkNow() {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             try {
-                io { io.github.derlocke_ng.kiwi.core.lookNow(now.api) }
+                io { io.github.derlocke_ng.kiwi.core.checkNow(now.api) }
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
             }

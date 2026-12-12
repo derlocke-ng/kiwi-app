@@ -153,9 +153,9 @@ class FakeControlNode(
     /** What `GET /api/home` and `GET /api/services` answer; null: a control node from before them (404). */
     var homePage: String? = null
 
-    /** Whether `POST /api/look` is there (kiwi-server after 614), and how often it was asked. */
-    var looks = false
-    var looked = 0
+    /** Whether `POST /api/check` is there (kiwi-server 2.341.0), and how often it was asked. */
+    var checks = false
+    var checked = 0
 
     /** Each machine's muted warnings (`POST /api/hosts/{name}/quiet`). */
     val quiet = mutableMapOf<String, MutableList<String>>()
@@ -627,14 +627,14 @@ class FakeControlNode(
                         }
                     }
                 }
-                "POST /api/look" -> {
+                "POST /api/check" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
-                        old || !looks -> x.sendText(404, """{"detail": "Not Found"}""")
+                        old || !checks -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         else -> {
-                            looked++
-                            x.sendText(200, """{"looking": true}""")
+                            checked++
+                            x.sendText(200, """{"checking": true}""")
                         }
                     }
                 }
