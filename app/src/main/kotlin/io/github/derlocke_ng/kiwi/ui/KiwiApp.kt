@@ -229,6 +229,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     val browser = LocalContext.current
     // a service's page opens inside the app: the phone's browser does not know the fleet's CA
     var open by remember { mutableStateOf<String?>(null) }
+    // the control page's login opened to open the secret store: Kiwi reads again when it closes
+    var openingStore by remember { mutableStateOf(false) }
     val inApp = remember { object : UriHandler { override fun openUri(uri: String) { open = uri } } }
     val domain = model.seen.network?.domain.orEmpty()
     Box(Modifier.fillMaxSize()) {
@@ -287,6 +289,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 Unit
             }
+            // the secret store closed: the control page's login opens it, inside Kiwi; read again when it closes
+            val openStore: (() -> Unit)? = if (model.storeClosed) ({ openingStore = true; openPage("/login") }) else null
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
@@ -343,6 +347,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onRun = { action, machine -> model.run(action, listOf(machine), toJob) },
                         onMute = model::mute,
                         onCheckNow = model::checkNow,
+                        onOpenStore = openStore,
                         onAdd = { what ->
                             when (what) {
                                 "device" -> navController.navigate("add")
@@ -423,6 +428,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onTo = toPage,
                         onLogins = toMachine,
                         onCheckNow = model::checkNow,
+                        onOpenStore = openStore,
                     )
                 }
                 composable(Destination.Machines.route) {
@@ -436,6 +442,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         starting = model.starting,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onCheckNow = model::checkNow,
+                        onOpenStore = openStore,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}") { entry ->
@@ -785,7 +792,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             ofNetwork = { name -> name.lowercase().let { (domain.isNotEmpty() && it.endsWith(".$domain")) || it in outside } },
             lookup = model.lookup,
             others = linked,
-        ) { open = null }
+        ) {
+            open = null
+            if (openingStore) {
+                openingStore = false
+                model.refresh()
+            }
+        }
     }
     }
 }

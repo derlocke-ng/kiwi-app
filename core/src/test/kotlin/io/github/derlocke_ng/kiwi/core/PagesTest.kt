@@ -172,4 +172,16 @@ class PagesTest {
             assertEquals(Problem.LoggedOut, problem { checkNow(api) }.problem)
         }
     }
+
+    @Test
+    fun `a closed secret store is told by healthz`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            assertEquals(false, storeClosed(api))
+            node.storeLocked = true
+            assertTrue(storeClosed(api))
+            node.storeLocked = null
+            assertEquals(false, storeClosed(api))
+        }
+    }
 }

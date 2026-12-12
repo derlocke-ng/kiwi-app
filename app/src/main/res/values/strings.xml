@@ -39,6 +39,9 @@
     <string name="restored_title">Restored from a network backup.</string>
     <string name="restored_text">The machines keep what they run until the restored network is published: a network backup can be older than they are. Check first whether an app was moved or a machine was added since that network backup.</string>
     <string name="restored_publish">Publish the restored network</string>
+    <string name="store_closed_title">The secret store is closed.</string>
+    <string name="store_closed_text">That is normal after a reboot or a power cut. The control page\'s password opens it; until then the control node shows nothing.</string>
+    <string name="store_closed_open">Open and log in</string>
     <string name="restored_confirm">Publish the restored network? Every machine then follows it, as after a change.</string>
     <string name="not_applied">Changes not applied yet: apply all</string>
     <string name="not_applied_what">%1$s: what they get has changed.</string>
