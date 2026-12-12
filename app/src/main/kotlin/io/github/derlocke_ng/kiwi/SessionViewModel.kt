@@ -2431,12 +2431,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The page's menu from the control node (`/api/areas`); null: Kiwi's own list. */
+    var menuAreas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>? by mutableStateOf(null)
+        private set
+
     /** Areas of the page that only some control nodes have (Compliance): there where their place answers. */
     var areasThere: Set<String> by mutableStateOf(emptySet())
         private set
 
     private fun lookForAreas(now: Session.In) {
         viewModelScope.launch {
+            val menu = runCatching { io { io.github.derlocke_ng.kiwi.core.Areas.read(now.api) } }.getOrNull()
+            if (stillIn(now)) menuAreas = menu
             val there = listOf("/compliance").filter { path ->
                 runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }?.place != null }.getOrDefault(false)
             }.toSet()
@@ -2918,6 +2924,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         storeClosed = false
         places = null
         areasThere = emptySet()
+        menuAreas = null
         placeShown.clear()
         storeAsking = false
         storeProblem = null

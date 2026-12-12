@@ -787,6 +787,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         },
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
+                        areas = model.menuAreas?.takeIf { usePlaces }?.map { a -> a to { openPlace(a.to) } },
                     )
                 }
                 composable("${Destination.More.route}/backups") {

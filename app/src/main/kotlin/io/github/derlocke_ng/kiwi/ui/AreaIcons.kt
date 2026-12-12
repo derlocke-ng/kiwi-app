@@ -45,7 +45,8 @@ object AreaIcons {
     /** The drawing [name] (home, server, grid, phone, people, shield, link, box, buoy, lock, screen, pulse, sliders, stack, help, plus, dots…). */
     operator fun get(name: String): ImageVector = made.getOrPut(name) {
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
-            paths[name].orEmpty().forEach { (d, wide) ->
+            // a name Kiwi does not know yet (a new area of the control node): a plain dot
+            (paths[name] ?: listOf("M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" to 1.8f)).forEach { (d, wide) ->
                 addPath(
                     PathParser().parsePathString(d).toNodes(),
                     fill = null,
