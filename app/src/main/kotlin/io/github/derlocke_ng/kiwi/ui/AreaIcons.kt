@@ -35,6 +35,8 @@ object AreaIcons {
         "plus" to listOf("M12 5v14M5 12h14" to 1.8f),
         "dots" to listOf("M12 5h.01M12 12h.01M12 19h.01" to 3f),
         // not in areas.py: a page that opens outside (the browser, the control page)
+        "refresh" to listOf("M19.5 12a7.5 7.5 0 1 1-2.2-5.3" to 1.8f, "M19.5 4.5v4h-4" to 1.8f),
+        "go" to listOf("M9 5l7 7-7 7" to 1.8f),
         "out" to listOf("M14 4h6v6" to 1.8f, "M20 4l-9 9" to 1.8f, "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" to 1.8f),
     )
 

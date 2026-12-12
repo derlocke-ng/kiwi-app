@@ -171,10 +171,18 @@ do, from a phone. It is a front end for the network's control node, not a second
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
   A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.
-- Home in the manner of F-Droid's Discover: a plain top bar with search beside the title, then
-  rows of tiles (a title and a round arrow to all of it), skeletons that shimmer while nothing is
-  read yet. Search is its own screen: results while typing, recent searches. A machine's page
-  shows Apply as its main button only when the control node lists it as `changed`.
+- **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
+  you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
+  Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),
+  `GET /api/services` (tiles, each machine's services with Up, Down or Pending, Tor, uptime, ⋮) and
+  the Machines table's rows (`tags`, `backup`). The page's header bar: Check now, the title and
+  "checked …", then search and the +. Kiwi draws what comes (`Pages` in `core`, `PageScreens`);
+  a page path leads to Kiwi's screen for it (`kiwiRoute`), else the page inside Kiwi; a button
+  Kiwi has no way for is left out; Mute is `POST /api/hosts/{name}/quiet` (kiwi-server 614). Kiwi's own stay above: the restored
+  banner, incidents, changes not applied, setup steps. An older control node: Kiwi's own Home
+  (F-Droid's Discover rows) and Services. Search is its own screen: results while typing, recent
+  searches. A machine's page shows Apply as its main button only when the control node lists it
+  as `changed`.
 - A network can be made from the phone: the first machine (the starter stick) asks its questions
   through `/api/setup` (kiwi-server 564), pinned to the certificate its screen's QR code names
   (`#fp=`); the phone is its first controller, at the first machine's address until the page

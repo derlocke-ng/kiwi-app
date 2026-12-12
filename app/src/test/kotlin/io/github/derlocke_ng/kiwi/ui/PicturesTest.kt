@@ -280,6 +280,32 @@ class PicturesTest {
         HomeScreen(fine.copy(network = network.copy(restored = io.github.derlocke_ng.kiwi.core.Restored(1765300000L))), "control.gate.home", {}, {}, {}, onPublishRestored = {})
     }
 
+    // Home, Machines and Services as the control page shows them on a phone, from what kiwi-server's page preview answers
+    private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
+
+    @Test
+    @Config(qualifiers = "w411dp-h4200dp-420dpi")
+    fun homePage() = picture("home-page", dark = true) {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onRun = { _, _ -> }, onAdd = {})
+    }
+
+    @Test
+    fun homePageLight() = picture("home-page-light") {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {})
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3000dp-420dpi")
+    fun servicesPage() = picture("services-page", dark = true) {
+        ServicesScreen(fine, {}, page = io.github.derlocke_ng.kiwi.core.Pages.servicesOf(fixture("services")))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun machinesPage() = picture("machines-page", dark = true) {
+        MachinesScreen(fine, {}, {}, table = Shown(value = MachineTable.of(fixture("machine-table"))), onUpdate = {}, onAddMachine = {})
+    }
+
     @Test
     fun homeDark() = picture("home-dark", dark = true) { HomeScreen(seen, "control.gate.home", {}, {}, {}) }
 

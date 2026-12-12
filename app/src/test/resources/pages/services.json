@@ -1,0 +1,830 @@
+{
+ "tiles": [
+  {
+   "value": "10",
+   "words": "up",
+   "level": "ok"
+  },
+  {
+   "value": "3",
+   "words": "down",
+   "level": "bad"
+  },
+  {
+   "value": "0",
+   "words": "on the Internet",
+   "level": "plain"
+  },
+  {
+   "value": "2",
+   "words": "onion services",
+   "level": "plain"
+  }
+ ],
+ "groups": [
+  {
+   "machine": "sorbet",
+   "kind": "Master",
+   "hostname": "sorbet.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "VPN server (wg-easy)",
+     "address": "wg.sorbet.example",
+     "url": "https://wg.sorbet.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.50 %",
+     "ms": 259,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 259,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 259,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 259,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 259,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 259,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/sorbet?tab=settings&section=mod:vpn-server"
+      },
+      {
+       "label": "Admin page",
+       "line": "VPN server (wg-easy)'s own: users, rooms, repositories",
+       "to": "https://wg.sorbet.example/"
+      }
+     ]
+    },
+    {
+     "title": "DNS server (Pi-hole)",
+     "address": "pihole.sorbet.example",
+     "url": "https://pihole.sorbet.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.74 %",
+     "ms": 272,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 272,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 272,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 272,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 272,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 272,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/sorbet?tab=settings&section=mod:dns"
+      },
+      {
+       "label": "Admin page",
+       "line": "DNS server (Pi-hole)'s own: users, rooms, repositories",
+       "to": "https://pihole.sorbet.example/admin/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "papaya",
+   "kind": "Node",
+   "hostname": "papaya.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "Files (Nextcloud)",
+     "address": "cloud.papaya.example",
+     "url": "https://cloud.papaya.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.37 %",
+     "ms": 116,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 116,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 98.61111111111111,
+       "ms": 116,
+       "level": "part"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 88.19444444444444,
+       "ms": 116,
+       "level": "down"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 116,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 116,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:cloud"
+      },
+      {
+       "label": "Admin page",
+       "line": "Files (Nextcloud)'s own: users, rooms, repositories",
+       "to": "https://cloud.papaya.example/settings/admin"
+      }
+     ]
+    },
+    {
+     "title": "Passwords (Vaultwarden)",
+     "address": "vault.papaya.example",
+     "url": "https://vault.papaya.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.44 %",
+     "ms": 129,
+     "public": false,
+     "tor": true,
+     "onion": {
+      "text": "Passwords (Vaultwarden) as an onion service (Tor Browser, anyone with the address)",
+      "address": "http://kiwia2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2.onion",
+      "answers": null
+     },
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 129,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 129,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 129,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 129,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 129,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:vault"
+      },
+      {
+       "label": "Admin page",
+       "line": "Passwords (Vaultwarden)'s own: users, rooms, repositories",
+       "to": "https://vault.papaya.example/admin"
+      }
+     ]
+    },
+    {
+     "title": "Photos (Immich)",
+     "address": "photos.papaya.example",
+     "url": "https://photos.papaya.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.50 %",
+     "ms": 142,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 142,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 142,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 142,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 142,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 142,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:immich"
+      },
+      {
+       "label": "Admin page",
+       "line": "Photos (Immich)'s own: users, rooms, repositories",
+       "to": "https://photos.papaya.example/admin"
+      }
+     ]
+    },
+    {
+     "title": "Documents (Paperless)",
+     "address": "paperless.papaya.example",
+     "url": "https://paperless.papaya.example",
+     "since": "for 41 min",
+     "up": false,
+     "asked": true,
+     "uptime": "99.39 %",
+     "ms": 155,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 155,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 155,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 155,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 155,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 76.66666666666667,
+       "ms": 155,
+       "level": "down"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:paperless"
+      },
+      {
+       "label": "Admin page",
+       "line": "Documents (Paperless)'s own: users, rooms, repositories",
+       "to": "https://paperless.papaya.example/admin/"
+      }
+     ]
+    },
+    {
+     "title": "Control page",
+     "address": "control.papaya.example",
+     "url": "https://control.papaya.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.44 %",
+     "ms": 168,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 168,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 168,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 168,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 168,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 168,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:control"
+      }
+     ]
+    },
+    {
+     "title": "Accounts (Kanidm)",
+     "address": "id.papaya.example",
+     "url": "https://id.papaya.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.52 %",
+     "ms": 181,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 181,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 181,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 181,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 181,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 181,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/papaya?tab=settings&section=mod:accounts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "lychee",
+   "kind": "Node",
+   "hostname": "lychee.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "Portainer",
+     "address": "portainer.lychee.example",
+     "url": "https://portainer.lychee.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.50 %",
+     "ms": 194,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 194,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 194,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 194,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 194,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 194,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/lychee?tab=settings&section=mod:portainer"
+      },
+      {
+       "label": "Admin page",
+       "line": "Portainer's own: users, rooms, repositories",
+       "to": "https://portainer.lychee.example/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "quince",
+   "kind": "Node",
+   "hostname": "quince.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "Passwords (Vaultwarden)",
+     "address": "vault.quince.example",
+     "url": "https://vault.quince.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.44 %",
+     "ms": 207,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 207,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 207,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 79.16666666666667,
+       "ms": 207,
+       "level": "down"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 207,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 207,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/quince?tab=settings&section=mod:vault"
+      },
+      {
+       "label": "Admin page",
+       "line": "Passwords (Vaultwarden)'s own: users, rooms, repositories",
+       "to": "https://vault.quince.example/admin"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "medlar",
+   "kind": "Node",
+   "hostname": "medlar.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "Git (Forgejo)",
+     "address": "git.medlar.example",
+     "url": "https://git.medlar.example",
+     "since": "for 41 min",
+     "up": false,
+     "asked": true,
+     "uptime": "99.39 %",
+     "ms": 220,
+     "public": false,
+     "tor": true,
+     "onion": {
+      "text": "Git (Forgejo) as an onion service (Tor Browser, only anna)",
+      "address": "http://kiwib3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3.onion",
+      "answers": null
+     },
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 220,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 220,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 220,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 220,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 76.66666666666667,
+       "ms": 220,
+       "level": "down"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/medlar?tab=settings&section=mod:git"
+      },
+      {
+       "label": "Admin page",
+       "line": "Git (Forgejo)'s own: users, rooms, repositories",
+       "to": "https://git.medlar.example/-/admin"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "lime",
+   "kind": "Node",
+   "hostname": "lime.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "DNS server (Pi-hole)",
+     "address": "pihole.lime.example",
+     "url": "https://pihole.lime.example",
+     "since": "for 4 d",
+     "up": true,
+     "asked": true,
+     "uptime": "99.50 %",
+     "ms": 233,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 233,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 233,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 233,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 233,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 100.0,
+       "ms": 233,
+       "level": "up"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/lime?tab=settings&section=mod:dns"
+      },
+      {
+       "label": "Admin page",
+       "line": "DNS server (Pi-hole)'s own: users, rooms, repositories",
+       "to": "https://pihole.lime.example/admin/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "machine": "guava",
+   "kind": "Node",
+   "hostname": "guava.example",
+   "logins": false,
+   "services": [
+    {
+     "title": "Local AI (llama.cpp)",
+     "address": "ai.guava.example",
+     "url": "https://ai.guava.example",
+     "since": "for 41 min",
+     "up": false,
+     "asked": true,
+     "uptime": "99.22 %",
+     "ms": 246,
+     "public": false,
+     "tor": false,
+     "onion": null,
+     "bars": [
+      {
+       "day": "2026-12-08",
+       "pct": 100.0,
+       "ms": 246,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-09",
+       "pct": 100.0,
+       "ms": 246,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-10",
+       "pct": 100.0,
+       "ms": 246,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-11",
+       "pct": 100.0,
+       "ms": 246,
+       "level": "up"
+      },
+      {
+       "day": "2026-12-12",
+       "pct": 76.66666666666667,
+       "ms": 246,
+       "level": "down"
+      }
+     ],
+     "menu": [
+      {
+       "label": "Settings",
+       "line": "What kiwi-server sets: web addresses, registration, sizes, switches",
+       "to": "/hosts/guava?tab=settings&section=mod:ai"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "foot": {
+  "text": "Settings is what kiwi-server sets for a service; its admin page is the program's own, for what is inside it (its admin login is under the machine's Logins). The bars: 90 days, today on the right.",
+  "links": [
+   {
+    "label": "Onion services and client authorization",
+    "to": "/access#tor"
+   },
+   {
+    "label": "Status page",
+    "to": "/status"
+   }
+  ]
+ },
+ "empty": null
+}

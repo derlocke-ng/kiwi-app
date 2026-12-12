@@ -7,10 +7,22 @@ import kotlinx.serialization.json.JsonPrimitive
 data class StateCount(val key: String, val words: String, val level: String, val n: Int)
 
 /** A machine as the Machines table shows it: its state key (`st`), what it is in the page's words, where it stands, and whether it was carried there. */
-data class TableMachine(val name: String, val st: String, val role: String, val kind: String, val standbyOf: String, val site: String, val moved: Boolean)
+/** [tags]: the page's second line (gateway node, backup server, moved here); [backup]: its last backup in the page's words ("7 h ago", "–") and [backupLevel] the colour the page gives it. */
+data class TableMachine(
+    val name: String,
+    val st: String,
+    val role: String,
+    val kind: String,
+    val standbyOf: String,
+    val site: String,
+    val moved: Boolean,
+    val tags: List<String> = emptyList(),
+    val backup: String = "",
+    val backupLevel: String = "",
+)
 
-/** A person's computer under the site it reports from: on, away or never. */
-data class TableDesktop(val name: String, val state: String, val site: String)
+/** A person's computer under the site it reports from: on, away or never; [kind] and [words] as the page says them ("Desktop", "Reporting"), where it does. */
+data class TableDesktop(val name: String, val state: String, val site: String, val kind: String = "", val words: String = "", val level: String = "")
 
 /** One group of the table: the masters, a site, or "elsewhere" (desktops where no machine stands). */
 data class TableGroup(
@@ -36,17 +48,27 @@ data class MachineTable(
     val counts: List<StateCount>,
     val sites: List<String>,
     val groups: List<TableGroup>,
+    /** The page shows Add machine. */
+    val add: Boolean = false,
 ) {
     companion object {
         fun read(api: ControlApi, q: String = ""): MachineTable {
             val query = q.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(20).joinToString(" ")
             val answer = api.call("GET", "/api/machine-table" + if (query.isEmpty()) "" else "?q=" + java.net.URLEncoder.encode(query, Charsets.UTF_8))
-            val j = when (answer.status) {
-                200 -> answer.json
-                401, 403 -> throw KiwiException(Problem.LoggedOut)
-                404, 405 -> throw KiwiException(Problem.OldControlNode)
-                else -> throw KiwiException(Problem.BadAnswer)
-            }
+            return of(
+                when (answer.status) {
+                    200 -> answer.json
+                    401, 403 -> throw KiwiException(Problem.LoggedOut)
+                    404, 405 -> throw KiwiException(Problem.OldControlNode)
+                    else -> throw KiwiException(Problem.BadAnswer)
+                },
+            )
+        }
+
+        /** The table from its JSON as `/api/machine-table` gives it. */
+        fun of(text: String): MachineTable = of(kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject ?: throw KiwiException(Problem.BadAnswer))
+
+        private fun of(j: JsonObject): MachineTable {
             return MachineTable(
                 all = j.int("all"),
                 shown = j.int("shown"),
@@ -63,13 +85,17 @@ data class MachineTable(
                         counts = counts(g),
                         machines = g.objects("machines").mapNotNull { m ->
                             val name = m.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                            TableMachine(name, m.text("st").orEmpty(), m.text("role").orEmpty(), m.text("kind").orEmpty(), m.text("standby_of").orEmpty(), m.text("site").orEmpty(), m.flag("moved"))
+                            TableMachine(
+                                name, m.text("st").orEmpty(), m.text("role").orEmpty(), m.text("kind").orEmpty(), m.text("standby_of").orEmpty(), m.text("site").orEmpty(), m.flag("moved"),
+                                tags = m.texts("tags"), backup = (m["backup"] as? JsonObject)?.text("text").orEmpty(), backupLevel = (m["backup"] as? JsonObject)?.text("level").orEmpty(),
+                            )
                         },
                         desktops = g.objects("desktops").mapNotNull { d ->
-                            d.text("name")?.takeIf { it.isNotEmpty() }?.let { TableDesktop(it, d.text("state").orEmpty(), d.text("site").orEmpty()) }
+                            d.text("name")?.takeIf { it.isNotEmpty() }?.let { TableDesktop(it, d.text("state").orEmpty(), d.text("site").orEmpty(), d.text("kind").orEmpty(), d.text("words").orEmpty(), d.text("level").orEmpty()) }
                         },
                     )
                 },
+                add = j.flag("add"),
             )
         }
 

@@ -113,6 +113,8 @@ import io.github.derlocke_ng.kiwi.core.Netboot
 import io.github.derlocke_ng.kiwi.core.NetbootState
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.ProblemAction
+import io.github.derlocke_ng.kiwi.core.HomePage
+import io.github.derlocke_ng.kiwi.core.ServicesPage
 import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.Login
 import io.github.derlocke_ng.kiwi.core.Machine
@@ -121,6 +123,7 @@ import io.github.derlocke_ng.kiwi.core.Service
 import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.ui.theme.Tone
 import io.github.derlocke_ng.kiwi.ui.theme.tone
+import androidx.compose.ui.text.withStyle
 import java.text.DateFormat
 import java.util.Date
 
@@ -173,102 +176,177 @@ private fun stWords(st: String): Int = when (st) {
     else -> R.string.st_unknown
 }
 
+/** A state key of the table as the page's level: its pill's colour. */
+private fun stLevel(st: String): String = when (st) {
+    "ok" -> "ok"
+    "warn", "unlock" -> "warn"
+    "bad", "down" -> "bad"
+    else -> "plain"
+}
+
 /**
- * The Machines tab from the control page's own table (`/api/machine-table`): the filter text as
- * on the page (`state:down site:office part:cloud role:node`, a part of a name), the counts that
- * filter with a tap, the masters, then each site with its machines and the desktops that report
- * from there.
+ * The Machines tab from the control page's own table (`/api/machine-table`), as the page shows it
+ * on a phone: the counts that filter with a tap, the filter text (`state:down site:office
+ * part:cloud role:node`, a part of a name) beside Add machine and its ⋮, then the masters and each
+ * site, folded with a tap, each a table of its machines (state, last backup) and the desktops that
+ * report from there.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TableScreen(
     table: Shown<MachineTable>,
     query: String,
+    checked: Long?,
     onRefresh: () -> Unit,
     onMachine: (String) -> Unit,
     onQuery: (String) -> Unit,
     onDesktop: () -> Unit,
-    actions: @Composable () -> Unit = {},
+    onAddMachine: (() -> Unit)?,
+    onUpdate: (() -> Unit)?,
     onVpn: (() -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
+    var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var menu by remember { mutableStateOf(false) }
     PullToRefreshBox(isRefreshing = table.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Gutter, end = Gutter, bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Title(stringResource(Destination.Machines.label)) }
-            item { actions() }
-            item {
-                TextField(
-                    value = query,
-                    onValueChange = onQuery,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.table_search)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                )
-            }
-            // nothing read: said in the middle, with Try again; else a line above what was read
-            val problem = table.problem
-            if (table.value == null && problem != null) {
-                item { CannotReach(problem, table.detail, onRefresh, onVpn) }
-                return@LazyColumn
-            }
-            item { Trouble(table.problem, table.detail) }
-            val t = table.value ?: return@LazyColumn
-            if (t.counts.isNotEmpty()) {
+            item { PageBar(stringResource(Destination.Machines.label), checked, onRefresh) }
+            val t = table.value
+            // the counts: all of them, then each state; a tap filters by it, again takes it out
+            if (t != null && (t.all > 0 || t.counts.isNotEmpty())) {
                 item {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val words = query.lowercase().split(' ')
+                        FilterChip(
+                            selected = words.none { it.startsWith("state:") },
+                            onClick = { onQuery(query.split(Regex("\\s+")).filterNot { it.lowercase().startsWith("state:") }.joinToString(" ")) },
+                            label = { Text(stringResource(R.string.machines_all, t.all)) },
+                        )
                         t.counts.forEach { c ->
                             FilterChip(
-                                selected = "state:${c.key}" in query.lowercase().split(' '),
+                                selected = "state:${c.key}" in words,
                                 onClick = { onQuery(MachineTable.toggled(query, "state", c.key)) },
-                                label = { Text("${c.n} ${c.words}") },
-                                leadingIcon = { Dot(stOf(c.key)) },
+                                label = { Text("${c.n} ${c.words}", color = if (c.level in setOf("ok", "warn", "bad")) levelState(c.level).tone().color else Color.Unspecified) },
                             )
                         }
                     }
                 }
             }
-            if (t.filtered) item { Text(stringResource(R.string.table_shown, t.shown, t.all), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-            if (t.groups.isEmpty()) item { NothingYet() }
-            // keys by place in the list: a name may come twice (a site written in two ways, a machine moved), and a key twice crashes the list
-            t.groups.forEachIndexed { gi, g ->
-                item(key = "group $gi") {
-                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Dot(if (g.fine) State.Ok else stOf(g.counts.firstOrNull()?.key.orEmpty()))
-                        Text(
-                            stringResource(R.string.site_of, if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site, g.machines.size + g.desktops.size),
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(g.counts.joinToString(" · ") { "${it.n} ${it.words}" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            item {
+                Row(Modifier.padding(horizontal = Gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text(stringResource(R.string.table_filter), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                    )
+                    onAddMachine?.let { Button(onClick = it) { Text(stringResource(R.string.add_machine_page)) } }
+                    if (onUpdate != null) {
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(AreaIcons["dots"], contentDescription = stringResource(R.string.more_actions)) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.update_network)) }, onClick = { menu = false; onUpdate() })
+                            }
+                        }
                     }
                 }
-                itemsIndexed(g.machines, key = { i, m -> "m $gi $i ${m.name}" }) { _, m ->
-                    val what = listOfNotNull(m.kind.ifEmpty { m.role }, stringResource(R.string.moved_here).takeIf { m.moved }).joinToString(" · ")
-                    WideCard(stOf(m.st), m.name, m.name, what, trailing = stringResource(stWords(m.st))) { onMachine(m.name) }
+            }
+            // nothing read: said in the middle, with Try again; else a line above what was read
+            val problem = table.problem
+            if (t == null && problem != null) {
+                item { CannotReach(problem, table.detail, onRefresh, onVpn) }
+                return@LazyColumn
+            }
+            item { Trouble(table.problem, table.detail, Modifier.padding(horizontal = Gutter)) }
+            if (t == null) return@LazyColumn
+            if (t.filtered) item { Text(stringResource(R.string.table_shown, t.shown, t.all), Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            if (t.groups.isEmpty()) item { NothingYet() }
+            val backups = t.groups.any { g -> g.machines.any { it.backup.isNotEmpty() } }
+            // keys by place in the list: a name may come twice (a site written in two ways, a machine moved), and a key twice crashes the list
+            t.groups.forEachIndexed { gi, g ->
+                val key = if (g.masters) "\u0000masters" else g.site
+                val open = key !in folded
+                item(key = "group $gi") {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { folded = if (open) folded + key else folded - key }.padding(horizontal = Gutter, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        Text(if (g.masters) mastersLabel else if (g.site == "elsewhere") elsewhere else g.site, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        Text("(${g.machines.size + g.desktops.size})", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        if (g.fine) {
+                            Text(stringResource(R.string.all_ok), color = State.Ok.tone().color, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    g.counts.forEachIndexed { i, c ->
+                                        if (i > 0) append(" · ")
+                                        withStyle(androidx.compose.ui.text.SpanStyle(color = if (c.level in setOf("ok", "warn", "bad")) levelState(c.level).tone().color else Color.Unspecified)) { append("${c.n} ${c.words}") }
+                                    }
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                            )
+                        }
+                    }
                 }
-                itemsIndexed(g.desktops, key = { i, d -> "d $gi $i ${d.name}" }) { _, d ->
-                    ListItem(
-                        headlineContent = { Text(d.name) },
-                        supportingContent = {
-                            // the page's words: on, away, not joined, or – where nothing is known
-                            Text(when (d.state) { "on" -> stringResource(R.string.computer_on); "away" -> stringResource(R.string.desktop_away); "not joined" -> stringResource(R.string.computer_never); else -> d.state })
-                        },
-                        leadingContent = { Dot(if (d.state == "on") State.Ok else State.Unknown) },
-                        modifier = Modifier.clickable(onClick = onDesktop),
-                    )
+                if (!open || (g.machines.isEmpty() && g.desktops.isEmpty())) return@forEachIndexed
+                item(key = "table $gi") {
+                    PageCard {
+                        TableHead(stringResource(R.string.col_machine) to 1f, stringResource(R.string.col_state) to 0.55f, *(if (backups) arrayOf(stringResource(R.string.col_backup) to 0.45f) else emptyArray()))
+                        g.machines.forEach { m ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            val what = m.tags.ifEmpty { listOfNotNull(stringResource(R.string.moved_here).takeIf { m.moved }) }.joinToString(" · ")
+                            TableRow(m.name, listOf(what, m.kind.ifEmpty { m.role }).filter { it.isNotEmpty() }, stringResource(stWords(m.st)), stLevel(m.st), if (backups) m.backup.ifEmpty { "–" } else null, m.backupLevel) { onMachine(m.name) }
+                        }
+                        g.desktops.forEach { d ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            // the page's words where it gives them: on, away, not joined, or – where nothing is known
+                            val words = d.words.ifEmpty {
+                                when (d.state) { "on" -> stringResource(R.string.computer_on); "away" -> stringResource(R.string.desktop_away); "not joined" -> stringResource(R.string.computer_never); else -> d.state }
+                            }
+                            TableRow(d.name, listOf(d.kind).filter { it.isNotEmpty() }, words, d.level.ifEmpty { if (d.state == "on") "ok" else "plain" }, if (backups) "" else null, "", onDesktop)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** One row of a Machines table: its name and lines, its state pill, its last backup (null: no such column). */
+@Composable
+private fun TableRow(name: String, lines: List<String>, state: String, level: String, backup: String?, backupLevel: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        Box(Modifier.weight(0.55f)) { LevelPill(state, level) }
+        if (backup != null) {
+            Text(
+                backup,
+                Modifier.weight(0.45f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (backupLevel in setOf("ok", "warn", "bad")) levelState(backupLevel).tone().color else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The jobs a problem's button starts at once from Home, as the page does (asked first where it asks); the rest open the machine's page. */
+private val DIRECT_JOBS = setOf("apply", "status", "wake", "plan")
 
 /** The states, the worst first, as the control page orders a site's machines. */
 private val WORST = listOf(State.Bad, State.Down, State.Warn, State.Unknown, State.Ok)
@@ -300,16 +378,24 @@ fun HomeScreen(
     onVpn: (() -> Unit)? = null,
     onPublishRestored: (() -> Unit)? = null,
     publishing: Boolean = false,
+    page: HomePage? = null,
+    onTo: (String) -> Unit = {},
+    onRun: ((action: String, machine: String) -> Unit)? = null,
+    onMute: ((machine: String, key: String) -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
     var applying by rememberSaveable { mutableStateOf(false) }
+    // a problem's button that asks first: (its question, the job, the machine)
+    var asking by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    asking?.let { (question, action, machine) ->
+        ConfirmAction(question, onYes = { asking = null; onRun?.invoke(action, machine) }, onNo = { asking = null })
+    }
     val uris = LocalUriHandler.current
     Refreshing(seen, onRefresh, skeletons = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            // as F-Droid's Discover: a plain top bar with the search beside the title, then rows
-            Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Destination.Home.label), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            // the control page's header bar: Check now, the title and when the machines were checked; then search and the +
+            PageBar(stringResource(Destination.Home.label), seen.look?.at, onRefresh, page?.sub.orEmpty()) {
                 IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
                 if (onAdd != null) AddMenu(onAdd)
             }
@@ -338,7 +424,12 @@ fun HomeScreen(
                     // said first, as the page's banner: nothing reaches the machines until it is published
                     if (network.restored != null) RestoredCard(onPublishRestored, publishing)
                     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
-                    Summary(seen, title)
+                    if (page != null) {
+                        page.banner?.let { BannerCard(it) }
+                        TileGrid(page.tiles, onTo)
+                    } else {
+                        Summary(seen, title)
+                    }
                     val changed = network.changed
                     if (changed.isNotEmpty() && onApplyAll != null) {
                         if (applying) {
@@ -368,6 +459,31 @@ fun HomeScreen(
                     }
                     // the machines still to set up, the master first: the control page's own cards and buttons
                     if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
+                    if (page != null) {
+                        // the rest as the page has it on a phone: what does not answer, the problems, the network, the shortcuts
+                        DownServices(page.down, onMachine)
+                        PageProblems(page.problems, onMachine) { machine, b ->
+                            val (verb, what, host) = (b.act.split(':') + listOf("", "")).take(3)
+                            when {
+                                b.act.startsWith("/") -> ({ onTo(b.act) })
+                                // the jobs the page starts from a problem, asked where the page asks; the others on the machine's page
+                                verb == "run" && what in DIRECT_JOBS && host.isNotEmpty() && onRun != null ->
+                                    if (b.ask.isNotEmpty()) ({ asking = listOf(b.ask, what, host) }) else ({ onRun(what, host) })
+                                verb == "run" && host.isNotEmpty() -> ({ onMachine(host) })
+                                // mute:MACHINE:KEY, as the page: at once, the warning then stays a note
+                                verb == "mute" && what.isNotEmpty() && host.isNotEmpty() && onMute != null -> ({ onMute(what, host) })
+                                else -> null
+                            }
+                        }
+                        page.map?.let { map ->
+                            PageSection(stringResource(R.string.network_map))
+                            MapView(map, onTo)
+                        }
+                        Facts(stringResource(R.string.home_network), page.facts)
+                        Shortcuts(stringResource(R.string.shortcuts), page.shortcuts, onTo) { !pageInKiwi(it) }
+                        Spacer(Modifier.height(16.dp))
+                        return@Column
+                    }
                     val wanting = network.machines.filter(seen::needsALook)
                     if (wanting.isNotEmpty()) {
                         Heading(R.string.needs_a_look)
@@ -620,7 +736,7 @@ fun MachinesScreen(
     // the control page's own table, where the control node gives it: grouped, sorted and filtered there
     val pageTable = table?.value
     if (table != null && (pageTable != null || table.loading || table.problem != null)) {
-        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, onRefresh, onMachine, onQuery, onDesktop, actions, onVpn)
+        TableScreen(table.takeIf { it.problem != null } ?: table.copy(problem = seen.problem, detail = seen.detail), tableQuery, seen.look?.at, onRefresh, onMachine, onQuery, onDesktop, onAddMachine, onUpdate?.let { { updating = true } }, onVpn)
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -697,10 +813,37 @@ fun MachinesScreen(
 
 /** Services: the web addresses the machines serve. A tap opens one. */
 @Composable
-fun ServicesScreen(seen: Seen, onRefresh: () -> Unit, table: MachineTable? = null, linked: List<LinkedNetwork> = emptyList(), onVpn: (() -> Unit)? = null) {
+fun ServicesScreen(
+    seen: Seen,
+    onRefresh: () -> Unit,
+    table: MachineTable? = null,
+    linked: List<LinkedNetwork> = emptyList(),
+    onVpn: (() -> Unit)? = null,
+    page: ServicesPage? = null,
+    onTo: (String) -> Unit = {},
+    onLogins: (machine: String) -> Unit = {},
+) {
     val uris = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
     val mastersLabel = stringResource(R.string.masters)
+    if (page != null) {
+        // the control page's Services as it shows them on a phone; what linked networks share after
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        Refreshing(seen, onRefresh) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                PageBar(stringResource(Destination.Services.label), seen.look?.at, onRefresh)
+                Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp))
+                PageServices(page, onTo, { uris.openUri(it) }, onLogins) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) }
+                linked.filter { it.services.isNotEmpty() }.forEach { l ->
+                    PageSection(stringResource(R.string.shared_by, l.network))
+                    Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        l.services.forEach { o -> WideCard(State.Unknown, o.label, o.label, o.host + " · " + stringResource(R.string.not_checked_here)) { uris.openUri(o.url) } }
+                    }
+                }
+            }
+        }
+        return
+    }
     Refreshing(seen, onRefresh) {
         LazyColumn(
             Modifier.fillMaxSize(),

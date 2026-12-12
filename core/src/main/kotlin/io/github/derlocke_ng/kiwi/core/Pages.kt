@@ -1,0 +1,246 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+
+/*
+ * The control page's Home and Services as data (`GET /api/home`, `GET /api/services`): what the
+ * page shows on a phone, in its words and order, worked out by kiwi-server itself. The app draws
+ * it as it comes and works out nothing of it.
+ */
+
+/** A number in a tile: its value as the page writes it ("7/9", "3 d"), its words, its level (ok, warn, bad, plain), the page it leads to ("" for none) and its tip. */
+data class PageTile(val value: String, val words: String, val level: String, val to: String, val tip: String = "")
+
+/** Home's first sentence, in its level (ok, warn, bad, dim). */
+data class PageBanner(val level: String, val text: String)
+
+/** A service that does not answer, as Home's "Services down" says it, with its machine. */
+data class DownService(val title: String, val text: String, val machine: String, val url: String)
+
+/**
+ * A button of the page: its label, what it does ([act]: a page path, `run:apply:quince`,
+ * `mute:lime:disk-plain` …; each side does what it has a way for) and the question asked first.
+ */
+data class PageButton(val label: String, val act: String, val ask: String)
+
+/** A machine's problem on Home: what it is, the page's hint, its buttons. */
+data class PageProblem(val machine: String, val level: String, val key: String, val text: String, val hint: String, val buttons: List<PageButton>)
+
+/** A box of the network map: a machine, a master, a linked network or what it opens to us; where it stands and where a tap leads. */
+data class MapBox(val name: String, val kind: String, val state: String, val cap: String, val x: Float, val y: Float, val w: Float, val h: Float, val to: String)
+
+/** A line of the map: its path ([d]: M, L and C steps in the map's units), its kind (trunk, stub, away, standby, link, fed) and whether it answers. */
+data class MapLine(val d: List<Pair<Char, List<Float>>>, val kind: String, val up: Boolean?)
+
+/** A frame of the map around one site or what a linked network opens. */
+data class MapZone(val label: String, val away: Boolean, val partner: String, val x: Float, val y: Float, val w: Float, val h: Float)
+
+/** The network map at a phone's width, as the page draws it ([w] by [h] in its units). */
+data class NetworkMap(val w: Float, val h: Float, val boxes: List<MapBox>, val lines: List<MapLine>, val zones: List<MapZone>)
+
+/** One line of a card of facts ("Domain", ".example"). */
+data class PageFact(val label: String, val value: String)
+
+/** A shortcut of Home: a page path, or an action the page knows ("add:device"); its title and its line. */
+data class PageShortcut(val to: String, val title: String, val text: String)
+
+/** Home as the control page shows it on a phone. [sub]: the line under its title ("checked 15:16:26"). */
+data class HomePage(
+    val sub: String,
+    val banner: PageBanner?,
+    val tiles: List<PageTile>,
+    val down: List<DownService>,
+    val problems: List<PageProblem>,
+    val facts: List<PageFact>,
+    val shortcuts: List<PageShortcut>,
+    val map: NetworkMap? = null,
+)
+
+/** A service's onion address, with the page's words for who reaches it; [answers] null where nobody asked. */
+data class Onion(val text: String, val address: String, val answers: Boolean?)
+
+/** An entry of a service's ⋮, or a link of the page's foot: a page path or an action the page knows ("logins:papaya"). */
+data class ServiceLink(val label: String, val to: String, val line: String = "")
+
+/**
+ * A service as the Services page lists it. [up]: null while the control node does not watch it
+ * yet (the page's Pending); [public]: on the Internet; [bars]: the last 90 days, the oldest first,
+ * each none, up, dip, part or down; [menu]: its ⋮.
+ */
+data class PageService(
+    val title: String,
+    val address: String,
+    val url: String,
+    val since: String,
+    val up: Boolean?,
+    val uptime: String,
+    val public: Boolean,
+    val tor: Boolean,
+    val onion: Onion?,
+    val bars: List<String>,
+    val menu: List<ServiceLink>,
+)
+
+/** A machine's services under its name, with what it is, its hostname, and whether the page shows its Logins. */
+data class ServiceGroup(val machine: String, val kind: String, val hostname: String, val services: List<PageService>, val logins: Boolean = false)
+
+/** The Services page: its tiles, each machine's services, the text at its foot with the paths it names; [empty] (title, text) while there is none. */
+data class ServicesPage(
+    val tiles: List<PageTile>,
+    val groups: List<ServiceGroup>,
+    val foot: String,
+    val footLinks: List<ServiceLink>,
+    val empty: Pair<String, String>? = null,
+)
+
+object Pages {
+    /** Home (`GET /api/home`), or [Problem.OldControlNode] from a control node without it. */
+    fun home(api: ControlApi): HomePage = homeOf(read(api, "/api/home"))
+
+    /** Home from its JSON as `/api/home` gives it. */
+    fun homeOf(text: String): HomePage = homeOf(kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject ?: throw KiwiException(Problem.BadAnswer))
+
+    private fun homeOf(j: JsonObject): HomePage {
+        return HomePage(
+            sub = j.text("sub").orEmpty(),
+            banner = (j["banner"] as? JsonObject)?.let { b -> b.text("text")?.takeIf { it.isNotEmpty() }?.let { PageBanner(b.text("level").orEmpty(), it) } },
+            tiles = tiles(j),
+            down = j.objects("down").mapNotNull { d ->
+                val title = d.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                DownService(title, d.text("text").orEmpty(), d.text("machine").orEmpty(), d.text("url").orEmpty())
+            },
+            problems = j.objects("problems").mapNotNull { p ->
+                val text = p.text("text")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val buttons = p.objects("buttons").mapNotNull { b ->
+                    val label = b.text("label")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    val act = b.text("do")?.takeIf { it.startsWith("/") || Regex("(run|mute|add):[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?").matches(it) } ?: return@mapNotNull null
+                    PageButton(label, act, b.text("ask").orEmpty())
+                }
+                PageProblem(p.text("machine").orEmpty(), p.text("level").orEmpty(), p.text("key").orEmpty(), text, p.text("hint").orEmpty(), buttons)
+            },
+            facts = facts(j, "facts"),
+            shortcuts = j.objects("shortcuts").mapNotNull { s ->
+                val title = s.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                PageShortcut(target(s.text("to")), title, s.text("text").orEmpty())
+            },
+            map = (j["map"] as? JsonObject)?.let(::map),
+        )
+    }
+
+    private fun JsonObject.num(key: String): Float = (this[key] as? JsonPrimitive)?.content?.toFloatOrNull() ?: 0f
+
+    private fun map(m: JsonObject): NetworkMap? {
+        val w = m.num("w")
+        val h = m.num("h")
+        if (w <= 0f || h <= 0f) return null
+        return NetworkMap(
+            w, h,
+            boxes = m.objects("boxes").mapNotNull { b ->
+                val name = b.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                MapBox(name, b.text("kind").orEmpty(), b.text("state").orEmpty(), b.text("cap").orEmpty(), b.num("x"), b.num("y"), b.num("w"), b.num("h"), target(b.text("to")))
+            },
+            lines = m.objects("lines").mapNotNull { l ->
+                // each step: its letter, then its numbers (M and L two, C six)
+                // a line with a step it cannot read is left out whole, never drawn crooked
+                val raw = (l["d"] as? JsonArray).orEmpty()
+                val steps = raw.mapNotNull { step ->
+                    val parts = (step as? JsonArray) ?: return@mapNotNull null
+                    val letter = (parts.firstOrNull() as? JsonPrimitive)?.content?.singleOrNull()?.takeIf { it in "MLC" } ?: return@mapNotNull null
+                    val numbers = parts.drop(1).mapNotNull { (it as? JsonPrimitive)?.content?.toFloatOrNull() }
+                    if (numbers.size != parts.size - 1 || numbers.size != if (letter == 'C') 6 else 2) return@mapNotNull null
+                    letter to numbers
+                }
+                if (steps.isEmpty() || steps.size != raw.size || steps.first().first != 'M') return@mapNotNull null
+                MapLine(steps, l.text("kind").orEmpty(), (l["up"] as? JsonPrimitive)?.booleanOrNull)
+            },
+            zones = m.objects("zones").map { z -> MapZone(z.text("label").orEmpty(), z.flag("away"), z.text("partner").orEmpty(), z.num("x"), z.num("y"), z.num("w"), z.num("h")) },
+        )
+    }
+
+    /** The Services page (`GET /api/services`), or [Problem.OldControlNode] from a control node without it. */
+    fun services(api: ControlApi): ServicesPage = servicesOf(read(api, "/api/services"))
+
+    /** The Services page from its JSON as `/api/services` gives it. */
+    fun servicesOf(text: String): ServicesPage = servicesOf(kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject ?: throw KiwiException(Problem.BadAnswer))
+
+    private fun servicesOf(j: JsonObject): ServicesPage {
+        return ServicesPage(
+            tiles = tiles(j),
+            groups = j.objects("groups").mapNotNull { g ->
+                val machine = g.text("machine")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                ServiceGroup(
+                    machine, g.text("kind").orEmpty(), g.text("hostname").orEmpty(),
+                    g.objects("services").mapNotNull { s ->
+                        val title = s.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                        PageService(
+                            title = title,
+                            address = s.text("address").orEmpty(),
+                            url = s.text("url").orEmpty(),
+                            since = s.text("since").orEmpty(),
+                            up = (s["up"] as? JsonPrimitive)?.booleanOrNull,
+                            uptime = s.text("uptime").orEmpty(),
+                            public = s.flag("public"),
+                            tor = s.flag("tor"),
+                            onion = (s["onion"] as? JsonObject)?.let { o ->
+                                o.text("address")?.takeIf { it.isNotEmpty() }?.let { Onion(o.text("text").orEmpty(), it, (o["answers"] as? JsonPrimitive)?.booleanOrNull) }
+                            },
+                            bars = (s["bars"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.text("level") }.takeLast(90),
+                            menu = links(s, "menu"),
+                        )
+                    },
+                    logins = g.flag("logins"),
+                )
+            },
+            foot = (j["foot"] as? JsonObject)?.text("text").orEmpty(),
+            footLinks = (j["foot"] as? JsonObject)?.let { links(it, "links") }.orEmpty(),
+            empty = (j["empty"] as? JsonObject)?.let { e -> e.text("title")?.takeIf { it.isNotEmpty() }?.let { it to e.text("text").orEmpty() } },
+        )
+    }
+
+    private fun read(api: ControlApi, path: String): JsonObject {
+        val answer = api.call("GET", path)
+        return when (answer.status) {
+            200 -> answer.json
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404, 405 -> throw KiwiException(Problem.OldControlNode)
+            else -> throw KiwiException(Problem.BadAnswer)
+        }
+    }
+
+    private fun tiles(j: JsonObject) = j.objects("tiles").mapNotNull { t ->
+        val value = (t["value"] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        PageTile(value, t.text("words").orEmpty(), t.text("level").orEmpty(), target(t.text("to")), t.text("tip").orEmpty())
+    }
+
+    /** Where a link leads: a page path, a page of the network (https), or what + adds and a machine's logins (`add:device`, `logins:papaya`); anything else, nowhere. */
+    internal fun target(to: String?): String =
+        to?.takeIf { it.startsWith("/") || it.startsWith("https://") || Regex("(add|logins):[A-Za-z0-9._-]{1,64}").matches(it) }.orEmpty()
+
+    private fun facts(j: JsonObject, key: String) = j.objects(key).mapNotNull { f ->
+        f.text("label")?.takeIf { it.isNotEmpty() }?.let { PageFact(it, (f["value"] as? JsonPrimitive)?.content.orEmpty()) }
+    }
+
+    private fun links(j: JsonObject, key: String) = j.objects(key).mapNotNull { l ->
+        val to = target(l.text("to")).ifEmpty { return@mapNotNull null }
+        ServiceLink(l.text("label").orEmpty().ifEmpty { to }, to, l.text("line").orEmpty())
+    }
+}
+
+/**
+ * Mute: a warning this machine leaves out from now on (its setting `quiet`), as Home's button
+ * (`POST /api/hosts/{name}/quiet`, kiwi-server 614). Its list of muted warnings comes back.
+ */
+fun mute(api: ControlApi, machine: String, key: String): List<String> {
+    if (!Regex("[A-Za-z0-9._-]{1,64}").matches(machine)) throw KiwiException(Problem.Refused)
+    val answer = api.call("POST", "/api/hosts/$machine/quiet", JsonObject(mapOf("key" to JsonPrimitive(key))))
+    return when (answer.status) {
+        200 -> answer.json.texts("quiet")
+        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        // a control node from before it answers 404 without words of its own
+        404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}

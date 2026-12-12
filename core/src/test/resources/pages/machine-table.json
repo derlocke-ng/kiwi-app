@@ -1,0 +1,282 @@
+{
+ "all": 9,
+ "shown": 9,
+ "filtered": false,
+ "q": "",
+ "counts": [
+  {
+   "key": "down",
+   "words": "unreachable",
+   "level": "bad",
+   "n": 1
+  },
+  {
+   "key": "warn",
+   "words": "warnings",
+   "level": "warn",
+   "n": 2
+  },
+  {
+   "key": "asleep",
+   "words": "suspended",
+   "level": "plain",
+   "n": 1
+  },
+  {
+   "key": "ok",
+   "words": "OK",
+   "level": "ok",
+   "n": 5
+  }
+ ],
+ "sites": [
+  "elsewhere",
+  "friend",
+  "home"
+ ],
+ "groups": [
+  {
+   "site": "Masters",
+   "masters": true,
+   "level": "ok",
+   "fine": true,
+   "counts": [
+    {
+     "key": "ok",
+     "words": "OK",
+     "level": "ok",
+     "n": 2
+    }
+   ],
+   "machines": [
+    {
+     "name": "sorbet",
+     "st": "ok",
+     "role": "master",
+     "kind": "Master",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [],
+     "backup": {
+      "text": "7 h ago",
+      "level": "plain"
+     }
+    },
+    {
+     "name": "sorbet-b",
+     "st": "ok",
+     "role": "master",
+     "kind": "Standby master of sorbet",
+     "standby_of": "sorbet",
+     "site": "home",
+     "moved": false,
+     "tags": [],
+     "backup": {
+      "text": "7 h ago",
+      "level": "plain"
+     }
+    }
+   ],
+   "desktops": []
+  },
+  {
+   "site": "friend",
+   "masters": false,
+   "level": "ok",
+   "fine": true,
+   "counts": [
+    {
+     "key": "ok",
+     "words": "OK",
+     "level": "ok",
+     "n": 2
+    }
+   ],
+   "machines": [
+    {
+     "name": "kumquat",
+     "st": "ok",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "friend",
+     "moved": false,
+     "tags": [],
+     "backup": {
+      "text": "4 h ago",
+      "level": "plain"
+     }
+    },
+    {
+     "name": "lychee",
+     "st": "ok",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "friend",
+     "moved": true,
+     "tags": [
+      "backup server",
+      "moved here"
+     ],
+     "backup": {
+      "text": "6 h ago",
+      "level": "plain"
+     }
+    }
+   ],
+   "desktops": [
+    {
+     "name": "pentest-1",
+     "state": "on",
+     "site": "friend",
+     "kind": "Desktop",
+     "words": "Reporting",
+     "level": "ok"
+    }
+   ]
+  },
+  {
+   "site": "home",
+   "masters": false,
+   "level": "bad",
+   "fine": false,
+   "counts": [
+    {
+     "key": "down",
+     "words": "unreachable",
+     "level": "bad",
+     "n": 1
+    },
+    {
+     "key": "warn",
+     "words": "warnings",
+     "level": "warn",
+     "n": 2
+    },
+    {
+     "key": "asleep",
+     "words": "suspended",
+     "level": "plain",
+     "n": 1
+    },
+    {
+     "key": "ok",
+     "words": "OK",
+     "level": "ok",
+     "n": 1
+    }
+   ],
+   "machines": [
+    {
+     "name": "medlar",
+     "st": "down",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [],
+     "backup": {
+      "text": "–",
+      "level": "plain"
+     }
+    },
+    {
+     "name": "lime",
+     "st": "warn",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [
+      "gateway node"
+     ],
+     "backup": {
+      "text": "8 h ago",
+      "level": "plain"
+     }
+    },
+    {
+     "name": "quince",
+     "st": "warn",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [
+      "gateway node"
+     ],
+     "backup": {
+      "text": "3 d ago",
+      "level": "warn"
+     }
+    },
+    {
+     "name": "guava",
+     "st": "asleep",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [],
+     "backup": {
+      "text": "–",
+      "level": "plain"
+     }
+    },
+    {
+     "name": "papaya",
+     "st": "ok",
+     "role": "node",
+     "kind": "Node",
+     "standby_of": "",
+     "site": "home",
+     "moved": false,
+     "tags": [
+      "control node",
+      "gateway node",
+      "backup server"
+     ],
+     "backup": {
+      "text": "5 h ago",
+      "level": "plain"
+     }
+    }
+   ],
+   "desktops": [
+    {
+     "name": "desk",
+     "state": "on",
+     "site": "home",
+     "kind": "Desktop",
+     "words": "Reporting",
+     "level": "ok"
+    }
+   ]
+  },
+  {
+   "site": "elsewhere",
+   "masters": false,
+   "level": "plain",
+   "fine": false,
+   "counts": [],
+   "machines": [],
+   "desktops": [
+    {
+     "name": "laptop",
+     "state": "away",
+     "site": "elsewhere",
+     "kind": "Managed desktop",
+     "words": "Away",
+     "level": "dim"
+    }
+   ]
+  }
+ ],
+ "add": true
+}

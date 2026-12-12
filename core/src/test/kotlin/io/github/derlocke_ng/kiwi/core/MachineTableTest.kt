@@ -54,4 +54,33 @@ class MachineTableTest {
         assertEquals("papaya", MachineTable.toggled("papaya state:down", "state", "down"))
         assertEquals("site:office state:warn", MachineTable.toggled("site:office state:down", "state", "warn"))
     }
+
+    @Test
+    fun `a machine's tags and last backup, a desktop's words, and Add machine, where the page gives them`() {
+        FakeControlNode().use { node ->
+            node.machineTable = """
+                {"all": 1, "shown": 1, "add": true, "counts": [], "sites": ["home"],
+                 "groups": [{"site": "home", "level": "warn", "counts": [],
+                   "machines": [{"name": "quince", "st": "warn", "role": "node", "kind": "Node", "site": "home",
+                                 "tags": ["gateway node", "backup server"], "backup": {"text": "3 d ago", "level": "bad"}}],
+                   "desktops": [{"name": "desk", "state": "on", "site": "home", "kind": "Desktop", "words": "Reporting", "level": "ok"}]}]}
+            """
+            val read = MachineTable.read(loggedIn(node))
+            assertTrue(read.add)
+            val m = read.groups.single().machines.single()
+            assertEquals(listOf("gateway node", "backup server"), m.tags)
+            assertEquals("3 d ago" to "bad", m.backup to m.backupLevel)
+            assertEquals(TableDesktop("desk", "on", "home", "Desktop", "Reporting", "ok"), read.groups.single().desktops.single())
+        }
+    }
+
+    @Test
+    fun `the page preview's table reads whole`() {
+        val t = MachineTable.of(javaClass.getResource("/pages/machine-table.json")!!.readText())
+        assertTrue(t.add)
+        assertEquals(9, t.all)
+        val home = t.groups.first { it.site == "home" }
+        assertTrue(home.machines.all { it.backup.isNotEmpty() })
+        assertTrue(home.desktops.all { it.words.isNotEmpty() })
+    }
 }
