@@ -161,15 +161,15 @@ class PagesTest {
     }
 
     @Test
-    fun `Check now asks the control node to look, where it can`() {
+    fun `Check now asks the control node to check, where it can`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
-            assertEquals(false, lookNow(api))
-            node.looks = true
-            assertTrue(lookNow(api))
-            assertEquals(1, node.looked)
+            assertEquals(false, checkNow(api))
+            node.checks = true
+            assertTrue(checkNow(api))
+            assertEquals(1, node.checked)
             api.token = "gone"
-            assertEquals(Problem.LoggedOut, problem { lookNow(api) }.problem)
+            assertEquals(Problem.LoggedOut, problem { checkNow(api) }.problem)
         }
     }
 }
