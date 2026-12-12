@@ -332,6 +332,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 val route = kiwiRoute(path)
                 when {
                     job != null -> toJob(job)
+                    // an address that only shows something once (a LUKS password): shown here, Kiwi stays
+                    path.startsWith("/api/") -> model.peekOnce(path)
                     path.startsWith("/machines") -> { model.machinesPlace(path); toTab(Destination.Machines) }
                     path == "/" || path == "/services" -> toTab(if (path == "/") Destination.Home else Destination.Services)
                     // Settings: Kiwi's own until the page's sections come as a place on every control node

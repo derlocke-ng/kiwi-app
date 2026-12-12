@@ -647,6 +647,11 @@ class FakeControlNode(
                         else -> x.sendText(200, placeDevices!!)
                     }
                 }
+                "GET /api/hosts/desk/luks-password" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null) x.send(401, "error" to "who?") else x.sendText(200,
+                        """{"place": null, "said": "", "here": "/hosts/desk", "acts": {}, "shown_once": [{"title": "desk: LUKS password", "text": "Typed at its boot.", "code": "made-up-not-a-secret"}]}""")
+                }
                 "POST /api/act" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     when {
@@ -662,7 +667,9 @@ class FakeControlNode(
                     formsSent += raw
                     when {
                         who == null -> x.send(401, "error" to "who?")
-                        x.requestURI.path == "/accounts/invite" -> x.send(400, "error" to "Uses: a number from 1 to 99.")
+                        x.requestURI.path == "/accounts/invite" && raw.contains("uses=0") -> x.send(400, "error" to "Uses: a number from 1 to 99.")
+                        x.requestURI.path == "/accounts/invite" -> x.sendText(200,
+                            """{"place": {"title": "Accounts", "parts": []}, "said": "Made.", "here": "/accounts", "acts": {}, "shown_once": [{"title": "Invite code", "text": "Give it to the person.", "code": "ABCD-EFGH"}, {"title": "Controller invite", "text": "", "code": "https://x/#join=1", "qr": "<svg/>"}]}""")
                         else -> {
                             x.responseHeaders.add("Location", "/jobs/20261212-1")
                             x.sendResponseHeaders(303, -1)

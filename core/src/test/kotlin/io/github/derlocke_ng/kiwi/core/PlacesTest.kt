@@ -20,8 +20,8 @@ class PlacesTest {
             val api = loggedIn(node)
             node.placeDevices = javaClass.getResource("/places/devices.json")!!.readText()
             val read = Places.read(api, "/devices")!!
-            assertEquals("Devices", read.place["title"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
-            assertTrue(read.place["parts"] is kotlinx.serialization.json.JsonArray)
+            assertEquals("Devices", read.place!!["title"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+            assertTrue(read.place!!["parts"] is kotlinx.serialization.json.JsonArray)
             val acts = read.acts!!
             assertTrue(acts.isNotEmpty())
             // every act is one of the page's: a place of its own, a form of its own, text to copy
@@ -67,6 +67,22 @@ class PlacesTest {
             assertEquals(Sent.Said("Uses: a number from 1 to 99.", true), Places.send(api, "/accounts/invite", listOf("uses" to "0")))
             api.token = "gone"
             assertEquals(Problem.LoggedOut, problem { Places.act(api, "device-remove:laptop", "/devices") }.problem)
+        }
+    }
+
+    @Test
+    fun `what is shown once comes apart from the place and is never part of it`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val luks = Places.read(api, "/api/hosts/desk/luks-password")!!
+            assertNull(luks.place)
+            assertEquals("made-up-not-a-secret", luks.once.single().shown.value)
+            assertTrue(!luks.once.single().qr)
+            val made = Places.send(api, "/accounts/invite", listOf("uses" to "1")) as Sent.Shown
+            assertEquals(listOf("ABCD-EFGH" to false, "https://x/#join=1" to true), made.once.map { it.shown.value to it.qr })
+            assertEquals("Made.", made.said)
+            // a code is never in what is logged of it
+            assertTrue("ABCD" !in made.once.first().shown.toString())
         }
     }
 }

@@ -1168,6 +1168,31 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun shownOnceSeen() {
         shownOnce = null
         shownAsCode = false
+        // the next one of the same answer (a desktop made: its enrolment code, then the controller invite)
+        onceNext.removeFirstOrNull()?.let { showOnce(listOf(it) + onceNext.toList().also { onceNext.clear() }) }
+    }
+
+    private val onceNext = ArrayDeque<io.github.derlocke_ng.kiwi.core.OnceShown>()
+
+    /** Codes a place's answer shows once, one after the other in Kiwi's dialog (kept out of screenshots, never kept). */
+    private fun showOnce(list: List<io.github.derlocke_ng.kiwi.core.OnceShown>) {
+        val first = list.firstOrNull() ?: return
+        onceNext.addAll(list.drop(1))
+        shownAsCode = first.qr
+        shownOnce = first.shown
+    }
+
+    /** A page's address that only shows something once (`/api/hosts/NAME/luks-password`): asked, shown, and Kiwi stays where it is. */
+    fun peekOnce(path: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }
+                if (stillIn(now)) read?.once?.let { showOnce(it) }
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            }
+        }
     }
 
     /** The settings of the machine (or of every machine) whose screen is open. */
@@ -2393,7 +2418,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     placeShown[path] = Shown(problem = Problem.OldControlNode)
                 } else {
                     places = true
-                    placeShown[path] = Shown(value = read)
+                    showOnce(read.once)
+                    // what is shown once is never kept with the place
+                    if (read.place != null) placeShown[path] = Shown(value = read.copy(once = emptyList())) else placeShown.remove(path)
                 }
             } catch (e: KiwiException) {
                 if (loggedOut(now, e) || !stillIn(now)) return@launch
@@ -2430,6 +2457,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val sent = io { io.github.derlocke_ng.kiwi.core.Places.send(now.api, act.path, act.fields + typed) }
                 if (!stillIn(now)) return@launch
+                if (sent is io.github.derlocke_ng.kiwi.core.Sent.Shown) {
+                    showOnce(sent.once)
+                    readPlace(here, quiet = true)
+                }
                 if (sent is io.github.derlocke_ng.kiwi.core.Sent.Said) {
                     // stayed: the place again, with the page's words
                     readPlace(here, quiet = true)
