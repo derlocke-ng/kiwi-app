@@ -111,7 +111,24 @@ data class Look(val at: Long?, val health: Map<String, Health>, val error: Strin
 
 /** A task the control node ran or runs: an apply, an update, a backup. */
 /** [module] tells actions apart that share a name (a netboot job with "cancel" cancels a reinstall); null where the control node does not say. */
-data class Job(val id: String, val action: String, val machines: List<String>, val user: String, val state: String, val module: String? = null)
+data class Job(
+    val id: String,
+    val action: String,
+    val machines: List<String>,
+    val user: String,
+    val state: String,
+    val module: String? = null,
+    /** Each machine's part of it, where the control node says (kiwi-server 648). */
+    val summary: JobSummary? = null,
+    /** It applies the control node's own machine: the control node goes away for a moment and comes back. */
+    val restartsControl: Boolean = false,
+)
+
+/** A machine's part of a job: waiting, running, ok, failed, skipped (unreachable) or left (not reached); its step, its error in a line. */
+data class JobStep(val name: String, val state: String, val step: String, val error: String)
+
+/** What a job did on each machine; [stopped]: why it ended early; [left]: the machines it did not reach. */
+data class JobSummary(val steps: List<JobStep>, val stopped: String, val left: List<String>)
 
 /** One line of who did what, as the control node wrote it down. [time] is its own text. */
 data class Entry(val time: String, val user: String, val what: String, val machines: List<String>)

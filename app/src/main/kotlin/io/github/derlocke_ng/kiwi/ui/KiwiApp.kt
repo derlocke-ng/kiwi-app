@@ -749,15 +749,22 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("job/{id}") { entry ->
                     val context = LocalContext.current
-                    JobScreen(model.followed?.takeIf { it.id == entry.arguments?.getString("id") }, entry.arguments?.getString("id").orEmpty(), model::follow, model::unfollow) { id ->
-                        model.shareLog(id) { text ->
-                            // the end of a long one: what a share takes has its limits
-                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(android.content.Intent.EXTRA_SUBJECT, "kiwi-$id.log")
-                                .putExtra(android.content.Intent.EXTRA_TEXT, text.takeLast(400_000))
-                            runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
-                        }
-                    }
+                    val jobId = entry.arguments?.getString("id").orEmpty()
+                    JobScreen(
+                        model.followed?.takeIf { it.id == jobId }, jobId, model::follow, model::unfollow,
+                        shownLog = model.shownLog, onShow = { show -> model.showLog(jobId, show) },
+                        // the new job in place of this one
+                        onAgain = { action, hosts -> model.again(action, hosts) { id -> navController.navigate("job/$id") { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } } } },
+                        onShare = { id ->
+                            model.shareLog(id) { text ->
+                                // the end of a long one: what a share takes has its limits
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "kiwi-$id.log")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, text.takeLast(400_000))
+                                runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                            }
+                        },
+                    )
                 }
                 composable(Destination.More.route) {
                     MoreScreen(

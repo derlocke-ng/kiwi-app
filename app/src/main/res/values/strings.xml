@@ -441,6 +441,16 @@
     <string name="leave_what">What its pages kept on this phone, logins too, is deleted.</string>
 
     <string name="back">Back</string>
+    <string name="loading">Loading…</string>
+    <string name="job_restarted">Control node restarted</string>
+    <string name="step_skipped">Unreachable</string>
+    <string name="step_left">Not reached</string>
+    <string name="control_restarting">The control node restarts… %1$d s</string>
+    <string name="job_retry">Retry</string>
+    <string name="job_skip">Skip %1$s</string>
+    <string name="log_errors">Errors</string>
+    <string name="log_changes">Changes</string>
+    <string name="log_all">Full log</string>
     <string name="compliance">Compliance</string>
     <string name="more_about">More about this</string>
     <string name="sheet_changed">%1$d changed</string>

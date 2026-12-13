@@ -120,7 +120,7 @@ class FakeControlNode(
     var groups = """["family", "guests"]"""
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -356,6 +356,20 @@ class FakeControlNode(
                             devices[name] = config
                             x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
                         }
+                    }
+                }
+                "POST /run" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val form = raw.split('&').filter { it.isNotEmpty() }.map { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+                    formsSent += raw
+                    if (who == null) {
+                        x.send(401, "error" to "who?")
+                    } else {
+                        val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
+                        jobs[id] = FakeJob(form.firstOrNull { it.first == "action" }?.second.orEmpty(), form.filter { it.first == "host" }.map { it.second })
+                        x.responseHeaders.add("Location", "/jobs/$id")
+                        x.sendResponseHeaders(303, -1)
+                        x.close()
                     }
                 }
                 "POST /api/jobs" -> {
@@ -964,7 +978,8 @@ class FakeControlNode(
                         who == null -> x.send(401, "error" to "log in")
                         job == null -> x.send(404, "error" to "no such job")
                         rest.endsWith("/log") && (x.requestURI.query ?: "").contains("text=1") -> {
-                            val raw = job.log.toString().toByteArray()
+                            val show = (x.requestURI.query ?: "").substringAfter("show=", "all").substringBefore('&')
+                            val raw = job.log.lines().filter { show != "errors" || "fatal" in it || "failed" in it }.joinToString("\n").toByteArray()
                             x.responseHeaders.add("Content-Type", "text/plain; charset=utf-8")
                             x.sendResponseHeaders(200, raw.size.toLong())
                             x.responseBody.use { it.write(raw) }
@@ -986,7 +1001,8 @@ class FakeControlNode(
                                     "id" to JsonPrimitive(rest), "action" to JsonPrimitive(job.action),
                                     "hosts" to kotlinx.serialization.json.JsonArray(job.hosts.map { JsonPrimitive(it) }),
                                     "user" to JsonPrimitive(who), "state" to JsonPrimitive(job.state),
-                                ),
+                                    "restarts_control" to JsonPrimitive(job.restartsControl),
+                                ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )
                     }

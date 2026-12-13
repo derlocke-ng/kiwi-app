@@ -286,6 +286,22 @@ class PicturesTest {
     // Home, Machines and Services as the control page shows them on a phone, from what kiwi-server's page preview answers
     private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
 
+    @Test
+    fun jobStopped() = picture("job-stopped") {
+        val job = io.github.derlocke_ng.kiwi.core.Job(
+            "20261212-225600-a1b2", "update", emptyList(), "phone", "failed",
+            summary = io.github.derlocke_ng.kiwi.core.JobSummary(
+                listOf(
+                    io.github.derlocke_ng.kiwi.core.JobStep("crumble-b", "failed", "", "pihole.crumble.internal does not answer"),
+                    io.github.derlocke_ng.kiwi.core.JobStep("crumble", "left", "", ""),
+                    io.github.derlocke_ng.kiwi.core.JobStep("damson", "left", "", ""),
+                ),
+                "crumble-b failed: stopped there", listOf("crumble", "damson"),
+            ),
+        )
+        JobScreen(io.github.derlocke_ng.kiwi.Followed("20261212-225600-a1b2", job, "TASK [x]\nfatal: crumble-b", 0, "failed"), "20261212-225600-a1b2", {}, {}, onAgain = { _, _ -> })
+    }
+
     /** A place of the control page as Kiwi draws it, from what kiwi-server's page preview answered (test/resources/places). */
     private fun place(name: String) = io.github.derlocke_ng.kiwi.core.Places.of(
         kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/places/$name.json")!!.readText()) as kotlinx.serialization.json.JsonObject,
