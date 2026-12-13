@@ -287,6 +287,14 @@ class PicturesTest {
     private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
 
     @Test
+    fun sidebar() = picture("sidebar", dark = true) {
+        androidx.compose.foundation.layout.Column {
+            TopBar("damson.internal", back = null, onMenu = {})
+            Sidebar(null, "damson.internal", "/activity") {}
+        }
+    }
+
+    @Test
     fun jobStopped() = picture("job-stopped") {
         val job = io.github.derlocke_ng.kiwi.core.Job(
             "20261212-225600-a1b2", "update", emptyList(), "phone", "failed",

@@ -1,5 +1,10 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -248,16 +253,43 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     var openingStore by remember { mutableStateOf(false) }
     val inApp = remember { object : UriHandler { override fun openUri(uri: String) { open = uri } } }
     val domain = model.seen.network?.domain.orEmpty()
+    // the page's sidebar: every area, opened from the top left of every screen (the owner, 13 Dec 2026)
+    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // an area chosen in the sidebar: opened by the screens' own ways, below
+    var goArea by remember { mutableStateOf<String?>(null) }
+    val herePath = when {
+        current?.route == "place?to={to}" -> backStackEntry?.arguments?.getString("to").orEmpty()
+        else -> when (tabOf(current?.route)) {
+            Destination.Home.route -> "/"
+            Destination.Machines.route -> "/machines"
+            Destination.Services.route -> "/services"
+            else -> ""
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalUriHandler provides inApp) {
-    Scaffold(
-        // a screen opened from a tab: back, as the page's header bar has it (Android's back does the same)
-        topBar = {
-            if (current != null && Destination.entries.none { it.route == current.route }) {
-                val previous = navController.previousBackStackEntry?.destination?.route
-                val tab = Destination.entries.firstOrNull { it.route == previous }
-                BackBar(if (tab != null) stringResource(tab.label) else stringResource(R.string.back))
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            Sidebar(model.menuAreas, domain.ifEmpty { session.membership.url.removePrefix("https://") }, herePath) { to ->
+                scope.launch { drawer.close() }
+                goArea = to
             }
+        },
+    ) {
+    Scaffold(
+        // the page's top bar: the sidebar's button and the network; on a screen opened from a tab, back too
+        // (as the page's header bar has it; Android's back does the same)
+        topBar = {
+            val sub = current != null && Destination.entries.none { it.route == current.route }
+            val previous = navController.previousBackStackEntry?.destination?.route
+            val tab = Destination.entries.firstOrNull { it.route == previous }
+            TopBar(
+                domain.ifEmpty { session.membership.url.removePrefix("https://") },
+                back = if (sub) (if (tab != null) stringResource(tab.label) else stringResource(R.string.back)) else null,
+                onMenu = { scope.launch { drawer.open() } },
+            )
         },
         bottomBar = {
             NavigationBar {
@@ -377,6 +409,30 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
             }
             val usePlaces = model.places == true
+            // an area from the sidebar: the bar's three as their tabs, the rest from the start, as the page's menu
+            LaunchedEffect(goArea) {
+                val to = goArea ?: return@LaunchedEffect
+                goArea = null
+                when {
+                    to == "/" -> toTab(Destination.Home)
+                    to.startsWith("/machines") -> toTab(Destination.Machines)
+                    to == "/services" -> toTab(Destination.Services)
+                    to.startsWith("kiwi:") -> {
+                        lastTab = Destination.More.route
+                        navController.navigate(to.removePrefix("kiwi:")) { popUpTo(navController.graph.findStartDestination().id); launchSingleTop = true }
+                    }
+                    else -> {
+                        lastTab = Destination.More.route
+                        navController.popBackStack(navController.graph.findStartDestination().id, false)
+                        val route = kiwiRoute(to)
+                        when {
+                            usePlaces -> openPlace(to)
+                            route != null -> navController.navigate(route)
+                            else -> openPage(to)
+                        }
+                    }
+                }
+            }
             val homeAdd: (String) -> Unit = { what ->
                 when (what) {
                     "device" -> navController.navigate("add")
@@ -911,6 +967,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
     }
+    }
     open?.let { url ->
         val host = Uri.parse(url).host.orEmpty()
         // the network's names: those of its domain, and the ones outside it that the fleet or the registry names
@@ -995,6 +1052,100 @@ private fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
             waiting = then
             ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
+    }
+}
+
+/**
+ * The page's top bar on a phone: the sidebar's button at the top left (the page's Kiwi icon), the
+ * network's name; on a screen opened from a tab, back (it does what Android's back does).
+ */
+@Composable
+internal fun TopBar(network: String, back: String?, onMenu: () -> Unit) {
+    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(52.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onMenu) { Icon(AreaIcons["menu"], contentDescription = stringResource(R.string.menu)) }
+            if (back != null) {
+                TextButton(onClick = { dispatcher?.onBackPressed() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(back)
+                }
+            } else {
+                Column(Modifier.padding(start = 4.dp)) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The page's sidebar: every area under its group, from the control node's own menu where it gives
+ * it (else Kiwi's copy), then this phone's own. [here] is marked.
+ */
+@Composable
+internal fun Sidebar(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, network: String, here: String, onGo: (String) -> Unit) {
+    val list = areas ?: listOf(
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/", stringResource(R.string.home), "home", ""),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/machines", stringResource(R.string.machines), "server", ""),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/services", stringResource(R.string.services), "grid", ""),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/devices", stringResource(R.string.devices), "phone", stringResource(R.string.area_access)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/accounts", stringResource(R.string.accounts), "people", stringResource(R.string.area_access)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/access", stringResource(R.string.access), "shield", stringResource(R.string.area_access)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/federation", stringResource(R.string.linked), "link", stringResource(R.string.area_access)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/backups", stringResource(R.string.backups), "box", stringResource(R.string.area_safety)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/recovery", stringResource(R.string.recovery), "buoy", stringResource(R.string.area_safety)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/unlock", stringResource(R.string.unlock_picture), "lock", stringResource(R.string.area_safety)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/controllers", stringResource(R.string.controllers), "screen", stringResource(R.string.area_safety)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/activity", stringResource(R.string.activity), "pulse", stringResource(R.string.area_more)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/settings", stringResource(R.string.settings), "sliders", stringResource(R.string.area_more)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/modules", stringResource(R.string.sources), "stack", stringResource(R.string.area_more)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/help", stringResource(R.string.help), "help", stringResource(R.string.area_more)),
+    )
+    androidx.compose.material3.ModalDrawerSheet(Modifier.width(300.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            var group: String? = null
+            list.forEach { a ->
+                if (a.group != group) {
+                    group = a.group
+                    if (a.group.isNotEmpty()) Text(a.group, Modifier.padding(start = 28.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                }
+                SideRow(a.title, a.icon, here.isNotEmpty() && (here == a.to || (a.to != "/" && here.startsWith(a.to + "?")) || (a.to != "/" && here.startsWith(a.to + "/")))) { onGo(a.to) }
+            }
+            Text(stringResource(R.string.this_phone), Modifier.padding(start = 28.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            listOf(
+                Triple("kiwi:${Destination.More.route}/vpn", R.string.vpn, "phone"),
+                Triple("kiwi:${Destination.More.route}/people", R.string.people, "grid"),
+                Triple("kiwi:${Destination.More.route}", R.string.app_lock, "lock"),
+            ).forEach { (to, label, icon) ->
+                SideRow(stringResource(label), icon, false) { onGo(to) }
+            }
+        }
+    }
+}
+
+/** A row of the sidebar, as the page's: 40 dp, its line drawing, the one shown marked. */
+@Composable
+private fun SideRow(title: String, icon: String, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp).height(40.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
+            .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AreaIcons[icon], contentDescription = null, Modifier.size(20.dp), tint = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
     }
 }
 

@@ -80,7 +80,12 @@ internal fun PlaceScreen(
         ways.act(path, doing) { act ->
             when (act) {
                 null -> Unit
-                is Act.Open -> if (act.to.startsWith("https://")) ways.openUri(act.to) else ways.open(act.to)
+                is Act.Open -> when {
+                    act.to.startsWith("https://") -> ways.openUri(act.to)
+                    // the same place another way (the Audit log's All, Changes, Backups; a filter): switched here
+                    onTab != null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('?') -> onTab(act.to.substringBefore('#'))
+                    else -> ways.open(act.to)
+                }
                 is Act.Copy -> clipboard.setText(AnnotatedString(act.text))
                 is Act.Send -> {
                     val go = {
