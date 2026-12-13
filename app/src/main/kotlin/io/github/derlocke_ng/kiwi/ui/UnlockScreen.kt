@@ -46,7 +46,7 @@ fun UnlockScreen(disks: Shown<List<DiskOpens>>, busy: Boolean, onRead: () -> Uni
     ringOff?.let { ring ->
         ConfirmAction(R.string.ring_off_ask, ring, onYes = { ringOff = null; onJob("ring-off", "", ring) }, onNo = { ringOff = null })
     }
-    PullToRefreshBox(isRefreshing = disks.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = disks.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.unlock_picture))

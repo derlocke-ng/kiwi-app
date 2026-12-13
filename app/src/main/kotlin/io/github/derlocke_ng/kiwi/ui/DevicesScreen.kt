@@ -94,7 +94,7 @@ fun DevicesScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable(devices.value?.defaultGroup) { mutableStateOf(devices.value?.defaultGroup.orEmpty()) }
     var through by rememberSaveable { mutableStateOf(Through.Network) }
-    PullToRefreshBox(isRefreshing = devices.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = devices.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.devices)) }
             // as Kiwi Server's Devices: the desktops beside the VPN's devices

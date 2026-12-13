@@ -46,7 +46,7 @@ fun ActivityScreen(activity: Shown<Activity>, onRead: () -> Unit, onJob: (id: St
         "problems" -> failed
         else -> true
     }
-    PullToRefreshBox(isRefreshing = activity.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = activity.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),

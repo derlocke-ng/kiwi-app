@@ -50,7 +50,7 @@ fun SourcesScreen(sources: Shown<SourcesView>, busy: Boolean, said: String?, onR
     LaunchedEffect(Unit) { onRead(false) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     removing?.let { name -> ConfirmAction(R.string.confirm_remove_source, name, onYes = { removing = null; onDo(SourceOp.Remove(name)) }, onNo = { removing = null }) }
-    PullToRefreshBox(isRefreshing = sources.loading, onRefresh = { onRead(false) }, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = sources.loading, onRefresh = { onRead(false) }, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.sources))

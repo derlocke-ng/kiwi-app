@@ -59,7 +59,7 @@ private fun kindLabel(kind: String): Int = when (kind) {
 @Composable
 fun AccessScreen(access: Shown<AccessView>, busy: Boolean, onRead: () -> Unit, onWho: (String) -> Unit, onNew: (name: String, startAs: String) -> Unit) {
     LaunchedEffect(Unit) { onRead() }
-    PullToRefreshBox(isRefreshing = access.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = access.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.access))

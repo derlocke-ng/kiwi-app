@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui.people
 
+import io.github.derlocke_ng.kiwi.ui.PullRefresh
 import io.github.derlocke_ng.kiwi.ui.VpnCard
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.OutlinedCard
@@ -204,7 +205,7 @@ fun NetworkScreen(
     val status = stringResource(R.string.status_page)
     val gamePage = stringResource(R.string.game_page)
     Surface(Modifier.fillMaxSize()) {
-        PullToRefreshBox(isRefreshing = offered.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        PullRefresh(loading = offered.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { Column(Modifier.padding(horizontal = Gutter)) { Title(registry?.network ?: at.removePrefix("https://")) } }
                 item { Trouble(offered.problem, offered.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp)) }

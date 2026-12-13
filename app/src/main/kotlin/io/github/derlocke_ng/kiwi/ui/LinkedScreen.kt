@@ -44,7 +44,7 @@ import io.github.derlocke_ng.kiwi.core.Partner
 @Composable
 fun LinkedScreen(linked: Shown<List<Partner>>, busy: Boolean, onRead: () -> Unit, onShared: (String) -> Unit, onSave: (Partner) -> Unit) {
     LaunchedEffect(Unit) { onRead() }
-    PullToRefreshBox(isRefreshing = linked.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = linked.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.linked))

@@ -1,5 +1,9 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import io.github.derlocke_ng.kiwi.ui.theme.tone
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.colorResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -253,9 +257,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     var openingStore by remember { mutableStateOf(false) }
     val inApp = remember { object : UriHandler { override fun openUri(uri: String) { open = uri } } }
     val domain = model.seen.network?.domain.orEmpty()
-    // the page's sidebar: every area, opened from the top left of every screen (the owner, 13 Dec 2026)
-    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // the page's menu: every area, opened by More and by the kiwi at the top left, as on the page (the owner, 13 Dec 2026)
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     // an area chosen in the sidebar: opened by the screens' own ways, below
     var goArea by remember { mutableStateOf<String?>(null) }
     val herePath = when {
@@ -269,15 +272,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     }
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalUriHandler provides inApp) {
-    androidx.compose.material3.ModalNavigationDrawer(
-        drawerState = drawer,
-        drawerContent = {
-            Sidebar(model.menuAreas, domain.ifEmpty { session.membership.url.removePrefix("https://") }, herePath) { to ->
-                scope.launch { drawer.close() }
-                goArea = to
-            }
-        },
-    ) {
     Scaffold(
         // the page's top bar: the sidebar's button and the network; on a screen opened from a tab, back too
         // (as the page's header bar has it; Android's back does the same)
@@ -288,7 +282,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             TopBar(
                 domain.ifEmpty { session.membership.url.removePrefix("https://") },
                 back = if (sub) (if (tab != null) stringResource(tab.label) else stringResource(R.string.back)) else null,
-                onMenu = { scope.launch { drawer.open() } },
+                onMenu = { menuOpen = !menuOpen },
+                state = model.homePage?.banner?.takeIf { it.level in setOf("bad", "warn") },
+                onState = { menuOpen = false; toTab(Destination.Home) },
             )
         },
         bottomBar = {
@@ -302,8 +298,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             selectedTextColor = MaterialTheme.colorScheme.primary,
                         ),
                         // a machine's page belongs to Machines; Add machine to the tab it was opened from
-                        selected = tabOf(current?.route) == destination.route,
-                        onClick = { toTab(destination) },
+                        selected = if (destination == Destination.More) menuOpen || (tabOf(current?.route) == destination.route) else !menuOpen && tabOf(current?.route) == destination.route,
+                        // More opens the page's menu, as on the page; the other three are their tabs
+                        onClick = { if (destination == Destination.More) menuOpen = !menuOpen else { menuOpen = false; toTab(destination) } },
                         icon = {
                             Icon(painterResource(destination.icon), contentDescription = null)
                         },
@@ -409,6 +406,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
             }
             val usePlaces = model.places == true
+            if (menuOpen) {
+                androidx.activity.compose.BackHandler { menuOpen = false }
+            }
             // an area from the sidebar: the bar's three as their tabs, the rest from the start, as the page's menu
             LaunchedEffect(goArea) {
                 val to = goArea ?: return@LaunchedEffect
@@ -964,8 +964,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     NetworkScreen(session.membership.url, null, model.offered, model::readRegistry, { url, _ -> inApp.openUri(url) }, null)
                 }
             }
+            // the page's menu, over the screen and above the bottom bar, as the page's More opens it
+            if (menuOpen) {
+                MenuPanel(model.menuAreas, herePath, onClose = { menuOpen = false }) { to ->
+                    menuOpen = false
+                    goArea = to
+                }
+            }
         }
-    }
     }
     }
     open?.let { url ->
@@ -1056,44 +1062,56 @@ private fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
 }
 
 /**
- * The page's top bar on a phone: the sidebar's button at the top left (the page's Kiwi icon), the
- * network's name; on a screen opened from a tab, back (it does what Android's back does).
+ * The page's top bar on a phone: the kiwi and the network's name at the top left (they open the
+ * menu, as More does), or back on a screen opened from a tab; at the right the network's state when
+ * something is wrong (it leads Home), as the page's pill.
  */
 @Composable
-internal fun TopBar(network: String, back: String?, onMenu: () -> Unit) {
+internal fun TopBar(network: String, back: String?, onMenu: () -> Unit, state: io.github.derlocke_ng.kiwi.core.PageBanner? = null, onState: () -> Unit = {}) {
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(52.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(56.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onMenu) { Icon(AreaIcons["menu"], contentDescription = stringResource(R.string.menu)) }
+            Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable(onClick = onMenu).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colorResource(R.color.icon_rim)), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.menu), Modifier.size(52.dp))
+                }
+                if (back == null) {
+                    Column(Modifier.padding(start = 10.dp)) {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+            }
             if (back != null) {
                 TextButton(onClick = { dispatcher?.onBackPressed() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(back)
                 }
-            } else {
-                Column(Modifier.padding(start = 4.dp)) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
+            }
+            Spacer(Modifier.weight(1f))
+            state?.let { s ->
+                val tone = (if (s.level == "bad") io.github.derlocke_ng.kiwi.core.State.Bad else io.github.derlocke_ng.kiwi.core.State.Warn).tone()
+                Text(
+                    s.text, Modifier.widthIn(max = 170.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(tone.container).clickable(onClick = onState).padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = tone.onContainer, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                )
             }
         }
     }
 }
 
 /**
- * The page's sidebar: every area under its group, from the control node's own menu where it gives
- * it (else Kiwi's copy), then this phone's own. [here] is marked.
+ * The page's menu on a phone (its More): over the screen, above the bottom bar, every area but the
+ * bar's three under its group in small capitals, from the control node's own menu where it gives it
+ * (else Kiwi's copy), then this phone's own. [here] is marked; a tap beside it closes it.
  */
 @Composable
-internal fun Sidebar(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, network: String, here: String, onGo: (String) -> Unit) {
-    val list = areas ?: listOf(
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/", stringResource(R.string.home), "home", ""),
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/machines", stringResource(R.string.machines), "server", ""),
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/services", stringResource(R.string.services), "grid", ""),
+internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, onGo: (String) -> Unit) {
+    val list = (areas ?: listOf(
         io.github.derlocke_ng.kiwi.core.AreaEntry("/devices", stringResource(R.string.devices), "phone", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/accounts", stringResource(R.string.accounts), "people", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/access", stringResource(R.string.access), "shield", stringResource(R.string.area_access)),
@@ -1106,44 +1124,54 @@ internal fun Sidebar(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, ne
         io.github.derlocke_ng.kiwi.core.AreaEntry("/settings", stringResource(R.string.settings), "sliders", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/modules", stringResource(R.string.sources), "stack", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/help", stringResource(R.string.help), "help", stringResource(R.string.area_more)),
-    )
-    androidx.compose.material3.ModalDrawerSheet(Modifier.width(300.dp)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            var group: String? = null
-            list.forEach { a ->
-                if (a.group != group) {
-                    group = a.group
-                    if (a.group.isNotEmpty()) Text(a.group, Modifier.padding(start = 28.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+    )).filter { it.to !in setOf("/", "/machines", "/services") }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
+        Surface(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).heightIn(max = 560.dp)
+                .clickable(interactionSource = null, indication = null) {},
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 8.dp,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
+                var group: String? = null
+                list.forEach { a ->
+                    if (a.group != group) {
+                        group = a.group
+                        if (a.group.isNotEmpty()) MenuHeading(a.group)
+                    }
+                    MenuRow(a.title, a.icon, here == a.to || here.startsWith(a.to + "?") || here.startsWith(a.to + "/")) { onGo(a.to) }
                 }
-                SideRow(a.title, a.icon, here.isNotEmpty() && (here == a.to || (a.to != "/" && here.startsWith(a.to + "?")) || (a.to != "/" && here.startsWith(a.to + "/")))) { onGo(a.to) }
-            }
-            Text(stringResource(R.string.this_phone), Modifier.padding(start = 28.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-            listOf(
-                Triple("kiwi:${Destination.More.route}/vpn", R.string.vpn, "phone"),
-                Triple("kiwi:${Destination.More.route}/people", R.string.people, "grid"),
-                Triple("kiwi:${Destination.More.route}", R.string.app_lock, "lock"),
-            ).forEach { (to, label, icon) ->
-                SideRow(stringResource(label), icon, false) { onGo(to) }
+                MenuHeading(stringResource(R.string.this_phone))
+                MenuRow(stringResource(R.string.vpn), "phone", false) { onGo("kiwi:${Destination.More.route}/vpn") }
+                MenuRow(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") }
+                MenuRow(stringResource(R.string.app_lock), "lock", false) { onGo("kiwi:${Destination.More.route}") }
             }
         }
     }
 }
 
-/** A row of the sidebar, as the page's: 40 dp, its line drawing, the one shown marked. */
+/** A group's word in the page's menu: small capitals, dimmed. */
 @Composable
-private fun SideRow(title: String, icon: String, on: Boolean, onClick: () -> Unit) {
+private fun MenuHeading(title: String) {
+    Text(
+        title.uppercase(), Modifier.padding(start = 18.dp, top = 12.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em),
+    )
+}
+
+/** A row of the page's menu: 38 dp, its line drawing and its word, the one shown marked. */
+@Composable
+private fun MenuRow(title: String, icon: String, on: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp).height(40.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(38.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
             .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AreaIcons[icon], contentDescription = null, Modifier.size(20.dp), tint = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(AreaIcons[icon], contentDescription = null, Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
     }

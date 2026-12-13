@@ -134,7 +134,7 @@ internal fun PlaceScreen(
         slot = slot,
         busy = ways.busy,
     )
-    PullToRefreshBox(isRefreshing = shown?.loading == true && answer != null, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             PageBar(place?.s("title").orEmpty(), null, onCheckNow ?: onRead, place?.s("sub").orEmpty()) {
                 actions()

@@ -79,7 +79,7 @@ fun AccountsScreen(accounts: Shown<AccountsView>, busy: Boolean, onRead: () -> U
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     val seen = accounts.value
     seen?.people?.firstOrNull { it.name == person }?.let { p -> PersonDialog(p, onDo, { person = null; onErase(p.name) }) { person = null } }
-    PullToRefreshBox(isRefreshing = accounts.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = accounts.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.accounts)) }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
