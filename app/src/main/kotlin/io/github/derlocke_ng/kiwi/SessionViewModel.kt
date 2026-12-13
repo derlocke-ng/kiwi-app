@@ -195,6 +195,8 @@ data class Followed(
     val detail: String? = null,
     /** The problem is the connection's, for a moment: it is asked again. */
     val passing: Boolean = false,
+    /** Since when (elapsed ms) the control node has not answered: it restarts, a count is shown. */
+    val awaySince: Long = 0,
 ) {
     val ended: Boolean get() = state in Jobs.ENDED || (problem != null && !passing)
 }
@@ -1538,6 +1540,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 wait = FOLLOW_MS
+                var rounds = 0
                 while (true) {
                     // out of sight: nothing asked until Kiwi is looked at again
                     while (!inFront) kotlinx.coroutines.delay(2_000)
@@ -1547,13 +1550,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (e: KiwiException) {
                         // the connection, for a moment: said, and asked again a little later
                         if (e.problem !in PASSING) throw e
-                        followed = at.copy(problem = e.told(), detail = e.detail, passing = true)
+                        followed = at.copy(problem = e.told(), detail = e.detail, passing = true, awaySince = at.awaySince.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime())
                         kotlinx.coroutines.delay(wait)
                         wait = (wait * 2).coerceAtMost(30_000L)
                         continue
                     }
                     wait = FOLLOW_MS
-                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state, problem = null, detail = null, passing = false)
+                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state, problem = null, detail = null, passing = false, awaySince = 0)
+                    // each machine's part, every few pieces and at the end (kiwi-server 648)
+                    if (++rounds % 3 == 0 || piece.state in Jobs.ENDED) {
+                        runCatching { io { Jobs.get(now.api, id) } }.getOrNull()?.let { job -> followed = followed?.copy(job = job) }
+                    }
                     if (piece.state in Jobs.ENDED) break
                     kotlinx.coroutines.delay(FOLLOW_MS)
                 }
@@ -1576,12 +1583,44 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A job's log as the owner chose to see it: only its errors, its changes, or all of it. */
+    var shownLog: Pair<String, Shown<String>>? by mutableStateOf(null)
+        private set
+
+    fun showLog(id: String, show: String) {
+        val now = session as? Session.In ?: return
+        shownLog = show to Shown(loading = true)
+        viewModelScope.launch {
+            val read = try {
+                Shown(value = io { Jobs.shownLog(now.api, id, show) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                Shown(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now) && shownLog?.first == show) shownLog = show to read
+        }
+    }
+
+    /** A stopped job again: Retry (the failed machine and those not reached) or Skip (those not reached only). */
+    fun again(action: String, hosts: List<String>, then: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                val id = io { Jobs.again(now.api, action, hosts) }
+                if (stillIn(now)) then(id)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            }
+        }
+    }
+
     /** The job's screen closed: only that job's following ends. */
     fun unfollow(id: String) {
         if (followed?.id != id) return
         following?.cancel()
         following = null
         followed = null
+        shownLog = null
     }
 
     /** Ask the control node which groups a new device may go into. */

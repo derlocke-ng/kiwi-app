@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.ui.theme.tone
 
 /** What a job does, in the page's words: a verb for each action, and a plain name for what it is not known for. */
 @StringRes
@@ -86,12 +87,26 @@ fun jobState(state: String): Pair<Int, State> = when (state) {
     "failed" -> R.string.job_failed to State.Bad
     "running" -> R.string.job_running to State.Warn
     "waiting" -> R.string.job_waiting to State.Unknown
+    "restarted" -> R.string.job_restarted to State.Ok
+    "skipped" -> R.string.step_skipped to State.Bad
+    "left" -> R.string.step_left to State.Unknown
     else -> R.string.job_waiting to State.Unknown
 }
 
 /** A job of the control node and its log, followed while the screen is open. */
 @Composable
-fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLeave: (String) -> Unit, onShare: ((String) -> Unit)? = null) {
+fun JobScreen(
+    followed: Followed?,
+    id: String,
+    onFollow: (String) -> Unit,
+    onLeave: (String) -> Unit,
+    onShare: ((String) -> Unit)? = null,
+    /** The log as chosen: errors, changes or all; and asking for it. */
+    shownLog: Pair<String, io.github.derlocke_ng.kiwi.Shown<String>>? = null,
+    onShow: (String) -> Unit = {},
+    /** A stopped job again on these machines. */
+    onAgain: ((action: String, hosts: List<String>) -> Unit)? = null,
+) {
     LaunchedEffect(id) { onFollow(id) }
     DisposableEffect(id) { onDispose { onLeave(id) } }
     val log = rememberScrollState()
@@ -121,14 +136,70 @@ fun JobScreen(followed: Followed?, id: String, onFollow: (String) -> Unit, onLea
         if (onShare != null && followed?.ended == true) {
             OutlinedButton(onClick = { onShare(id) }) { Text(stringResource(R.string.share_log)) }
         }
-        Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
+        // the control node restarting (it applied its own machine): a count until it answers again
+        val away = followed?.awaySince ?: 0
+        if (away > 0 && job?.restartsControl == true) {
+            var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+            LaunchedEffect(away) { while (true) { now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(1000) } }
+            Text(stringResource(R.string.control_restarting, ((now - away) / 1000).coerceAtLeast(0)), Modifier.padding(vertical = 8.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        } else {
+            Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
+        }
+        val summary = job?.summary
+        // what the job did on each machine, first: its state, its step, a failure in a line
+        if (summary != null && summary.steps.isNotEmpty()) {
+            if (summary.stopped.isNotEmpty()) Text(summary.stopped, Modifier.padding(vertical = 4.dp), color = State.Bad.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            if (onAgain != null && followed?.ended == true && summary.left.isNotEmpty()) {
+                val failed = summary.steps.filter { it.state == "failed" }.map { it.name }
+                Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = { onAgain(job.action, failed + summary.left) }) { Text(stringResource(R.string.job_retry)) }
+                    if (failed.isNotEmpty()) OutlinedButton(onClick = { onAgain(job.action, summary.left) }) { Text(stringResource(R.string.job_skip, failed.joinToString(", "))) }
+                }
+            }
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column {
+                    summary.steps.forEachIndexed { i, s ->
+                        if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        val (word, st) = jobState(s.state)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Dot(st)
+                            Column(Modifier.weight(1f)) {
+                                Text(s.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                val line = s.error.ifEmpty { s.step }
+                                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = if (s.error.isNotEmpty()) State.Bad.tone().color else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            AdwPill(stringResource(word), when (st) { State.Ok -> "ok"; State.Bad -> "bad"; State.Warn -> "warn"; else -> "dim" })
+                        }
+                    }
+                }
+            }
+        }
+        // the log behind a choice: only its errors, its changes, or all of it (with a summary: none until asked)
+        val shows = listOf("errors" to R.string.log_errors, "changes" to R.string.log_changes, "all" to R.string.log_all)
+        var show by remember(id) { mutableStateOf(if (summary == null) "all" else "") }
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            shows.forEach { (key, label) ->
+                androidx.compose.material3.FilterChip(
+                    selected = show == key,
+                    onClick = {
+                        show = if (show == key) "" else key
+                        // a running job's whole log is followed as it grows; the rest is asked as chosen
+                        if (show.isNotEmpty() && !(show == "all" && followed?.ended != true)) onShow(show)
+                    },
+                    label = { Text(stringResource(label)) },
+                )
+            }
+        }
+        if (show.isEmpty()) return@Column
+        val chosen = shownLog?.takeIf { it.first == show && !(show == "all" && followed?.ended != true) }?.second
+        Trouble(chosen?.problem, chosen?.detail, Modifier.padding(vertical = 4.dp))
         Card(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)) {
             SelectionContainer {
                 // a phone's width: every line wraps, small and tight, without a terminal's colours and redraws
-                val text = followed?.text?.ifEmpty { null }
+                val text = (if (chosen != null) chosen.value else followed?.text)?.ifEmpty { null }
                 val shown = androidx.compose.runtime.remember(text) { text?.let(::readableLog) }
                 Text(
-                    text = shown ?: stringResource(R.string.job_no_log),
+                    text = shown ?: stringResource(if (chosen?.loading == true) R.string.loading else R.string.job_no_log),
                     modifier = Modifier.fillMaxSize().verticalScroll(log).padding(horizontal = 10.dp, vertical = 8.dp),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,

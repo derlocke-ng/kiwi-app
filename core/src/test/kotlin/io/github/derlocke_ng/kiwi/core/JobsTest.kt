@@ -72,4 +72,32 @@ class JobsTest {
             assertFalse(bad, Jobs.isJobId(bad))
         }
     }
+
+    @Test
+    fun `a job says each machine's part, its log only its errors, and runs again where it stopped`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            val id = Jobs.start(api, "update")
+            node.jobs[id]!!.apply {
+                state = "failed"
+                log.append("TASK [x]\nok: crumble-b\nfatal: crumble-b: pihole does not answer\nPLAY RECAP")
+                summary = """{"steps": [{"name": "crumble-b", "state": "failed", "step": "", "error": "pihole does not answer"},
+                    {"name": "crumble", "state": "left", "step": "", "error": ""}], "stopped": "crumble-b failed: stopped there", "left": ["crumble", "damson"]}"""
+                restartsControl = true
+            }
+            val job = Jobs.get(api, id)
+            assertEquals("crumble-b failed: stopped there", job.summary!!.stopped)
+            assertEquals(listOf("crumble", "damson"), job.summary!!.left)
+            assertEquals(JobStep("crumble-b", "failed", "", "pihole does not answer"), job.summary!!.steps[0])
+            assertEquals(true, job.restartsControl)
+            assertEquals("fatal: crumble-b: pihole does not answer", Jobs.shownLog(api, id, "errors"))
+            // Retry: the failed machine and those left; Skip: those left only
+            val again = Jobs.again(api, "update", listOf("crumble-b", "crumble", "damson"))
+            assertEquals(listOf("crumble-b", "crumble", "damson"), node.jobs[again]!!.hosts)
+            assertEquals("action=update&host=crumble-b&host=crumble&host=damson", node.formsSent.last())
+            org.junit.Assert.assertThrows(KiwiException::class.java) { Jobs.again(api, "update", listOf("bad name!")) }
+        }
+    }
 }

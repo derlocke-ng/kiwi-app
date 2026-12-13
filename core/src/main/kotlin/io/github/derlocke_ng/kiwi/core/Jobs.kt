@@ -14,7 +14,7 @@ data class LogPiece(val text: String, val offset: Long, val state: String)
  */
 object Jobs {
     /** How a job ends: it ran through, or it did not. Before that it is "waiting", then "running". */
-    val ENDED = setOf("ok", "failed")
+    val ENDED = setOf("ok", "failed", "restarted")
 
     /** What a job's name looks like: its day and time, then a few hex digits (20261118-054012-a1b2c3). */
     fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
@@ -39,7 +39,47 @@ object Jobs {
     fun get(api: ControlApi, id: String): Job {
         if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
         val j = answered(api.call("GET", "/api/jobs/$id"))
-        return Job(j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"))
+        val summary = (j["summary"] as? JsonObject)?.let { s ->
+            JobSummary(
+                (s["steps"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { o ->
+                    val name = o.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    JobStep(name, o.text("state").orEmpty(), o.text("step").orEmpty(), o.text("error").orEmpty())
+                },
+                s.text("stopped").orEmpty(),
+                s.texts("left").filter { isControllerName(it) || isDeviceName(it) },
+            )
+        }
+        return Job(
+            j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"),
+            summary, (j["restarts_control"] as? JsonPrimitive)?.content == "true",
+        )
+    }
+
+    /** A job's log as text, only its errors, its changes or all of it (kiwi-server 648); all of it where the control node cannot filter. */
+    fun shownLog(api: ControlApi, id: String, show: String): String {
+        if (!isJobId(id) || show !in setOf("errors", "changes", "all")) throw KiwiException(Problem.BadAnswer)
+        val (status, text) = api.text("/api/jobs/$id/log?text=1&show=$show")
+        return when (status) {
+            200 -> text
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            404 -> throw KiwiException(Problem.JobRefused, said = "no such job")
+            else -> throw KiwiException(Problem.BadAnswer)
+        }
+    }
+
+    /**
+     * The same [action] again on [hosts], as the page's Retry and Skip do (`POST /run`, its form,
+     * a host field for each machine): the new job's name.
+     */
+    fun again(api: ControlApi, action: String, hosts: List<String>): String {
+        if (hosts.isEmpty() || hosts.any { !isControllerName(it) && !isDeviceName(it) } || !Regex("[a-z][a-z0-9-]{0,31}").matches(action)) {
+            throw KiwiException(Problem.BadName)
+        }
+        return when (val sent = Places.send(api, "/run", listOf("action" to action) + hosts.map { "host" to it })) {
+            is Sent.Job -> sent.id.takeIf { isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
+            is Sent.Said -> throw KiwiException(Problem.JobRefused, said = sent.text.ifEmpty { null })
+            else -> throw KiwiException(Problem.BadAnswer)
+        }
     }
 
     /** The log of a job from [offset] on: called again with the offset it gives, it follows the job. */
