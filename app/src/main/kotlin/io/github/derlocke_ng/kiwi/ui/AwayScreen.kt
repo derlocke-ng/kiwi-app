@@ -1,0 +1,123 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.Session
+import io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine
+import io.github.derlocke_ng.kiwi.SessionViewModel.Shows
+import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.core.Unlocked
+
+/**
+ * Kiwi unlocked while the control node does not answer: the unlock kit's machines, each opened from the phone
+ * over the Wi-Fi when its boot system waits (kiwi-server's docs/design/unlock-kit.md).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AwayScreen(
+    state: Session.Away,
+    machines: List<AwayMachine>,
+    opening: String?,
+    ended: Pair<String, Unlocked>?,
+    onUnlock: (name: String) -> Unit,
+    onLook: () -> Unit,
+    onAgain: () -> Unit,
+    onLock: () -> Unit,
+    onVpn: () -> Unit = {},
+    vpnOn: Boolean = false,
+) {
+    Page {
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.away_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // "does not answer" is the title already; "Is the VPN on?" was the wrong hint when it waited at boot
+                if (state.problem != io.github.derlocke_ng.kiwi.core.Problem.NoAnswer) Trouble(state.problem, state.detail)
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = onAgain, enabled = !state.busy) { Text(stringResource(R.string.away_again)) }
+                    OutlinedButton(onClick = onLook, enabled = opening == null) { Text(stringResource(R.string.away_look)) }
+                }
+            }
+        }
+        Text(stringResource(R.string.away_machines), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        if (machines.isEmpty()) Text(stringResource(R.string.away_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        machines.forEach { m ->
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Dot(
+                            when (m.shows) {
+                                Shows.Waits -> State.Warn
+                                Shows.Opened -> State.Ok
+                                Shows.OtherKey, Shows.OldKex -> State.Bad
+                                else -> State.Unknown
+                            },
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(m.name, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(lineOf(m)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (m.shows == Shows.Looking || opening == m.name) CircularProgressIndicator(Modifier.padding(4.dp), strokeWidth = 2.dp)
+                    }
+                    ended?.takeIf { it.first == m.name }?.second?.let { e ->
+                        val said = (e as? Unlocked.Refused)?.said.orEmpty()
+                        Text(
+                            stringResource(endedOf(e)) + if (said.isNotEmpty()) "\n" + said else "",
+                            color = if (e == Unlocked.Opened) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (m.shows == Shows.Waits) {
+                        Button(onClick = { onUnlock(m.name) }, enabled = opening == null) { Text(stringResource(R.string.unlock_it)) }
+                    }
+                }
+            }
+        }
+        VpnCard(onVpn, vpnOn)
+        OutlinedButton(onClick = onLock) { Text(stringResource(R.string.away_lock)) }
+    }
+}
+
+private fun lineOf(m: AwayMachine): Int = when (m.shows) {
+    Shows.Looking -> R.string.away_looking
+    Shows.Waits -> if (m.ready) R.string.away_waits else R.string.away_waits_no_key
+    Shows.Silent -> R.string.away_silent
+    Shows.OtherKey -> R.string.away_other_key
+    Shows.OldKex -> R.string.away_old_kex
+    Shows.Elsewhere -> R.string.away_elsewhere
+    Shows.NoKey -> R.string.away_no_key
+    Shows.Opened -> R.string.away_opened
+}
+
+private fun endedOf(e: Unlocked): Int = when (e) {
+    Unlocked.Opened -> R.string.away_opened
+    Unlocked.OtherKey -> R.string.away_other_key
+    Unlocked.OldKex -> R.string.away_old_kex
+    Unlocked.Silent -> R.string.away_silent
+    Unlocked.NotLetIn -> R.string.away_not_let_in
+    Unlocked.NoKeyOnRecord -> R.string.away_no_key
+    is Unlocked.Refused -> R.string.away_refused
+}

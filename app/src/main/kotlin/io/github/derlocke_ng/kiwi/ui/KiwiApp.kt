@@ -115,6 +115,7 @@ fun KiwiApp(model: SessionViewModel) {
         // the network whose sites the VPN may be off at by itself: the one joined, or the one used
         val home = when (val now = model.session) {
             is Session.Locked -> homeOf(now.membership.url, now.membership.caPem)
+            is Session.Away -> homeOf(now.membership.url, now.membership.caPem)
             is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem, model.offered.value?.domain.orEmpty())
             else -> null
         }
@@ -218,6 +219,15 @@ fun KiwiApp(model: SessionViewModel) {
                 onRepinSame = model::repinSame,
             )
         }
+        is Session.Away -> AwayScreen(
+            session, model.awayMachines, model.awayOpening, model.awayEnded,
+            onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
+            onLook = { onLocalNetwork { model.awayLook() } },
+            onAgain = { onLocalNetwork { model.awayAgain() } },
+            onLock = model::lock,
+            onVpn = { vpnOpen = true },
+            vpnOn = vpn?.seen?.on == true,
+        )
         is Session.In -> {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
@@ -257,6 +267,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         while (true) {
             val name = vpn?.seen?.name.orEmpty()
             if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+            // the unlock kit as the control node has it now (fetched again only where it changed)
+            model.lookAtKit()
             kotlinx.coroutines.delay(30 * 60_000L)
         }
     }

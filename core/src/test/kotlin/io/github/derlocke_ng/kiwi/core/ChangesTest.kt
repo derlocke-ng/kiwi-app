@@ -30,7 +30,7 @@ class ChangesTest {
             node.events = "event: change\ndata: {\"mark\": \"a1\"}\n\nevent: gone\ndata: {}\n\n"
             val api = loggedIn(node)
             assertEquals(Problem.LoggedOut, problem { Changes(api).watch {} }.problem)
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Changes(api).watch {} }.problem)
         }
     }
@@ -93,7 +93,7 @@ class ChangesTest {
     fun `publishing needs the login`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { publishRestored(api) }.problem)
         }
     }

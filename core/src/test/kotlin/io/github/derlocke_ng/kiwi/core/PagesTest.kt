@@ -104,7 +104,7 @@ class PagesTest {
             assertEquals(Problem.OldControlNode, problem { Pages.home(api) }.problem)
             assertEquals(Problem.OldControlNode, problem { Pages.services(api) }.problem)
             node.homePage = "{}"
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Pages.home(api) }.problem)
         }
     }
@@ -118,7 +118,7 @@ class PagesTest {
             assertEquals("That warning cannot be muted.", problem { mute(api, "quince", "unreachable") }.detail)
             assertEquals("No machine nobody.", problem { mute(api, "nobody", "clock") }.detail)
             assertEquals(Problem.Refused, problem { mute(api, "../etc", "clock") }.problem)
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { mute(api, "quince", "clock") }.problem)
         }
     }
@@ -168,7 +168,7 @@ class PagesTest {
             node.checks = true
             assertTrue(checkNow(api))
             assertEquals(1, node.checked)
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { checkNow(api) }.problem)
         }
     }
@@ -198,7 +198,7 @@ class PagesTest {
             assertTrue(openStore(api, "page-pw"))
             assertEquals(false, storeClosed(api))
             assertTrue(openStore(api, "anything"))
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { openStore(api, "page-pw") }.problem)
         }
     }

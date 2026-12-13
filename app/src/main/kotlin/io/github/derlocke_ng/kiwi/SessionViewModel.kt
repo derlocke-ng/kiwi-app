@@ -139,6 +139,19 @@ sealed interface Session {
         val detail: String? = null,
     ) : Session
 
+    /**
+     * Unlocked, but the control node does not answer: the unlock kit's machines, opened from the phone over its
+     * Wi-Fi (kiwi-server's docs/design/unlock-kit.md). [key] lives in memory only, as in [In].
+     */
+    data class Away(
+        val membership: Membership,
+        val locks: Set<Lock>,
+        val key: AgeKey,
+        val problem: Problem? = null,
+        val detail: String? = null,
+        val busy: Boolean = false,
+    ) : Session
+
     /** Unlocked and logged in: [api] carries the token, [key] is the opened key. Both live in memory only. */
     data class In(
         val membership: Membership,
@@ -215,6 +228,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         const val LOCAL_NETWORK_SINCE = 37
 
         private const val FOLLOW_MS = 1500L
+
+        /** After Unlock disk: the control node asked again every 10 s, for 5 minutes (a machine boots in less). */
+        private const val BACK_EVERY_MS = 10_000L
+        private const val BACK_TRIES = 30
+        private val LITERAL = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
 
         /** How often the network's CA is asked again while logged in (a rotation's overlap lasts a day or more). */
         private const val CA_EVERY_MS = 30 * 60_000L
@@ -2112,7 +2130,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun offerLink(link: String) {
         // only where Kiwi joins: while joined or locked it would come up later, stale; while Kiwi
         // starts it is kept, and dropped if Kiwi turns out to be joined (Locked below)
-        if (session is Session.In || session is Session.Locked) return
+        if (session is Session.In || session is Session.Locked || session is Session.Away) return
         if (runCatching { Invite.parse(link) }.isSuccess) offeredLink = link
     }
 
@@ -2177,13 +2195,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     val key = phone.open(lock, password)
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
                     val rekeyed = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
-                    val inside = try {
+                    val inside: Session = try {
                         Session.In(now.membership, phone.login(now.membership, key), key, now.locks)
                     } catch (e: KiwiException) {
                         // done meanwhile: the control node knows only the new key, and the session holds that one
                         rekeyed?.let { k -> runCatching { Session.In(now.membership, phone.login(now.membership, k), k, now.locks) }.getOrNull() }
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
-                            ?: movedLogin(now.membership, key, now.locks) ?: throw e
+                            ?: movedLogin(now.membership, key, now.locks)
+                            // the control node does not answer: what the phone can open itself (it may be the one that waits)
+                            ?: awayWith(now, key, e) ?: throw e
                     }
                     rekeyedKey = rekeyed
                     openedWith = if (lock == Lock.Password) password else null
@@ -2197,6 +2217,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             refresh()
+            if (session is Session.Away) awayLook()
             // a join that stopped before the phone's own place was made: the VPN is still on its one-time place
             val unfinished = getApplication<KiwiApplication>().vpn.seen.name.takeIf { it.endsWith("-join") }?.removeSuffix("-join")
             val inside = session as? Session.In
@@ -2340,6 +2361,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 readPages(now)
                 readStore(now)
                 caFresh(now)
+                lookAtKit()
                 watchChanges()
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there
@@ -2941,11 +2963,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun stillIn(now: Session.In): Boolean = (session as? Session.In)?.api === now.api
 
-    /** A token that is no longer taken locks the app. Says whether that happened. */
+    /** A token that is no longer taken, and no new one to be had with the key, locks the app. Says whether that happened. */
     private fun loggedOut(now: Session.In, e: KiwiException): Boolean {
         if (e.problem != Problem.LoggedOut) return false
         if (stillIn(now)) {
             val current = session as Session.In
+            current.api.renew = null
             session = Session.Locked(current.membership, current.locks, problem = e.problem)
             forgetWhatWasRead()
         }
@@ -3192,9 +3215,203 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lock: the token and the opened key are dropped. */
+    // ---- the unlock kit (kiwi-server's docs/design/unlock-kit.md) ----
+    private val kits by lazy { io.github.derlocke_ng.kiwi.unlock.KitStore(getApplication<Application>().filesDir) }
+    private val unlockPrefs by lazy { getApplication<Application>().getSharedPreferences("unlock", android.content.Context.MODE_PRIVATE) }
+
+    /**
+     * While logged in: this phone's SSH key given to the control node once, and the kit fetched again where what is
+     * in it changed or it was for another key (a rekey). An older control node has none: nothing happens.
+     */
+    fun lookAtKit() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            runCatching {
+                io {
+                    val state = io.github.derlocke_ng.kiwi.core.UnlockKit.state(now.api) ?: return@io
+                    val ssh = kits.sshKey()
+                    if (!state.key || unlockPrefs.getString("sent", null) != ssh.public) {
+                        io.github.derlocke_ng.kiwi.core.UnlockKit.setKey(now.api, ssh.public)
+                        unlockPrefs.edit().putString("sent", ssh.public).apply()
+                    }
+                    val kept = kits.read()?.first
+                    if (kept == null || kept.sum != state.sum || kept.forKey != now.key.public) {
+                        kits.write(io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key), state.ready + state.waits)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The away state where the login failed for want of an answer and a kit for [key] is kept; else null. Blocks. */
+    private fun awayWith(now: Session.Locked, key: AgeKey, e: KiwiException): Session.Away? {
+        if (e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) return null
+        if (kits.read()?.first?.forKey != key.public) return null
+        return Session.Away(now.membership, now.locks, key, e.told(), e.detail)
+    }
+
+    /** A machine of the kit as the phone sees it now: [shows] is one of [Shows]. */
+    data class AwayMachine(val name: String, val shows: Shows, val ready: Boolean = true)
+
+    enum class Shows { Looking, Waits, Silent, OtherKey, OldKex, Elsewhere, NoKey, Opened }
+
+    var awayMachines: List<AwayMachine> by mutableStateOf(emptyList())
+        private set
+
+    /** The machine being opened now, and how the last one ended (its name, what happened). */
+    var awayOpening: String? by mutableStateOf(null)
+        private set
+    var awayEnded: Pair<String, io.github.derlocke_ng.kiwi.core.Unlocked>? by mutableStateOf(null)
+        private set
+    private var awayLooking: kotlinx.coroutines.Job? = null
+    private var awayBack: kotlinx.coroutines.Job? = null
+
+    private fun awayForget() {
+        awayLooking?.cancel()
+        awayBack?.cancel()
+        awayMachines = emptyList()
+        awayOpening = null
+        awayEnded = null
+    }
+
+    /** The Wi-Fi (or cable) under any VPN, and its own ranges: a boot system has no VPN. */
+    private fun lan(): Pair<android.net.Network, List<android.net.LinkAddress>>? {
+        val networks = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return null
+        @Suppress("DEPRECATION")
+        val lan = networks.allNetworks.firstOrNull { n ->
+            networks.getNetworkCapabilities(n)?.let {
+                !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+            } == true
+        } ?: return null
+        return lan to networks.getLinkProperties(lan)?.linkAddresses.orEmpty()
+    }
+
+    /** [machine]'s addresses inside the LAN's own ranges: literal ones only, nothing is looked up. */
+    private fun addressesHere(machine: io.github.derlocke_ng.kiwi.core.KitMachine, ranges: List<android.net.LinkAddress>): List<java.net.InetAddress> =
+        machine.addresses.filter { LITERAL.matches(it) || ':' in it }
+            .mapNotNull { runCatching { java.net.InetAddress.getByName(it) }.getOrNull() }
+            .filter { a -> ranges.any { r -> inRange(a, r.address, r.prefixLength) } }
+
+    private fun inRange(a: java.net.InetAddress, base: java.net.InetAddress, prefix: Int): Boolean {
+        val x = a.address
+        val y = base.address
+        if (x.size != y.size) return false
+        for (i in 0 until prefix) {
+            val bit = 7 - i % 8
+            if ((x[i / 8].toInt() shr bit and 1) != (y[i / 8].toInt() shr bit and 1)) return false
+        }
+        return true
+    }
+
+    /** Whether each machine of the kit waits for its password here: its boot system with the key on record. */
+    fun awayLook() {
+        val now = session as? Session.Away ?: return
+        if (awayOpening != null) return
+        awayLooking?.cancel()
+        val names = kits.read()?.second.orEmpty()
+        awayMachines = names.map { AwayMachine(it, Shows.Looking) }
+        awayLooking = viewModelScope.launch {
+            val seen = runCatching {
+                io {
+                    val kept = kits.read()?.first ?: return@io emptyList()
+                    // the kit opened in memory, its passwords dropped with it at the end of this
+                    val machines = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key).machines
+                    val lan = lan()
+                    machines.map { m ->
+                        val here = lan?.let { addressesHere(m, it.second) }.orEmpty()
+                        val shows = when {
+                            m.hostKey.isEmpty() -> Shows.NoKey
+                            // its dropbear has no hybrid key exchange, as the control node saw at its last apply
+                            m.pq == false -> Shows.OldKex
+                            lan == null || here.isEmpty() -> Shows.Elsewhere
+                            else -> here.asSequence()
+                                .map { io.github.derlocke_ng.kiwi.core.DiskUnlock.shows(m, it, socket = { lan.first.socketFactory.createSocket() }) }
+                                .firstOrNull { it != io.github.derlocke_ng.kiwi.core.BootShows.Silent }
+                                ?.let { b ->
+                                    when (b) {
+                                        io.github.derlocke_ng.kiwi.core.BootShows.Waits -> Shows.Waits
+                                        io.github.derlocke_ng.kiwi.core.BootShows.OtherKey -> Shows.OtherKey
+                                        io.github.derlocke_ng.kiwi.core.BootShows.OldKex -> Shows.OldKex
+                                        io.github.derlocke_ng.kiwi.core.BootShows.Silent -> Shows.Silent
+                                    }
+                                } ?: Shows.Silent
+                        }
+                        AwayMachine(m.name, shows, m.ready)
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (session is Session.Away) awayMachines = seen.ifEmpty { awayMachines.map { it.copy(shows = Shows.Silent) } }
+        }
+    }
+
+    /** Send [name] its LUKS password from the kit, over the Wi-Fi: Unlock disk, from the phone itself. */
+    fun awayUnlock(name: String) {
+        val now = session as? Session.Away ?: return
+        if (awayOpening != null) return
+        awayOpening = name
+        awayEnded = null
+        viewModelScope.launch {
+            val ended = runCatching {
+                io {
+                    val kept = kits.read()?.first ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
+                    val opened = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key)
+                    val machine = opened.machines.firstOrNull { it.name == name } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
+                    val password = opened.password(name) ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
+                    val lan = lan() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, addressesHere(machine, lan.second), kits.sshKey(), password, socket = { lan.first.socketFactory.createSocket() })
+                }
+            }.getOrElse { io.github.derlocke_ng.kiwi.core.Unlocked.Refused(it.message.orEmpty().take(200)) }
+            awayOpening = null
+            if (session !is Session.Away) return@launch
+            awayEnded = name to ended
+            if (ended == io.github.derlocke_ng.kiwi.core.Unlocked.Opened) {
+                awayMachines = awayMachines.map { if (it.name == name) it.copy(shows = Shows.Opened) else it }
+                // it boots on: the control node is asked again until it answers, for a while
+                awayBack?.cancel()
+                awayBack = viewModelScope.launch {
+                    repeat(BACK_TRIES) {
+                        kotlinx.coroutines.delay(BACK_EVERY_MS)
+                        if (session !is Session.Away) return@launch
+                        awayAgain(quiet = true)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Log in again with the key in memory: the control node may answer now. */
+    fun awayAgain(quiet: Boolean = false) {
+        val now = session as? Session.Away ?: return
+        if (now.busy) return
+        if (!quiet) session = now.copy(busy = true)
+        viewModelScope.launch {
+            try {
+                val api = io { phone.login(now.membership, now.key) }
+                if (session !is Session.Away) return@launch
+                awayForget()
+                session = Session.In(now.membership, api, now.key, now.locks)
+                refresh()
+            } catch (e: KiwiException) {
+                val at = session as? Session.Away ?: return@launch
+                session = if (quiet) at else at.copy(busy = false, problem = e.told(), detail = e.detail)
+                if (!quiet) awayLook()
+            }
+        }
+    }
+
     fun lock() {
+        (session as? Session.Away)?.let { away ->
+            triedByItself = true
+            session = Session.Locked(away.membership, away.locks)
+            awayForget()
+            return
+        }
         val now = session as? Session.In ?: return
         triedByItself = true
+        // the login ends here: no new token from the key, which goes with it
+        now.api.renew = null
+        now.api.token = null
         session = Session.Locked(now.membership, now.locks)
         forgetWhatWasRead()
     }
@@ -3203,6 +3420,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun forget() {
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
+            runCatching { io { kits.forget(); unlockPrefs.edit().clear().apply() } }
+            awayForget()
             session = Session.Out()
             forgetWhatWasRead()
             clearSearches()

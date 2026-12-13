@@ -60,7 +60,7 @@ class JobsTest {
             assertEquals(Problem.BadAnswer, problem { Jobs.get(api, "../status") }.problem)
             assertTrue(node.jobs.isEmpty())
 
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Jobs.start(api, "apply", listOf("papaya")) }.problem)
         }
     }

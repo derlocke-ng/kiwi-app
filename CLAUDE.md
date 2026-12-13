@@ -52,6 +52,16 @@ do, from a phone. It is a front end for the network's control node, not a second
   the resolver answers apps with a blank address for a name of the network while a browser
   finds it. `Lookup` in `core` then asks the DNS servers of the phone's networks directly. The
   connection is checked against the network's CA and the name whatever the address.
+- **When the control node itself waits at boot** (kiwi-server's `docs/design/unlock-kit.md`): after each
+  login Kiwi gives the control node its own Ed25519 SSH key once (`POST /api/unlock/key`, sealed by a
+  Keystore key, `KitStore`) and keeps the unlock kit (`GET /api/unlock/kit` when `kit.sum` in
+  `GET /api/unlock` changes) as the age file it came as. Kiwi's lock opens without the control node:
+  then `Session.Away` lists the kit's machines, looks whether each one's boot system waits (its host key
+  on record) and sends Unlock disk itself (`DiskUnlock` in `core`, JSch): over the Wi-Fi, at literal
+  addresses inside its ranges, the key exchange post-quantum and classic at once (ML-KEM-768 or sntrup761
+  with X25519; no other), the password on standard input without a line end. Another key: nothing sent.
+- **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
+  (`ControlApi.renew`); Kiwi locks only where that fails.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs
   run there as jobs.
 - **The JSON API today:**
