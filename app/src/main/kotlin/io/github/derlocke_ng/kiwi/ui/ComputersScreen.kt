@@ -59,7 +59,7 @@ fun ComputersScreen(
         ConfirmAction(R.string.desktop_remove_ask, name, onYes = { removing = null; onRemove?.invoke(name) }, onNo = { removing = null })
     }
     LaunchedEffect(Unit) { onRead() }
-    PullToRefreshBox(isRefreshing = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = computers.loading, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.computers))

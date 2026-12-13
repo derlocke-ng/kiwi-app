@@ -289,8 +289,8 @@ class PicturesTest {
     @Test
     fun sidebar() = picture("sidebar", dark = true) {
         androidx.compose.foundation.layout.Column {
-            TopBar("damson.internal", back = null, onMenu = {})
-            Sidebar(null, "damson.internal", "/activity") {}
+            TopBar("damson.internal", back = null, onMenu = {}, state = io.github.derlocke_ng.kiwi.core.PageBanner("bad", "1 critical or unreachable"))
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { MenuPanel(null, "/activity", {}) {} }
         }
     }
 

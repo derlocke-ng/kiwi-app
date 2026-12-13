@@ -69,7 +69,7 @@ fun MoreScreen(
     val spare = state.locks.size > 1
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            text = stringResource(Destination.More.label),
+            text = stringResource(R.string.this_phone),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
             style = MaterialTheme.typography.headlineLarge,
         )
@@ -78,37 +78,7 @@ fun MoreScreen(
             supportingContent = { Text(state.membership.url.removePrefix("https://")) },
             overlineContent = { Text(stringResource(R.string.this_phone)) },
         )
-        // the network's areas in Kiwi Server's and the control page's order and words (kiwi-server's
-        // areas.py): Home, Machines and Services are the bar, the rest are here under their group;
-        // from the control node itself where it says them, else Kiwi's copy of the list
-        if (areas != null) {
-            var group: String? = null
-            areas.filter { (a, _) -> a.to !in setOf("/", "/machines", "/services") }.forEach { (a, open) ->
-                if (a.group != group) {
-                    group = a.group
-                    if (a.group.isNotEmpty()) AreaGroupText(a.group)
-                }
-                AreaRowText(a.icon, a.title, open)
-            }
-        } else {
-        AreaGroup(R.string.area_access)
-        onDevices?.let { AreaRow("phone", R.string.devices, it) }
-        onAccounts?.let { AreaRow("people", R.string.accounts, it) }
-        onAccess?.let { AreaRow("shield", R.string.access, it) }
-        onLinked?.let { AreaRow("link", R.string.linked, it) }
-        AreaGroup(R.string.area_safety)
-        onBackups?.let { AreaRow("box", R.string.backups, it) }
-        onRecovery?.let { AreaRow("buoy", R.string.recovery, it, outside = true) }
-        onDisks?.let { AreaRow("lock", R.string.unlock_picture, it) }
-        onControllers?.let { AreaRow("screen", R.string.controllers, it) }
-        onCompliance?.let { AreaRow("shield", R.string.compliance, it) }
-        AreaGroup(R.string.area_more)
-        AreaRow("pulse", R.string.activity, onActivity)
-        onSettings?.let { AreaRow("sliders", R.string.settings, it) }
-        onSources?.let { AreaRow("stack", R.string.sources, it) }
-        onHelp?.let { AreaRow("help", R.string.help, it, outside = true) }
-        }
-
+        // the network's areas are the page's menu (More in the bottom bar, the kiwi at the top left): one menu, not here too
         // this phone's own: what Kiwi Server keeps under its preferences
         AreaGroup(R.string.this_phone)
         ListItem(

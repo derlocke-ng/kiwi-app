@@ -43,7 +43,7 @@ fun TimelineScreen(timeline: Shown<Timeline>, machine: String?, onRead: (show: S
     if (asking.value) ConfirmAction(R.string.store_close_ask, onYes = { asking.value = false; onClose?.invoke() }, onNo = { asking.value = false })
     LaunchedEffect(machine) { onRead(timeline.value?.show ?: "all") }
     val shown = timeline.value
-    PullToRefreshBox(isRefreshing = timeline.loading && shown != null, onRefresh = { onRead(shown?.show ?: "all") }, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = timeline.loading && shown != null, onRefresh = { onRead(shown?.show ?: "all") }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) {

@@ -211,7 +211,7 @@ private fun TableScreen(
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
     var folded by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    PullToRefreshBox(isRefreshing = table.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = table.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -1545,7 +1545,7 @@ private fun LoginCard(login: Login) {
 @Composable
 internal fun Refreshing(seen: Seen, onRefresh: () -> Unit, skeletons: Boolean = false, content: @Composable () -> Unit) {
     // read for the first time where skeletons shimmer (Home): no spinner beside them; elsewhere the spinner
-    PullToRefreshBox(isRefreshing = seen.loading && (seen.network != null || !skeletons), onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    PullRefresh(loading = seen.loading && (seen.network != null || !skeletons), onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         content()
     }
 }
@@ -1876,4 +1876,22 @@ internal fun NothingYet() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Pull to refresh, whose wheel comes down only when the owner pulled: a screen opened, a tab
+ * switched or a read the control node's events asked for shows none (the owner, 13 Dec 2026).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PullRefresh(loading: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    var pulled by remember { mutableStateOf(false) }
+    // the read the pull asked for has ended: the wheel goes
+    LaunchedEffect(loading) { if (!loading) pulled = false }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = pulled && loading,
+        onRefresh = { pulled = true; onRefresh() },
+        modifier = modifier,
+        content = content,
+    )
 }
