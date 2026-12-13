@@ -80,7 +80,7 @@ do, from a phone. It is a front end for the network's control node, not a second
 
   Actions run as jobs on the control node (`POST /api/jobs`, `GET /api/jobs/{id}` and its
   `/log`, `Jobs` in `core`; kiwi-server 648: each machine's part (`summary`), why it stopped with Retry and
-  Skip (`POST /run`), the log only as chosen: errors, changes or all; a count while the control node restarts): Apply, Preview, Check now and Reboot on a machine's page, Update
+  Skip (`POST /run`), Stop while it runs (`POST /api/jobs/{id}/stop`, kiwi-server 676), the log only as chosen: errors, changes or all; a count while the control node restarts): Apply, Preview, Check now and Reboot on a machine's page, Update
   network under More; the job's screen follows its log, from the audit log too.
 
   Settings (`/api/settings`): a machine's, from its page, and every machine's, from More; the

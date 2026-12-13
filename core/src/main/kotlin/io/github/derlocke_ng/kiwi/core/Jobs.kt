@@ -14,7 +14,7 @@ data class LogPiece(val text: String, val offset: Long, val state: String)
  */
 object Jobs {
     /** How a job ends: it ran through, or it did not. Before that it is "waiting", then "running". */
-    val ENDED = setOf("ok", "failed", "restarted")
+    val ENDED = setOf("ok", "failed", "restarted", "stopped")
 
     /** What a job's name looks like: its day and time, then a few hex digits (20261118-054012-a1b2c3). */
     fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
@@ -65,6 +65,12 @@ object Jobs {
             404 -> throw KiwiException(Problem.JobRefused, said = "no such job")
             else -> throw KiwiException(Problem.BadAnswer)
         }
+    }
+
+    /** Stop a running job (kiwi-server 676): whether it was running. It ends as "stopped"; what it left can be retried. */
+    fun stop(api: ControlApi, id: String): Boolean {
+        if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
+        return (answered(api.call("POST", "/api/jobs/$id/stop"))["stopped"] as? JsonPrimitive)?.content == "true"
     }
 
     /**

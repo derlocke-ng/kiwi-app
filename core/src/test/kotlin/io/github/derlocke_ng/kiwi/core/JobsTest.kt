@@ -66,6 +66,20 @@ class JobsTest {
     }
 
     @Test
+    fun `a running job is stopped, and ends as stopped`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val id = Jobs.start(api, "update", listOf("crumble", "damson"))
+            assertTrue(Jobs.stop(api, id))
+            assertEquals("stopped", Jobs.get(api, id).state)
+            assertTrue("stopped" in Jobs.ENDED)
+            // not running any more: nothing to stop
+            assertFalse(Jobs.stop(api, id))
+            assertEquals(Problem.JobRefused, problem { Jobs.stop(api, "20261213-000000-0000") }.problem)
+        }
+    }
+
+    @Test
     fun `job names are told from anything else`() {
         assertTrue(Jobs.isJobId("20261118-054012-a1b2c3"))
         for (bad in listOf("", "20261118-054012", "20261118-054012-", "2026111-054012-a1", "20261118-054012-A1", "20261118-054012-a1/log")) {
