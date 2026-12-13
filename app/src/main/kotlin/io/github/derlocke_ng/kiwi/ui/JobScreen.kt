@@ -88,6 +88,7 @@ fun jobState(state: String): Pair<Int, State> = when (state) {
     "running" -> R.string.job_running to State.Warn
     "waiting" -> R.string.job_waiting to State.Unknown
     "restarted" -> R.string.job_restarted to State.Ok
+    "stopped" -> R.string.job_stopped to State.Warn
     "skipped" -> R.string.step_skipped to State.Bad
     "left" -> R.string.step_left to State.Unknown
     else -> R.string.job_waiting to State.Unknown
@@ -106,6 +107,8 @@ fun JobScreen(
     onShow: (String) -> Unit = {},
     /** A stopped job again on these machines. */
     onAgain: ((action: String, hosts: List<String>) -> Unit)? = null,
+    /** Stop it while it runs (kiwi-server 676), asked first. */
+    onStop: ((String) -> Unit)? = null,
 ) {
     LaunchedEffect(id) { onFollow(id) }
     DisposableEffect(id) { onDispose { onLeave(id) } }
@@ -133,6 +136,20 @@ fun JobScreen(
             )
         }
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
+        // a job that hangs holds up every other: stopped from here, asked first
+        var stopping by remember(id) { mutableStateOf(false) }
+        if (onStop != null && followed != null && followed.state in setOf("running", "waiting")) {
+            OutlinedButton(onClick = { stopping = true }, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) }
+        }
+        if (stopping) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { stopping = false },
+                title = { Text(stringResource(R.string.job_stop_ask)) },
+                text = { Text(stringResource(R.string.job_stop_what)) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { stopping = false; onStop?.invoke(id) }) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
         if (onShare != null && followed?.ended == true) {
             OutlinedButton(onClick = { onShare(id) }) { Text(stringResource(R.string.share_log)) }
         }

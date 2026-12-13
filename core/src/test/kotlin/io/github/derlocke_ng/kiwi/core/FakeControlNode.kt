@@ -1015,11 +1015,16 @@ class FakeControlNode(
                 } else if (x.requestURI.path.startsWith("/api/jobs/")) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val rest = x.requestURI.path.removePrefix("/api/jobs/")
-                    val job = jobs[rest.removeSuffix("/log")]
+                    val job = jobs[rest.removeSuffix("/log").removeSuffix("/stop")]
                     val offset = (x.requestURI.query ?: "").substringAfter("offset=", "0").substringBefore('&').toIntOrNull() ?: 0
                     when {
                         who == null -> x.send(401, "error" to "log in")
                         job == null -> x.send(404, "error" to "no such job")
+                        rest.endsWith("/stop") && x.requestMethod == "POST" -> {
+                            val running = job.state == "running" || job.state == "waiting"
+                            if (running) job.state = "stopped"
+                            x.sendText(200, """{"stopped": $running}""")
+                        }
                         rest.endsWith("/log") && (x.requestURI.query ?: "").contains("text=1") -> {
                             val show = (x.requestURI.query ?: "").substringAfter("show=", "all").substringBefore('&')
                             val raw = job.log.lines().filter { show != "errors" || "fatal" in it || "failed" in it }.joinToString("\n").toByteArray()

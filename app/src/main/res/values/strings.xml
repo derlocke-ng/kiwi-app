@@ -970,4 +970,8 @@
     <string name="away_opened">Opened. It boots on.</string>
     <string name="away_not_let_in">Its boot system does not take this phone\'s key yet.</string>
     <string name="away_refused">The password was refused.</string>
+    <string name="job_stopped">Stopped</string>
+    <string name="job_stop">Stop</string>
+    <string name="job_stop_ask">Stop this job?</string>
+    <string name="job_stop_what">What it has not reached yet is left as it is. Retry takes it up.</string>
 </resources>

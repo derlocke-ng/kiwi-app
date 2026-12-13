@@ -839,6 +839,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     JobScreen(
                         model.followed?.takeIf { it.id == jobId }, jobId, model::follow, model::unfollow,
                         shownLog = model.shownLog, onShow = { show -> model.showLog(jobId, show) },
+                        onStop = model::stopJob,
                         // the new job in place of this one
                         onAgain = { action, hosts -> model.again(action, hosts) { id -> navController.navigate("job/$id") { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } } } },
                         onShare = { id ->

@@ -1632,6 +1632,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Stop the job followed (kiwi-server 676): it ends as stopped, and what it left can be retried. */
+    fun stopJob(id: String) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                io { Jobs.stop(now.api, id) }
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) followed = followed?.takeIf { it.id == id }?.copy(problem = e.told(), detail = e.detail, passing = true)
+            }
+        }
+    }
+
     /** The job's screen closed: only that job's following ends. */
     fun unfollow(id: String) {
         if (followed?.id != id) return
