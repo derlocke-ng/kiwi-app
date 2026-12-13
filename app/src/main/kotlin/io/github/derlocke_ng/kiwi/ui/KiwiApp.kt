@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -120,6 +121,11 @@ fun KiwiApp(model: SessionViewModel) {
         Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, onOffered = model::sharedConfigTaken) } }
         return
     }
+    // where the owner was (a job followed, a machine's page) outlives Kiwi locking itself: unlocked, it is
+    // there again; only leaving the network forgets it
+    val kept = rememberSaveableStateHolder()
+    var keptFor by rememberSaveable { mutableStateOf<String?>(null) }
+    if (model.session is Session.Out || model.session is Session.Visiting) keptFor?.let { kept.removeState(it); keptFor = null }
     when (val session = model.session) {
         Session.Starting -> Surface(Modifier.fillMaxSize()) {}
         is Session.Out -> {
@@ -212,7 +218,11 @@ fun KiwiApp(model: SessionViewModel) {
                 onRepinSame = model::repinSame,
             )
         }
-        is Session.In -> Fleet(session, model, vpn)
+        is Session.In -> {
+            val key = session.membership.url
+            if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
+            kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
+        }
     }
 }
 
