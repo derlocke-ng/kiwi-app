@@ -687,6 +687,32 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
     FlowRow(Modifier.padding(horizontal = Side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         p.objs("buttons").forEach { AdwButton(it, hands) }
     }
+    // the ticked ones (the page's selection): machines by `host`, desktops by `desk`, sent with the bar's button
+    val ticked = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val bar = p.o("bar")
+    val machinesTicked = ticked.filterValues { !it }.keys.toList()
+    val desksTicked = ticked.filterValues { it }.keys.toList()
+    if (bar != null && ticked.isNotEmpty()) {
+        Surface(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 8.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.ticked_count, ticked.size), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { ticked.clear() }) { Text(stringResource(R.string.cancel)) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val sent = { machinesTicked.map { "host" to it } + desksTicked.map { "desk" to it } }
+                    val apply = listOf("Apply to the ticked machines now?", "Apps that changed restart for a moment.", "Apply")
+                    if (machinesTicked.isNotEmpty()) bar.objs("machines").forEach { b ->
+                        val withAsk = if (askOf(b) == null && b.s("do") == "ticked:apply") JsonObject(b + ("ask" to JsonArray(apply.map { JsonPrimitive(it) }))) else b
+                        AdwButton(withAsk, hands, typed = sent, small = true)
+                    }
+                    if (desksTicked.isNotEmpty()) bar.objs("desktops").forEach { b -> AdwButton(b, hands, typed = sent, small = true) }
+                }
+            }
+        }
+    } else if (bar != null && bar.s("hint").isNotEmpty()) {
+        Text(bar.s("hint"), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     p.objs("groups").forEach { g ->
         var folded by rememberSaveable(g.s("title")) { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().clickable { folded = !folded }.padding(start = Side, end = Side, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -704,10 +730,23 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
         }
         if (folded) return@forEach
         BoxedList {
+            // the group's own tick: all of its machines and desktops at once
+            val tickable = g.objs("rows").filter { it.b("tick") && bar != null }
+            if (tickable.isNotEmpty()) {
+                val all = tickable.all { it.s("name") in ticked }
+                Row(Modifier.fillMaxWidth().clickable { tickable.forEach { t -> if (all) ticked.remove(t.s("name")) else ticked[t.s("name")] = t.b("desk") } }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = all, onCheckedChange = { on -> tickable.forEach { t -> if (on) ticked[t.s("name")] = t.b("desk") else ticked.remove(t.s("name")) } })
+                    Text(stringResource(R.string.tick_all), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                RowLine()
+            }
             g.objs("rows").forEachIndexed { i, r ->
                 if (i > 0) RowLine()
                 val go = r.s("go").takeIf { it.isNotEmpty() && hands.has(it) }
-                Row(Modifier.fillMaxWidth().then(if (go != null) Modifier.clickable { hands.doIt(go, emptyList(), null) } else Modifier).heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val name = r.s("name")
+                val tick = r.b("tick") && bar != null
+                Row(Modifier.fillMaxWidth().then(if (go != null) Modifier.clickable { hands.doIt(go, emptyList(), null) } else Modifier).heightIn(min = 50.dp).padding(start = if (tick) 0.dp else 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (tick) Checkbox(checked = name in ticked, onCheckedChange = { on -> if (on) ticked[name] = r.b("desk") else ticked.remove(name) })
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(r.s("name"), fontWeight = FontWeight.Bold)
