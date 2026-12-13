@@ -249,6 +249,29 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val lookup = Lookup(servers = ::dnsServers)
     private val phone = Phone(File(app.filesDir, "controller.json"), vault, lookup)
 
+    // the control node at its LAN address when the VPN's path fails (kiwi-server 711): kept per network, its
+    // sockets bound to the Wi-Fi
+    private val lanPrefs = app.getSharedPreferences("control-lan", android.content.Context.MODE_PRIVATE)
+
+    init {
+        lookup.beside.sockets = io.github.derlocke_ng.kiwi.unlock.LanSockets(app, lookup.beside)
+    }
+
+    /** The LAN addresses kept for [membership]'s control node, given to the lookup before logging in there. */
+    private fun besideFor(membership: Membership) {
+        val host = runCatching { java.net.URI(membership.url).host }.getOrNull() ?: return
+        lookup.beside.set(host, lanPrefs.getString(membership.url, "").orEmpty().split(',').filter { it.isNotBlank() })
+    }
+
+    /** After a login: where the control node says it is on its LAN, kept for the next time the VPN's path fails. */
+    private fun lookAtLan(now: Session.In) {
+        viewModelScope.launch {
+            val lan = runCatching { io { io.github.derlocke_ng.kiwi.core.Controller.lanOf(now.api) } }.getOrNull() ?: return@launch
+            lanPrefs.edit().putString(now.membership.url, lan.joinToString(",")).apply()
+            besideFor(now.membership)
+        }
+    }
+
     /** The part for the people who use a network: apart from the controller's. */
     private val visitor = Visitor(File(app.filesDir, "network.json"), lookup)
 
@@ -2200,6 +2223,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun unlock(lock: Lock, password: String? = null, afterAsking: Boolean = false) {
         val now = session as? Session.Locked ?: return
         if (now.busy) return
+        besideFor(now.membership)
         session = now.copy(busy = true, ask = null, problem = null, detail = null)
         viewModelScope.launch {
             session = try {
@@ -2374,6 +2398,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 readStore(now)
                 caFresh(now)
                 lookAtKit()
+                lookAtLan(now)
                 watchChanges()
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there
@@ -3432,7 +3457,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun forget() {
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
-            runCatching { io { kits.forget(); unlockPrefs.edit().clear().apply() } }
+            runCatching { io { kits.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
+            lookup.beside.addresses = emptyMap()
             awayForget()
             session = Session.Out()
             forgetWhatWasRead()

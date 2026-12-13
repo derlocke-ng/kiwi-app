@@ -48,6 +48,11 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **At home the control node answers at its LAN address** (the LAN's DNS gives it). From
   Android 17 on an app is kept off the local network until the owner allows it
   (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"): the app asks before it joins or logs in.
+- **Where the VPN's path fails at home** (kiwi-server 711): after each login Kiwi asks
+  `GET /api/control/where` for the control node's static LAN addresses and keeps them; `Lookup` gives
+  them after the name's own addresses (alone where the name gives none), a connection to one is bound
+  to the Wi-Fi (`LanSockets`), and TLS still checks the control node's name and the network's CA. From
+  the LAN the control node takes a controller's token only.
 - **The app finds the control node's name itself where the phone does not**: on some phones
   the resolver answers apps with a blank address for a name of the network while a browser
   finds it. `Lookup` in `core` then asks the DNS servers of the phone's networks directly. The

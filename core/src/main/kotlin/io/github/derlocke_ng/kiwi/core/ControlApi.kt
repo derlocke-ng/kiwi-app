@@ -68,7 +68,7 @@ class ControlApi(
         val trust = if (pin != null) PinnedTrust(pin) else fleet ?: Anyone
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }.socketFactory
         shared.newBuilder()
-            .apply { sockets?.let { socketFactory(it) } }
+            .apply { (sockets ?: lookup.beside.sockets)?.let { socketFactory(it) } }
             .dns(lookup)
             .sslSocketFactory(tls, trust)
             .authenticator { _, response -> again(response) }
