@@ -181,6 +181,21 @@ class DevicesTest {
     }
 
     @Test
+    fun `whether a new device is on the VPN yet is asked`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.seen["annas-phone"] = 0
+            assertEquals(0L, Devices.seen(api, "annas-phone"))
+            node.seen["annas-phone"] = 1765600000
+            assertEquals(1765600000L, Devices.seen(api, "annas-phone"))
+            // no such device, or no master answers: not told
+            assertEquals(null, Devices.seen(api, "nobody"))
+            assertEquals(Problem.BadName, problem { Devices.seen(api, "../ca") }.problem)
+        }
+        FakeControlNode(old = true).use { node -> assertEquals(null, Devices.seen(loggedIn(node), "annas-phone")) }
+    }
+
+    @Test
     fun `the phone puts itself on the VPN and gets its config`() {
         FakeControlNode().use { node ->
             node.deviceConfig = "[Interface]\n... only the network"

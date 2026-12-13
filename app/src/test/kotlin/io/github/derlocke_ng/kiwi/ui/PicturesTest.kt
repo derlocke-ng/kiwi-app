@@ -1114,6 +1114,14 @@ class PicturesTest {
     }
 
     @Test
+    fun addedWaiting() = picture("add-given-waiting") {
+        Given(
+            io.github.derlocke_ng.kiwi.core.Added("", null, "[Interface]\nPrivateKey = made-up\nAddress = 10.9.0.40/32\n", "", "", false),
+            {}, "annas-phone", io.github.derlocke_ng.kiwi.SessionViewModel.OnVpn.Waiting,
+        )
+    }
+
+    @Test
     fun startNetwork() = picture("start-network") { StartNetworkScreen({}, {}) }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +53,9 @@ import android.view.WindowManager
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AddChoices
+import io.github.derlocke_ng.kiwi.SessionViewModel
 import io.github.derlocke_ng.kiwi.core.Added
+import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.isDeviceName
 
@@ -71,12 +74,16 @@ fun AddScreen(
     onRead: () -> Unit,
     onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
     onDone: () -> Unit,
+    /** Whether what was added for another phone is on the VPN yet, and asking it. */
+    addedName: String = "",
+    onVpn: SessionViewModel.OnVpn? = null,
+    onWatch: (String) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onRead() }
     if (added != null) {
         // shown once: Back leaves it as Close does
         BackHandler { onDone() }
-        Given(added, onDone)
+        Given(added, onDone, addedName, onVpn, onWatch)
         return
     }
     var kind by rememberSaveable { mutableStateOf(if (startAsController) "phone" else "") }
@@ -179,7 +186,7 @@ private fun Details(
 
 /** What Add gave, once: the code to scan or type; kept out of screenshots. */
 @Composable
-private fun Given(added: Added, onDone: () -> Unit) {
+internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: SessionViewModel.OnVpn? = null, onWatch: (String) -> Unit = {}) {
     val window = LocalActivity.current?.window
     DisposableEffect(window) {
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -191,11 +198,14 @@ private fun Given(added: Added, onDone: () -> Unit) {
             added.link.isNotEmpty() -> {
                 Text(stringResource(R.string.add_phone_how))
                 Qr(added.link)
+                OnVpnRow(name, onVpn, onWatch)
                 added.until?.let { Text(stringResource(R.string.add_once_until), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
             added.config.isNotEmpty() -> {
                 Text(stringResource(if (added.ownKey) R.string.add_own_key else R.string.add_config_how))
                 if (!added.ownKey) Qr(added.config)
+                // another phone's: whether it is on the VPN yet (one whose key Kiwi made here is, when Kiwi says so)
+                if (!added.ownKey) OnVpnRow(name, onVpn, onWatch)
                 if (added.invite.isNotEmpty()) {
                     Text(stringResource(R.string.add_invite_how), fontWeight = FontWeight.SemiBold)
                     Qr(added.invite)
@@ -220,5 +230,21 @@ private fun Qr(text: String) {
             filterQuality = FilterQuality.None,
             modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(12.dp),
         )
+    }
+}
+
+/** "Waiting for NAME on the VPN…" until it is, as the page says after the QR code (kiwi-server 722). */
+@Composable
+private fun OnVpnRow(name: String, onVpn: SessionViewModel.OnVpn?, onWatch: (String) -> Unit) {
+    if (name.isEmpty()) return
+    LaunchedEffect(name) { onWatch(name) }
+    val (text, state) = when (onVpn ?: return) {
+        SessionViewModel.OnVpn.Waiting -> stringResource(R.string.add_vpn_waiting, name) to null
+        SessionViewModel.OnVpn.There -> stringResource(R.string.add_vpn_there, name) to State.Ok
+        SessionViewModel.OnVpn.NotYet -> stringResource(R.string.add_vpn_not_yet, name) to State.Warn
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state == null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Dot(state)
+        Text(text, fontWeight = if (state == State.Ok) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
