@@ -185,7 +185,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   redirect to `/jobs/ID` is followed as the job. Kiwi's own stay: adding (its pages with steps),
   Settings (until `pages` is drawn), the VPN, the lock, the service directory, Kiwi's cards above Home.
   A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
-  opened from a tab has a back bar.
+  opened from a tab has a back bar. The page's sidebar opens from the top left of every screen (every
+  area from `/api/areas`, then this phone's own); a place's tabs and filters switch in place.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),
