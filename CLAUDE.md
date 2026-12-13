@@ -74,7 +74,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   network under More; the job's screen follows its log, from the audit log too.
 
   Settings (`/api/settings`): a machine's, from its page, and every machine's, from More; the
-  form as the control page lays it out (the everyday groups open, the others folded to their
+  form as the control page lays it out; every machine's is named Defaults, as the fleet file's `defaults:` (the everyday groups open, the others folded to their
   title, "Advanced" per group, an app's group only while the app is on, "Only what X
   sets itself", a search where there is much), Save or Save and apply (the job then followed). The control
   node checks every value; the app sends only what was changed.
