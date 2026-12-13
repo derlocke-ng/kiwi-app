@@ -317,7 +317,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 .consumeWindowInsets(padding),
         ) {
             val toMachine = { name: String ->
-                if (model.places == true) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")
+                if (model.placesFor(session.membership.url) != false) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")
             }
             val toJob = { id: String -> navController.navigate("job/$id") }
             // a page of the control node, inside the app
@@ -405,7 +405,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         ?.let { MachineDetails(it) }
                 }
             }
-            val usePlaces = model.places == true
+            // the page's places, as this control node was found to serve them (now or at the last login); not known
+            // yet: the place too (it shows its loading, or why it cannot), never Kiwi's own screens first and then a jump
+            val usePlaces = model.placesFor(session.membership.url) != false
             if (menuOpen) {
                 androidx.activity.compose.BackHandler { menuOpen = false }
             }
@@ -855,7 +857,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         },
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
-                        areas = model.menuAreas?.takeIf { usePlaces }?.map { a -> a to { openPlace(a.to) } },
+                        areas = null,
                     )
                 }
                 composable("${Destination.More.route}/backups") {
