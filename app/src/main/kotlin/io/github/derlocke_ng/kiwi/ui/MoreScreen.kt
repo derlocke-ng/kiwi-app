@@ -61,6 +61,8 @@ fun MoreScreen(
     onRecovery: (() -> Unit)? = null,
     onHelp: (() -> Unit)? = null,
     onCompliance: (() -> Unit)? = null,
+    /** The page's own menu (`/api/areas`) and what each area opens; null: Kiwi's list below. */
+    areas: List<Pair<io.github.derlocke_ng.kiwi.core.AreaEntry, () -> Unit>>? = null,
 ) {
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
@@ -77,7 +79,18 @@ fun MoreScreen(
             overlineContent = { Text(stringResource(R.string.this_phone)) },
         )
         // the network's areas in Kiwi Server's and the control page's order and words (kiwi-server's
-        // areas.py): Home, Machines and Services are the bar, the rest are here under their group
+        // areas.py): Home, Machines and Services are the bar, the rest are here under their group;
+        // from the control node itself where it says them, else Kiwi's copy of the list
+        if (areas != null) {
+            var group: String? = null
+            areas.filter { (a, _) -> a.to !in setOf("/", "/machines", "/services") }.forEach { (a, open) ->
+                if (a.group != group) {
+                    group = a.group
+                    if (a.group.isNotEmpty()) AreaGroupText(a.group)
+                }
+                AreaRowText(a.icon, a.title, open)
+            }
+        } else {
         AreaGroup(R.string.area_access)
         onDevices?.let { AreaRow("phone", R.string.devices, it) }
         onAccounts?.let { AreaRow("people", R.string.accounts, it) }
@@ -94,6 +107,7 @@ fun MoreScreen(
         onSettings?.let { AreaRow("sliders", R.string.settings, it) }
         onSources?.let { AreaRow("stack", R.string.sources, it) }
         onHelp?.let { AreaRow("help", R.string.help, it, outside = true) }
+        }
 
         // this phone's own: what Kiwi Server keeps under its preferences
         AreaGroup(R.string.this_phone)
@@ -216,6 +230,27 @@ private fun AreaRow(icon: String, @androidx.annotation.StringRes label: Int, onC
         trailingContent = {
             Icon(if (outside) AreaIcons["out"] else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun AreaGroupText(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+/** An area of the control node's menu; its line drawing by name (a plain dot for one Kiwi does not know). */
+@Composable
+private fun AreaRowText(icon: String, label: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(label) },
+        leadingContent = { Icon(AreaIcons[icon], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         modifier = Modifier.clickable(onClick = onClick),
     )
 }
