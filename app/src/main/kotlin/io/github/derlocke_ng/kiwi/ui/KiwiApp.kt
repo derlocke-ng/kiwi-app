@@ -744,8 +744,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 // a job of the control node, followed; it belongs to no tab
                 composable("place?to={to}") { entry ->
-                    val path = entry.arguments?.getString("to").orEmpty().takeIf { io.github.derlocke_ng.kiwi.core.Places.pathOk(it) } ?: "/"
-                    PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot)
+                    val start = entry.arguments?.getString("to").orEmpty().takeIf { io.github.derlocke_ng.kiwi.core.Places.pathOk(it) } ?: "/"
+                    // a machine's tabs (Overview, Services, Backups, Audit log) are one screen: a tab changes what is
+                    // under its head, never a page opened on top (Settings is Kiwi's own screen: that one opens)
+                    var path by rememberSaveable(start) { mutableStateOf(start) }
+                    PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot, onTab = { to ->
+                        if (kiwiRoute(to)?.endsWith("settings") == true) openPlace(to) else path = to
+                    })
                 }
                 composable("job/{id}") { entry ->
                     val context = LocalContext.current
