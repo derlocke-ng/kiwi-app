@@ -441,6 +441,8 @@
     <string name="leave_what">What its pages kept on this phone, logins too, is deleted.</string>
 
     <string name="back">Back</string>
+    <string name="ticked_count">%1$d ticked</string>
+    <string name="tick_all">Tick all</string>
     <string name="loading">Loading…</string>
     <string name="job_restarted">Control node restarted</string>
     <string name="step_skipped">Unreachable</string>
