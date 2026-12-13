@@ -2325,6 +2325,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
         reading = true
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
+        // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
+        if (placesFor(now.membership.url) != false) readPlace("/", quiet = true)
         viewModelScope.launch {
             try {
                 val read = io {
@@ -2337,7 +2339,6 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 readSteps(now)
                 readPages(now)
                 readStore(now)
-                if (places != false) readPlace("/", quiet = true)
                 caFresh(now)
                 watchChanges()
             } catch (e: KiwiException) {
@@ -2429,6 +2430,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     var places: Boolean? by mutableStateOf(null)
         private set
 
+    /** What a control node was found to serve, by its address: Kiwi starts in the right look at once after a login. */
+    private val placesKept = app.getSharedPreferences("places", Context.MODE_PRIVATE)
+
+    /** Whether this control node serves its places: as found now, else as found the last time; null: never asked. */
+    fun placesFor(url: String): Boolean? = places ?: if (placesKept.contains(url)) placesKept.getBoolean(url, false) else null
+
+    private fun keepPlaces(now: Session.In, there: Boolean) {
+        places = there
+        placesKept.edit().putBoolean(now.membership.url, there).apply()
+    }
+
     /** Each place read, by its path (`/devices`, `/hosts/quince?tab=services`). */
     val placeShown = androidx.compose.runtime.mutableStateMapOf<String, Shown<io.github.derlocke_ng.kiwi.core.PlaceAnswer>>()
 
@@ -2457,14 +2469,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     placeShown[path] = Shown(problem = Problem.OldControlNode)
                 } else {
                     if (places != true) lookForAreas(now)
-                    places = true
+                    if (places != true) keepPlaces(now, true)
                     showOnce(read.once)
                     // what is shown once is never kept with the place
                     if (read.place != null) placeShown[path] = Shown(value = read.copy(once = emptyList())) else placeShown.remove(path)
                 }
             } catch (e: KiwiException) {
                 if (loggedOut(now, e) || !stillIn(now)) return@launch
-                if (e.problem == Problem.OldControlNode && path == "/") places = false
+                if (e.problem == Problem.OldControlNode && path == "/") keepPlaces(now, false)
                 placeShown[path] = (placeShown[path] ?: Shown()).copy(loading = false, problem = e.told(), detail = e.detail)
             }
         }
@@ -2582,7 +2594,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (noPages) return
         try {
             val home = io { Pages.home(now.api) }
-            val services = io { Pages.services(now.api) }
+            // with the page's places, Services is its place: only Home's map is read here (the place's map slot)
+            val services = if (placesFor(now.membership.url) == true) null else io { Pages.services(now.api) }
             if (!stillIn(now)) return
             homePage = home
             servicesPage = services

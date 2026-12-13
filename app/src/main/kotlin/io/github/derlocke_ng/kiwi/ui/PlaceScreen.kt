@@ -134,12 +134,15 @@ internal fun PlaceScreen(
         slot = slot,
         busy = ways.busy,
     )
-    PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onRead, modifier = Modifier.fillMaxSize()) {
+    // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull
+    val checkLabel = stringResource(R.string.check_now)
+    ScreenBar(place?.s("title").orEmpty(), place?.s("sub").orEmpty()) {
+        actions()
+        val checkNow = kotlinx.serialization.json.JsonObject(mapOf("label" to kotlinx.serialization.json.JsonPrimitive(checkLabel), "do" to kotlinx.serialization.json.JsonPrimitive("kiwi:check")))
+        AdwMenu(listOf(checkNow) + place?.objs("menu").orEmpty(), hands.copy(doIt = { doing, typed, ask -> if (doing == "kiwi:check") (onCheckNow ?: onRead)() else hands.doIt(doing, typed, ask) }, has = { it == "kiwi:check" || hands.has(it) }), stringResource(R.string.more))
+    }
+    PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onCheckNow ?: onRead, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            PageBar(place?.s("title").orEmpty(), null, onCheckNow ?: onRead, place?.s("sub").orEmpty()) {
-                actions()
-                place?.objs("menu")?.let { AdwMenu(it, hands, stringResource(R.string.more)) }
-            }
             above()
             Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             (said ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->

@@ -187,7 +187,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
   opened from a tab has a back bar. One menu, the page's More: opened by More in the bottom bar and
   by the kiwi at the top left, over the screen (every area from `/api/areas` under its group, then this
-  phone's own); a place's tabs and filters switch in place; a wheel only after a pull.
+  phone's own); a place's tabs and filters switch in place; a wheel only after a pull. One header bar
+  (`TopBar`): the kiwi (the menu) or back, the shown screen's title and line and its buttons (`ScreenBar`):
+  search, +, ⋮ with Check now; no bar of a place's own under it.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),

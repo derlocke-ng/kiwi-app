@@ -259,6 +259,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     val domain = model.seen.network?.domain.orEmpty()
     // the page's menu: every area, opened by More and by the kiwi at the top left, as on the page (the owner, 13 Dec 2026)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // the one header bar's title, line and buttons, as the screen shown sets them
+    val bar = remember { BarState() }
     // an area chosen in the sidebar: opened by the screens' own ways, below
     var goArea by remember { mutableStateOf<String?>(null) }
     val herePath = when {
@@ -271,7 +273,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalUriHandler provides inApp) {
+    CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar) {
     Scaffold(
         // the page's top bar: the sidebar's button and the network; on a screen opened from a tab, back too
         // (as the page's header bar has it; Android's back does the same)
@@ -281,10 +283,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val tab = Destination.entries.firstOrNull { it.route == previous }
             TopBar(
                 domain.ifEmpty { session.membership.url.removePrefix("https://") },
-                back = if (sub) (if (tab != null) stringResource(tab.label) else stringResource(R.string.back)) else null,
+                back = sub,
                 onMenu = { menuOpen = !menuOpen },
-                state = model.homePage?.banner?.takeIf { it.level in setOf("bad", "warn") },
-                onState = { menuOpen = false; toTab(Destination.Home) },
+                bar = bar,
             )
         },
         bottomBar = {
@@ -317,7 +318,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 .consumeWindowInsets(padding),
         ) {
             val toMachine = { name: String ->
-                if (model.places == true) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")
+                if (model.placesFor(session.membership.url) != false) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")
             }
             val toJob = { id: String -> navController.navigate("job/$id") }
             // a page of the control node, inside the app
@@ -405,7 +406,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         ?.let { MachineDetails(it) }
                 }
             }
-            val usePlaces = model.places == true
+            // the page's places, as this control node was found to serve them (now or at the last login); not known
+            // yet: the place too (it shows its loading, or why it cannot), never Kiwi's own screens first and then a jump
+            val usePlaces = model.placesFor(session.membership.url) != false
             if (menuOpen) {
                 androidx.activity.compose.BackHandler { menuOpen = false }
             }
@@ -855,7 +858,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         },
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
-                        areas = model.menuAreas?.takeIf { usePlaces }?.map { a -> a to { openPlace(a.to) } },
+                        areas = null,
                     )
                 }
                 composable("${Destination.More.route}/backups") {
@@ -1062,44 +1065,39 @@ private fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
 }
 
 /**
- * The page's top bar on a phone: the kiwi and the network's name at the top left (they open the
- * menu, as More does), or back on a screen opened from a tab; at the right the network's state when
- * something is wrong (it leads Home), as the page's pill.
+ * The app's one header bar: the kiwi at the top left (it opens the menu, as More does), or back on a
+ * screen opened from another; the shown screen's title and line (Home · checked 01:20, quince ·
+ * quince.example); its buttons at the right (search, +, ⋮). Kiwi and the network where a screen
+ * says nothing.
  */
 @Composable
-internal fun TopBar(network: String, back: String?, onMenu: () -> Unit, state: io.github.derlocke_ng.kiwi.core.PageBanner? = null, onState: () -> Unit = {}) {
+internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: BarState = BarState()) {
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(56.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(60.dp).padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable(onClick = onMenu).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colorResource(R.color.icon_rim)), contentAlignment = Alignment.Center) {
-                    androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.menu), Modifier.size(52.dp))
-                }
-                if (back == null) {
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text(network, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (back) {
+                IconButton(onClick = { dispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+            } else {
+                IconButton(onClick = onMenu) {
+                    Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colorResource(R.color.icon_rim)), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.menu), Modifier.size(52.dp))
                     }
                 }
             }
-            if (back != null) {
-                TextButton(onClick = { dispatcher?.onBackPressed() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(back)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            state?.let { s ->
-                val tone = (if (s.level == "bad") io.github.derlocke_ng.kiwi.core.State.Bad else io.github.derlocke_ng.kiwi.core.State.Warn).tone()
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    s.text, Modifier.widthIn(max = 170.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(tone.container).clickable(onClick = onState).padding(horizontal = 12.dp, vertical = 6.dp),
-                    color = tone.onContainer, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                    // a screen of Kiwi's own says its title itself, big: nothing here then but back
+                    bar.title?.takeIf { it.isNotEmpty() } ?: if (back) "" else stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+                val line = if (bar.title != null) bar.sub else if (!back) network else ""
+                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
+            bar.actions?.invoke(this)
         }
     }
 }

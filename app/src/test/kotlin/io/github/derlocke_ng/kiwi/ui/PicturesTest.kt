@@ -289,8 +289,33 @@ class PicturesTest {
     @Test
     fun sidebar() = picture("sidebar", dark = true) {
         androidx.compose.foundation.layout.Column {
-            TopBar("damson.internal", back = null, onMenu = {}, state = io.github.derlocke_ng.kiwi.core.PageBanner("bad", "1 critical or unreachable"))
+            TopBar("damson.internal", back = false, onMenu = {})
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { MenuPanel(null, "/activity", {}) {} }
+        }
+    }
+
+    @Test
+    fun appHome() = picture("app-home", dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("damson.internal", back = false, onMenu = {}, bar = bar)
+                PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays, actions = {
+                    androidx.compose.material3.IconButton(onClick = {}) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(io.github.derlocke_ng.kiwi.R.drawable.ic_search), contentDescription = null) }
+                    AddMenu {}
+                })
+            }
+        }
+    }
+
+    @Test
+    fun appMachine() = picture("app-machine", dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("damson.internal", back = true, onMenu = {}, bar = bar)
+                PlaceScreen("/hosts/quince", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince")), {}, noWays)
+            }
         }
     }
 
