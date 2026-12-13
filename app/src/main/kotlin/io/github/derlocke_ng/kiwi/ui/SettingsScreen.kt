@@ -253,7 +253,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                     title = { Text(f.label) },
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState())) {
-                            val choices = f.choices.map { it.value to it.label } + if (ofOne && f.value != null) listOf("" to stringResource(R.string.settings_as_every)) else emptyList()
+                            val choices = f.choices.map { it.value to it.label } + if (ofOne && f.value != null) listOf("" to (f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_as_every_value, it) } ?: stringResource(R.string.settings_as_every))) else emptyList()
                             choices.forEach { (value, label) ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable {

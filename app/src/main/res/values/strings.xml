@@ -173,7 +173,8 @@
     <string name="settings_what">What this machine has. Empty: from Defaults.</string>
     <string name="settings_less">Hide advanced</string>
     <string name="settings_inherited">From Defaults: %1$s.</string>
-    <string name="settings_as_every">As Defaults</string>
+    <string name="settings_as_every">From Defaults</string>
+    <string name="settings_as_every_value">From Defaults (%1$s)</string>
     <string name="settings_secret_set">Set. Type to replace it.</string>
     <string name="settings_cleared">Cleared when saved.</string>
     <string name="settings_clear">Clear it</string>
