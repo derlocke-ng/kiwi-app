@@ -48,6 +48,15 @@ class ControlApi(
     sockets: javax.net.SocketFactory? = null,
 ) {
     private val base = url.trimEnd('/')
+
+    /**
+     * A new token, where this login can get one by itself (the controller key it was opened with, in memory):
+     * a token lasts ten minutes and a restart of the control node ends them all; then the request is sent
+     * once more with the new one, and the owner sees nothing of it.
+     */
+    @Volatile
+    var renew: (() -> String?)? = null
+    private val renewing = Any()
     /** The fleet's CA as this connection trusts it, where it is checked against one: [trust] changes it. */
     private val fleet: FleetTrust? = try {
         if (pin == null && caPem != null) FleetTrust(caPem) else null
@@ -62,12 +71,25 @@ class ControlApi(
             .apply { sockets?.let { socketFactory(it) } }
             .dns(lookup)
             .sslSocketFactory(tls, trust)
+            .authenticator { _, response -> again(response) }
             // a pinned certificate is the very one its screen named, whatever name or address it is reached by
             .apply { if (caPem == null || pin != null) hostnameVerifier { _, _ -> true } }
             .build()
     } catch (e: Exception) {
         // what was shown as the CA is no certificate
         throw KiwiException(Problem.NotAControlNode, e)
+    }
+
+    /** [response] refused the token it carried: the request with a new one, or null (it stays refused). */
+    private fun again(response: okhttp3.Response): Request? {
+        val get = renew ?: return null
+        if (response.priorResponse != null) return null
+        val sent = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+        val fresh = synchronized(renewing) {
+            // another request got one meanwhile: that one
+            if (token != null && token != sent) token else runCatching { get() }.getOrNull()?.also { token = it }
+        } ?: return null
+        return response.request.newBuilder().header("Authorization", "Bearer $fresh").build()
     }
 
     /**

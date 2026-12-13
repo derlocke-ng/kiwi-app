@@ -65,7 +65,7 @@ class PlacesTest {
             assertEquals(Sent.Job("20261212-1"), Places.send(api, act.path, act.fields + ("why" to "lost & found")))
             assertEquals("name=laptop&why=lost+%26+found", node.formsSent.last())
             assertEquals(Sent.Said("Uses: a number from 1 to 99.", true), Places.send(api, "/accounts/invite", listOf("uses" to "0")))
-            api.token = "gone"
+            api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Places.act(api, "device-remove:laptop", "/devices") }.problem)
         }
     }

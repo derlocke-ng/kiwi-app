@@ -115,7 +115,7 @@ class AccountsTest {
     fun `an older control node and a stale token are told apart`() {
         FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Accounts.read(loggedIn(node)) }.problem) }
         FakeControlNode().use { node ->
-            val api = loggedIn(node).apply { token = "gone" }
+            val api = loggedIn(node).apply { token = "gone"; renew = null }
             assertEquals(Problem.LoggedOut, problem { Accounts.read(api) }.problem)
         }
     }

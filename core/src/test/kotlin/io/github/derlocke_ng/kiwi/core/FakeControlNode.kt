@@ -254,6 +254,16 @@ class FakeControlNode(
     val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
     private val tokens = mutableMapOf<String, String>()
+
+    /** Every token ends, as after ten minutes or a restart of the control node. */
+    fun forgetTokens() = synchronized(tokens) { tokens.clear() }
+
+    /** The unlock kit (kiwi-server 2.349): what is inside, as JSON, encrypted to the asking controller; null: none. */
+    var kitInside: String? = null
+    var kitSum = "sum-1"
+
+    /** The controllers' SSH keys for the boot systems, as `POST /api/unlock/key` set them. */
+    val unlockKeys = mutableMapOf<String, String>()
     private var invite: String? = null
     private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 
@@ -742,7 +752,40 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "log in")
-                        else -> x.sendText(200, unlock)
+                        else -> x.sendText(200, kitInside?.let {
+                            val kit = buildJsonObject {
+                                put("sum", kitSum); put("key", who in unlockKeys)
+                                put("ready", kotlinx.serialization.json.JsonArray(emptyList())); put("waits", kotlinx.serialization.json.JsonArray(emptyList()))
+                            }
+                            JsonObject(Json.parseToJsonElement(unlock).jsonObject + ("kit" to kit)).toString()
+                        } ?: unlock)
+                    }
+                }
+                "GET /api/unlock/kit" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val inside = kitInside
+                    when {
+                        old || inside == null -> x.sendText(404, """{"detail": "Not Found"}""")
+                        who == null -> x.send(401, "error" to "who?")
+                        else -> {
+                            val key = controllers.getValue(who)
+                            val out = ByteArrayOutputStream()
+                            val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
+                            Age.encryptStream(listOf(to), ByteArrayInputStream(inside.toByteArray()), out, false)
+                            x.sendText(200, buildJsonObject { put("kit", Base64.getEncoder().encodeToString(out.toByteArray())); put("sum", kitSum) }.toString())
+                        }
+                    }
+                }
+                "POST /api/unlock/key" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val public = (body["public"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        public != null && !Regex("ssh-ed25519 [A-Za-z0-9+/]{60,80}={0,2}").matches(public) -> x.send(400, "error" to "not an Ed25519 SSH public key")
+                        else -> {
+                            if (public == null) unlockKeys.remove(who) else unlockKeys[who] = public
+                            x.send(200, "job" to "boot-keys-1")
+                        }
                     }
                 }
                 "GET /api/registry" -> if (old) x.send(404, "error" to "not found") else x.sendText(200, registry)

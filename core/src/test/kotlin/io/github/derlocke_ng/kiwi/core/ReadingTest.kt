@@ -170,7 +170,7 @@ class ReadingTest {
     fun anOlderControlNodeKeepsItsLoginsAndTheAppStaysLoggedIn() {
         FakeControlNode().use { node ->
             // a token gone stale is that, on a control node that hands logins to a controller
-            val api = loggedIn(node).apply { token = "gone" }
+            val api = loggedIn(node).apply { token = "gone"; renew = null }
             assertEquals(Problem.LoggedOut, problem { Reading.logins(api, "papaya") })
         }
         FakeControlNode(old = true).use { node ->

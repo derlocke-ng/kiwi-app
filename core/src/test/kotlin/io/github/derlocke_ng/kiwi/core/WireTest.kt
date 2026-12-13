@@ -260,7 +260,7 @@ class DevicesTest {
     @Test
     fun `a token gone stale and an older control node are told apart`() {
         FakeControlNode().use { node ->
-            val api = loggedIn(node).apply { token = "gone" }
+            val api = loggedIn(node).apply { token = "gone"; renew = null }
             assertEquals(Problem.LoggedOut, problem { Devices.list(api) }.problem)
             assertEquals(Problem.LoggedOut, problem { Devices.add(api, "pixel") }.problem)
         }

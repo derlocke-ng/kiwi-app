@@ -75,6 +75,8 @@ object Controller {
             throw KiwiException(Problem.UnknownController, e)
         }
         api.token = key.open(blob).decodeToString().trim()
+        // a token that ends while the key is open: a new one the same way
+        api.renew = { login(membership, key, lookup).token }
         return api
     }
 }

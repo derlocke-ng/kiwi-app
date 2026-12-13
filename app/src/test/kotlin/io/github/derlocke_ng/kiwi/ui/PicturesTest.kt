@@ -1099,6 +1099,21 @@ class PicturesTest {
     }
 
     @Test
+    fun away() = picture("away") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), problem = Problem.NoAnswer),
+            listOf(
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Silent),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.OldKex),
+            ),
+            opening = null,
+            ended = null,
+            onUnlock = {}, onLook = {}, onAgain = {}, onLock = {},
+        )
+    }
+
+    @Test
     fun startNetwork() = picture("start-network") { StartNetworkScreen({}, {}) }
 
     @Test

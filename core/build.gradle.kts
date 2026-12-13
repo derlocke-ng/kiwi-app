@@ -23,7 +23,12 @@ dependencies {
     implementation(libs.serialization.json)
     // HTTPS with a name lookup of our own: the phone's does not always answer (Lookup.kt)
     api(libs.okhttp) // Lookup is an okhttp3.Dns
+    // SSH to a machine that waits at boot (DiskUnlock.kt): Ed25519 and X25519 by the BouncyCastle above
+    implementation(libs.jsch)
 
     testImplementation(libs.junit)
     testImplementation(libs.bouncycastle.pkix)
+    // a boot system's SSH server, for DiskUnlockTest
+    testImplementation(libs.sshd.core)
+    testImplementation(libs.eddsa)
 }

@@ -35,7 +35,7 @@ class StoreTest {
             assertEquals(Problem.OldControlNode, assertThrows(KiwiException::class.java) { Store.read(loggedIn(node)) }.problem)
         }
         FakeControlNode().use { node ->
-            val api = loggedIn(node).apply { token = "gone" }
+            val api = loggedIn(node).apply { token = "gone"; renew = null }
             assertEquals(Problem.LoggedOut, assertThrows(KiwiException::class.java) { Store.deleteOld(api) }.problem)
         }
     }
