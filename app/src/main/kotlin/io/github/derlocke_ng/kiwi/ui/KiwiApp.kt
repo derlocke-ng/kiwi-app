@@ -1119,7 +1119,7 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
         io.github.derlocke_ng.kiwi.core.AreaEntry("/unlock", stringResource(R.string.unlock_picture), "lock", stringResource(R.string.area_safety)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/controllers", stringResource(R.string.controllers), "screen", stringResource(R.string.area_safety)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/activity", stringResource(R.string.activity), "pulse", stringResource(R.string.area_more)),
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/settings", stringResource(R.string.settings), "sliders", stringResource(R.string.area_more)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/settings", stringResource(R.string.defaults), "sliders", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/modules", stringResource(R.string.sources), "stack", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/help", stringResource(R.string.help), "help", stringResource(R.string.area_more)),
     )).filter { it.to !in setOf("/", "/machines", "/services") }
