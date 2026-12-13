@@ -62,13 +62,18 @@ internal fun PlaceScreen(
     onCheckNow: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     above: @Composable () -> Unit = {},
+    /** Another tab of the same place (a machine's Services): shown here; null: opened as [PlaceWays.replace] does. */
+    onTab: ((String) -> Unit)? = null,
 ) {
     LaunchedEffect(path) { onRead() }
     val clipboard = LocalClipboardManager.current
     // a question first, in the page's words: [heading, body, verb] and what then happens
     var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
     var said by remember(path) { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val answer = shown?.value
+    // while another tab is read, the one before stays (its head and tabs): no blank screen between them
+    var last by remember { mutableStateOf<PlaceAnswer?>(null) }
+    shown?.value?.let { last = it }
+    val answer = shown?.value ?: last.takeIf { shown == null || shown.loading }
     val place = answer?.place
     val acts = answer?.acts
     val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? ->
@@ -144,7 +149,7 @@ internal fun PlaceScreen(
                 return@Column
             }
             place.o("hero")?.let { PlaceHero(it) }
-            PlaceTabs(place.objs("tabs"), place.s("tab")) { ways.replace(it) }
+            PlaceTabs(place.objs("tabs"), place.s("tab")) { if (onTab != null) onTab(it) else ways.replace(it) }
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
         }
     }
