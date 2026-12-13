@@ -91,7 +91,7 @@ internal fun JsonObject.objs(key: String): List<JsonObject> = a(key).filterIsIns
 private fun JsonElement.str(): String = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
 
 /** What drawing a place needs from where it is shown: what a `do` is, and doing it. */
-internal class PlaceHands(
+internal data class PlaceHands(
     /** Whether the page has a way for a `do` (null: not known, drawn). */
     val has: (String) -> Boolean = { true },
     /** A `do` (or a row's `go`), with what was typed where it comes from a form or a sheet, and the question asked first. */
