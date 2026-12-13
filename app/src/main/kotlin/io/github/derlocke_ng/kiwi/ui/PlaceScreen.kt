@@ -77,7 +77,10 @@ internal fun PlaceScreen(
     val place = answer?.place
     val acts = answer?.acts
     val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? ->
-        ways.act(path, doing) { act ->
+        // a machine's LUKS password (its ⋮, kiwi-server 702): shown once, out of screenshots, and kept in no
+        // place (the page shows it on its page; Kiwi asks the address that only shows it once)
+        val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
+        if (luks != null) ways.open("/api/hosts/$luks/luks-password") else ways.act(path, doing) { act ->
             when (act) {
                 null -> Unit
                 is Act.Open -> when {
@@ -162,3 +165,6 @@ internal fun PlaceScreen(
         }
     }
 }
+
+/** The ⋮ entry of a machine's LUKS password, and the machine it is for. */
+private val LUKS = Regex("machine:luks:([a-z0-9][a-z0-9-]{0,62})")
