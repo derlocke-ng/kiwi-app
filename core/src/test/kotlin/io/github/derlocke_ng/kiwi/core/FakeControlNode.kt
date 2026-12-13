@@ -262,6 +262,9 @@ class FakeControlNode(
     var kitInside: String? = null
     var kitSum = "sum-1"
 
+    /** When each device was first seen on the VPN (`GET /api/devices/<name>/seen`, kiwi-server 722): 0 not yet. */
+    val seen = mutableMapOf<String, Long>()
+
     /** The control node's static LAN addresses (`GET /api/control/where`, kiwi-server 711). */
     var controlLan = listOf("127.0.0.1")
 
@@ -1064,6 +1067,15 @@ class FakeControlNode(
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )
+                    }
+                } else if (x.requestURI.path.startsWith("/api/devices/") && x.requestURI.path.endsWith("/seen")) {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val name = x.requestURI.path.removePrefix("/api/devices/").removeSuffix("/seen")
+                    val at = seen[name]
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        old || at == null -> x.sendText(404, """{"detail": "Not Found"}""")
+                        else -> x.sendText(200, """{"name": "$name", "seen": $at, "masters": {"crumble": $at}}""")
                     }
                 } else {
                     val device = x.requestURI.path.removePrefix("/api/devices/")

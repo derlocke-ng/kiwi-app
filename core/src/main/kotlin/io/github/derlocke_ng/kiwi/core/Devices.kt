@@ -109,6 +109,21 @@ object Devices {
         answered(api.call("DELETE", "/api/devices/$name"))
     }
 
+    /**
+     * Whether a device was seen on the VPN (kiwi-server 722): its first or last handshake with any master, in
+     * seconds since 1970, 0 not yet; null where the control node cannot tell (no such device, no master answers,
+     * or older than 722).
+     */
+    fun seen(api: ControlApi, name: String): Long? {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        val answer = api.call("GET", "/api/devices/$name/seen")
+        return when (answer.status) {
+            200 -> (answer.json["seen"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0L
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            else -> null
+        }
+    }
+
     private fun answered(answer: Answer): JsonObject = when (answer.status) {
         200 -> answer.json
         401, 403 -> throw KiwiException(Problem.LoggedOut)

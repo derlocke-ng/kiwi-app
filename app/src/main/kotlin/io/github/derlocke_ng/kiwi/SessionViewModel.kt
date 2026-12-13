@@ -229,6 +229,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
         private const val FOLLOW_MS = 1500L
 
+        /** A new device on the VPN: asked every 5 s for 20 minutes, as the page does. */
+        private const val ON_VPN_EVERY_MS = 5_000L
+        private const val ON_VPN_FOR_MS = 20 * 60_000L
+
         /** After Unlock disk: the control node asked again every 10 s, for 5 minutes (a machine boots in less). */
         private const val BACK_EVERY_MS = 10_000L
         private const val BACK_TRIES = 30
@@ -528,7 +532,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val got = io { Add.add(now.api, kind, name, group, manage, everything) }
-                if (stillIn(now)) added = got
+                if (stillIn(now)) {
+                    added = got
+                    addedName = name
+                }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) addProblem = e.told() to e.detail
             } finally {
@@ -540,6 +547,52 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** What Add gave is seen: it goes (a code or a config is shown once). */
     fun addedSeen() {
         added = null
+        stopOnVpn()
+    }
+
+    /** The name of what Add gave, for whether it is on the VPN yet. */
+    var addedName: String by mutableStateOf("")
+        private set
+
+    /**
+     * Whether a device added for another phone is on the VPN yet (kiwi-server 722), as the page asks after its QR
+     * code: every 5 s for up to 20 minutes. Null: not asked, or the control node cannot tell.
+     */
+    var onVpn: OnVpn? by mutableStateOf(null)
+        private set
+    private var onVpnAsking: kotlinx.coroutines.Job? = null
+
+    enum class OnVpn { Waiting, There, NotYet }
+
+    fun watchOnVpn(name: String) {
+        val now = session as? Session.In ?: return
+        onVpnAsking?.cancel()
+        onVpn = null
+        onVpnAsking = viewModelScope.launch {
+            val until = android.os.SystemClock.elapsedRealtime() + ON_VPN_FOR_MS
+            var told = false
+            while (stillIn(now)) {
+                val seen = try {
+                    io { Devices.seen(now.api, name) }
+                } catch (e: KiwiException) {
+                    if (loggedOut(now, e)) return@launch
+                    null
+                }
+                when {
+                    seen != null && seen > 0 -> { onVpn = OnVpn.There; return@launch }
+                    seen != null -> { told = true; onVpn = OnVpn.Waiting }
+                    // never told (an older control node, no master answers): no row
+                    !told -> { onVpn = null; return@launch }
+                }
+                if (android.os.SystemClock.elapsedRealtime() >= until) { onVpn = OnVpn.NotYet; return@launch }
+                kotlinx.coroutines.delay(ON_VPN_EVERY_MS)
+            }
+        }
+    }
+
+    fun stopOnVpn() {
+        onVpnAsking?.cancel()
+        onVpn = null
     }
 
     /** The invites that are out, for Controllers. */

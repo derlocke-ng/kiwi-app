@@ -585,12 +585,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     // a new Add starts empty; turning the phone keeps what was given
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() } }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn) }
                 composable("add/controller") {
                     // a new Add starts empty: what another Add gave once is not shown again here
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add) { model.addedSeen(); navController.popBackStack() }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn)
                 }
                 composable("search") {
                     val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
