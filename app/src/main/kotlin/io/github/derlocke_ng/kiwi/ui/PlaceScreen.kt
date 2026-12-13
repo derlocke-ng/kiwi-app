@@ -80,7 +80,14 @@ internal fun PlaceScreen(
         // a machine's LUKS password (its ⋮, kiwi-server 702): shown once, out of screenshots, and kept in no
         // place (the page shows it on its page; Kiwi asks the address that only shows it once)
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
-        if (luks != null) ways.open("/api/hosts/$luks/luks-password") else ways.act(path, doing) { act ->
+        val secret = doing.removePrefix(SECRET).takeIf { doing.startsWith(SECRET) && it.startsWith("/api/") && io.github.derlocke_ng.kiwi.core.Places.pathOk(it) }
+        if (luks != null) {
+            ways.open("/api/hosts/$luks/luks-password")
+        } else if (secret != null) {
+            ways.open(secret)
+        } else if (doing.startsWith(SECRET)) {
+            Unit
+        } else ways.act(path, doing) { act ->
             when (act) {
                 null -> Unit
                 is Act.Open -> when {

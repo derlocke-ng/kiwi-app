@@ -262,6 +262,10 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
     val fold = p.b("fold")
     var folded by rememberSaveable(p.s("key"), p.s("title")) { mutableStateOf(fold) }
     GroupHead(p, hands, if (fold) folded else null) { folded = !folded }
+    // a group of something shown once (a rescue system's root password): its Show asks the address that shows it
+    // once, out of screenshots and kept in no place, instead of the page that puts it into itself
+    val secret = p.s("secret").takeIf { it.startsWith("/api/") }
+    val hands = if (secret == null) hands else hands.copy(has = { true }, doIt = { _, _, _ -> hands.doIt(SECRET + secret, emptyList(), null) })
     val rows = p.objs("rows").filter { rowShown(it, hands) }
     if (rows.isEmpty() || (fold && folded)) return
     BoxedList {
@@ -870,3 +874,6 @@ internal fun MachineDetails(m: io.github.derlocke_ng.kiwi.core.Machine) {
         }
     }
 }
+
+/** A `do` of Kiwi's own: what follows is the address of something shown once (a group's `secret`). */
+internal const val SECRET = "kiwi:secret:"
