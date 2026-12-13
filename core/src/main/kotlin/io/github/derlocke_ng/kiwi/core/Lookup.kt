@@ -34,11 +34,28 @@ class Lookup(
     private val servers: () -> List<InetAddress> = { emptyList() },
     private val networkFirst: Boolean = false,
     private val ask: (name: String, server: InetAddress) -> List<InetAddress> = { name, server -> DnsQuery.addresses(name, server) },
+    /** Where a name is also reached: the control node at its LAN address (kiwi-server 711). */
+    val beside: Beside = Beside(),
 ) : Dns {
     /** The same lookup, asking the networks' DNS servers first. */
-    fun networkFirst(): Lookup = Lookup(own, servers, true, ask)
+    fun networkFirst(): Lookup = Lookup(own, servers, true, ask, beside)
 
+    /**
+     * The name's addresses, then those it is also reached at: OkHttp tries them in order, so the LAN address
+     * comes in where the VPN's path gives no connection; alone where the name gives no address at all.
+     * The connection is checked against the network's CA and the name the same, whatever the address.
+     */
     override fun lookup(hostname: String): List<InetAddress> {
+        val also = beside.addresses[hostname.lowercase().trimEnd('.')].orEmpty()
+        if (also.isEmpty()) return found(hostname)
+        return try {
+            (found(hostname) + also).distinct()
+        } catch (e: IOException) {
+            also
+        }
+    }
+
+    private fun found(hostname: String): List<InetAddress> {
         // an address is no name to ask anyone about
         val name = !Regex("[0-9.]+").matches(hostname) && ':' !in hostname
         if (networkFirst && name) return everyAnswer(hostname)
@@ -87,6 +104,34 @@ class Lookup(
             if (found.isNotEmpty()) return found
         }
         return null
+    }
+}
+
+/**
+ * Addresses a name is also reached at, beside what the name gives: the control node's static LAN address
+ * (`GET /api/control/where`), for when the VPN's path fails at home. [sockets] makes a socket for one of them:
+ * on a phone, bound to its Wi-Fi, since a VPN may carry the LAN's own range too.
+ */
+class Beside {
+    @Volatile
+    var addresses: Map<String, List<InetAddress>> = emptyMap()
+
+    @Volatile
+    var sockets: javax.net.SocketFactory? = null
+
+    /** Whether [address] is one of them. */
+    fun has(address: InetAddress?): Boolean = address != null && addresses.values.any { address in it }
+
+    /** [lan] for [name], literal addresses only: nothing here is ever looked up. */
+    fun set(name: String, lan: List<String>) {
+        val found = lan.filter { LITERAL.matches(it) || (':' in it && IPV6.matches(it)) }
+            .mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
+        addresses = if (found.isEmpty()) emptyMap() else mapOf(name.lowercase().trimEnd('.') to found)
+    }
+
+    private companion object {
+        val LITERAL = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
+        val IPV6 = Regex("[0-9A-Fa-f:.]+")
     }
 }
 

@@ -63,6 +63,19 @@ object Controller {
         return Membership(fleet.url, got, fleet.store, fleet.caPem)
     }
 
+    /**
+     * Where the control node is also reached (kiwi-server 711): its static LAN addresses, for when the VPN's path
+     * fails at home; empty where it has none (DHCP), null where the control node does not say (older).
+     */
+    fun lanOf(api: ControlApi): List<String>? {
+        val answer = api.call("GET", "/api/control/where")
+        return when (answer.status) {
+            200 -> answer.json.texts("lan")
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            else -> null
+        }
+    }
+
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup()): ControlApi {
         val api = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)

@@ -1,0 +1,48 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.net.InetAddress
+import java.net.UnknownHostException
+
+/** The control node at its LAN address when the VPN's path fails (kiwi-server 711). */
+class ControlLanTest {
+    private fun at(vararg a: String) = a.map { InetAddress.getByName(it) }
+
+    @Test
+    fun `the LAN address comes after the name's, or alone where the name gives none`() {
+        var answer: Array<InetAddress>? = arrayOf(InetAddress.getByName("10.9.0.1"))
+        val lookup = Lookup(own = { answer ?: throw UnknownHostException(it) })
+        assertEquals(at("10.9.0.1"), lookup.lookup("control.damson.example"))
+        lookup.beside.set("control.damson.example", listOf("192.168.2.71", "control.lan.example"))
+        assertEquals(at("10.9.0.1", "192.168.2.71"), lookup.lookup("control.damson.example"))
+        // only for that name, and never a name looked up for it
+        assertEquals(at("10.9.0.1"), lookup.lookup("status.damson.example"))
+        answer = null
+        assertEquals(at("192.168.2.71"), lookup.lookup("Control.Damson.Example."))
+        assertThrows(UnknownHostException::class.java) { lookup.lookup("status.damson.example") }
+        lookup.beside.set("control.damson.example", emptyList())
+        assertThrows(UnknownHostException::class.java) { lookup.lookup("control.damson.example") }
+    }
+
+    @Test
+    fun `where the name's address gives no connection, the LAN address does, checked against the CA`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val membership = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
+            // the VPN's address answers nothing (nothing listens there)
+            val lookup = Lookup(own = { arrayOf(InetAddress.getByName("127.0.0.3")) })
+            lookup.beside.set("localhost", Controller.lanOf(Controller.login(membership, key))!!)
+            val api = Controller.login(membership, key, lookup)
+            assertEquals(200, api.call("GET", "/api/fleet/revision").status)
+        }
+        FakeControlNode(old = true).use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            assertNull(Controller.lanOf(Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)))
+        }
+    }
+}
