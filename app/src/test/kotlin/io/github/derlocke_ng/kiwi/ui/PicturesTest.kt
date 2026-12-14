@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import io.github.derlocke_ng.kiwi.core.NetbootState
 import org.junit.Rule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.derlocke_ng.kiwi.Followed
 import io.github.derlocke_ng.kiwi.Seen
@@ -341,6 +342,19 @@ class PicturesTest {
     )!!
 
     private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
+
+    @Test
+    fun placeInspect() = picture("place-inspect", dark = true) {
+        PlaceScreen("/hosts/crumble/inspect", io.github.derlocke_ng.kiwi.Shown(value = place("inspect")), {}, noWays)
+    }
+
+    @Test
+    fun placeInstallMedia() = picture("place-install-media") {
+        Column {
+            MediaFetchLine(io.github.derlocke_ng.kiwi.MediaFetch("crumble", "crumble.iso", 300L shl 20, 812L shl 20, "running")) {}
+            PlaceScreen("/hosts/crumble/install-media", io.github.derlocke_ng.kiwi.Shown(value = place("install_media")), {}, PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {}, fetch = {}))
+        }
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h4200dp-420dpi")

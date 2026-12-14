@@ -50,6 +50,8 @@ fun LinkNetworkScreen(
     onShared: () -> Unit = {},
     onShare: () -> Unit,
     onTake: (card: String, again: Boolean) -> Unit,
+    /** What this network signed for the other's machines, sent back to its admin by the share sheet. */
+    onShareSigned: (file: String, text: String) -> Unit = { _, _ -> },
 ) {
     var card by rememberSaveable { mutableStateOf("") }
     // the link file the "linked already" answer was about: "again" is offered for that one only
@@ -95,6 +97,11 @@ fun LinkNetworkScreen(
                 l.caWhy.isNotEmpty() -> Text(stringResource(R.string.linked_ca_not, l.caWhy), style = MaterialTheme.typography.bodySmall)
             }
             l.said.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            // both networks share a domain: the certificates signed here go back to the other's admin
+            l.signed?.let { b ->
+                Text(stringResource(R.string.link_signed, b.file), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Button(onClick = { onShareSigned(b.file, b.text) }) { Text(stringResource(R.string.link_signed_share)) }
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { refused = card; onTake(card, false) }, enabled = !busy && card.isNotBlank()) { Text(stringResource(R.string.link_take)) }

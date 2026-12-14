@@ -556,7 +556,7 @@ class FakeControlNode(
                         text("card") in linkedCards && (body["again"] as? JsonPrimitive)?.content != "true" -> x.sendText(409, """{"error": "kiwi2 is linked already.", "network": "kiwi2"}""")
                         else -> {
                             linkedCards += text("card")
-                            x.sendText(200, """{"network": "kiwi2", "domain": "internal", "said": ["kiwi2 is linked.", "Apply both masters."], "again": ${(body["again"] as? JsonPrimitive)?.content == "true"}, "ca_mark": "0123456789abcdef0123456789abcdef", "ca_why": "it signs only its own names"}""")
+                            x.sendText(200, """{"network": "kiwi2", "domain": "internal", "said": ["kiwi2 is linked.", "Apply both masters."], "again": ${(body["again"] as? JsonPrimitive)?.content == "true"}, "ca_mark": "0123456789abcdef0123456789abcdef", "ca_why": "it signs only its own names", "signed": ${if ((body["again"] as? JsonPrimitive)?.content == "true") "{\"file\": \"kiwi2-signed.yml\", \"text\": \"federation-signed: 1\\nnetwork: gate\\n\"}" else "null"}}""")
                         }
                     }
                 }

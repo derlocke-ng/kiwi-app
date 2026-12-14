@@ -170,6 +170,24 @@ internal fun MediaSection(media: MediaInfo?, fetch: MediaFetch?, starting: Boole
     }
 }
 
+/** A download of install media under way or ended, on its own (above the page's Install media): how far, Stop. */
+@Composable
+internal fun MediaFetchLine(fetch: MediaFetch, onStop: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (fetch.state) {
+            "running" -> {
+                Text(stringResource(R.string.media_fetching, fetch.file, sizeWords(fetch.done), sizeWords(fetch.total)), style = MaterialTheme.typography.bodySmall)
+                LinearProgressIndicator(progress = { if (fetch.total > 0) fetch.done.toFloat() / fetch.total else 0f }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = onStop) { Text(stringResource(R.string.media_stop)) }
+            }
+            "done" -> Text(stringResource(R.string.media_fetched, fetch.file), color = State.Ok.tone().color)
+            "done-own" -> Text(stringResource(R.string.media_fetched_own, fetch.file), color = State.Ok.tone().color)
+            "stopped" -> Text(stringResource(R.string.media_stopped), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Trouble(fetch.problem, null)
+        }
+    }
+}
+
 /** How it is installed: only what changed is saved; a password is never shown, only typed anew. */
 @Composable
 private fun InstallForm(

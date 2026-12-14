@@ -33,12 +33,20 @@ data class Linked(
     /** Its CA's mark (32 hex digits) where its CA is taken here, else empty; [caWhy]: why it is or is not. */
     val caMark: String = "",
     val caWhy: String = "",
+    /**
+     * What this network signed for the other's machines where both share a domain (kiwi-server 749): a file
+     * ([SignedBack.file], its name) that goes back to the other network's admin. Nothing secret in it.
+     */
+    val signed: SignedBack? = null,
 ) {
     companion object {
         /** Whether [text] is a link file of a linked network as kiwi-server writes it (`federation: 1`). */
         fun isLinkFile(text: String): Boolean = Regex("(?m)^federation(-signed)?:\\s*1\\s*$").containsMatchIn(text)
     }
 }
+
+/** A file for the other network's admin: its name and its text. */
+data class SignedBack(val file: String, val text: String)
 
 /** The link file names a network linked already: taken again only when asked ([network]: which). */
 class LinkedAlready(val network: String, val said: String) : Exception(said)
@@ -74,6 +82,9 @@ object Federation {
                 answer.json.flag("again"),
                 caMark = answer.text("ca_mark").orEmpty(),
                 caWhy = answer.text("ca_why").orEmpty(),
+                signed = (answer.json["signed"] as? JsonObject)?.let { b ->
+                    b.text("text")?.takeIf { it.isNotBlank() }?.let { SignedBack(b.text("file").orEmpty().ifEmpty { "signed.yml" }, it) }
+                },
             )
             // linked already (it names the network); another 409 (a VPN subnet that clashes, the store closed) is a refusal
             409 -> answer.text("network")?.takeIf { it.isNotEmpty() }?.let { throw LinkedAlready(it, answer.text("error").orEmpty()) }

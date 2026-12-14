@@ -977,4 +977,7 @@
     <string name="add_vpn_waiting">Waiting for %1$s on the VPN…</string>
     <string name="add_vpn_there">%1$s is on the VPN.</string>
     <string name="add_vpn_not_yet">%1$s is not on the VPN yet. Its QR code still works.</string>
+    <string name="media_stopped">Stopped. Fetch goes on where it stopped.</string>
+    <string name="link_signed">%1$s: its admin takes this file to finish the link.</string>
+    <string name="link_signed_share">Share signed file</string>
 </resources>

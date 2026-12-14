@@ -419,6 +419,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 openUri = { inApp.openUri(it) },
                 job = toJob,
                 busy = model.placeBusy,
+                fetch = { name -> model.fetchMedia(name) },
             )
             val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
                 when (name) {
@@ -562,6 +563,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             }
                         },
                         onTake = model::takeLinkFile,
+                        onShareSigned = { file, text ->
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, file).putExtra(Intent.EXTRA_TITLE, file)
+                            runCatching { browser.startActivity(Intent.createChooser(send, file).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        },
                     )
                 }
                 composable("add/app") {
@@ -829,8 +834,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     // a machine's tabs (Overview, Services, Backups, Audit log) are one screen: a tab changes what is
                     // under its head, never a page opened on top (Settings is Kiwi's own screen: that one opens)
                     var path by rememberSaveable(start) { mutableStateOf(start) }
+                    // a machine's install media being fetched into Downloads: how far, with Stop, above its page
+                    val mediaOf = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/install-media$").find(path.substringBefore('?'))?.groupValues?.get(1)
                     PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot, onTab = { to ->
                         if (kiwiRoute(to)?.endsWith("settings") == true) openPlace(to) else path = to
+                    }, above = {
+                        model.mediaFetch?.takeIf { mediaOf != null && it.name == model.mediaKey(mediaOf, false) }?.let { MediaFetchLine(it, model::stopMediaFetch) }
                     })
                 }
                 composable("job/{id}") { entry ->
