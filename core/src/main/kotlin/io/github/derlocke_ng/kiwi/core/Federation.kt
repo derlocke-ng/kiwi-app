@@ -38,6 +38,8 @@ data class Linked(
      * ([SignedBack.file], its name) that goes back to the other network's admin. Nothing secret in it.
      */
     val signed: SignedBack? = null,
+    /** The masters that wait for an Apply to bring the link in (kiwi-server 2.361). */
+    val apply: List<String> = emptyList(),
 ) {
     companion object {
         /** Whether [text] is a link file of a linked network as kiwi-server writes it (`federation: 1`). */
@@ -82,6 +84,7 @@ object Federation {
                 answer.json.flag("again"),
                 caMark = answer.text("ca_mark").orEmpty(),
                 caWhy = answer.text("ca_why").orEmpty(),
+                apply = answer.json.texts("apply").filter { isControllerName(it) || isDeviceName(it) },
                 signed = (answer.json["signed"] as? JsonObject)?.let { b ->
                     b.text("text")?.takeIf { it.isNotBlank() }?.let { SignedBack(b.text("file").orEmpty().ifEmpty { "signed.yml" }, it) }
                 },

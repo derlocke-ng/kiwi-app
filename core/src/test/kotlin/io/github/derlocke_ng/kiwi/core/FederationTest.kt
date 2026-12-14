@@ -40,6 +40,8 @@ class FederationTest {
             assertEquals("0123456789abcdef0123456789abcdef", linked.caMark)
             assertEquals("kiwi2", assertThrows(LinkedAlready::class.java) { Federation.take(api, card) }.network)
             assertEquals(null, linked.signed)
+            // a master waits for an Apply after the link
+            assertEquals(listOf("gate"), linked.apply)
             val again = Federation.take(api, card, again = true)
             assertTrue(again.again)
             // the certificates signed here for the other network's machines (one domain): back to its admin
