@@ -563,6 +563,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             }
                         },
                         onTake = model::takeLinkFile,
+                        onApply = { hosts -> model.run("apply", hosts) { id -> navController.navigate("job/$id") } },
                         onShareSigned = { file, text ->
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, file).putExtra(Intent.EXTRA_TITLE, file)
                             runCatching { browser.startActivity(Intent.createChooser(send, file).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

@@ -52,6 +52,8 @@ fun LinkNetworkScreen(
     onTake: (card: String, again: Boolean) -> Unit,
     /** What this network signed for the other's machines, sent back to its admin by the share sheet. */
     onShareSigned: (file: String, text: String) -> Unit = { _, _ -> },
+    /** Apply the masters that wait for it after the link: the job followed. */
+    onApply: (hosts: List<String>) -> Unit = {},
 ) {
     var card by rememberSaveable { mutableStateOf("") }
     // the link file the "linked already" answer was about: "again" is offered for that one only
@@ -97,6 +99,10 @@ fun LinkNetworkScreen(
                 l.caWhy.isNotEmpty() -> Text(stringResource(R.string.linked_ca_not, l.caWhy), style = MaterialTheme.typography.bodySmall)
             }
             l.said.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            // the link comes in with an Apply of these masters
+            if (l.apply.isNotEmpty()) {
+                Button(onClick = { onApply(l.apply) }) { Text(stringResource(R.string.link_apply, l.apply.joinToString(", "))) }
+            }
             // both networks share a domain: the certificates signed here go back to the other's admin
             l.signed?.let { b ->
                 Text(stringResource(R.string.link_signed, b.file), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)

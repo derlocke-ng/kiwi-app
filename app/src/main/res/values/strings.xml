@@ -980,4 +980,5 @@
     <string name="media_stopped">Stopped. Fetch goes on where it stopped.</string>
     <string name="link_signed">%1$s: its admin takes this file to finish the link.</string>
     <string name="link_signed_share">Share signed file</string>
+    <string name="link_apply">Apply %1$s</string>
 </resources>
