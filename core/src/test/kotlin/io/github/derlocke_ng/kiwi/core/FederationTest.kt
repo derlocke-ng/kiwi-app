@@ -39,7 +39,12 @@ class FederationTest {
             assertEquals(listOf("kiwi2 is linked.", "Apply both masters."), linked.said)
             assertEquals("0123456789abcdef0123456789abcdef", linked.caMark)
             assertEquals("kiwi2", assertThrows(LinkedAlready::class.java) { Federation.take(api, card) }.network)
-            assertTrue(Federation.take(api, card, again = true).again)
+            assertEquals(null, linked.signed)
+            val again = Federation.take(api, card, again = true)
+            assertTrue(again.again)
+            // the certificates signed here for the other network's machines (one domain): back to its admin
+            assertEquals(SignedBack("kiwi2-signed.yml", "federation-signed: 1\nnetwork: gate\n"), again.signed)
+            assertTrue(Linked.isLinkFile(again.signed!!.text))
             // a 409 that names no network is a refusal, not "linked already"
             val clash = assertThrows(KiwiException::class.java) { Federation.take(api, card.replace("kiwi2'", "clash'")) }
             assertEquals(Problem.Refused, clash.problem)

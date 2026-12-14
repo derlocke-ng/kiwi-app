@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -119,6 +120,7 @@ internal fun PlaceParts(parts: List<JsonObject>, hands: PlaceHands) {
                 "sheet" -> PlaceSheet(p, hands)
                 "table" -> if (p.o("filter") != null && p.a("widths").isEmpty()) PlaceMachineTable(p, hands) else PlaceGrid(p, hands)
                 "slot" -> hands.slot(p.s("name"), p)
+                "code" -> PlaceCode(p)
             }
         }
     }
@@ -407,6 +409,28 @@ private fun PlaceTiles(p: JsonObject, hands: PlaceHands) {
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * Text as a machine has it (kiwi-server 748, Inspect: its status, its Compose file, its role script; secrets
+ * masked on the control node): small and monospaced on a card, every line wrapped to the phone's width.
+ */
+@Composable
+private fun PlaceCode(p: JsonObject) {
+    Column(Modifier.padding(horizontal = Side, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (p.s("title").isNotEmpty()) Text(p.s("title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        if (p.s("desc").isNotEmpty()) Text(p.s("desc"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val text = remember(p.s("code")) { readableLog(p.s("code")).trimEnd() }
+        androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    text, Modifier.padding(12.dp),
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                )
             }
         }
     }

@@ -44,6 +44,8 @@ internal class PlaceWays(
     val openUri: (String) -> Unit,
     val job: (String) -> Unit,
     val busy: Boolean = false,
+    /** A machine's install media fetched into the phone's Downloads (the page's Fetch, `media-file:NAME`). */
+    val fetch: ((name: String) -> Unit)? = null,
 )
 
 /**
@@ -80,8 +82,12 @@ internal fun PlaceScreen(
         // a machine's LUKS password (its ⋮, kiwi-server 702): shown once, out of screenshots, and kept in no
         // place (the page shows it on its page; Kiwi asks the address that only shows it once)
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
+        // install media: a file of a GB or more, streamed into Downloads by Kiwi (resumed, its SHA-256 checked)
+        val media = MEDIA.matchEntire(doing)?.groupValues?.get(1)?.takeIf { ways.fetch != null }
         val secret = doing.removePrefix(SECRET).takeIf { doing.startsWith(SECRET) && it.startsWith("/api/") && io.github.derlocke_ng.kiwi.core.Places.pathOk(it) }
-        if (luks != null) {
+        if (media != null) {
+            ways.fetch?.invoke(media); Unit
+        } else if (luks != null) {
             ways.open("/api/hosts/$luks/luks-password")
         } else if (secret != null) {
             ways.open(secret)
@@ -139,7 +145,7 @@ internal fun PlaceScreen(
         )
     }
     val hands = PlaceHands(
-        has = { doing -> acts == null || !acts.containsKey(doing) || acts[doing] != null },
+        has = { doing -> (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
         slot = slot,
         busy = ways.busy,
@@ -172,6 +178,9 @@ internal fun PlaceScreen(
         }
     }
 }
+
+/** The page's Fetch of a machine's install media, and the machine. */
+private val MEDIA = Regex("media-file:([a-z0-9][a-z0-9-]{0,62})")
 
 /** The ⋮ entry of a machine's LUKS password, and the machine it is for. */
 private val LUKS = Regex("machine:luks:([a-z0-9][a-z0-9-]{0,62})")
