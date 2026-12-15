@@ -418,6 +418,9 @@ internal fun kiwiRoute(to: String): String? {
 internal fun installMediaPlace(to: String): String =
     Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/media$").find(to)?.let { "/hosts/${it.groupValues[1]}/install-media" } ?: to
 
+/** The machine whose settings a setup step links (`/hosts/NAME/settings`), or null: Kiwi has that screen itself. */
+internal fun stepSettings(to: String): String? = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/settings$").find(to)?.groupValues?.get(1)
+
 /** Whether Kiwi has its own screen for it (a chevron), or it is the page's (an arrow out). */
 internal fun pageInKiwi(to: String): Boolean = kiwiRoute(to) != null
 

@@ -74,18 +74,51 @@ fun FirstRunScreen(
     onHoster: (code: String, hoster: String) -> Unit,
     onDone: () -> Unit,
     onAgain: () -> Unit,
+    /** The setup code asked by itself, before the questions; then on to them. */
+    onCode: (code: String, then: () -> Unit) -> Unit = { _, then -> then() },
+    /** The phone has no screen lock: its controller key would have no place to rest. Said first, not at the end. */
+    noLock: Boolean = false,
+    onSetLock: () -> Unit = {},
 ) {
     when {
         state.made != null -> Recovery(state, onDone)
         state.compare != null -> Compare(state.compare, onSame)
-        state.form == null -> Find(state, onAt)
-        else -> Questions(state, model, onMake, onHoster, onAgain)
+        state.form == null -> Find(state, onAt, noLock, onSetLock)
+        else -> Questions(state, model, onMake, onHoster, onAgain, onCode, onSetLock)
     }
+}
+
+/** A screen lock first: what it is for, and the way to the phone's settings. */
+@Composable
+private fun LockFirst(onSetLock: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.first_lock), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.first_lock_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onSetLock) { Text(stringResource(R.string.first_lock_set)) }
+        }
+    }
+}
+
+/** The setup code from the machine's screen: typed first, and again where it was wrong. */
+@Composable
+private fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
+    OutlinedTextField(
+        value = code,
+        onValueChange = { onCode(it.trim()) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.first_code)) },
+        supportingText = { Text(wrong ?: stringResource(R.string.first_code_what)) },
+        isError = wrong != null,
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+    )
 }
 
 /** Its QR code, or its address typed. */
 @Composable
-private fun Find(state: FirstRunState, onAt: (String) -> Unit) {
+private fun Find(state: FirstRunState, onAt: (String) -> Unit, noLock: Boolean, onSetLock: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("kiwi.local") }
     var scanning by rememberSaveable { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
@@ -107,7 +140,8 @@ private fun Find(state: FirstRunState, onAt: (String) -> Unit) {
     Page {
         Text(stringResource(R.string.first_title), style = MaterialTheme.typography.headlineLarge)
         Text(stringResource(R.string.first_find_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy) { Text(stringResource(R.string.first_scan)) }
+        if (noLock) LockFirst(onSetLock)
+        Button(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy && !noLock) { Text(stringResource(R.string.first_scan)) }
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
@@ -117,7 +151,7 @@ private fun Find(state: FirstRunState, onAt: (String) -> Unit) {
             enabled = !state.busy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
         )
-        OutlinedButton(onClick = { onAt(address) }, enabled = !state.busy && address.isNotBlank()) { Text(stringResource(R.string.first_connect)) }
+        OutlinedButton(onClick = { onAt(address) }, enabled = !state.busy && !noLock && address.isNotBlank()) { Text(stringResource(R.string.first_connect)) }
         Trouble(state.problem, state.detail)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
@@ -148,6 +182,8 @@ private fun Questions(
     onMake: (code: String, answers: Map<String, String>, password: String, name: String) -> Unit,
     onHoster: (code: String, hoster: String) -> Unit,
     onAgain: () -> Unit,
+    onCode: (code: String, then: () -> Unit) -> Unit,
+    onSetLock: () -> Unit,
 ) {
     val form = state.form ?: return
     val all = form.steps.flatMap { it.questions }
@@ -170,18 +206,7 @@ private fun Questions(
             Text(step.title, style = MaterialTheme.typography.headlineMedium)
             if (step.intro.isNotEmpty()) Text(step.intro)
             step.notes.forEach { Text("• $it", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-            if (page == 0) {
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.trim() },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.first_code)) },
-                    supportingText = { Text(state.wrong["code"] ?: stringResource(R.string.first_code_what)) },
-                    isError = state.wrong.containsKey("code"),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                )
-            }
+            if (page == 0) CodeField(code, state.wrong["code"], !state.busy) { code = it }
             val asked = step.questions.filter { it.asked(answers) }
             asked.filter { !it.advanced }.forEach { q -> Ask(q, answers, state, code, form.thisMachine, onHoster) }
             val advanced = asked.filter { it.advanced }
@@ -190,9 +215,16 @@ private fun Questions(
                 if (more) advanced.forEach { q -> Ask(q, answers, state, code, null, onHoster) }
             }
             val missing = asked.any { it.required && answers[it.id].isNullOrBlank() } || (page == 0 && code.isBlank())
+            // what the code or the hoster's sign-in met: said on the page it belongs to
+            Trouble(state.problem, state.detail)
+            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page > 0) OutlinedButton(onClick = { page--; more = false }) { Text(stringResource(R.string.back)) }
-                Button(onClick = { page++; more = false }, enabled = !missing) { Text(stringResource(R.string.next)) }
+                Button(
+                    // a wrong setup code is said here, not after every question
+                    onClick = { if (page == 0) onCode(code) { page = 1; more = false } else { page++; more = false } },
+                    enabled = !missing && !state.busy,
+                ) { Text(stringResource(R.string.next)) }
             }
         } else {
             Text(stringResource(R.string.first_last), style = MaterialTheme.typography.headlineMedium)
@@ -229,8 +261,13 @@ private fun Questions(
             state.wrong.filterKeys { it !in setOf("password", "code") }.forEach { (id, why) ->
                 Text("${all.firstOrNull { it.id == id }?.label ?: id}: $why", color = MaterialTheme.colorScheme.error)
             }
-            if (state.wrong.containsKey("code")) Text(state.wrong.getValue("code"), color = MaterialTheme.colorScheme.error)
-            Trouble(state.problem.takeIf { state.wrong.isEmpty() }, state.detail)
+            // an older starter checks the code only now: typed again here, not four pages back
+            state.wrong["code"]?.let { why -> CodeField(code, why, !state.busy) { code = it } }
+            if (state.problem == io.github.derlocke_ng.kiwi.core.Problem.NoScreenLock) {
+                LockFirst(onSetLock)
+            } else {
+                Trouble(state.problem.takeIf { state.wrong.isEmpty() }, state.detail)
+            }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { page-- }, enabled = !state.busy) { Text(stringResource(R.string.back)) }

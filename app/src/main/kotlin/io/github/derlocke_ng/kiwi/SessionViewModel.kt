@@ -2110,6 +2110,24 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The setup code, asked before the questions: [then] where it is right, or where the machine cannot say yet. */
+    fun firstRunCode(code: String, then: () -> Unit) {
+        val api = starterApi() ?: return
+        if (firstRun.busy) return
+        firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
+        viewModelScope.launch {
+            firstRun = try {
+                io { FirstRun.codeOk(api, code) }
+                then()
+                firstRun.copy(busy = false)
+            } catch (e: SetupRefused) {
+                firstRun.copy(busy = false, wrong = e.wrong)
+            } catch (e: KiwiException) {
+                firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
     /** Sign in at the hoster for the master; the page there is opened in the browser, and its account's servers listed. */
     private var hosterFollow: kotlinx.coroutines.Job? = null
 

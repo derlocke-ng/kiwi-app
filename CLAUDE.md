@@ -219,8 +219,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   as `changed`.
 - A network can be made from the phone: the first machine (the starter stick) asks its questions
   through `/api/setup` (kiwi-server 564), pinned to the certificate its screen's QR code names
-  (`#fp=`); the phone is its first controller, at the first machine's address until the page
-  moves onto the VPN. Then Home shows the control page's setup steps (`/api/steps`, kiwi-server
+  (`#fp=`); a screen lock is asked for first (the phone's key rests behind it), the setup code before the
+  other questions where the machine can check it alone (`POST /api/setup/code`; an older one checks it
+  as the network is made, and Kiwi has it typed again there); the phone is its first controller, at the
+  first machine's address until the page moves onto the VPN. Before that machine is set up, Home has this
+  phone put on the VPN (`phoneVpnBefore`). Then Home shows the control page's setup steps (`/api/steps`, kiwi-server
   567: its words and buttons as given); when the first machine's page moves (`moves_to`), the
   phone logs in there with its key and keeps that address.
   Detail pages have a big header and the main actions right under it. A machine's page has

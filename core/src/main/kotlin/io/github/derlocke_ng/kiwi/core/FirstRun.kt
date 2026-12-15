@@ -96,8 +96,10 @@ object When {
  * machine's setup code, from its screen, opens it.
  */
 object FirstRun {
-    fun read(api: ControlApi): SetupForm {
-        val j = answered(api.call("GET", "/api/setup"))
+    fun read(api: ControlApi): SetupForm = formOf(answered(api.call("GET", "/api/setup")))
+
+    /** The questions as `GET /api/setup` gives them. */
+    fun formOf(j: JsonObject): SetupForm {
         val state = j["code_state"]
         val locked = (state as? JsonObject)?.let { (it["locked_until"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() }
         return SetupForm(
@@ -109,6 +111,23 @@ object FirstRun {
             // the machine it runs on, as "papaya · 192.168.1.30"
             thisMachine = (j["this_machine"] as? JsonObject)?.let { m -> listOfNotNull(m.text("name"), m.text("address")).filter { it.isNotEmpty() }.joinToString(" · ") },
         )
+    }
+
+    /**
+     * Whether [code] is the setup code on the machine's screen, asked before the questions (`POST /api/setup/code`):
+     * true, or [SetupRefused] with why. Null where the machine has no such question (an older starter): the code is
+     * then checked with the answers, as the network is made.
+     */
+    fun codeOk(api: ControlApi, code: String): Boolean? {
+        val answer = api.call("POST", "/api/setup/code", JsonObject(mapOf("code" to JsonPrimitive(code.trim()))))
+        if (answer.status == 400) {
+            val said = answer.text("error").orEmpty()
+            val why = ((answer.json["wrong"] as? JsonObject)?.get("code") as? JsonPrimitive)?.content ?: said
+            throw SetupRefused(said, mapOf("code" to why))
+        }
+        if (answer.status in setOf(404, 405)) return null
+        answered(answer)
+        return true
     }
 
     private fun question(q: JsonObject): Question = Question(

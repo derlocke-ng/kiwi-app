@@ -654,8 +654,8 @@
     <string name="new_page">3. Its questions</string>
     <string name="new_page_what">Scan the QR code on its screen and answer here. Write the recovery key down.</string>
     <string name="new_open">Open kiwi.local</string>
-    <string name="new_join">4. This phone as controller</string>
-    <string name="new_join_what">On the page: Add controller, Smartphone, Open in Kiwi app.</string>
+    <string name="new_join">Answered in the browser?</string>
+    <string name="new_join_what">Then join: Add controller, Smartphone, Open in Kiwi app.</string>
     <string name="search_hint">Search machines, apps and services</string>
     <string name="search_none">Nothing found.\n\nTry fewer letters, or a site’s name.</string>
     <string name="search_recent">Recent searches</string>
@@ -981,4 +981,11 @@
     <string name="link_signed">%1$s: its admin takes this file to finish the link.</string>
     <string name="link_signed_share">Share signed file</string>
     <string name="link_apply">Apply %1$s</string>
+    <string name="first_lock">Set a screen lock first</string>
+    <string name="first_lock_what">It guards this phone\'s key to the network.</string>
+    <string name="first_lock_set">Set screen lock</string>
+    <string name="phone_vpn_none">This phone is not on the VPN yet</string>
+    <string name="phone_vpn_off">This phone\'s VPN is off</string>
+    <string name="phone_vpn_what">Do this before Set it up: the control page then opens on the VPN only.</string>
+    <string name="phone_vpn_open">Open VPN</string>
 </resources>
