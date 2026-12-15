@@ -815,7 +815,7 @@ class PicturesTest {
     }
 
     private fun firstRun(state: io.github.derlocke_ng.kiwi.FirstRunState, noLock: Boolean = false): @Composable () -> Unit = {
-        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _ -> }, { _, _ -> }, {}, {}, noLock = noLock)
+        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _ -> }, {}, {}, noLock = noLock)
     }
 
     @Test
@@ -846,7 +846,18 @@ class PicturesTest {
         )
     }
 
+    /** The app picker with a category open, Files ticked by the preset and Photos by the owner. */
     @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun appPicker() = picture("app-picker") {
+        val apps = setupStep("home").form!!.apps
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier) {
+            AppPicker("Apps", "The preset ticks the usual ones.", null, apps, apps.ticked(null, "cloud") + "immich", startOpen = "Productivity") {}
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
     fun firstRunAtHome() = picture("first-run-at-home", content = firstRun(setupStep("home")))
 
     @Test

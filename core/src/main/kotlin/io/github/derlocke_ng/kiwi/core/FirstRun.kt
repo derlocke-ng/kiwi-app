@@ -39,7 +39,7 @@ data class Question(
     val id: String,
     val label: String,
     val help: String,
-    /** text (none given), choice, lookup, machines */
+    /** text (none given), choice, lookup, machines, apps */
     val type: String,
     val default: JsonElement,
     val options: List<Choice>,
@@ -50,6 +50,8 @@ data class Question(
     val whenText: String,
     /** A machines list: the fields of each machine. */
     val fields: List<Question> = emptyList(),
+    /** An apps list: the question whose preset says where its ticks start. */
+    val preset: String = "",
 ) {
     /** Whether it is asked with these [answers] (what is not answered counts as its default). */
     fun asked(answers: Map<String, String>): Boolean = When.holds(whenText, answers)
@@ -60,11 +62,18 @@ data class Question(
     override fun toString(): String = "Question($id)"
 }
 
+
 /** One step of the first run: its title, what it says first, its questions. */
 data class SetupStep(val id: String, val title: String, val intro: String, val notes: List<String>, val questions: List<Question>)
 
 /** What a first machine asks: its steps, whether its setup code is open, and what it found of itself. */
-data class SetupForm(val steps: List<SetupStep>, val locked: Long?, val starter: Boolean, val thisMachine: String?)
+data class SetupForm(
+    val steps: List<SetupStep>,
+    val locked: Long?,
+    val starter: Boolean,
+    val thisMachine: String?,
+    val apps: AppCatalogue = AppCatalogue(),
+)
 
 /** What the first run made: the recovery key (shown once), a token for this phone, the network; or what went wrong after. */
 class Made(val recoveryKey: String, val token: String?, val domain: String?, val controlUrl: String?, val ca: String?, val error: String) {
@@ -96,7 +105,8 @@ object When {
  * machine's setup code, from its screen, opens it.
  */
 object FirstRun {
-    fun read(api: ControlApi): SetupForm = formOf(answered(api.call("GET", "/api/setup")))
+    // apps=1: Kiwi draws the app picker (an older Kiwi would show it as a text field)
+    fun read(api: ControlApi): SetupForm = formOf(answered(api.call("GET", "/api/setup?apps=1")))
 
     /** The questions as `GET /api/setup` gives them. */
     fun formOf(j: JsonObject): SetupForm {
@@ -110,6 +120,7 @@ object FirstRun {
             starter = j.flag("starter"),
             // the machine it runs on, as "papaya · 192.168.1.30"
             thisMachine = (j["this_machine"] as? JsonObject)?.let { m -> listOfNotNull(m.text("name"), m.text("address")).filter { it.isNotEmpty() }.joinToString(" · ") },
+            apps = AppCatalogue.of(j),
         )
     }
 
@@ -142,6 +153,7 @@ object FirstRun {
         secret = q.flag("secret"),
         whenText = q.text("when").orEmpty(),
         fields = q.objects("fields").map(::question),
+        preset = q.text("preset").orEmpty(),
     )
 
     /**
@@ -149,12 +161,13 @@ object FirstRun {
      * [password] for the control page, this phone as the first controller under [name] with [key]
      * (of the kind the answers chose for the secret store). The recovery key comes back once.
      */
-    fun make(api: ControlApi, code: String, answers: Map<String, String>, password: String, name: String, key: AgeKey, hoster: String? = null): Made {
+    fun make(api: ControlApi, code: String, answers: Map<String, String>, password: String, name: String, key: AgeKey, hoster: String? = null, apps: Map<String, List<String>> = emptyMap()): Made {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val body = JsonObject(
             mapOf(
                 "code" to JsonPrimitive(code.trim()),
-                "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }),
+                // an apps list goes as a list, and only where its ticks are the owner's own
+                "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) } + apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) }),
                 "password" to JsonPrimitive(password),
                 "controller" to JsonObject(mapOf("name" to JsonPrimitive(name), "key" to JsonPrimitive(key.public))),
             ) + (hoster?.takeIf { it.isNotEmpty() }?.let { mapOf("hoster" to JsonPrimitive(it)) } ?: emptyMap()),

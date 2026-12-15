@@ -179,7 +179,7 @@ fun KiwiApp(model: SessionViewModel) {
                             model.firstRun, Build.MODEL,
                             onAt = { text -> onLocalNetwork { model.firstRunAt(text) } },
                             onSame = model::firstRunSame,
-                            onMake = { code, answers, password, name -> model.firstRunMake(code, answers, password, name, null) },
+                            onMake = { code, answers, password, name, apps -> model.firstRunMake(code, answers, password, name, null, apps) },
                             onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
                             onDone = model::firstRunDone,
                             onAgain = { asking = false; model.firstRunAgain() },

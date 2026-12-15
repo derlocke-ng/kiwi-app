@@ -148,24 +148,25 @@ private fun WayForm(
     onHoster: (String) -> Unit,
 ) {
     // a password is never kept with the screen's state; the rest starts as the page's defaults
-    val values = remember(way) { mutableStateMapOf<String, String>().apply { way.fields.forEach { put(it.name, it.default) } } }
+    val values = remember(way) { mutableStateMapOf<String, String>().apply { way.fields.forEach { if (it.type != "apps" || it.default.isNotEmpty()) put(it.name, it.default) } } }
     var more by rememberSaveable { mutableStateOf(false) }
     Text(way.title, style = MaterialTheme.typography.titleMedium)
     if (way.text.isNotEmpty()) Text(way.text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // the sign-in at the hoster gives its handle; a server of its list is chosen
     hoster?.handle?.takeIf { it.isNotEmpty() }?.let { h -> way.fields.firstOrNull { it.type == "sign-in" }?.let { values[it.name] = h } }
-    way.fields.filter { !it.advanced }.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, way.way.takeIf { w -> f.providers.any { it.provider == w } } ?: f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
+    way.fields.filter { !it.advanced }.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, f.apps, way.fields.filter { it.type == "apps" }.map { it.name }, way.way.takeIf { w -> f.providers.any { it.provider == w } } ?: f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
     val advanced = way.fields.filter { it.advanced }
     if (advanced.isNotEmpty()) {
         TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
-        if (more) advanced.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
+        if (more) advanced.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, f.apps, way.fields.filter { it.type == "apps" }.map { it.name }, f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
     }
     problem?.let { (p, d) -> Trouble(p, d.takeIf { wrong.isEmpty() || it != null }) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     val missing = way.fields.any { it.required && it.type != "check" && values[it.name].isNullOrBlank() }
     Button(
         onClick = {
-            val apps = way.fields.filter { it.type == "apps" }.associate { it.name to values[it.name].orEmpty().split(',').filter { a -> a.isNotBlank() } }
+            // the owner's own ticks only: left out, they are the preset's
+            val apps = way.fields.filter { it.type == "apps" && it.name in values }.associate { it.name to f.apps.ticked(values[it.name], null) }
             val fields = way.fields.filter { it.type != "apps" && it.type != "check" }.associate { it.name to values[it.name].orEmpty() }
             // every check sent as true or false, so one turned off is off and not the server's default
             val checks = way.fields.filter { it.type == "check" }.associate { it.name to (values[it.name] in setOf("true", "1", "on")) }
@@ -178,14 +179,16 @@ private fun WayForm(
 /** One field of the page's form, by its type. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, provider: String, onHoster: (String) -> Unit) {
+private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, apps: io.github.derlocke_ng.kiwi.core.AppCatalogue, appFields: List<String>, provider: String, onHoster: (String) -> Unit) {
     val value = values[field.name].orEmpty()
     when (field.type) {
         "choice" -> Column {
             Label(field, wrong)
+            // the preset picked anew starts the apps' ticks again, as in Kiwi Server
+            val pick = { v: String -> if (values[field.name] != v) { values[field.name] = v; if (field.name == "preset") appFields.forEach(values::remove) } }
             field.choices.forEach { c ->
-                Row(Modifier.fillMaxWidth().clickable { values[field.name] = c.value }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = value == c.value, onClick = { values[field.name] = c.value })
+                Row(Modifier.fillMaxWidth().clickable { pick(c.value) }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = value == c.value, onClick = { pick(c.value) })
                     Column {
                         Text(c.label)
                         if (c.help.isNotEmpty()) Text(c.help, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -199,7 +202,9 @@ private fun Field(field: FormField, values: MutableMap<String, String>, wrong: S
             trailingContent = { Switch(checked = value == "true" || value == "1" || value == "on", onCheckedChange = { values[field.name] = if (it) "true" else "" }, enabled = !busy) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
-        "apps" -> Column {
+        "apps" -> if (apps.groups.isNotEmpty()) {
+            AppPicker(field.label, field.help, wrong, apps, apps.ticked(values[field.name], values["preset"])) { values[field.name] = it }
+        } else Column {
             Label(field, wrong)
             val on = value.split(',').filter { it.isNotBlank() }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -2154,7 +2154,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */
-    fun firstRunMake(code: String, answers: Map<String, String>, password: String, name: String, phonePassword: String?) {
+    fun firstRunMake(code: String, answers: Map<String, String>, password: String, name: String, phonePassword: String?, apps: Map<String, List<String>> = emptyMap()) {
         val api = starterApi() ?: return
         if (firstRun.busy) return
         // the key must have a place to rest before the network takes it: after, a lost key could not be made again
@@ -2169,7 +2169,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             val combined = answers["store_keys"] == "combined"
             val key = AgeKey.new(combined)
             firstRun = try {
-                val made = io { FirstRun.make(api, code, answers, password, name, key, firstRun.hoster?.handle) }
+                val made = io { FirstRun.make(api, code, answers, password, name, key, firstRun.hoster?.handle, apps) }
                 madeKey = key
                 madePassword = phonePassword
                 madeName = name
