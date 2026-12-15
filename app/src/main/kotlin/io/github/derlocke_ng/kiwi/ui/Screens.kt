@@ -643,7 +643,7 @@ internal fun KiwiOwnTop(
     if (seen.network?.restored != null) RestoredCard(onPublishRestored, publishing)
     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
     phoneVpn?.let { PhoneVpnCard(it, onVpn) }
-    if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
+    if (steps.isNotEmpty()) SetupSteps(asksFirst(steps, phoneVpn, stringResource(R.string.phone_vpn_anyway)), onStep, onPage)
 }
 
 /** What this phone's VPN lacks before the control page moves onto the VPN. */
@@ -659,6 +659,14 @@ internal fun phoneVpnBefore(steps: List<SetupCard>, hasMaster: Boolean, has: Boo
     !has -> PhoneVpn.None
     !on && !auto -> PhoneVpn.Off
     else -> null
+}
+
+/**
+ * Set it up asks with [anyway] while this phone lacks the VPN: after it, nothing may open the control page. A control
+ * node from 2.366 on asks so itself ([SetupCard.reached]).
+ */
+internal fun asksFirst(steps: List<SetupCard>, phoneVpn: PhoneVpn?, anyway: String): List<SetupCard> = if (phoneVpn == null) steps else steps.map { c ->
+    if (!c.here || c.movesTo == null || c.reached != null) c else c.copy(actions = c.actions.map { if (it.action.isEmpty()) it else it.copy(confirm = anyway) })
 }
 
 @Composable

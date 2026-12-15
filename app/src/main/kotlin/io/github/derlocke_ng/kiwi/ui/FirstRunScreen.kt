@@ -206,6 +206,7 @@ private fun Questions(
             Text(step.title, style = MaterialTheme.typography.headlineMedium)
             if (step.intro.isNotEmpty()) Text(step.intro)
             step.notes.forEach { Text("• $it", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            if (page == 0 && form.fromPhone.isNotEmpty()) Text(stringResource(R.string.first_from_phone, form.fromPhone.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (page == 0) CodeField(code, state.wrong["code"], !state.busy) { code = it }
             val asked = step.questions.filter { it.asked(answers) }
             asked.filter { !it.advanced }.forEach { q ->

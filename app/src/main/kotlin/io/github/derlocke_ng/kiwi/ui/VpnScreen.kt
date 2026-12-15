@@ -78,6 +78,8 @@ data class Adding(
     val devices: List<String> = emptyList(),
     val groups: List<String> = emptyList(),
     val defaultGroup: String = "",
+    /** The groups that do not open the control page: in one, this phone could not manage the network over the VPN. */
+    val closed: Set<String> = emptySet(),
     val busy: Boolean = false,
     val problem: Problem? = null,
     val detail: String? = null,
@@ -248,6 +250,7 @@ fun VpnScreen(
                                 }
                             }
                         }
+                        if (group in adding.closed) Text(stringResource(R.string.vpn_group_closed), color = MaterialTheme.colorScheme.error)
                         Column {
                             for (way in Through.entries) {
                                 ThroughRow(way, selected = through == way, enabled = !adding.busy && through != way) { through = way }

@@ -535,6 +535,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 popExitTransition = { if (tabToTab(initialState, targetState)) fadeOut(tween(300)) else slideOutHorizontally(tween(350)) { it / 2 } + fadeOut(tween(350)) },
             ) {
                 composable(Destination.Home.route) {
+                    // this phone came onto the VPN: the card that waits for it is read again until the control node has seen it
+                    val waits = model.steps.any { it.reached == false }
+                    LaunchedEffect(vpn?.seen?.on, waits) {
+                        while (waits && vpn?.seen?.on == true) {
+                            kotlinx.coroutines.delay(5_000)
+                            model.stepsAgain()
+                        }
+                    }
                     if (usePlaces) {
                         PlaceScreen(
                             "/", model.placeShown["/"], { model.readPlace("/") }, placeWays, placeSlot,
@@ -1000,9 +1008,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     if (vpn != null) {
                         LaunchedEffect(Unit) {
                             if (!vpn.seen.has && model.devices.value == null) model.readDevices()
+                            if (!vpn.seen.has && model.addChoices.value == null) model.readAdd()
                             if (vpn.seen.name.isNotEmpty()) model.lookAtDevice(vpn.seen.name, vpn::follow)
                         }
                         val known = model.devices
+                        val may = model.addChoices
                         VpnPane(
                             vpn = vpn,
                             offered = model.sharedConfig,
@@ -1011,8 +1021,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                                 name = session.membership.name,
                                 devices = known.value?.devices.orEmpty(),
                                 groups = known.value?.groups.orEmpty(),
-                                defaultGroup = known.value?.defaultGroup.orEmpty(),
-                                busy = known.loading,
+                                // this phone manages the network: a group that opens the control page, not the network's usual one
+                                defaultGroup = if (may.loading) "" else may.value?.ownGroup?.takeIf { it.isNotEmpty() } ?: known.value?.defaultGroup.orEmpty(),
+                                closed = may.value?.takeIf { it.ownGroup.isNotEmpty() }?.groups.orEmpty().filterNot { it.admin }.map { it.name }.toSet(),
+                                busy = known.loading || may.loading,
                                 problem = known.problem,
                                 detail = known.detail,
                             ),

@@ -23,6 +23,11 @@ class AddTest {
             assertEquals(listOf("desktop", "managed", "vpn"), choices.pcWays.map { it.kind })
             assertEquals(listOf(true, false), choices.groups.map { it.admin })
             assertEquals("family", choices.defaultGroup)
+            // this phone manages the network: not the usual group, which has the apps only
+            assertEquals("admins", choices.ownGroup)
+            val several = choices.copy(groups = listOf(AddGroup("boss", "", true, false), AddGroup("devices", "", true, false)))
+            assertEquals("devices", several.ownGroup)
+            assertEquals("", choices.copy(groups = choices.groups.filterNot { it.admin }).ownGroup)
             assertTrue(choices.vpn)
 
             val phone = Add.add(api, "phone", "annas-phone", "admins", manage = true)

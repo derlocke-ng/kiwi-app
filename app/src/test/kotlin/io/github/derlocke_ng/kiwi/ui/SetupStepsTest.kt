@@ -27,6 +27,18 @@ class SetupStepsTest {
     }
 
     @Test
+    fun `Set it up asks first while this phone is not on the VPN`() {
+        val confirms = { steps: List<SetupCard>, vpn: PhoneVpn? -> asksFirst(steps, vpn, "anyway?").single().actions.map { it.confirm } }
+        assertEquals(listOf("anyway?"), confirms(next, PhoneVpn.None))
+        assertEquals(listOf("anyway?"), confirms(next, PhoneVpn.Off))
+        assertEquals(listOf("Set up papaya now?"), confirms(next, null))
+        // the control node says itself whether something may open it, and asks in its own words
+        assertEquals(listOf("Set up papaya now?"), confirms(listOf(next.single().copy(reached = false)), PhoneVpn.None))
+        // another machine's step moves nothing
+        assertEquals(listOf("Set up papaya now?"), confirms(listOf(card(false, null, listOf(setUp))), PhoneVpn.None))
+    }
+
+    @Test
     fun `a step's settings are Kiwi's own`() {
         assertEquals("papaya", stepSettings("/hosts/papaya/settings"))
         for (other in listOf("/hosts/papaya", "/settings", "/hosts/papaya/settings/x", "/devices")) assertNull(stepSettings(other))

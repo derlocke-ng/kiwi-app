@@ -73,6 +73,8 @@ import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.InviteOut
 import io.github.derlocke_ng.kiwi.core.Added
 import io.github.derlocke_ng.kiwi.core.AddChoices
+import io.github.derlocke_ng.kiwi.core.FromPhone
+import io.github.derlocke_ng.kiwi.core.knowing
 import io.github.derlocke_ng.kiwi.core.Add
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
@@ -1767,10 +1769,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             return WireKey.fill(there.config, mine) to there.sum
         }
         if (known != null && name in known) return taken()
+        // no group chosen (the groups could not be read): one that opens the control page, or the phone loses it on the VPN
+        val into = group.ifEmpty { runCatching { Add.choices(api).ownGroup }.getOrDefault("") }
         // the key is made here, and kept until its config is taken; only its public half goes to the control node
         val mine = before ?: vpn.keyFor(name)
         return try {
-            WireKey.fill(Devices.add(api, name, group, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
+            WireKey.fill(Devices.add(api, name, into, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
         } catch (e: KiwiException) {
             if (e.problem != Problem.DeviceExists) throw e
             // made before, its answer lost: the place is there with the key made then; a key made just
@@ -2101,10 +2105,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { readFirstRun() }
     }
 
+    /** This phone's time zone, keyboard and language, for a machine that does not know its own. */
+    private fun phoneKnows(): Map<String, String> {
+        val here = java.util.Locale.getDefault()
+        return FromPhone.answers(java.util.TimeZone.getDefault().id, here.toLanguageTag().substringBefore('-'), here.country)
+    }
+
     private suspend fun readFirstRun() {
         val api = starterApi() ?: return
         firstRun = try {
-            firstRun.copy(busy = false, form = io { FirstRun.read(api) }, problem = null, detail = null)
+            firstRun.copy(busy = false, form = io { FirstRun.read(api) }.knowing(phoneKnows()), problem = null, detail = null)
         } catch (e: KiwiException) {
             firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
         }
@@ -2771,6 +2781,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** The machines still to set up (the control page's Home cards, `/api/steps`). */
     var steps: List<SetupCard> by mutableStateOf(emptyList())
         private set
+
+    /** The steps alone, again: this phone is on the VPN now, and the control node sees it a moment later. */
+    fun stepsAgain() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch { readSteps(now) }
+    }
 
     private suspend fun readSteps(now: Session.In) {
         // a first run that did not hand over the network's CA: taken now, from the pinned first machine itself
