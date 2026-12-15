@@ -187,6 +187,26 @@ class ControllerTest {
     }
 
     @Test
+    fun `turned away before the control page is no removed controller and no ended login`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val me = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
+            val api = Controller.login(me, key)
+            node.vpnOnly = true
+            assertEquals(Problem.VpnOnly, problem { Controller.login(me, key) })
+            assertEquals(Problem.VpnOnly, problem { Reading.network(api) })
+            assertEquals(Problem.VpnOnly, problem { api.form("/api/act", emptyList()) })
+            assertEquals(Problem.VpnOnly, problem { api.text("/api/jobs/1/log?text=1") })
+            assertEquals(Problem.VpnOnly, problem { api.stream("/api/v1/events", {}) { true } })
+            // on the VPN the same login goes on
+            node.vpnOnly = false
+            api.afresh()
+            Reading.network(api)
+        }
+    }
+
+    @Test
     fun theWrongKeyDoesNotLogIn() {
         FakeControlNode().use { node ->
             val invite = Invite.parse(node.newInvite())

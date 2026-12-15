@@ -80,6 +80,17 @@ class ControlApi(
         throw KiwiException(Problem.NotAControlNode, e)
     }
 
+    /**
+     * Throws where the web server before the control page refused by the address asked from (nginx's own 403 page):
+     * everything the control page itself answers is something else, JSON for what the app asks.
+     */
+    private fun pastTheDoor(response: okhttp3.Response) {
+        if (response.code == 403 && "<center>nginx</center>" in response.peekBody(DOOR_PAGE).string()) throw KiwiException(Problem.VpnOnly)
+    }
+
+    /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */
+    fun afresh() = client.connectionPool.evictAll()
+
     /** [response] refused the token it carried: the request with a new one, or null (it stays refused). */
     private fun again(response: okhttp3.Response): Request? {
         val get = renew ?: return null
@@ -150,6 +161,7 @@ class ControlApi(
             // [once]: never sent a second time by the client on a broken connection (the control node would take it twice)
             (if (readSeconds != null || once) client.newBuilder().apply { readSeconds?.let { readTimeout(it, TimeUnit.SECONDS) } }.retryOnConnectionFailure(!once).build() else client)
                 .newCall(request).execute().use { response ->
+                pastTheDoor(response)
                 val json = try {
                     // an answer is a few KB, a registry some hundred: a body that does not end is not read to its end
                     val source = response.body.source()
@@ -187,6 +199,7 @@ class ControlApi(
         }
         try {
             client.newBuilder().retryOnConnectionFailure(false).build().newCall(request).execute().use { response ->
+                pastTheDoor(response)
                 val source = response.body.source()
                 if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
                 val json = runCatching { Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject }.getOrElse { JsonObject(emptyMap()) }
@@ -204,7 +217,10 @@ class ControlApi(
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .build()
         try {
-            client.newCall(request).execute().use { response -> return response.code to response.body.string() }
+            client.newCall(request).execute().use { response ->
+                pastTheDoor(response)
+                return response.code to response.body.string()
+            }
         } catch (e: IOException) {
             throw told(e)
         }
@@ -234,6 +250,7 @@ class ControlApi(
         val call = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request)
         try {
             call.execute().use { response ->
+                pastTheDoor(response)
                 when (response.code) {
                     200, 206 -> Unit
                     401, 403 -> throw KiwiException(Problem.LoggedOut)
@@ -291,6 +308,7 @@ class ControlApi(
         stopper(call)
         try {
             call.execute().use { response ->
+                pastTheDoor(response)
                 when (response.code) {
                     200 -> Unit
                     401, 403 -> throw KiwiException(Problem.LoggedOut)
@@ -326,6 +344,9 @@ class ControlApi(
 
     private companion object {
         val JSON = "application/json".toMediaType()
+
+        /** The web server's own page is some 150 bytes. */
+        const val DOOR_PAGE = 4096L
 
         /** The most of an answer that is read: 8 MB. */
         const val MOST_READ = 8L * 1024 * 1024

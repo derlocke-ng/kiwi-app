@@ -97,6 +97,12 @@ enum class Problem {
     /** The token is no longer taken: log in again. */
     LoggedOut,
 
+    /**
+     * The control node's web server turned the phone away before the control page saw it: it opens on the VPN only,
+     * and there for the groups that have the admin services. Says nothing about this controller or its token.
+     */
+    VpnOnly,
+
     /** The control node does not have what the app asks for: it is older than the app. */
     OldControlNode,
 

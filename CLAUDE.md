@@ -328,6 +328,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   anything, a certificate of the network's CA cannot be made. It can be relayed, though: a
   router that passes 443 on to a machine of the network it can reach (over a linked network, a
   public name) talks the VPN off. kiwi-server's `docs/design/phone-vpn.md` says the limit.
+  Where the control page opens on the VPN only (kiwi-server's default: nginx answers 403 at home,
+  `Problem.VpnOnly`, which is no removed controller and no ended login), Kiwi holds the VPN on at the site
+  while it is open and lets go two minutes after it left the screen (`KiwiVpn.hold`, `release`).
   `AutoService` watches the phone's networks, as a foreground service with its own note,
   because at home nothing else of the app is alive to notice the phone leaving.
 - **A phone that blocks everything without a VPN** ("Block connections without VPN", on by

@@ -362,6 +362,7 @@
     <string name="vpn_auto_needs">Join as controller or use a network first: its sites are known by its CA.</string>
     <string name="vpn_auto_note">Kiwi turns the VPN on or off by the network the phone is on.</string>
     <string name="where_site">At a site of the network</string>
+    <string name="where_site_held">At a site of the network, on while Kiwi is open</string>
     <string name="where_mobile">On mobile data</string>
     <string name="where_elsewhere">On another Wi-Fi</string>
     <string name="where_nowhere">On no network</string>
@@ -533,6 +534,7 @@
     <string name="problem_invite_refused">The controller invite is used, or older than fifteen minutes. Make a new one.</string>
     <string name="problem_unknown_controller">The control node does not know this phone. Join as controller again.</string>
     <string name="problem_wrong_key">This phone\'s controller key does not fit. Join as controller again.</string>
+    <string name="problem_vpn_only">The control page opens on the VPN only, for groups with admin services.</string>
     <string name="problem_logged_out">Logged out. Unlock Kiwi again.</string>
     <string name="problem_old_control_node">The control node is older than Kiwi on this phone. Bring it up to date.</string>
     <string name="problem_bad_answer">The control node gave an answer Kiwi does not understand.</string>
