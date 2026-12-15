@@ -93,6 +93,8 @@ import io.github.derlocke_ng.kiwi.core.Partner
 import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Offer
+import io.github.derlocke_ng.kiwi.core.ClockOff
+import io.github.derlocke_ng.kiwi.core.PhoneClock
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Running
@@ -972,6 +974,26 @@ class PicturesTest {
     @Test
     fun vpn() = picture("vpn") { VpnScreen(vpnOn, Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}) }
 
+    /** With this phone's clock [minutes] ahead of the network's time. */
+    private fun clockAhead(minutes: Int, then: () -> Unit) {
+        PhoneClock.network = { System.currentTimeMillis() - minutes * 60_000L - 5_000 }
+        try {
+            then()
+        } finally {
+            PhoneClock.network = { null }
+        }
+    }
+
+    @Test
+    fun clockVpn() = clockAhead(23) {
+        picture("clock-vpn") { VpnScreen(vpnOn.copy(masters = vpnOn.masters.map { it.copy(heard = null) }), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}) }
+    }
+
+    @Test
+    fun clockHome() = clockAhead(180) {
+        picture("clock-home") { HomeScreen(Seen(problem = Problem.NoAnswer), "control.gate.home", {}, {}, {}, onVpn = {}) }
+    }
+
     // at home, where the control page opens on the VPN only: on while Kiwi is open
     @Test
     fun vpnHeld() = picture("vpn-held") { VpnScreen(vpnOn.copy(where = Where.Site, held = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
@@ -1064,7 +1086,8 @@ class PicturesTest {
     @Test
     fun computers() = picture("computers") {
         ComputersScreen(
-            Shown(value = listOf(Computer("annas-laptop", "on", 1795000000L, "Fedora Silverblue 43", "14", true, ""), Computer("ben-pc", "never", null, "", "", false, ""))),
+            Shown(value = listOf(Computer("annas-laptop", "on", 1795000000L, "Fedora Silverblue 43", "14", true, ""), Computer("ben-pc", "never", null, "", "", false, ""),
+                Computer("carls-laptop", "away", 1795000000L, "Fedora 43", "21", true, "", clock = ClockOff.of(23 * 60 + 20)), Computer("dora-pc", "on", 1795000000L, "Debian 13", "21", false, "", unsynced = true))),
             false, null, {}, { _, _ -> }, {},
         )
     }

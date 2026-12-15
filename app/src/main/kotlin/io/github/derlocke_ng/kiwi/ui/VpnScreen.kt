@@ -322,6 +322,9 @@ fun VpnScreen(
             }
 
             Heading(R.string.masters)
+            // no master heard of: a clock that is off may be why (a problem above says it there)
+            val answered = seen.masters.any { m -> m.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true }
+            if (seen.on && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             seen.masters.forEachIndexed { i, master ->
                 val heard = master.heard?.let { stringResource(R.string.vpn_heard, DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it))) }
                     ?: stringResource(if (seen.on) R.string.vpn_not_heard else R.string.vpn_off)

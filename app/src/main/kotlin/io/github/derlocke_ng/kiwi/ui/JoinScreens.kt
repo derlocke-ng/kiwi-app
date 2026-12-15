@@ -403,5 +403,6 @@ fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
         if (detail != null) {
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
+        if (problem.mayBeTheClock()) PhoneClockNote()
     }
 }

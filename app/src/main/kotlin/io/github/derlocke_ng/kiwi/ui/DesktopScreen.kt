@@ -82,10 +82,11 @@ fun DesktopScreen(
         // as Kiwi Server's desktop page: how it is, Update OS and Apply profile, the rarer ones in its ⋮
         computer?.let { c ->
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Dot(if (c.state == "on") State.Ok else State.Unknown)
+                Dot(if (c.clock != null) State.Bad else if (c.unsynced) State.Warn else if (c.state == "on") State.Ok else State.Unknown)
                 Text(
                     listOfNotNull(
-                        stringResource(if (c.state == "on") R.string.computer_on else if (c.state == "never") R.string.computer_never else R.string.computer_away_short),
+                        c.clockWords(),
+                        stringResource(if (c.state == "on") R.string.computer_on else if (c.state == "never") R.string.computer_never else R.string.computer_away_short).takeIf { c.clock == null },
                         c.os.takeIf { it.isNotEmpty() },
                         stringResource(R.string.computer_managed).takeIf { c.managed },
                     ).joinToString(" · "),
