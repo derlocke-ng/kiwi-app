@@ -262,6 +262,9 @@ class FakeControlNode(
     var kitInside: String? = null
     var kitSum = "sum-1"
 
+    /** What `GET /api/setup` was asked with: what this Kiwi draws. */
+    var setupAsked = ""
+
     /** Whether the setup code can be asked by itself (`POST /api/setup/code`); an older starter cannot. */
     var setupCodeAsked = true
 
@@ -518,7 +521,7 @@ class FakeControlNode(
                 "GET /api/setup", "POST /api/setup" -> when {
                     old -> x.sendText(404, """{"detail": "Not Found"}""")
                     !setupOpen -> x.send(409, "error" to "This machine has its network already.")
-                    x.requestMethod == "GET" -> x.sendText(200, setupForm)
+                    x.requestMethod == "GET" -> { setupAsked = x.requestURI.rawQuery.orEmpty(); x.sendText(200, setupForm) }
                     text("code") != "abcd-1234" -> x.sendText(400, """{"error": "Look at its screen again.", "wrong": {"code": "Not this machine's setup code."}}""")
                     else -> {
                         setupPosted += body

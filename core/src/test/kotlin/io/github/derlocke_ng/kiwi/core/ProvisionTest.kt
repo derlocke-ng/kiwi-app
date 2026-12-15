@@ -29,7 +29,8 @@ class ProvisionTest {
           {"kind": "rented", "title": "A rented server", "text": "", "ways": [{"way": "netcup", "title": "At netcup", "fields": [{"name": "hoster", "type": "sign-in"}, {"name": "provider_server", "type": "server"}]}]},
           {"title": "nameless"}],
          "providers": [{"provider": "netcup", "name": "netcup", "login_kept": false}],
-         "apps": [{"category": "Files", "apps": [{"name": "cloud", "title": "Nextcloud", "text": "Files and photos"}, {"name": "paperless", "title": "Paperless", "text": ""}]}]}
+         "apps": [{"category": "Files", "apps": [{"name": "cloud", "title": "Nextcloud", "text": "Files and photos"}, {"name": "paperless", "title": "Paperless", "text": ""}]}],
+         "presets": [{"preset": "cloud", "title": "Cloud", "apps": ["cloud"]}, {"preset": "minimal", "title": "Minimal", "apps": []}]}
     """
 
     @Test
@@ -46,6 +47,10 @@ class ProvisionTest {
             // the picker's apps, from the form's own list where the field names none
             assertEquals(listOf("cloud", "paperless"), fields[2].choices.map { it.value })
             assertEquals("Nextcloud", fields[2].choices[0].label)
+            // by category, the ticks the preset's until they are the owner's own
+            assertEquals(listOf("Files"), read.apps.groups.map { it.category })
+            assertEquals(listOf("cloud"), read.apps.ticked(null, "cloud"))
+            assertEquals(listOf("paperless"), read.apps.ticked("paperless", "cloud"))
             assertTrue(fields[3].advanced)
             assertEquals("Only without a TPM.", fields[3].help)
             assertEquals(listOf("sorbet", "lychee"), fields[0].suggestions)

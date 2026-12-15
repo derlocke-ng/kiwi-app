@@ -70,7 +70,7 @@ fun FirstRunScreen(
     model: String,
     onAt: (text: String) -> Unit,
     onSame: (Boolean) -> Unit,
-    onMake: (code: String, answers: Map<String, String>, password: String, name: String) -> Unit,
+    onMake: (code: String, answers: Map<String, String>, password: String, name: String, apps: Map<String, List<String>>) -> Unit,
     onHoster: (code: String, hoster: String) -> Unit,
     onDone: () -> Unit,
     onAgain: () -> Unit,
@@ -179,7 +179,7 @@ private fun Compare(pairs: String, onSame: (Boolean) -> Unit) {
 private fun Questions(
     state: FirstRunState,
     model: String,
-    onMake: (code: String, answers: Map<String, String>, password: String, name: String) -> Unit,
+    onMake: (code: String, answers: Map<String, String>, password: String, name: String, apps: Map<String, List<String>>) -> Unit,
     onHoster: (code: String, hoster: String) -> Unit,
     onAgain: () -> Unit,
     onCode: (code: String, then: () -> Unit) -> Unit,
@@ -188,7 +188,7 @@ private fun Questions(
     val form = state.form ?: return
     val all = form.steps.flatMap { it.questions }
     // every answer starts as its default: the conditions read them
-    val answers = remember(form) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines") put(q.id, q.defaultText) } } }
+    val answers = remember(form) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines" && q.type != "apps") put(q.id, q.defaultText) } } }
     var page by rememberSaveable { mutableStateOf(0) }
     // the setup code opens the machine: never kept in the saved state
     var code by remember { mutableStateOf("") }
@@ -208,7 +208,9 @@ private fun Questions(
             step.notes.forEach { Text("• $it", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             if (page == 0) CodeField(code, state.wrong["code"], !state.busy) { code = it }
             val asked = step.questions.filter { it.asked(answers) }
-            asked.filter { !it.advanced }.forEach { q -> Ask(q, answers, state, code, form.thisMachine, onHoster) }
+            asked.filter { !it.advanced }.forEach { q ->
+                if (q.type == "apps") AppPicker(q.label, q.help, state.wrong[q.id], form.apps, form.apps.ticked(answers[q.id], answers[q.preset])) { answers[q.id] = it } else Ask(q, answers, state, code, form.thisMachine, onHoster, apps = all.filter { it.type == "apps" && it.preset == q.id }.map { it.id })
+            }
             val advanced = asked.filter { it.advanced }
             if (advanced.isNotEmpty()) {
                 TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
@@ -273,8 +275,9 @@ private fun Questions(
                 OutlinedButton(onClick = { page-- }, enabled = !state.busy) { Text(stringResource(R.string.back)) }
                 Button(
                     onClick = {
-                        val asked = all.filter { it.type != "machines" && it.asked(answers) }.associate { it.id to answers[it.id].orEmpty() }
-                        onMake(code, asked, password, name)
+                        val asked = all.filter { it.type != "machines" && it.type != "apps" && it.asked(answers) }.associate { it.id to answers[it.id].orEmpty() }
+                        val apps = all.filter { it.type == "apps" && it.asked(answers) && it.id in answers }.associate { it.id to form.apps.ticked(answers[it.id], null) }
+                        onMake(code, asked, password, name, apps)
                     },
                     enabled = !state.busy && isControllerName(name) && password.length >= PAGE_PASSWORD && password == again && code.isNotBlank(),
                 ) { Text(stringResource(R.string.first_make)) }
@@ -285,15 +288,17 @@ private fun Questions(
 
 /** One question, by its kind. */
 @Composable
-private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRunState, code: String, thisMachine: String?, onHoster: (String, String) -> Unit) {
+private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRunState, code: String, thisMachine: String?, onHoster: (String, String) -> Unit, apps: List<String> = emptyList()) {
     val wrong = state.wrong[q.id]
     when (q.type) {
         "choice" -> Column {
+            // a preset picked anew starts its apps' ticks again, as in Kiwi Server
+            val pick = { value: String -> if (answers[q.id] != value) { answers[q.id] = value; apps.forEach(answers::remove) } }
             Text(q.label, fontWeight = FontWeight.SemiBold)
             if (q.help.isNotEmpty()) Text(q.help, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             q.options.forEach { o ->
-                Row(Modifier.fillMaxWidth().clickable { answers[q.id] = o.value }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = answers[q.id] == o.value, onClick = { answers[q.id] = o.value })
+                Row(Modifier.fillMaxWidth().clickable { pick(o.value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = answers[q.id] == o.value, onClick = { pick(o.value) })
                     Column {
                         Text(o.label)
                         if (o.help.isNotEmpty()) Text(o.help, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

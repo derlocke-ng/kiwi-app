@@ -98,6 +98,34 @@ class FirstRunTest {
     }
 
     @Test
+    fun `the first machine's apps start as its preset's and go as a list where they are the owner's own`() {
+        FakeControlNode().use { node ->
+            node.setupForm = """
+                {"starter": true, "steps": [{"step": "At home", "id": "home", "questions": [
+                  {"id": "this_preset", "label": "What this machine does", "type": "choice", "default": "cloud", "options": [{"value": "cloud", "label": "Files"}, {"value": "minimal", "label": "VPN only"}]},
+                  {"id": "this_apps", "label": "Apps", "type": "apps", "preset": "this_preset"}]}],
+                 "apps": [{"category": "Productivity", "apps": [{"name": "cloud", "title": "Files (Nextcloud)", "text": "Files"}, {"name": "immich", "title": "Photos (Immich)", "text": "Photos"}]}],
+                 "presets": [{"preset": "cloud", "title": "Cloud", "apps": ["cloud"]}, {"preset": "minimal", "title": "Minimal", "apps": []}]}
+            """
+            val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
+            val read = FirstRun.read(api)
+            assertEquals("apps=1", node.setupAsked)
+            assertEquals("this_preset", read.steps[0].questions[1].preset)
+            assertEquals(listOf("Files (Nextcloud)", "Photos (Immich)"), read.apps.groups.single().apps.map { it.label })
+            assertEquals(listOf("cloud"), read.apps.ticked(null, "cloud"))
+            assertEquals(emptyList<String>(), read.apps.ticked(null, "minimal"))
+            // the owner's own ticks, none at all too
+            assertEquals(listOf("cloud", "immich"), read.apps.ticked("cloud,immich", "cloud"))
+            assertEquals(emptyList<String>(), read.apps.ticked("", "cloud"))
+
+            FirstRun.make(api, "abcd-1234", mapOf("this_preset" to "cloud"), "a long password", "pixel", AgeKey.new(), apps = mapOf("this_apps" to listOf("cloud", "immich")))
+            val sent = node.setupPosted.single()["answers"] as JsonObject
+            assertEquals(JsonPrimitive("cloud"), sent["this_preset"])
+            assertEquals(listOf("cloud", "immich"), (sent["this_apps"] as kotlinx.serialization.json.JsonArray).map { (it as JsonPrimitive).content })
+        }
+    }
+
+    @Test
     fun `the setup code is checked before the questions, where the machine can`() {
         FakeControlNode().use { node ->
             node.setupForm = form

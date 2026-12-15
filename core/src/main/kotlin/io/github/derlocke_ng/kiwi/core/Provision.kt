@@ -30,7 +30,7 @@ data class AddWay(val way: String, val title: String, val text: String, val fiel
 data class AddMachineKind(val kind: String, val title: String, val text: String, val ways: List<AddWay>)
 
 /** What Add a machine offers now, and the hosters it knows. */
-data class AddMachineForm(val kinds: List<AddMachineKind>, val providers: List<Hoster>)
+data class AddMachineForm(val kinds: List<AddMachineKind>, val providers: List<Hoster>, val apps: AppCatalogue = AppCatalogue())
 
 /** A hoster kiwi-server installs at (netcup): [loginKept] when it is signed in already. */
 data class Hoster(val provider: String, val name: String, val loginKept: Boolean)
@@ -50,9 +50,8 @@ object Provision {
     fun form(api: ControlApi): AddMachineForm {
         val j = answered(api.call("GET", "/api/machines/add"))
         // the picker's apps, by category: for an apps field that names none itself (the page's picker)
-        val apps = j.objects("apps").flatMap { g ->
-            g.objects("apps").mapNotNull { a -> a.text("name")?.takeIf { it.isNotEmpty() }?.let { Choice(it, a.text("title").orEmpty().ifEmpty { it }, a.text("text").orEmpty()) } }
-        }
+        val catalogue = AppCatalogue.of(j)
+        val apps = catalogue.groups.flatMap { it.apps }
         fun withApps(f: FormField) = if (f.type == "apps" && f.choices.isEmpty()) f.copy(choices = apps) else f
         return AddMachineForm(
             kinds = j.objects("kinds").mapNotNull { k ->
@@ -68,6 +67,7 @@ object Provision {
             providers = j.objects("providers").mapNotNull { p ->
                 p.text("provider")?.takeIf { it.isNotEmpty() }?.let { Hoster(it, p.text("name").orEmpty().ifEmpty { it }, p.flag("login_kept")) }
             },
+            apps = catalogue,
         )
     }
 

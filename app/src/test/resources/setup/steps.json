@@ -30,6 +30,13 @@
      ]
     },
     {
+     "id": "this_apps",
+     "label": "Apps",
+     "type": "apps",
+     "preset": "this_preset",
+     "help": "The preset ticks the usual ones. More can come later, with Add."
+    },
+    {
      "id": "nodes",
      "label": "Machines at home",
      "type": "machines",
@@ -143,6 +150,256 @@
      "when": "backup == 'outside'",
      "help": "It is kept in the secret store. A Nextcloud with a second login factor needs an app password."
     }
+   ]
+  }
+ ],
+ "apps": [
+  {
+   "category": "Productivity",
+   "apps": [
+    {
+     "name": "ai",
+     "title": "Local AI (llama.cpp)",
+     "text": "A language model at home, at ai.<hostname>, on the LAN and/or the VPN only, with an API key"
+    },
+    {
+     "name": "btcpay",
+     "title": "BTCPay Server",
+     "text": "BTCPay Server: take Bitcoin payments yourself, with its own Bitcoin node, invoices, a point-of-sale page as a shop"
+    },
+    {
+     "name": "cloud",
+     "title": "Files (Nextcloud)",
+     "text": "Nextcloud from the AIO project's containers, without the AIO master container: no docker socket, runs on podman, secrets generated at render"
+    },
+    {
+     "name": "firefox-sync",
+     "title": "Firefox Sync",
+     "text": "Your own Firefox Sync server: bookmarks, tabs, passwords and history of your Firefox browsers are kept on this machine, not at Mozilla"
+    },
+    {
+     "name": "git",
+     "title": "Git (Forgejo)",
+     "text": "Forgejo, git hosting with a web page, behind the reverse proxy at git.<hostname>; git over SSH on a port of its own"
+    },
+    {
+     "name": "hub",
+     "title": "Hub (kiwi-framework)",
+     "text": "A hub built on kiwi-framework (Armory, or your fork) as a container behind the reverse proxy at hub.<hostname>: its relays, policy and publi"
+    },
+    {
+     "name": "immich",
+     "title": "Photos (Immich)",
+     "text": "Immich, photos and videos from your phone, behind the reverse proxy at immich.<hostname>"
+    },
+    {
+     "name": "opencloud",
+     "title": "Files (OpenCloud)",
+     "text": "OpenCloud, files and sharing in one Go binary, behind the reverse proxy at opencloud.<hostname>"
+    },
+    {
+     "name": "paperless",
+     "title": "Documents (Paperless)",
+     "text": "Paperless-ngx, scanned documents with OCR and full-text search, behind the reverse proxy at paperless.<hostname>"
+    },
+    {
+     "name": "paste",
+     "title": "Pastebin (PrivateBin)",
+     "text": "A pastebin: a page to put a text (or a file) on and pass its link along"
+    },
+    {
+     "name": "xmpp",
+     "title": "XMPP (ejabberd)",
+     "text": "An XMPP (Jabber) server for your people: chats, group rooms, files, message history across devices"
+    }
+   ]
+  },
+  {
+   "category": "Storage",
+   "apps": [
+    {
+     "name": "backup",
+     "title": "Backup (restic)",
+     "text": "This machine's data with restic, encrypted, to a backup server: every night, and with kiwi-stack backup"
+    },
+    {
+     "name": "backup-server",
+     "title": "Backup server (restic)",
+     "text": "Where the backup app of other machines stores its snapshots: restic's REST server behind the reverse proxy at backup.<hostname>"
+    },
+    {
+     "name": "cache",
+     "title": "Package and image cache",
+     "text": "Keeps what the machines on this LAN would each fetch from the internet: container images (a pull-through mirror per registry, at cache.<host"
+    },
+    {
+     "name": "downloader",
+     "title": "Downloads (Transmission, JDownloader)",
+     "text": "Transmission and JDownloader inside the VPN client's network namespace — no tunnel, no traffic — with their admin pages behind the reverse p"
+    },
+    {
+     "name": "sftp",
+     "title": "File transfer (SFTP)",
+     "text": "An SFTP server on its own port for fetching downloads from the LAN or the VPN"
+    }
+   ]
+  },
+  {
+   "category": "Network",
+   "apps": [
+    {
+     "name": "dhcp-relay",
+     "title": "DHCP relay",
+     "text": "Relays the LAN's DHCP broadcasts to the Pi-hole container, so Pi-hole can be the LAN's DHCP server although it sits in a bridge network"
+    },
+    {
+     "name": "gateway",
+     "title": "Gateway (policy routing)",
+     "text": "Policy routing on the machine: LAN hosts that use this machine as their default gateway leave through the VPN client, or with the mesh app t"
+    },
+    {
+     "name": "mesh",
+     "title": "WireGuard interfaces",
+     "text": "The machine's VPN peer on each master in use, by the kernel's WireGuard (systemd-networkd): an interface per master, with its VPN address an"
+    },
+    {
+     "name": "nostr-relay",
+     "title": "Nostr relay (strfry)",
+     "text": "strfry, a nostr relay, behind the reverse proxy at relay.<hostname>: the relay a hub built on kiwi-framework keeps its events on"
+    },
+    {
+     "name": "vip",
+     "title": "Virtual IP (VRRP)",
+     "text": "A virtual IP on the LAN that two machines of a site share (keepalived): one holds it while it is OK, the other takes it within seconds when "
+    }
+   ]
+  },
+  {
+   "category": "Security",
+   "apps": [
+    {
+     "name": "accounts",
+     "title": "Accounts (Kanidm)",
+     "text": "One account for the network's services: Kanidm keeps the people, their passwords and passkeys, and lets Forgejo, Nextcloud and the others lo"
+    },
+    {
+     "name": "authenticator",
+     "title": "Authenticator (2FAuth)",
+     "text": "The six-digit codes of your two-factor logins, in a page of your own instead of an app on one phone: 2FAuth keeps the accounts (scan a QR co"
+    },
+    {
+     "name": "fail2ban",
+     "title": "fail2ban",
+     "text": "Bans addresses that keep failing to log in over SSH, and slows down any one address that opens SSH connections too fast; on a master with pu"
+    },
+    {
+     "name": "onion",
+     "title": "Onion services (Tor)",
+     "text": "Services of this machine as Tor onion services, for people who are not on the VPN"
+    },
+    {
+     "name": "tang",
+     "title": "Tang server (NBDE)",
+     "text": "Tang servers for NBDE (Network-Bound Disk Encryption), which let the network's encrypted machines unlock at boot without anyone typing a LUK"
+    },
+    {
+     "name": "tor",
+     "title": "Tor SOCKS proxy",
+     "text": "A Tor SOCKS5 proxy for the VPN, pinned to a set of countries; shares the WireGuard server's network on a master"
+    },
+    {
+     "name": "vault",
+     "title": "Passwords (Vaultwarden)",
+     "text": "Vaultwarden — the Bitwarden-compatible password manager, behind the reverse proxy"
+    }
+   ]
+  },
+  {
+   "category": "Gaming",
+   "apps": [
+    {
+     "name": "games",
+     "title": "Game servers",
+     "text": "Game servers for the people on your network: Minecraft, Enshrouded, Abiotic Factor, Zandronum, Valheim, Factorio, Satisfactory, Palworld, Te"
+    }
+   ]
+  },
+  {
+   "category": "Core",
+   "apps": [
+    {
+     "name": "dns",
+     "title": "DNS server (Pi-hole)",
+     "text": "Pi-hole v6 — the DNS server for the VPN or the LAN, which blocks ads, forwarding to the VPN client's DNS-over-TLS; serves the network's own "
+    },
+    {
+     "name": "reverse-proxy",
+     "title": "Reverse proxy (nginx)",
+     "text": "nginx with TLS — one server block per service the other apps announce; certificates from the network's CA unless you bring your own"
+    }
+   ]
+  },
+  {
+   "category": "System",
+   "apps": [
+    {
+     "name": "control",
+     "title": "Control node (kiwi-server)",
+     "text": "The control node (design/control-plane.md in kiwi-server): kiwi-server with the control page at control.<hostname>, for the VPN only"
+    },
+    {
+     "name": "netboot",
+     "title": "Netboot (PXE)",
+     "text": "Installs the machines of this LAN over the network (PXE): a machine marked for a reinstall gets its installer by its MAC address, the same o"
+    },
+    {
+     "name": "portainer",
+     "title": "Portainer",
+     "text": "Portainer CE — a web UI for the containers on this machine; local port 9443, and portainer.<hostname> behind the reverse proxy"
+    }
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "preset": "gateway",
+   "title": "LAN gateway",
+   "apps": [
+    "dns",
+    "dhcp-relay",
+    "reverse-proxy",
+    "gateway",
+    "portainer"
+   ]
+  },
+  {
+   "preset": "cloud",
+   "title": "Cloud",
+   "apps": [
+    "reverse-proxy",
+    "cloud",
+    "vault",
+    "portainer"
+   ]
+  },
+  {
+   "preset": "cloud-gateway",
+   "title": "Cloud and gateway",
+   "apps": [
+    "dns",
+    "dhcp-relay",
+    "reverse-proxy",
+    "gateway",
+    "cloud",
+    "vault",
+    "portainer"
+   ]
+  },
+  {
+   "preset": "minimal",
+   "title": "Minimal",
+   "apps": [
+    "reverse-proxy"
    ]
   }
  ]

@@ -988,4 +988,5 @@
     <string name="phone_vpn_off">This phone\'s VPN is off</string>
     <string name="phone_vpn_what">Do this before Set it up: the control page then opens on the VPN only.</string>
     <string name="phone_vpn_open">Open VPN</string>
+    <string name="first_apps_none">None</string>
 </resources>
