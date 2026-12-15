@@ -829,7 +829,7 @@ class PicturesTest {
                 starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)),
                 form = io.github.derlocke_ng.kiwi.core.SetupForm(
                     listOf(io.github.derlocke_ng.kiwi.core.SetupStep("start", "Requirements", "You need three things.", listOf("A master.", "A node.", "A USB stick."), emptyList())),
-                    null, true, "papaya · 192.168.1.30",
+                    null, true, "papaya · 192.168.1.30", fromPhone = listOf("Europe/Berlin", "de", "de_DE.UTF-8"),
                 ),
                 wrong = mapOf("code" to "That is not the setup code. After five wrong tries, wait ten minutes."),
             ),
@@ -978,7 +978,7 @@ class PicturesTest {
 
     @Test
     fun vpnNew() = picture("vpn-new", dark = true) {
-        VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("family", "guests"), "family"), {}, {}, { _, _, _ -> }, {}, {})
+        VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("devices", "family", "guests"), "family", closed = setOf("family", "guests")), {}, {}, { _, _, _ -> }, {}, {})
     }
 
     @Test

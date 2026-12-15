@@ -34,6 +34,8 @@ data class SetupCard(
     val actions: List<StepAction>,
     val movesTo: String?,
     val rebuild: Boolean,
+    /** The page moves onto the VPN: whether a device that may open it there has connected; null: not said (before kiwi-server 2.366). */
+    val reached: Boolean? = null,
 )
 
 object Steps {
@@ -70,6 +72,7 @@ object Steps {
                 actions = s.objects("actions").mapNotNull(::action),
                 movesTo = s.text("moves_to")?.takeIf { it.startsWith("https://") },
                 rebuild = s.flag("rebuild"),
+                reached = (s["reach"] as? JsonObject)?.flag("ok"),
             )
         }
     }

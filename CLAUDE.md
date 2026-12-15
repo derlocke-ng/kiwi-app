@@ -223,7 +223,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   other questions where the machine can check it alone (`POST /api/setup/code`; an older one checks it
   as the network is made, and Kiwi has it typed again there); the phone is its first controller, at the
   first machine's address until the page moves onto the VPN. Before that machine is set up, Home has this
-  phone put on the VPN (`phoneVpnBefore`).
+  phone put on the VPN (`phoneVpnBefore`). This phone goes into a group that opens the
+  control page (`AddChoices.ownGroup`), not the network's usual one (`family`: the apps only); Set it up asks
+  first while the phone is not on the VPN (kiwi-server 2.366 says so itself, `reach`). A machine just installed
+  knows no time zone, keyboard or language: the phone's stand as the defaults (`FromPhone`).
   Which apps a machine runs is one picker (`AppPicker`, `AppCatalogue`), as Kiwi Server's: a preset says
   where the ticks start, then any app by category; for the first machine (`GET /api/setup?apps=1`,
   `this_apps`) and for Add machine. Only the owner's own ticks are sent. Then Home shows the control page's setup steps (`/api/steps`, kiwi-server

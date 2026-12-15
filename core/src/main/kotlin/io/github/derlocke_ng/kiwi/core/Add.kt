@@ -10,7 +10,10 @@ data class AddKind(val kind: String, val title: String, val text: String)
 data class AddGroup(val name: String, val says: String, val admin: Boolean, val default: Boolean)
 
 /** What Add offers (kiwi-server 563): the kinds, a PC's ways, the groups; [vpn]: the network has a master. */
-data class AddChoices(val kinds: List<AddKind>, val pcWays: List<AddKind>, val groups: List<AddGroup>, val defaultGroup: String, val vpn: Boolean)
+data class AddChoices(val kinds: List<AddKind>, val pcWays: List<AddKind>, val groups: List<AddGroup>, val defaultGroup: String, val vpn: Boolean) {
+    /** The group of a controller's own phone: one that opens the control page (`devices` where it does), else none. */
+    val ownGroup: String get() = groups.filter { it.admin }.map { it.name }.let { open -> open.firstOrNull { it == "devices" } ?: open.firstOrNull() }.orEmpty()
+}
 
 /**
  * What Add gave, shown once: a phone's one code ([link], [until]), a device's VPN config ([config];

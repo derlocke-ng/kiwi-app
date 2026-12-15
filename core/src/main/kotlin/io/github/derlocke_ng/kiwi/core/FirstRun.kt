@@ -73,6 +73,8 @@ data class SetupForm(
     val starter: Boolean,
     val thisMachine: String?,
     val apps: AppCatalogue = AppCatalogue(),
+    /** The defaults taken from this phone ([knowing]), to say which. */
+    val fromPhone: List<String> = emptyList(),
 )
 
 /** What the first run made: the recovery key (shown once), a token for this phone, the network; or what went wrong after. */

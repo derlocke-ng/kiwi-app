@@ -19,7 +19,7 @@ class StepsTest {
               {"machine": "crumble", "role": "master", "phase": "build", "title": "It is a rented server at netcup.", "text": "Everything on that server is erased.",
                "here": false, "actions": [{"label": "Install it at netcup", "job": {"action": "setup", "hosts": ["crumble"]}, "confirm": "Install crumble now?"}], "provider": "netcup"},
               {"machine": "papaya", "role": "node", "phase": "install", "title": "It is the machine this page runs on.", "text": "Setting it up takes a few minutes.\nThis page moves then.",
-               "here": true, "moves_to": "https://control.papaya.home",
+               "here": true, "moves_to": "https://control.papaya.home", "reach": {"ok": false, "waiting": ["pixel"]},
                "actions": [{"label": "Set it up", "job": {"action": "setup", "hosts": ["papaya"], "only": true}, "needs": ["at"], "ask": {"at": {"label": "Its address right now", "help": "The router's page lists it."}}},
                            {"label": "Devices", "href": "/devices"}, {"label": "Elsewhere", "href": "https://x"}]},
               {"title": "no machine"}]}"""
@@ -31,6 +31,9 @@ class StepsTest {
             val papaya = cards[1]
             assertEquals(listOf("Setting it up takes a few minutes.", "This page moves then."), papaya.text)
             assertEquals("https://control.papaya.home", papaya.movesTo)
+            // nothing may open the page on the VPN yet (kiwi-server 2.366); a card that moves no page says nothing
+            assertEquals(false, papaya.reached)
+            assertNull(cards[0].reached)
             // a page of the control node only: an address elsewhere is no button
             assertEquals(listOf("Set it up", "Devices"), papaya.actions.map { it.label })
             val setUp = papaya.actions[0]
