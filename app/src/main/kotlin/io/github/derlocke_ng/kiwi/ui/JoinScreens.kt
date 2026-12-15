@@ -87,6 +87,7 @@ fun Problem.text(): Int = when (this) {
     Problem.UnknownController -> R.string.problem_unknown_controller
     Problem.WrongKey -> R.string.problem_wrong_key
     Problem.LoggedOut -> R.string.problem_logged_out
+    Problem.VpnOnly -> R.string.problem_vpn_only
     Problem.OldControlNode -> R.string.problem_old_control_node
     Problem.BadAnswer -> R.string.problem_bad_answer
     Problem.NoScreenLock -> R.string.problem_no_screen_lock

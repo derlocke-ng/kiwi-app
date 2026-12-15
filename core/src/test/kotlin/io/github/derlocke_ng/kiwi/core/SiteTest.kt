@@ -29,6 +29,9 @@ class SiteTest {
         assertEquals(true, ByItself.wanted(Where.Mobile))
         assertEquals(true, ByItself.wanted(Where.Elsewhere))
         assertEquals(false, ByItself.wanted(Where.Site))
+        // at a site too while something open needs it; nothing else changes by that
+        assertEquals(true, ByItself.wanted(Where.Site, held = true))
+        assertNull(ByItself.wanted(Where.Nowhere, held = true))
         // on no network it stays as it is
         assertNull(ByItself.wanted(Where.Nowhere))
     }

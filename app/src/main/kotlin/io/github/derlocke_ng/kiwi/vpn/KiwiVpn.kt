@@ -52,6 +52,8 @@ data class VpnSeen(
     /** On by itself, by where the phone is; and where that is, once it was looked at. */
     val auto: Boolean = false,
     val where: Where? = null,
+    /** On at a site as well, for as long as Kiwi is open ([KiwiVpn.hold]). */
+    val held: Boolean = false,
     /**
      * The phone blocks every connection without a VPN ("Block connections without VPN", on by
      * default on GrapheneOS): with Kiwi's VPN off or failing, the phone has no network at all.
@@ -264,12 +266,39 @@ class KiwiVpn(private val app: Context) {
         scope.launch { change(refit = false) { k -> k?.home?.takeIf { it.name == name }?.let { k.copy(home = it.copy(caPem = caPem)) } } }
     }
 
+    /** On at a site too, against what Auto-connect says there: only while something open needs it, never kept. */
+    private var held = false
+
+    /**
+     * What is open now is refused from where the phone is, and opens on the VPN: with Auto-connect the VPN comes on
+     * and stays on at the site, until [release] or the phone leaves. True where it came up by this; false where it
+     * was up already, the owner switches it by hand, or the phone has to ask first.
+     */
+    suspend fun hold(): Boolean = withContext(scope.coroutineContext.minusKey(Job)) {
+        val now = kept
+        if (now?.home == null || (now.on && up) || consent() != null) return@withContext false
+        held = true
+        val came = change { it?.copy(on = true) } && up
+        // the phone's own lookups and routes take a moment to go through it
+        if (came) delay(SETTLES_MS) else release()
+        came
+    }
+
+    /** Nothing open needs it any more: off again where Auto-connect wants it off. */
+    fun release() {
+        if (!held) return
+        held = false
+        seen = seen.copy(held = false)
+        seen.where?.takeIf { it == Where.Site }?.let { at(it) }
+    }
+
     /** Where the phone is now, from the service that watches its networks: the VPN follows. */
     fun at(where: Where) {
-        seen = seen.copy(where = where)
+        if (where == Where.Mobile || where == Where.Elsewhere) held = false
+        seen = seen.copy(where = where, held = held)
         val now = kept ?: return
         if (now.home == null) return
-        val wanted = ByItself.wanted(where) ?: return
+        val wanted = ByItself.wanted(where, held) ?: return
         // wanted and up, or not wanted and off: nothing to do; wanted, on, but down (it failed): tried again
         if (wanted == now.on && (!wanted || up)) return
         // off at a site would leave a phone that blocks everything without a VPN with no network at all
@@ -383,6 +412,7 @@ class KiwiVpn(private val app: Context) {
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 auto = now.home != null,
                 where = seen.where,
+                held = held,
                 blocks = blocks,
                 problem = trouble?.problem,
                 detail = trouble?.detail,
@@ -455,5 +485,6 @@ class KiwiVpn(private val app: Context) {
 
     private companion object {
         const val WATCH_MS = 20_000L
+        const val SETTLES_MS = 1_500L
     }
 }

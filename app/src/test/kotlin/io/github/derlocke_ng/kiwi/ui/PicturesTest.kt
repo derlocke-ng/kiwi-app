@@ -972,6 +972,10 @@ class PicturesTest {
     @Test
     fun vpn() = picture("vpn") { VpnScreen(vpnOn, Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}) }
 
+    // at home, where the control page opens on the VPN only: on while Kiwi is open
+    @Test
+    fun vpnHeld() = picture("vpn-held") { VpnScreen(vpnOn.copy(where = Where.Site, held = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
+
     // a phone that blocks everything without a VPN (GrapheneOS's default): said, with the way to the phone's settings
     @Test
     fun vpnBlocks() = picture("vpn-blocks") { VpnScreen(vpnOn.copy(blocks = true, auto = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }

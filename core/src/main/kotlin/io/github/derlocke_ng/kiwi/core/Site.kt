@@ -40,10 +40,13 @@ data class Home(val name: String, val caPem: String, val domain: String = "")
  * Wi-Fi that is not one of the network's sites, off at a site.
  */
 object ByItself {
-    /** Whether the VPN is wanted [where] the phone is; null where there is no network: it stays as it is. */
-    fun wanted(where: Where): Boolean? = when (where) {
+    /**
+     * Whether the VPN is wanted [where] the phone is; null where there is no network: it stays as it is.
+     * [held]: at a site too, for a page open now that the site's own network may not open.
+     */
+    fun wanted(where: Where, held: Boolean = false): Boolean? = when (where) {
         Where.Mobile, Where.Elsewhere -> true
-        Where.Site -> false
+        Where.Site -> held
         Where.Nowhere -> null
     }
 }

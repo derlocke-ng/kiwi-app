@@ -285,6 +285,10 @@ class FakeControlNode(
 
     val url: String get() = "https://localhost:${server.address.port}"
 
+    /** Asked from a network its web server does not let in: nginx's own page, before anything of the control page. */
+    @Volatile
+    var vpnOnly = false
+
     init {
         server.httpsConfigurator = HttpsConfigurator(serving)
         server.createContext("/") { x ->
@@ -296,6 +300,10 @@ class FakeControlNode(
                 JsonObject(emptyMap())
             }
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
+            if (vpnOnly) {
+                x.sendText(403, "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n")
+                return@createContext
+            }
             when ("${x.requestMethod} ${x.requestURI.path}") {
                 "GET /api/ca" ->
                     if (shownCa == null) {

@@ -237,6 +237,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
         /** After Unlock disk: the control node asked again every 10 s, for 5 minutes (a machine boots in less). */
         private const val BACK_EVERY_MS = 10_000L
+        private const val HELD_AFTER_MS = 2 * 60_000L
         private const val BACK_TRIES = 30
         private val LITERAL = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
 
@@ -1155,7 +1156,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     Rekey.state(now.api, pending.id, pending.public)
                 } catch (e: KiwiException) {
                     if (e.problem != Problem.LoggedOut) throw e
-                    Rekey.state(phone.login(now.membership, key), pending.id, pending.public)
+                    Rekey.state(loginHere(now.membership, key), pending.id, pending.public)
                 }
             }
             when (end) {
@@ -1180,7 +1181,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         rekeyedKey = null
         rekeyLeft = false
         val api = try {
-            io { phone.login(now.membership, key) }
+            io { loginHere(now.membership, key) }
         } catch (e: KiwiException) {
             now.api
         }
@@ -1987,7 +1988,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
             val locks = runCatching { io { phone.locks() } }.getOrDefault(emptySet())
             val now = try {
-                Session.In(me, io { phone.login(me, key) }, key, locks)
+                Session.In(me, io { loginHere(me, key) }, key, locks)
             } catch (e: KiwiException) {
                 // joined: the own place is made at the next login (ownPlaceAfterJoin)
                 session = Session.Locked(me, locks, problem = e.told(), detail = e.detail)
@@ -2313,10 +2314,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
                     val rekeyed = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
                     val inside: Session = try {
-                        Session.In(now.membership, phone.login(now.membership, key), key, now.locks)
+                        Session.In(now.membership, loginHere(now.membership, key), key, now.locks)
                     } catch (e: KiwiException) {
                         // done meanwhile: the control node knows only the new key, and the session holds that one
-                        rekeyed?.let { k -> runCatching { Session.In(now.membership, phone.login(now.membership, k), k, now.locks) }.getOrNull() }
+                        rekeyed?.let { k -> runCatching { Session.In(now.membership, loginHere(now.membership, k), k, now.locks) }.getOrNull() }
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
                             ?: movedLogin(now.membership, key, now.locks)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
@@ -2349,13 +2350,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private var reading = false
 
+    /**
+     * Log in. Where the control page opens on the VPN only and Auto-connect has it off here (at home), the VPN comes
+     * on and stays while Kiwi is open, and the login goes over it. Blocks, never on the main thread.
+     */
+    private fun loginHere(me: Membership, key: AgeKey): ControlApi = try {
+        phone.login(me, key)
+    } catch (e: KiwiException) {
+        val vpn = getApplication<KiwiApplication>().vpn
+        if (e.problem != Problem.VpnOnly || !kotlinx.coroutines.runBlocking { vpn.hold() }) throw e
+        phone.login(me, key)
+    }
+
     /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
     private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
         val to = me.next ?: return null
         if (me.pin == null || me.caPem.isBlank()) return null
         val moved = Membership(to, me.name, me.store, me.caPem)
         val api = try {
-            phone.login(moved, key)
+            loginHere(moved, key)
         } catch (e: KiwiException) {
             return null
         }
@@ -2845,7 +2858,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun foreground(on: Boolean) {
         inFront = on
-        if (on) watchChanges() else stopWatching()
+        letGo?.cancel()
+        if (on) {
+            watchChanges()
+            return
+        }
+        stopWatching()
+        // a VPN held on at home goes off a while after Kiwi is out of sight, or after a download it still makes
+        letGo = viewModelScope.launch {
+            delay(HELD_AFTER_MS)
+            fetching?.join()
+            getApplication<KiwiApplication>().vpn.release()
+        }
+    }
+
+    private var letGo: kotlinx.coroutines.Job? = null
+
+    override fun onCleared() {
+        getApplication<KiwiApplication>().vpn.release()
+        super.onCleared()
     }
 
     /**
@@ -2877,6 +2908,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                         loggedOut(now, e)
                         return@launch
                     }
+                    if (e.problem == Problem.VpnOnly) loggedOut(now, e)
                     // an older control node has no stream: nothing to listen to
                     if (e.problem == Problem.OldControlNode) return@launch
                 }
@@ -3089,6 +3121,14 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A token that is no longer taken, and no new one to be had with the key, locks the app. Says whether that happened. */
     private fun loggedOut(now: Session.In, e: KiwiException): Boolean {
+        // refused from this network (the phone came home, Auto-connect took the VPN off): on again, and read over it
+        if (e.problem == Problem.VpnOnly) {
+            viewModelScope.launch {
+                if (!getApplication<KiwiApplication>().vpn.hold() || !stillIn(now)) return@launch
+                now.api.afresh()
+                refresh(quiet = true)
+            }
+        }
         if (e.problem != Problem.LoggedOut) return false
         if (stillIn(now)) {
             val current = session as Session.In
@@ -3511,7 +3551,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (!quiet) session = now.copy(busy = true)
         viewModelScope.launch {
             try {
-                val api = io { phone.login(now.membership, now.key) }
+                val api = io { loginHere(now.membership, now.key) }
                 if (session !is Session.Away) return@launch
                 awayForget()
                 session = Session.In(now.membership, api, now.key, now.locks)

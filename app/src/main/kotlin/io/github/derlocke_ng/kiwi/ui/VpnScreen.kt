@@ -268,7 +268,7 @@ fun VpnScreen(
             }
         } else {
             val where = when (seen.where.takeIf { seen.auto }) {
-                Where.Site -> stringResource(R.string.where_site)
+                Where.Site -> stringResource(if (seen.held) R.string.where_site_held else R.string.where_site)
                 Where.Mobile -> stringResource(R.string.where_mobile)
                 Where.Elsewhere -> stringResource(R.string.where_elsewhere)
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
