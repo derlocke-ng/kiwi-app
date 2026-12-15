@@ -18,6 +18,10 @@ data class Computer(
     val boxOf: String,
     /** The site it reports from, as the Machines page places it, or "elsewhere"; empty from an older control node. */
     val where: String = "",
+    /** How far its clock is off while its reports are refused for that (kiwi-server 2.367); [state] is then "away" or "never". */
+    val clock: ClockOff? = null,
+    /** It reports, and no time server keeps its clock right. */
+    val unsynced: Boolean = false,
 )
 
 /** An order for an agent and what came of it: waiting, sent, ok, failed, gone (not taken in time); [said] its agent's words. */
@@ -39,6 +43,8 @@ object Computers {
                 managed = c.text("kind") == "managed",
                 boxOf = c.text("box_of").orEmpty(),
                 where = c.text("where").orEmpty(),
+                clock = (c["clock_off"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.let { ClockOff.of(it.toLong()) },
+                unsynced = c.text("state") == "on" && facts.text("clock") == "no",
             )
         }
     }

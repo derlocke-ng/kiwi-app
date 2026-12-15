@@ -92,6 +92,12 @@ class ControlApi(
         if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)
     }
 
+    /** The time [response] was sent at, where its certificate was checked against the network's CA: the phone's clock is measured by it. */
+    private fun clock(response: okhttp3.Response) {
+        // (a first machine's is not asked: it may not have its time yet)
+        if (fleet != null) response.headers.getDate("Date")?.let { PhoneClock.heard(it.time) }
+    }
+
     /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */
     fun afresh() = client.connectionPool.evictAll()
 
@@ -165,6 +171,7 @@ class ControlApi(
             // [once]: never sent a second time by the client on a broken connection (the control node would take it twice)
             (if (readSeconds != null || once) client.newBuilder().apply { readSeconds?.let { readTimeout(it, TimeUnit.SECONDS) } }.retryOnConnectionFailure(!once).build() else client)
                 .newCall(request).execute().use { response ->
+                clock(response)
                 pastTheDoor(response)
                 val json = try {
                     // an answer is a few KB, a registry some hundred: a body that does not end is not read to its end
@@ -203,6 +210,7 @@ class ControlApi(
         }
         try {
             client.newBuilder().retryOnConnectionFailure(false).build().newCall(request).execute().use { response ->
+                clock(response)
                 pastTheDoor(response)
                 val source = response.body.source()
                 if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
@@ -222,6 +230,7 @@ class ControlApi(
             .build()
         try {
             client.newCall(request).execute().use { response ->
+                clock(response)
                 pastTheDoor(response)
                 return response.code to response.body.string()
             }
@@ -254,6 +263,7 @@ class ControlApi(
         val call = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request)
         try {
             call.execute().use { response ->
+                clock(response)
                 pastTheDoor(response)
                 when (response.code) {
                     200, 206 -> Unit
@@ -312,6 +322,7 @@ class ControlApi(
         stopper(call)
         try {
             call.execute().use { response ->
+                clock(response)
                 pastTheDoor(response)
                 when (response.code) {
                     200 -> Unit

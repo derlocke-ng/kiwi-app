@@ -1,6 +1,8 @@
 package io.github.derlocke_ng.kiwi.ui.people
 
+import io.github.derlocke_ng.kiwi.ui.PhoneClockNote
 import io.github.derlocke_ng.kiwi.ui.PullRefresh
+import io.github.derlocke_ng.kiwi.ui.mayBeTheClock
 import io.github.derlocke_ng.kiwi.ui.VpnCard
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.OutlinedCard
@@ -104,6 +106,7 @@ private fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Mod
         if (detail != null) {
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
+        if (problem.mayBeTheClock()) PhoneClockNote()
     }
 }
 

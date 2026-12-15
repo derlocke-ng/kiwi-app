@@ -212,6 +212,7 @@ internal fun CannotReach(problem: io.github.derlocke_ng.kiwi.core.Problem, detai
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
+        if (problem.mayBeTheClock()) PhoneClockNote(align = Alignment.CenterHorizontally)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
             if (away && onVpn != null) androidx.compose.material3.OutlinedButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }

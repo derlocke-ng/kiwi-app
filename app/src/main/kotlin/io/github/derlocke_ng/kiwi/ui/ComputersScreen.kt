@@ -34,6 +34,7 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Computer
 import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.ui.theme.tone
 import java.text.DateFormat
 import java.util.Date
 
@@ -87,16 +88,19 @@ fun ComputersScreen(
                 Card(onClick = { onDesktop?.invoke(c.name) }, enabled = onDesktop != null, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Dot(if (c.state == "on") State.Ok else State.Unknown)
+                            Dot(if (c.clock != null) State.Bad else if (c.unsynced) State.Warn else if (c.state == "on") State.Ok else State.Unknown)
                             Text(c.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                         }
+                        // its clock is off: why nothing comes from it, before when something last did
+                        c.clockWords()?.let { Text(it, color = (if (c.clock != null) State.Bad else State.Warn).tone().color, style = MaterialTheme.typography.bodySmall) }
                         val seen = c.seen?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it * 1000)) }
                         Text(
                             listOfNotNull(
                                 when (c.state) {
                                     "on" -> stringResource(R.string.computer_on)
                                     "away" -> stringResource(R.string.computer_away, seen.orEmpty())
-                                    else -> stringResource(R.string.computer_never)
+                                    // it reports, and is refused for its clock
+                                    else -> stringResource(R.string.computer_never).takeIf { c.clock == null }
                                 },
                                 c.os.takeIf { it.isNotEmpty() },
                                 stringResource(R.string.computer_managed).takeIf { c.managed },

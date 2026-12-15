@@ -13,6 +13,21 @@ class ComputersTest {
     }
 
     @Test
+    fun `a desktop's clock is read`() {
+        FakeControlNode().use { node ->
+            node.clients = """{"clients": [
+                {"name": "a", "state": "away", "seen": 1795000000, "facts": {"clock": "no"}, "clock_off": 1400},
+                {"name": "b", "state": "never", "seen": null, "facts": {}, "clock_off": -400},
+                {"name": "c", "state": "on", "seen": 1795000000, "facts": {"clock": "no"}},
+                {"name": "d", "state": "on", "seen": 1795000000, "facts": {"clock": "yes"}}]}"""
+            val read = Computers.read(loggedIn(node))
+            assertEquals(listOf(ClockOff(true, 23, ClockOff.Span.Minutes), ClockOff(false, 6, ClockOff.Span.Minutes), null, null), read.map { it.clock })
+            // where its reports are refused or old, what the last one said of its clock is not of now
+            assertEquals(listOf(false, false, true, false), read.map { it.unsynced })
+        }
+    }
+
+    @Test
     fun `people's computers are read, ordered and given a join code`() {
         FakeControlNode().use { node ->
             node.clients = """{"clients": [
