@@ -74,6 +74,9 @@ class FirstRunTest {
             assertTrue(where[1].asked(mapOf("master_where" to "netcup")))
             assertFalse(where[1].asked(mapOf("master_where" to "later")))
             assertEquals("cloud", read.steps[2].questions[0].fields[0].defaultText)
+            // no default: empty, never the word "null" (a required one then waits for its answer)
+            assertEquals("", where[1].defaultText)
+            assertEquals("netcup", where[0].defaultText)
 
             val key = AgeKey.new()
             val wrong = assertThrows(SetupRefused::class.java) {

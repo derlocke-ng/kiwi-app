@@ -381,7 +381,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
             val openPlace: (String) -> Unit = { asked ->
                 // a place on a page (/settings#documents): the page itself, as Kiwi has no place within one
-                val path = asked.substringBefore('#').ifEmpty { "/" }
+                // and a setup step's "Fetch the install media" is a file: the place that has its Fetch
+                val path = installMediaPlace(asked.substringBefore('#').ifEmpty { "/" })
                 val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(path.substringBefore('?'))?.groupValues?.get(1)
                 val route = kiwiRoute(path)
                 when {
