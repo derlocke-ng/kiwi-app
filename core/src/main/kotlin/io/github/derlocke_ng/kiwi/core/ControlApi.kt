@@ -81,11 +81,14 @@ class ControlApi(
     }
 
     /**
-     * Throws where the web server before the control page refused by the address asked from (nginx's own 403 page):
-     * everything the control page itself answers is something else, JSON for what the app asks.
+     * Throws where the web server before the control page refused by the address asked from: the page
+     * kiwi-server 2.366 gives it (its `kiwi` mark), or nginx's own 403 page (older, and where names are open to the
+     * Internet). Everything the control page itself answers is something else, JSON for what the app asks.
      */
     private fun pastTheDoor(response: okhttp3.Response) {
-        if (response.code == 403 && "<center>nginx</center>" in response.peekBody(DOOR_PAGE).string()) throw KiwiException(Problem.VpnOnly)
+        if (response.code != 403) return
+        val page = response.peekBody(DOOR_PAGE).string()
+        if (DOOR_MARK in page || "<center>nginx</center>" in page) throw KiwiException(Problem.VpnOnly)
     }
 
     /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */
@@ -345,8 +348,9 @@ class ControlApi(
     private companion object {
         val JSON = "application/json".toMediaType()
 
-        /** The web server's own page is some 150 bytes. */
-        const val DOOR_PAGE = 4096L
+        /** How much of a refusal is looked at: nginx's own page is some 150 bytes, kiwi-server's has its style in it. */
+        const val DOOR_PAGE = 64 * 1024L
+        val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */
         const val MOST_READ = 8L * 1024 * 1024

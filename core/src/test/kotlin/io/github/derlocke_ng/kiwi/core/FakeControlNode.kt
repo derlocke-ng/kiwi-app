@@ -289,6 +289,9 @@ class FakeControlNode(
     @Volatile
     var vpnOnly = false
 
+    /** That page: nginx's own, or kiwi-server 2.366's. */
+    var door = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+
     init {
         server.httpsConfigurator = HttpsConfigurator(serving)
         server.createContext("/") { x ->
@@ -301,7 +304,7 @@ class FakeControlNode(
             }
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
             if (vpnOnly) {
-                x.sendText(403, "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n")
+                x.sendText(403, door)
                 return@createContext
             }
             when ("${x.requestMethod} ${x.requestURI.path}") {
