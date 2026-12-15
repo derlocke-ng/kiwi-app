@@ -88,7 +88,8 @@ class ControlApi(
     private fun pastTheDoor(response: okhttp3.Response) {
         if (response.code != 403) return
         val page = response.peekBody(DOOR_PAGE).string()
-        if (DOOR_MARK in page || "<center>nginx</center>" in page) throw KiwiException(Problem.VpnOnly)
+        // (kiwi-modules 0.181.0 alone has the page without its mark: known by its title)
+        if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)
     }
 
     /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */

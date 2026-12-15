@@ -202,6 +202,8 @@ class ControllerTest {
             // kiwi-server 2.366's page, by its mark alone, after a style of its own
             node.door = "<!doctype html><html><head><style>${"p{margin:0}".repeat(800)}</style><meta name='kiwi' content='vpn-only'></head><body>This page opens on the VPN only</body></html>"
             assertEquals(Problem.VpnOnly, problem { Controller.login(me, key) })
+            node.door = "<!doctype html><html lang='en'><meta charset='utf-8'><title>Opens on the VPN only</title><h1>This page opens on the VPN only</h1></html>"
+            assertEquals(Problem.VpnOnly, problem { Controller.login(me, key) })
             // any other refusal is none of it
             node.door = "<html><body>no</body></html>"
             assertEquals(Problem.UnknownController, problem { Controller.login(me, key) })
