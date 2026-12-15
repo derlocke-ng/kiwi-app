@@ -262,6 +262,9 @@ class FakeControlNode(
     var kitInside: String? = null
     var kitSum = "sum-1"
 
+    /** Whether the setup code can be asked by itself (`POST /api/setup/code`); an older starter cannot. */
+    var setupCodeAsked = true
+
     /** When each device was first seen on the VPN (`GET /api/devices/<name>/seen`, kiwi-server 722): 0 not yet. */
     val seen = mutableMapOf<String, Long>()
 
@@ -505,6 +508,12 @@ class FakeControlNode(
                             x.sendText(200, """{"deleted": [${gone.joinToString { "\"$it\"" }}]}""")
                         }
                     }
+                }
+                "POST /api/setup/code" -> when {
+                    old || !setupCodeAsked -> x.sendText(404, """{"detail": "Not Found"}""")
+                    !setupOpen -> x.send(409, "error" to "This machine has its network already.")
+                    text("code") != "abcd-1234" -> x.sendText(400, """{"error": "Not this machine's setup code.", "wrong": {"code": "Not this machine's setup code."}}""")
+                    else -> x.sendText(200, """{"ok": true}""")
                 }
                 "GET /api/setup", "POST /api/setup" -> when {
                     old -> x.sendText(404, """{"detail": "Not Found"}""")

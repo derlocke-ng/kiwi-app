@@ -635,11 +635,46 @@ internal fun KiwiOwnTop(
     steps: List<SetupCard>,
     onStep: (action: StepAction, at: String) -> Unit,
     onPage: (String) -> Unit,
+    /** This phone's own VPN before the control page moves onto it ([phoneVpnBefore]); null: nothing to do. */
+    phoneVpn: PhoneVpn? = null,
+    onVpn: () -> Unit = {},
 ) {
     onOpenStore?.let { StoreClosedCard(it) }
     if (seen.network?.restored != null) RestoredCard(onPublishRestored, publishing)
     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
+    phoneVpn?.let { PhoneVpnCard(it, onVpn) }
     if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
+}
+
+/** What this phone's VPN lacks before the control page moves onto the VPN. */
+enum class PhoneVpn { None, Off }
+
+/**
+ * The machine the control page runs on is the next to be set up, and then the page answers on the VPN only: whether
+ * this phone must go onto it first. Not before the master runs (it makes the phone's config), nor in a network
+ * without one.
+ */
+internal fun phoneVpnBefore(steps: List<SetupCard>, hasMaster: Boolean, has: Boolean, on: Boolean, auto: Boolean): PhoneVpn? = when {
+    !hasMaster || steps.none { it.here && it.movesTo != null && it.actions.isNotEmpty() } -> null
+    !has -> PhoneVpn.None
+    !on && !auto -> PhoneVpn.Off
+    else -> null
+}
+
+@Composable
+private fun PhoneVpnCard(phone: PhoneVpn, onVpn: () -> Unit) {
+    val tone = State.Warn.tone()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if (phone == PhoneVpn.None) R.string.phone_vpn_none else R.string.phone_vpn_off), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.phone_vpn_what))
+            Button(onClick = onVpn) { Text(stringResource(if (phone == PhoneVpn.None) R.string.vpn_add else R.string.phone_vpn_open)) }
+        }
+    }
 }
 
 /**

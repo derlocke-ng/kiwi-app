@@ -797,6 +797,63 @@ class PicturesTest {
     }
 
     @Test
+    fun homePhoneVpn() = picture("home-phone-vpn") {
+        androidx.compose.foundation.layout.Column {
+            KiwiOwnTop(
+                seen.copy(look = null), null, null, false, {},
+                listOf(
+                    SetupCard(
+                        "papaya", "node", "install", "It is the machine this page runs on: nothing is installed again.",
+                        listOf("Setting it up takes a few minutes; it downloads what it runs."), true,
+                        listOf(StepAction("Set it up", "setup", listOf("papaya"), true, "Set up papaya now?", null, "", ""), StepAction("Devices", "", emptyList(), false, "", null, "", "/devices")),
+                        "https://control.papaya.home", false,
+                    ),
+                ),
+                { _, _ -> }, {}, phoneVpn = PhoneVpn.None,
+            )
+        }
+    }
+
+    private fun firstRun(state: io.github.derlocke_ng.kiwi.FirstRunState, noLock: Boolean = false): @Composable () -> Unit = {
+        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _ -> }, { _, _ -> }, {}, {}, noLock = noLock)
+    }
+
+    @Test
+    fun firstRunNoLock() = picture("first-run-no-lock", content = firstRun(io.github.derlocke_ng.kiwi.FirstRunState(), noLock = true))
+
+    @Test
+    fun firstRunCode() = picture(
+        "first-run-code",
+        content = firstRun(
+            io.github.derlocke_ng.kiwi.FirstRunState(
+                starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)),
+                form = io.github.derlocke_ng.kiwi.core.SetupForm(
+                    listOf(io.github.derlocke_ng.kiwi.core.SetupStep("start", "Requirements", "You need three things.", listOf("A master.", "A node.", "A USB stick."), emptyList())),
+                    null, true, "papaya · 192.168.1.30",
+                ),
+                wrong = mapOf("code" to "That is not the setup code. After five wrong tries, wait ten minutes."),
+            ),
+        ),
+    )
+
+    /** One step of kiwi-server 2.364's first run, as its /api/setup gives it (test/resources/setup). */
+    private fun setupStep(id: String): io.github.derlocke_ng.kiwi.FirstRunState {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/setup/steps.json")!!.readText()) as kotlinx.serialization.json.JsonObject
+        val form = io.github.derlocke_ng.kiwi.core.FirstRun.formOf(json)
+        return io.github.derlocke_ng.kiwi.FirstRunState(
+            starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)),
+            form = form.copy(steps = form.steps.filter { it.id == id }, thisMachine = "papaya · 192.168.1.30"),
+        )
+    }
+
+    @Test
+    fun firstRunAtHome() = picture("first-run-at-home", content = firstRun(setupStep("home")))
+
+    @Test
+    @Config(qualifiers = "w411dp-h1200dp-420dpi")
+    fun firstRunBackups() = picture("first-run-backups", content = firstRun(setupStep("backups")))
+
+    @Test
     fun homeAway() = picture("home-away") {
         HomeScreen(Seen(problem = io.github.derlocke_ng.kiwi.core.Problem.NoAnswer), "control.gate.home", {}, {}, {}, onVpn = {})
     }

@@ -85,6 +85,7 @@ import androidx.navigation.compose.rememberNavController
 import android.app.Activity
 import android.content.Intent
 import io.github.derlocke_ng.kiwi.core.Invite
+import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
@@ -160,6 +161,17 @@ fun KiwiApp(model: SessionViewModel) {
                     val context = LocalContext.current
                     val browse = { url: String -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
                     var asking by rememberSaveable { mutableStateOf(false) }
+                    // looked at again when the owner comes back from the phone's settings
+                    var noLock by remember { mutableStateOf(!model.can(Lock.ScreenLock)) }
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        noLock = !model.can(Lock.ScreenLock)
+                        onPauseOrDispose { }
+                    }
+                    val setLock = {
+                        runCatching { context.startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                        Unit
+                    }
                     if (asking || model.firstRun.starter != null || model.firstRun.made != null) {
                         BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; model.firstRunAgain() }
                         // its questions asked here; the hoster's sign-in opens in the browser
@@ -171,6 +183,9 @@ fun KiwiApp(model: SessionViewModel) {
                             onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
                             onDone = model::firstRunDone,
                             onAgain = { asking = false; model.firstRunAgain() },
+                            onCode = model::firstRunCode,
+                            noLock = noLock,
+                            onSetLock = setLock,
                         )
                     } else {
                         // the starter, EtchDroid and the first machine's page open in the phone's browser
@@ -396,6 +411,16 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     else -> navController.navigate(placeRoute(path))
                 }
             }
+            // a setup step's link: Kiwi's own Settings, or its place (install media, Devices); only an older control
+            // node's page opens as a page, where a file cannot be fetched
+            val openStep: (String) -> Unit = { path ->
+                val settings = stepSettings(path)
+                when {
+                    settings != null -> navController.navigate("machines/$settings/settings")
+                    model.placesFor(session.membership.url) != false -> openPlace(path)
+                    else -> openPage(path)
+                }
+            }
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
@@ -521,7 +546,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             above = {
                                 KiwiOwnTop(
                                     model.seen, openStore, model::publishRestored, model.publishing, model::haveIt, model.steps,
-                                    { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) }, openPage,
+                                    { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) }, openStep,
+                                    phoneVpn = vpn?.seen?.let { v -> phoneVpnBefore(model.steps, model.seen.network?.machines.orEmpty().any { it.role == "master" }, v.has, v.on, v.auto) },
+                                    onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                                 )
                             },
                         )
@@ -584,7 +611,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onAdd = { kind, way, fields, apps, checks -> model.addMachine(kind, way, fields, apps, checks) },
                         onHoster = { provider -> model.machineHosterLogin(provider) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
-                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
+                        onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
                     )
                 }
@@ -690,7 +717,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     RebuildScreen(
                         name, model.rebuild?.takeIf { it.first == name }?.second, { model.readRebuild(name) },
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
-                        onPage = { path -> inApp.openUri(session.membership.url.trimEnd('/') + path) },
+                        onPage = openStep,
                     )
                 }
                 composable("${Destination.Machines.route}/{name}/move") { entry ->

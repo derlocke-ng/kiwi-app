@@ -1,0 +1,149 @@
+{
+ "steps": [
+  {
+   "step": "At home",
+   "id": "home",
+   "intro": "The machines at home. This machine is the first: it keeps your files. More can come later.",
+   "questions": [
+    {
+     "id": "this_preset",
+     "label": "What this machine does",
+     "type": "choice",
+     "default": "cloud",
+     "options": [
+      {
+       "value": "cloud",
+       "label": "Files and passwords (Nextcloud and a password manager)"
+      },
+      {
+       "value": "cloud-gateway",
+       "label": "Files, passwords and gateway (one machine does both)"
+      },
+      {
+       "value": "gateway",
+       "label": "Gateway (DNS server that blocks ads, and your home's way into the VPN)"
+      },
+      {
+       "value": "minimal",
+       "label": "VPN only (on the VPN, no apps yet)"
+      }
+     ]
+    },
+    {
+     "id": "nodes",
+     "label": "Machines at home",
+     "type": "machines",
+     "default": [],
+     "add": "Add machine",
+     "none": "Without a machine at home you get the VPN and the DNS server (Pi-hole), and no place for your files yet.",
+     "fields": [
+      {
+       "id": "preset",
+       "label": "Preset",
+       "type": "choice",
+       "default": "cloud",
+       "options": [
+        {
+         "value": "cloud",
+         "label": "Files and passwords (Nextcloud and a password manager)"
+        },
+        {
+         "value": "cloud-gateway",
+         "label": "Files, passwords and gateway (one machine does both)"
+        },
+        {
+         "value": "gateway",
+         "label": "Gateway (DNS server that blocks ads, and your home's way into the VPN)"
+        },
+        {
+         "value": "minimal",
+         "label": "VPN only (on the VPN, no apps yet)"
+        }
+       ]
+      },
+      {
+       "id": "address",
+       "label": "Static IP address",
+       "default_from": "suggest",
+       "help": "A static IP address in your home network. The one suggested does not answer right now, so it looks free. Empty: your router gives it one."
+      },
+      {
+       "id": "name",
+       "label": "Name",
+       "default_from": "fruits",
+       "advanced": true
+      },
+      {
+       "id": "target",
+       "label": "Operating system",
+       "type": "choice",
+       "default": "ucore",
+       "advanced": true,
+       "options": [
+        {
+         "value": "ucore",
+         "label": "uCore (updates itself, rolls back)"
+        },
+        {
+         "value": "debian",
+         "label": "Debian 13"
+        }
+       ]
+      },
+      {
+       "id": "disk",
+       "label": "Its disk",
+       "default": "auto",
+       "advanced": true,
+       "help": "auto: the install finds the machine's one disk. A device like /dev/nvme0n1 when it has several. Everything on it is erased."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "step": "Backups",
+   "id": "backups",
+   "intro": "Your files need a second place. Every night each machine that keeps files sends what is new there, encrypted.",
+   "questions": [
+    {
+     "id": "backup",
+     "label": "Where backups go",
+     "type": "choice",
+     "default": "outside",
+     "options": [
+      {
+       "value": "outside",
+       "label": "An outside provider (a storage box, a WebDAV folder, a friend's server)"
+      },
+      {
+       "value": "later",
+       "label": "Later (until then a broken disk takes your files with it)"
+      }
+     ]
+    },
+    {
+     "id": "backup_url",
+     "label": "Offsite URL",
+     "required": true,
+     "when": "backup == 'outside'",
+     "help": "A Hetzner Storage Box: sftp://u12345.your-storagebox.de:23/kiwi. A Nextcloud: https://HOST/remote.php/dav/files/USER/kiwi. Any other WebDAV folder: https://HOST/PATH. Any SFTP account: sftp://HOST:PORT/FOLDER. The provider cannot read what it keeps, not even the names."
+    },
+    {
+     "id": "backup_user",
+     "label": "Offsite user name",
+     "required": true,
+     "when": "backup == 'outside'"
+    },
+    {
+     "id": "backup_password",
+     "label": "Offsite password",
+     "secret": true,
+     "required": true,
+     "when": "backup == 'outside'",
+     "help": "It is kept in the secret store. A Nextcloud with a second login factor needs an app password."
+    }
+   ]
+  }
+ ]
+}

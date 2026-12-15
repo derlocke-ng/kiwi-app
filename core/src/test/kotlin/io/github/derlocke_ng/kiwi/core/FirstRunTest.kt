@@ -98,6 +98,23 @@ class FirstRunTest {
     }
 
     @Test
+    fun `the setup code is checked before the questions, where the machine can`() {
+        FakeControlNode().use { node ->
+            node.setupForm = form
+            val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
+            assertEquals(true, FirstRun.codeOk(api, " abcd-1234 "))
+            val wrong = assertThrows(SetupRefused::class.java) { FirstRun.codeOk(api, "0000-0000") }
+            assertEquals("Not this machine's setup code.", wrong.wrong["code"])
+            // an older starter: not known yet, checked as the network is made
+            node.setupCodeAsked = false
+            assertNull(FirstRun.codeOk(api, "0000-0000"))
+            node.setupCodeAsked = true
+            FirstRun.make(api, "abcd-1234", emptyMap(), "a long password", "pixel", AgeKey.new())
+            assertEquals(Problem.SetUpAlready, assertThrows(KiwiException::class.java) { FirstRun.codeOk(api, "abcd-1234") }.problem)
+        }
+    }
+
+    @Test
     fun `another certificate than the screen's is not talked to`() {
         FakeControlNode().use { node ->
             node.setupForm = form
