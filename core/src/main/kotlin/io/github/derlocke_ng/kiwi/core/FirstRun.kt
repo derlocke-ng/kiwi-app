@@ -54,8 +54,8 @@ data class Question(
     /** Whether it is asked with these [answers] (what is not answered counts as its default). */
     fun asked(answers: Map<String, String>): Boolean = When.holds(whenText, answers)
 
-    /** Its default as text. */
-    val defaultText: String get() = (default as? JsonPrimitive)?.content ?: ""
+    /** Its default as text; empty where it has none (a JSON null is a primitive too, its content the word "null"). */
+    val defaultText: String get() = (default as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
 
     override fun toString(): String = "Question($id)"
 }

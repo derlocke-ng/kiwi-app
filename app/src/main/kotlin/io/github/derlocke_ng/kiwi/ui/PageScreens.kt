@@ -414,6 +414,10 @@ internal fun kiwiRoute(to: String): String? {
     return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" else "machines/$name"
 }
 
+/** A machine's install media as the page links them (`/hosts/NAME/media`, a file of a GB): their place, where Kiwi fetches them. */
+internal fun installMediaPlace(to: String): String =
+    Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/media$").find(to)?.let { "/hosts/${it.groupValues[1]}/install-media" } ?: to
+
 /** Whether Kiwi has its own screen for it (a chevron), or it is the page's (an arrow out). */
 internal fun pageInKiwi(to: String): Boolean = kiwiRoute(to) != null
 
