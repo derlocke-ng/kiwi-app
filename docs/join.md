@@ -1,0 +1,75 @@
+# Put a phone on the network
+
+How a phone gets onto a network depends on what it is for. When Kiwi starts for
+the first time, it shows the ways in:
+
+![Kiwi's first screen: Start a network, Join as controller, Use a network, VPN](images/start.png)
+
+| You want to | Choose |
+|---|---|
+| manage the network from this phone | *Join as controller* |
+| be on the network's VPN, with a QR code you were given | *VPN* |
+| use the network's services | *Use a network* |
+| make a new network | *Start a network*, see [Start a network](start-a-network.md) |
+
+## As a controller
+
+A controller is a phone or computer that may manage the network. You need a
+controller invite, which another controller makes:
+
+1. On the control page or in Kiwi on another phone: **+**, *Smartphone or PC*,
+   *Smartphone*.
+2. Give the phone a name and choose a *Group* that opens the control page. Turn
+   *Controller* on, then press *Add* (*Make QR code* on the control page).
+3. A QR code appears. It is shown once and works once, for 15 minutes.
+
+On the new phone:
+
+1. Press *Join as controller*, then *Scan the QR code*. Or paste the link into
+   *Controller invite*.
+2. Check *Name of this phone*.
+3. Type a password if Kiwi should have one of its own. Without one, the phone's
+   screen lock opens Kiwi. You can change this later: [Kiwi's lock](lock.md).
+4. Press *Join as controller*.
+
+The QR code brings a one-time VPN along, so this works from anywhere. Kiwi then
+puts the phone on the VPN with a key of its own.
+
+If the control page is open in the phone's own browser, *Open in Kiwi app* there
+does the scanning for you.
+
+An invite made with *Add controller* has no VPN in it. The phone must reach the
+control node for it, over the VPN or at home. Afterwards, put the phone on the
+VPN yourself: open the menu with *More*, then *VPN*, *Add this phone*.
+
+Whoever has an unused invite can manage the network. If one got into the wrong
+hands, revoke it under *Controllers*.
+
+## On the VPN only
+
+For a phone that uses the network but does not manage it. Whoever runs the
+network adds the phone in the same way, with *Controller* off, and shows you the
+QR code.
+
+1. In Kiwi, press *VPN*, then *Scan a device's QR code*.
+2. Android asks whether Kiwi may set up a VPN. Allow it.
+
+The VPN is on now. A WireGuard config that someone sent you as a file works too:
+share the file with Kiwi.
+
+Use each QR code on one phone only. Two phones with the same config push each
+other off the VPN.
+
+## To use the services
+
+1. Connect the phone to the network's Wi-Fi, or turn its VPN on.
+2. Press *Use a network*.
+3. Press *Scan this Wi-Fi* and choose your network. Or type the name of one of
+   its machines, or of its status page, and press *Find*.
+
+Kiwi then shows the network's services: [Open your services](services.md). No
+password is asked for here. A service may ask for its own login.
+
+**Note.** On this first contact, Kiwi remembers the network's CA certificate, the
+certificate all its other certificates are checked against. Do it at home or over
+the VPN, not on a Wi-Fi you do not know.

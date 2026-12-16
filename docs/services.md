@@ -1,0 +1,54 @@
+# Open your services
+
+A service is something you open on your network: Nextcloud, a photo library,
+documents, a password manager. Kiwi lists them, says whether they work, and opens
+them.
+
+![The list of services, each with its state](images/services.png)
+
+## Find them
+
+- After *Use a network*, the list is Kiwi's main screen. Pull it down to check
+  again.
+- On a controller's phone it is under *More*, *Service directory*. *Services* in
+  the bottom bar shows the same services by machine, with more for admins.
+
+The card at the top says whether all services work. The number beside a service is
+how much of the time it was reachable.
+
+## Open one
+
+Tap a service. It opens inside Kiwi. If its own Android app is on the phone, the
+app opens instead, and the entry says *Opens in its Android app*.
+
+The services of your network have certificates from its own CA, which browsers do
+not know. Inside Kiwi they are checked against that CA, so you do not need to
+install a certificate on the phone. Other apps, such as Nextcloud's, do their own
+checking and may need it.
+
+A link that leads out of your network opens in your browser.
+
+## Get an account
+
+Many services ask for a login. *Sign up* opens the network's page where you ask
+for an account. Whoever runs the network confirms it, or gives you an invite code
+beforehand. The button is there only if the network has accounts.
+
+Admins find the passwords that were made with a service on the machine's page,
+under *Services*, *Logins*. Showing one is written to the audit log.
+
+## Game servers
+
+Tap a game server to copy its address, and paste it into the game. *Idle: starts
+when someone joins* means that the server sleeps and wakes up when you connect.
+
+## Forget the network
+
+*Forget network*, at the end of the list, deletes the network from the phone with
+everything its pages kept there, logins included. It does not delete your account.
+
+## Limits
+
+Kiwi does not save files that a page offers for download. It passes them to your
+browser, which may warn about the certificate and ask you to log in again. For
+files, the service's own app is the better way.

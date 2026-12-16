@@ -1,0 +1,69 @@
+# The phone's VPN
+
+On the VPN, the phone reaches your network from anywhere. Kiwi has WireGuard
+built in, so the phone needs no other VPN app. How the phone gets onto the VPN is
+in [Put a phone on the network](join.md).
+
+The VPN has its own screen: *VPN* on Kiwi's first screen and on its lock screen,
+and in the menu that *More* opens. It works while Kiwi is locked.
+
+![The VPN screen with the switch, Auto-connect and the two kinds of tunnel](images/vpn.png)
+
+## Turn it on and off
+
+Use the switch at the top of the VPN screen, or the tile *Kiwi VPN* in Android's
+Quick Settings. Android does not add the tile by itself: edit the Quick Settings
+and drag it in.
+
+The VPN comes back by itself after the phone restarts and after an update of
+Kiwi, if it was on before.
+
+## Let Kiwi turn it on and off
+
+With *Auto-connect*, the VPN is on with mobile data and on other people's Wi-Fi,
+and off at a site of your network. A site is a place where machines of the
+network stand, for example your home. There you are on the network already.
+
+- Kiwi recognises a site by a machine that answers there with a certificate of
+  your network. The name of the Wi-Fi does not matter.
+- The switch at the top is greyed while *Auto-connect* is on.
+- Auto-connect needs a network that Kiwi knows. After *Join as controller* or *Use
+  a network* it can be turned on.
+- A notification stays visible, because Android lets an app watch the networks in
+  the background only with one.
+- The control page often opens on the VPN only, at home too. Then Kiwi keeps the
+  VPN on while you use Kiwi and turns it off about two minutes after you leave it.
+
+## Choose what goes through it
+
+| *Traffic through the VPN* | What it means |
+|---|---|
+| *Split tunnel* | only your network goes through the VPN; the Internet goes as before |
+| *Full tunnel* | everything goes through the VPN, and the Internet is reached from the network |
+
+On a controller's phone, tap the one you want. On any other phone it is set by
+whoever runs the network, under *Devices*; the phone then scans its new QR code.
+
+With a full tunnel and two masters (the machines that carry the VPN), the phone
+changes to the second one by itself when the first stops answering, and goes back
+when it answers again. *Masters* shows when each one last answered.
+
+## Keep the phone from sending anything without the VPN
+
+Android can do this: *The phone's VPN settings* opens its page. *Always-on VPN*
+starts the VPN with the phone, and *Block connections without VPN* keeps
+everything off the network while the VPN is off. GrapheneOS has the second one on
+by default.
+
+While it blocks, the phone has no Internet without the VPN. So Kiwi asks before
+it turns the VPN off, and Auto-connect leaves it on at home.
+
+## Take it off the phone
+
+*Take the VPN off this phone* deletes its WireGuard key from the phone. Then
+remove the phone under *Devices* as well, or ask whoever runs the network to do it.
+
+## Limits
+
+- Android runs one VPN at a time. Turning Kiwi's VPN on ends another app's.
+- Networks that block WireGuard block Kiwi's VPN too.
