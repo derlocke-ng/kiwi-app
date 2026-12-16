@@ -31,6 +31,10 @@ The phone's key rests wrapped by the Android Keystore. The owner chooses what op
 More: a password, fingerprint or face alone, the phone's screen lock, or several of them. The
 app locks again after five minutes out of sight.
 
+> [!NOTE]
+> Made with the help of AI (Anthropic's Claude, GitHub Copilot) and tested before every release.
+> Mistakes can still happen: please [tell us](https://github.com/derlocke-ng/kiwi-app/issues).
+
 ## Install
 
 With [Obtainium](https://github.com/ImranR98/Obtainium): add
