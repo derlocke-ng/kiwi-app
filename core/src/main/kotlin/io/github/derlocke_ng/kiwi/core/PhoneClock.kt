@@ -30,6 +30,9 @@ object PhoneClock {
     /** Off by less than this is not said: kiwi-server takes a report up to five minutes off. */
     private const val FINE_MS = 5 * 60_000L
 
+    /** 1 January 2026: a time before it is no time from a network, but a clock that starts at 1970. */
+    private const val KNOWN_MS = 1_767_225_600_000L
+
     /** The phone's time of day, and a clock that runs on while it sleeps and that nobody sets: milliseconds. */
     @Volatile var wall: () -> Long = System::currentTimeMillis
     @Volatile var steady: () -> Long = { System.nanoTime() / 1_000_000 }
@@ -48,7 +51,7 @@ object PhoneClock {
 
     /** How far the phone's clock is off; null where it is right, or nothing is known to measure it against. */
     fun off(): ClockOff? {
-        val now = network() ?: heard?.let { it.time + (steady() - it.at) } ?: return null
+        val now = network()?.takeIf { it > KNOWN_MS } ?: heard?.let { it.time + (steady() - it.at) } ?: return null
         val off = wall() - now
         return if (abs(off) > FINE_MS) ClockOff.of(off / 1000) else null
     }

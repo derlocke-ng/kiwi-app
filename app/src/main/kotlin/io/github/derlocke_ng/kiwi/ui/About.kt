@@ -59,6 +59,9 @@ internal val Libraries = listOf(
 /** Kiwi's own source: the licence asks that whoever has the app finds it. */
 internal const val KIWI_SOURCE = "https://github.com/derlocke-ng/kiwi-app"
 
+/** What Kiwi connects to and keeps (PRIVACY.md): the stores ask that the app leads there. */
+internal const val KIWI_PRIVACY = "$KIWI_SOURCE/blob/main/PRIVACY.md"
+
 /** The version of the app on the phone. */
 @Composable
 internal fun kiwiVersion(): String {
@@ -66,27 +69,34 @@ internal fun kiwiVersion(): String {
     return remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
 }
 
-/** About Kiwi: its version, its licence, its source, and the libraries in it with theirs. */
+/** About Kiwi: its version, its licence, its source, its privacy policy, and the libraries in it with theirs. */
 @Composable
-internal fun AboutScreen(onText: (String) -> Unit, onSource: () -> Unit) {
+internal fun AboutScreen(onText: (String) -> Unit, onLink: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Title(stringResource(R.string.about))
             Text(stringResource(R.string.version, kiwiVersion()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LicenceRow(stringResource(R.string.licence), "GPL-3.0-or-later") { onText("kiwi") }
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.source_code)) },
-            supportingContent = { Text(KIWI_SOURCE.removePrefix("https://")) },
-            trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
-            modifier = Modifier.clickable(onClick = onSource),
-        )
+        LinkRow(stringResource(R.string.source_code), KIWI_SOURCE.removePrefix("https://")) { onLink(KIWI_SOURCE) }
+        LinkRow(stringResource(R.string.privacy), stringResource(R.string.privacy_what)) { onLink(KIWI_PRIVACY) }
         Text(
             stringResource(R.string.licences), Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall,
         )
         Libraries.forEach { l -> LicenceRow(l.name, l.licence) { onText(l.text) } }
     }
+}
+
+/** A row that opens in the browser. */
+@Composable
+private fun LinkRow(name: String, what: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(name) },
+        supportingContent = { Text(what) },
+        trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @Composable

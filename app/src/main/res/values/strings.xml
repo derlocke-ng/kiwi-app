@@ -513,6 +513,8 @@
     <string name="about">About Kiwi</string>
     <string name="licence">Licence</string>
     <string name="source_code">Source code</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_what">What Kiwi connects to, and what stays on the phone</string>
     <string name="licences">Open-source licences</string>
     <string name="version">Kiwi %1$s</string>
     <string name="join_again">Join as controller again</string>
@@ -705,6 +707,7 @@
     <string name="first_make">Make the network</string>
     <string name="first_hoster">Sign in at the hoster</string>
     <string name="first_hoster_code">Code to type there: %1$s</string>
+    <string name="first_missing">Still to answer: %1$s</string>
     <string name="first_this_machine">This machine is the first: %1$s. More come later, with Add.</string>
     <string name="first_made">The network is made</string>
     <string name="first_recovery_what">Its recovery key, shown once. Keep it apart from the phone.</string>

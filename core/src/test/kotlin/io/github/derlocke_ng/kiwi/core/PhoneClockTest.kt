@@ -27,6 +27,14 @@ class PhoneClockTest {
     }
 
     @Test
+    fun `a network time from 1970 is none`() {
+        PhoneClock.network = { 100L }
+        assertNull(PhoneClock.off())
+        PhoneClock.network = { System.currentTimeMillis() - 30 * 60_000L - 5_000 }
+        assertEquals(ClockOff(true, 30, ClockOff.Span.Minutes), PhoneClock.off())
+    }
+
+    @Test
     fun `the phone's clock is measured by a checked answer`() {
         ahead(23)
         assertNull(PhoneClock.off())

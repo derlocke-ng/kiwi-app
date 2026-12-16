@@ -1,0 +1,26 @@
+Kiwi is the Android app of the Kiwi Network: your own servers at home and rented, set up and kept running by kiwi-server. It needs such a network, or a mini PC to start one with.
+
+<b>For whoever runs the network</b>
+
+* See how every machine and service is, and what needs a look
+* Apply, check, update and reboot; every action runs on the control node and its log is followed in the app
+* Add machines, apps, phones and computers
+* Backups, accounts, access rules, linked networks and settings
+* Unlock an encrypted machine that waits at boot
+* Start a new network with a USB stick and a mini PC
+
+<b>For the people who use it</b>
+
+* Scan a code or type a name of the network
+* See its services, whether they work, and its game servers
+* Open a service inside the app, its certificate checked against the network's own CA
+
+<b>VPN</b>
+
+Kiwi uses Android's VpnService to connect the phone to your own network by WireGuard. What goes through it is encrypted from the phone to your own server, and you choose whether that is the network only or the Internet too. Kiwi runs no VPN servers and sees none of your traffic.
+
+<b>Private by design</b>
+
+* No account with us, no ads, no tracking, no Google services
+* Kiwi talks to your network only
+* Your key stays on the phone, behind a password, your fingerprint or the screen lock

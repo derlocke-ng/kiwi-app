@@ -44,7 +44,7 @@ class AddedMachine(val kind: String, val name: String, val job: String?, val nex
 data class MediaInfo(val state: String, val size: Long?, val kind: String, val file: String, val sha256: String)
 
 /** The form was refused: what is wrong with each field. */
-class FormRefused(val said: String, val wrong: Map<String, String>) : Exception(said)
+class FormRefused(said: String, val wrong: Map<String, String>) : TurnedDown(said)
 
 object Provision {
     fun form(api: ControlApi): AddMachineForm {

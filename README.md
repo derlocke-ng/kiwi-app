@@ -31,6 +31,10 @@ The phone's key rests wrapped by the Android Keystore. The owner chooses what op
 More: a password, fingerprint or face alone, the phone's screen lock, or several of them. The
 app locks again after five minutes out of sight.
 
+> [!NOTE]
+> Made with the help of AI (Anthropic's Claude, GitHub Copilot) and tested before every release.
+> Mistakes can still happen: please [tell us](https://github.com/derlocke-ng/kiwi-app/issues).
+
 ## Install
 
 With [Obtainium](https://github.com/ImranR98/Obtainium): add
@@ -74,6 +78,11 @@ The workflow needs the release key in the repository's secrets, once:
 
 Keep `release.jks` and its passwords somewhere safe, never in the repository: Android takes an
 update only when it is signed with the same key.
+
+## Stores and privacy
+
+How Kiwi gets into F-Droid, and what Google Play asks: [docs/stores.md](docs/stores.md). Kiwi collects nothing:
+[PRIVACY.md](PRIVACY.md).
 
 ## License
 

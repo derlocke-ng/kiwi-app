@@ -114,9 +114,7 @@ import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.ui.AccountOp
 import io.github.derlocke_ng.kiwi.ui.SourceOp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.InetAddress
 
@@ -1917,16 +1915,6 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * Off the main thread. An error nobody expected (a Keystore that behaves in its own way)
      * becomes a problem with its detail, shown where it happened, instead of stopping the app.
      */
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) {
-        try {
-            block()
-        } catch (e: KiwiException) {
-            throw e
-        } catch (e: Exception) {
-            throw KiwiException(Problem.Unexpected, e)
-        }
-    }
-
     private var triedByItself = false
 
     /**
