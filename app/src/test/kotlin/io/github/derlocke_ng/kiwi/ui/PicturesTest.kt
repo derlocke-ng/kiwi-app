@@ -351,6 +351,11 @@ class PicturesTest {
     }
 
     @Test
+    fun placeCompliance() = picture("place-compliance") {
+        PlaceScreen("/compliance?rule=NIS2", io.github.derlocke_ng.kiwi.Shown(value = place("compliance")), {}, noWays)
+    }
+
+    @Test
     fun placeInstallMedia() = picture("place-install-media") {
         Column {
             MediaFetchLine(io.github.derlocke_ng.kiwi.MediaFetch("crumble", "crumble.iso", 300L shl 20, 812L shl 20, "running")) {}

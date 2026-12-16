@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -398,9 +401,17 @@ private fun PlaceTiles(p: JsonObject, hands: PlaceHands) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { t ->
                     val go = t.s("go").takeIf { it.isNotEmpty() && hands.has(it) }
+                    // one that filters what is shown (Compliance, kiwi-server 16 Dec 2026) says whether it does now: ringed, as the page's
+                    val filters = t["on"] != null
+                    val shape = RoundedCornerShape(12.dp)
                     Surface(
-                        Modifier.weight(1f).then(if (go != null) Modifier.clickable { hands.doIt(go, emptyList(), null) } else Modifier),
-                        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                        Modifier.weight(1f).clip(shape).then(
+                            if (go == null) Modifier
+                            else Modifier.clickable(onClickLabel = t.s("tip").ifEmpty { null }) { hands.doIt(go, emptyList(), null) }
+                                .semantics { if (filters) selected = t.b("on") },
+                        ),
+                        shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = if (t.b("on")) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Text(t.s("value"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = levelText(t.s("level")))
