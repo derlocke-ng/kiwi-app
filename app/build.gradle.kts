@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import java.time.Duration
 
 plugins {
@@ -59,6 +60,10 @@ android {
             all {
                 it.systemProperty("kiwi.pictures", providers.gradleProperty("pictures").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", "true")
+                val shipped = layout.buildDirectory.file("licences/shipped.txt")
+                it.dependsOn("shippedLibraries")
+                it.inputs.file(shipped)
+                it.systemProperty("kiwi.shipped", shipped.get().asFile.path)
                 // a picture whose animation never ends must not keep a JVM busy for hours
                 it.timeout.set(Duration.ofMinutes(25))
                 it.maxHeapSize = "2g"
@@ -66,10 +71,43 @@ android {
         }
     }
 
+    // WireGuard's command-line tools (wg, wg-quick: for a rooted phone's own WireGuard, the latter GPL 2 only): Kiwi runs
+    // wireguard-go inside itself and never starts them
+    packaging {
+        jniLibs.excludes += listOf("**/libwg.so", "**/libwg-quick.so")
+    }
+
     // Nothing from Google in the APK: F-Droid rejects the dependency metadata block.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+}
+
+/** The libraries a release ships (group:artifact), for LicencesTest: each has its licence in About Kiwi. */
+abstract class ShippedLibraries : DefaultTask() {
+    @get:Input
+    abstract val libraries: SetProperty<String>
+
+    @get:OutputFile
+    abstract val into: RegularFileProperty
+
+    @TaskAction
+    fun write() = into.get().asFile.writeText(libraries.get().sorted().joinToString("\n"))
+}
+
+val shippedLibraries = tasks.register<ShippedLibraries>("shippedLibraries") { into = layout.buildDirectory.file("licences/shipped.txt") }
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val classpath = variant.runtimeConfiguration
+        shippedLibraries.configure {
+            libraries = provider {
+                classpath.incoming.resolutionResult.allComponents.mapNotNull { it.id as? ModuleComponentIdentifier }
+                    // a list of versions ships nothing
+                    .filterNot { it.module.endsWith("-bom") }.map { "${it.group}:${it.module}" }.toSet()
+            }
+        }
     }
 }
 

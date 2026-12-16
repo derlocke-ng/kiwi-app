@@ -510,6 +510,10 @@
     <string name="unlock_title">Unlock Kiwi</string>
     <string name="unlock_what">This phone\'s controller key</string>
     <string name="lock_now">Lock now</string>
+    <string name="about">About Kiwi</string>
+    <string name="licence">Licence</string>
+    <string name="source_code">Source code</string>
+    <string name="licences">Open-source licences</string>
     <string name="version">Kiwi %1$s</string>
     <string name="join_again">Join as controller again</string>
     <string name="forget_title">Forget this network?</string>

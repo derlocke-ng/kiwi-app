@@ -61,6 +61,7 @@ fun MoreScreen(
     onRecovery: (() -> Unit)? = null,
     onHelp: (() -> Unit)? = null,
     onCompliance: (() -> Unit)? = null,
+    onAbout: () -> Unit = {},
     /** The page's own menu (`/api/areas`) and what each area opens; null: Kiwi's list below. */
     areas: List<Pair<io.github.derlocke_ng.kiwi.core.AreaEntry, () -> Unit>>? = null,
 ) {
@@ -142,15 +143,12 @@ fun MoreScreen(
         OutlinedButton(onClick = onLock, modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.lock_now))
         }
-        val context = LocalContext.current
-        val version = remember {
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-        }
-        Text(
-            text = stringResource(R.string.version, version),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.about)) },
+            supportingContent = { Text(stringResource(R.string.version, kiwiVersion())) },
+            leadingContent = { Icon(AreaIcons["help"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onAbout),
         )
     }
 

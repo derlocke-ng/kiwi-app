@@ -74,3 +74,7 @@ The workflow needs the release key in the repository's secrets, once:
 
 Keep `release.jks` and its passwords somewhere safe, never in the repository: Android takes an
 update only when it is signed with the same key.
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](LICENSE).
