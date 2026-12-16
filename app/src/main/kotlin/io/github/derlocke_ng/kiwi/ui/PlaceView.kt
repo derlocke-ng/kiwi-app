@@ -283,9 +283,10 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
     }
 }
 
-/** A row the page would leave out: a button row, or a row that is only its action, where the page has no way. */
+/** A row the page would leave out: a button row, or a row that is only its action, where the page has no way; a hidden field. */
 private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
-    if (r.b("button_row") || r.b("act")) r.s("go").isNotEmpty() && hands.has(r.s("go")) else true
+    if (r.o("field")?.s("kind") == "hidden") false
+    else if (r.b("button_row") || r.b("act")) r.s("go").isNotEmpty() && hands.has(r.s("go")) else true
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -329,17 +330,18 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
                     if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodyLarge, fontFamily = if (r.b("copy")) FontFamily.Monospace else null)
                 } else {
                     Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                    // never cut, as on the page: why a change failed stands at its end
                     if (r.s("sub").isNotEmpty()) {
                         Text(
                             r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (whole) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                             fontFamily = if (r.b("copy")) FontFamily.Monospace else null,
                         )
                     }
                 }
             }
             // the end of the row: its bars, pills and tag, its value, its switch, its ⓘ and ⋮, then where it leads
-            (r["spark"] as? JsonArray)?.let { Spark(it.filterIsInstance<JsonObject>()) }
+            // (the bars only on a wide screen, as the page: on a phone they leave the name no room)
+            (r["spark"] as? JsonArray)?.takeIf { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 1150 }?.let { Spark(it.filterIsInstance<JsonObject>()) }
             (r["pills"] as? JsonArray)?.forEach { pill ->
                 (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
             }
@@ -550,11 +552,12 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
 }
 
 @Composable
-private fun EntryRow(label: String, hint: String, value: String, password: Boolean = false, number: Boolean = false, lines: Int = 1, onChange: (String) -> Unit) {
+private fun EntryRow(label: String, hint: String, value: String, password: Boolean = false, number: Boolean = false, lines: Int = 1, info: String = "", onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = onChange,
         label = { Text(label) },
         placeholder = { if (hint.isNotEmpty()) Text(hint) },
+        trailingIcon = if (info.isEmpty()) null else ({ InfoMark(info) }),
         singleLine = lines == 1, minLines = lines,
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else if (number) KeyboardType.Number else KeyboardType.Text),
@@ -564,16 +567,21 @@ private fun EntryRow(label: String, hint: String, value: String, password: Boole
 }
 
 @Composable
-private fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, onChange: (String) -> Unit) {
+private fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, info: String = "", onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val chosen = options.firstOrNull { it.first == value }?.second ?: value
+    // a long one (a sentence) stands under the title: beside it, it would leave the title one letter's width
+    val below = chosen.length > 24
     Row(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        InfoMark(info)
         Box {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(options.firstOrNull { it.first == value }?.second ?: value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -657,7 +665,7 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
                 InfoMark(f.s("help"))
                 Switch(checked = sheet.values[name] == "yes", onCheckedChange = { sheet.values[name] = if (it) "yes" else "" })
             }
-            "choice" -> ChoiceRow(title, r.s("sub"), f.objs("options").map { it.s("value") to it.s("label") }, sheet.values[name].orEmpty()) { sheet.values[name] = it }
+            "choice" -> ChoiceRow(title, r.s("sub"), f.objs("options").map { it.s("value") to it.s("label") }, sheet.values[name].orEmpty(), info = f.s("help")) { sheet.values[name] = it }
             "multi" -> {
                 Text(title, Modifier.padding(start = 12.dp, top = 12.dp))
                 f.objs("options").forEach { o ->
@@ -673,14 +681,14 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
                 }
             }
             "password" -> {
-                EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), password = true) { sheet.values[name] = it }
+                EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), password = true, info = f.s("help")) { sheet.values[name] = it }
                 if (f.b("set")) Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = sheet.clear[name] == true, onCheckedChange = { sheet.clear[name] = it })
                     Text(stringResource(R.string.remove_it))
                 }
             }
-            "text" -> EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), lines = if (f.s("type") == "list") 2 else 4) { sheet.values[name] = it }
-            else -> EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), number = f.s("type") == "int") { sheet.values[name] = it }
+            "text" -> EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), lines = if (f.s("type") == "list") 2 else 4, info = f.s("help")) { sheet.values[name] = it }
+            else -> EntryRow(title, f.s("hint"), sheet.values[name].orEmpty(), number = f.s("type") == "int", info = f.s("help")) { sheet.values[name] = it }
         }
         if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         r.objs("buttons").takeIf { it.isNotEmpty() }?.let { bs -> Row(Modifier.padding(horizontal = 8.dp)) { bs.forEach { AdwButton(it, hands, small = true) } } }

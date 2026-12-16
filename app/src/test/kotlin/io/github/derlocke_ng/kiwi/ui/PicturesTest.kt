@@ -490,6 +490,17 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun placeDesktopSettings() = picture("place-desktop-settings") {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("desk_settings")), {}, noWays)
+    }
+
+    @Test
+    fun placeChanges() = picture("place-changes") {
+        PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("changes")), {}, noWays)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun placeLinked() = picture("place-linked", dark = true) {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("federation")), {}, noWays)
