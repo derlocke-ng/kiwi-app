@@ -217,7 +217,9 @@ private fun Questions(
                 TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
                 if (more) advanced.forEach { q -> Ask(q, answers, state, code, null, onHoster) }
             }
-            val missing = asked.any { it.required && answers[it.id].isNullOrBlank() } || (page == 0 && code.isBlank())
+            // what still has no answer: named under the buttons, as the field may be far up the page
+            val missing = (if (page == 0 && code.isBlank()) listOf(stringResource(R.string.first_code)) else emptyList()) +
+                asked.filter { it.required && answers[it.id].isNullOrBlank() }.map { it.label }
             // what the code or the hoster's sign-in met: said on the page it belongs to
             Trouble(state.problem, state.detail)
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -226,9 +228,10 @@ private fun Questions(
                 Button(
                     // a wrong setup code is said here, not after every question
                     onClick = { if (page == 0) onCode(code) { page = 1; more = false } else { page++; more = false } },
-                    enabled = !missing && !state.busy,
+                    enabled = missing.isEmpty() && !state.busy,
                 ) { Text(stringResource(R.string.next)) }
             }
+            if (missing.isNotEmpty()) Text(stringResource(R.string.first_missing, missing.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(stringResource(R.string.first_last), style = MaterialTheme.typography.headlineMedium)
             OutlinedTextField(

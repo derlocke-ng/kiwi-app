@@ -322,6 +322,35 @@ class PicturesTest {
         }
     }
 
+    // The stores' pictures: copied into fastlane/metadata by hand (docs/stores.md)
+    private fun inStore(name: String, title: String, dark: Boolean = false, back: Boolean = false, content: @Composable () -> Unit) = picture("store-$name", dark) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            Column {
+                TopBar(title, back = back, onMenu = {}, bar = bar)
+                content()
+            }
+        }
+    }
+
+    @Test
+    fun storeHome() = inStore("1-home", "Home") { PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays) }
+
+    @Test
+    fun storeMachines() = inStore("2-machines", "Machines", dark = true) { PlaceScreen("/machines", io.github.derlocke_ng.kiwi.Shown(value = place("machines")), {}, noWays) }
+
+    @Test
+    fun storeMachine() = inStore("3-machine", "quince", back = true) { PlaceScreen("/hosts/quince", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince")), {}, noWays) }
+
+    @Test
+    fun storeBackups() = inStore("4-backups", "Backups", dark = true, back = true) { PlaceScreen("/backups", io.github.derlocke_ng.kiwi.Shown(value = place("backups")), {}, noWays) }
+
+    @Test
+    fun storePeople() = picture("store-5-services") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry), {}, { _, _ -> }, {}) }
+
+    @Test
+    fun storeVpn() = picture("store-6-vpn", dark = true) { VpnScreen(vpnOn, Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
+
     @Test
     fun jobStopped() = picture("job-stopped") {
         val job = io.github.derlocke_ng.kiwi.core.Job(

@@ -51,7 +51,7 @@ data class Linked(
 data class SignedBack(val file: String, val text: String)
 
 /** The link file names a network linked already: taken again only when asked ([network]: which). */
-class LinkedAlready(val network: String, val said: String) : Exception(said)
+class LinkedAlready(val network: String, said: String) : TurnedDown(said)
 
 object Federation {
     /**

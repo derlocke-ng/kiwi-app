@@ -18,6 +18,9 @@ class KiwiException(val problem: Problem, cause: Throwable? = null, private val 
         }
 }
 
+/** The control node turned an answer down and [said] why, in its own words: whoever asked shows it where it belongs. */
+open class TurnedDown(val said: String) : Exception(said)
+
 enum class Problem {
     /** The text is not an invite link. */
     NotAnInvite,

@@ -224,4 +224,4 @@ data class HosterSignIn(val handle: String, val state: String, val url: String, 
 data class HosterServer(val id: String, val name: String, val address: String)
 
 /** The answers were refused: what is wrong with each, by question id (`code` for the setup code). */
-class SetupRefused(val said: String, val wrong: Map<String, String>) : Exception(said)
+class SetupRefused(said: String, val wrong: Map<String, String>) : TurnedDown(said)

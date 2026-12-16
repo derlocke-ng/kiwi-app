@@ -1,0 +1,31 @@
+Categories:
+  - Connectivity
+  - System
+  - VPN & Proxy
+License: GPL-3.0-or-later
+AuthorName: derlocke-ng
+SourceCode: https://github.com/derlocke-ng/kiwi-app
+IssueTracker: https://github.com/derlocke-ng/kiwi-app/issues
+Changelog: https://github.com/derlocke-ng/kiwi-app/releases
+
+AutoName: Kiwi
+
+RepoType: git
+Repo: https://github.com/derlocke-ng/kiwi-app.git
+Binaries: https://github.com/derlocke-ng/kiwi-app/releases/download/v%v/kiwi-app.apk
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 0
+    commit: 0000000000000000000000000000000000000000
+    subdir: app
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: b154e19f2bfd0847ce37af6d13d3c77f1b4ee2e0f77bb33d6cc20d21d80c2cf7
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: '|v\d+\.\d+\.(\d+)||v([\d.]+)'
+CurrentVersion: 0.1.0
+CurrentVersionCode: 0

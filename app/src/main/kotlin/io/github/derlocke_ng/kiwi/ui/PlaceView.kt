@@ -237,7 +237,9 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     val buttons = p.objs("buttons")
     if (title.isEmpty() && desc.isEmpty() && p.s("info").isEmpty() && buttons.isEmpty() && folded == null) return
     Row(
-        Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier).padding(start = Side, end = 8.dp, top = 20.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier)
+            // a button that has a colour of its own ends where the list under it ends; one that is only text has its own air
+            .padding(start = Side, end = if (buttons.isEmpty() || buttons.last().s("style") == "flat") 8.dp else Side, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -852,7 +854,6 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
             }
         }
     }
-    p.objs("buttons").takeIf { it.isNotEmpty() }?.let { bs -> FlowRow(Modifier.padding(horizontal = Side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { bs.forEach { AdwButton(it, hands) } } }
     if (p.s("empty").isNotEmpty() && p.objs("groups").all { it.objs("rows").isEmpty() }) Text(p.s("empty"), Modifier.padding(horizontal = Side, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 

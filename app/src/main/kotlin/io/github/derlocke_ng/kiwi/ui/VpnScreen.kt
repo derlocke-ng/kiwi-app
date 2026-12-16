@@ -340,7 +340,7 @@ fun VpnScreen(
                 supportingContent = { Text(stringResource(R.string.vpn_phone_what)) },
                 modifier = Modifier.clickable(onClick = onPhoneSettings),
             )
-            OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(stringResource(R.string.vpn_forget))
             }
         }

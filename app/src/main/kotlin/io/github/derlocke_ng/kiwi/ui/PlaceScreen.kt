@@ -172,6 +172,8 @@ internal fun PlaceScreen(
                 if (shown?.loading != false && shown?.problem == null) BigLoading(Modifier.padding(top = 120.dp))
                 return@Column
             }
+            // a card right under the header bar looks cut off: some air, where no name or tabs come first
+            if (place.o("hero") == null && place.objs("tabs").isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
             place.o("hero")?.let { PlaceHero(it) }
             PlaceTabs(place.objs("tabs"), place.s("tab")) { if (onTab != null) onTab(it) else ways.replace(it) }
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }

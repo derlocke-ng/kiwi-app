@@ -934,7 +934,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/about") {
                     AboutScreen(
                         onText = { navController.navigate("${Destination.More.route}/about/$it") },
-                        onSource = { runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KIWI_SOURCE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                        onLink = { runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                     )
                 }
                 composable("${Destination.More.route}/about/{text}") { entry -> LicenceScreen(entry.arguments?.getString("text").orEmpty()) }
