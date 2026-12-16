@@ -6,12 +6,14 @@ The texts and pictures both stores show are in `fastlane/metadata/android/en-US`
     container/gradlew :app:testDebugUnitTest -Ppictures
     for f in app/build/pictures/store-[1-6]-*.png; do b=${f##*/}; cp "$f" fastlane/metadata/android/en-US/images/phoneScreenshots/"${b#store-}"; done
 
+The pictures in the documentation are drawn the same way: [Development](development.md#pictures).
+
 ## F-Droid
 
 F-Droid builds each release from its tag and compares it with the APK of the GitHub release. They match, so it
 ships **our** APK, signed with the release key: an install from GitHub and one from F-Droid update each other.
 
-- The recipe is [fdroid.yml](fdroid.yml). It goes to F-Droid's repository
+- The recipe is [fdroid.yml](https://github.com/derlocke-ng/kiwi-app/blob/main/docs/fdroid.yml). It goes to F-Droid's repository
   [fdroiddata](https://gitlab.com/fdroid/fdroiddata) as `metadata/io.github.derlocke_ng.kiwi.yml`, by a merge
   request from the owner's GitLab account, with the newest release's version, build number and commit filled in
   where it has zeros. After that F-Droid takes new tags by itself.
@@ -33,7 +35,7 @@ Nothing is set up. What Google asks of an app like Kiwi (read on 16 December 202
   ([VpnService](https://support.google.com/googleplay/android-developer/answer/12564964)).
 - **A declaration with a video** for Auto-connect's foreground service (`specialUse`).
 - **A network the reviewers can log in to**: without one Kiwi shows three buttons.
-- **The privacy policy**: [PRIVACY.md](../PRIVACY.md), linked in the app under About Kiwi.
+- **The privacy policy**: [PRIVACY.md](https://github.com/derlocke-ng/kiwi-app/blob/main/PRIVACY.md), linked in the app under About Kiwi.
 - **The same signing key**: give Play the release key when the app is made there, or its APKs and ours do not
   update each other.
 

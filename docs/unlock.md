@@ -1,0 +1,49 @@
+# Unlock a machine at home
+
+A machine whose disk is encrypted may wait for its password after a restart. While
+the control node runs, *Unlock disk* on the machine's page is enough. This page is
+about the other case: the control node itself waits, or is down. Then Kiwi sends
+the password to the machine itself.
+
+![The control node does not answer, with a machine that waits for unlock](images/unlock.png)
+
+## What it needs
+
+- The phone is a controller and has been logged in since the machine was set up.
+  Kiwi fetched what it needs then.
+- The machine runs Debian or Armbian, and *SSH in the initramfs* is on in its
+  settings. After you turn it on and apply it, the machine has to restart once
+  before it works.
+  A machine with Fedora CoreOS or uCore takes its password only at its own screen.
+- The phone is on the Wi-Fi of the place where the machine stands. This does not
+  work from elsewhere, not even over the VPN.
+
+Try it once before you need it.
+
+## Unlock it
+
+1. Connect the phone to the Wi-Fi at home.
+2. Open Kiwi and unlock it. Kiwi says *The control node does not answer* and lists
+   the machines under *Unlock at home*.
+3. Press *Unlock disk* at the machine that says *Waits for unlock*.
+4. Kiwi says *Opened. It boots on.* Give it a few minutes, then press *Try again*.
+
+## What else it may say
+
+| Kiwi says | What it means |
+|---|---|
+| *Does not wait here: up, off, or on another LAN.* | nothing at that machine's address is waiting |
+| *Waits for unlock. This phone's key may not be there yet.* | the machine was not applied since this phone joined; try it, it may refuse |
+| *Its boot system does not take this phone's key yet.* | unlock it at its screen this time, then apply it from its page |
+| *Only from its own LAN: connect to its Wi-Fi.* | the phone is at another place |
+| *Shows another key. The password was not sent.* | this is not the machine Kiwi knows, or it was installed again |
+| *No post-quantum key exchange. The password was not sent.* | the machine's system is too old for a connection that Kiwi trusts |
+
+After *Shows another key*, find out why before you go on: somebody may be
+pretending to be your machine. At its own screen you can always type the password.
+
+## How it is kept safe
+
+The disks' passwords stay on the phone as an encrypted file that only the phone's
+controller key opens, and that key is behind [Kiwi's lock](lock.md). Kiwi sends a
+password only after the machine has proved that it is the right one.

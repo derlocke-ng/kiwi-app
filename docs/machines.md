@@ -1,0 +1,93 @@
+# Look after the machines
+
+On a controller's phone, Kiwi shows the same places as the control page, with the
+same words. The work runs on the control node: you can close Kiwi while something
+runs, and look at how it ended later.
+
+![Home with the state of the machines and the problems](images/home.png)
+
+## Find your way
+
+- *Home*, *Machines* and *Services* are in the bottom bar.
+- *More*, or the kiwi at the top left, opens the menu with everything else. What
+  belongs to the phone itself is at its end, under *This phone*.
+- The magnifying glass finds machines, apps and services. **+** adds something.
+
+What each place is for is described with
+[the control page](https://kiwi-network.eu/docs/server/kiwi-server/control/).
+
+## See what needs attention
+
+*Home* lists services that are down and *Problems*, each with a hint and often the
+button that fixes it. A machine has one of these states:
+
+| State | Meaning |
+|---|---|
+| *OK* | nothing to do |
+| *Warning* | it works, but something needs a look |
+| *Critical* | something on it does not work |
+| *Unreachable* | it does not answer |
+| *Waiting for unlock* | its encrypted disk waits for its password after a restart |
+| *Pending* | it has not been checked yet |
+
+*Check now* asks the machines again.
+
+An *Incident* is a failure of something the whole network needs, such as its DNS
+server. *Acknowledge* says that you are taking care of it, and stops the repeated
+notifications. These come from the control node, by mail, ntfy or webhook. Kiwi itself does not notify you of
+problems.
+
+## Change a setting
+
+1. Open the machine, then *Settings*. What all machines share is in the menu under
+   *Defaults*.
+2. Change it. *Find a setting* helps in a long list.
+3. *Save* keeps the change for later. *Save and apply* brings it to the machine.
+
+Until it is applied, a change shows on *Home* with *Apply*. *Preview* on the
+machine's page shows what an apply would change, and changes nothing.
+
+## Follow a job
+
+Every action runs as a job on the control node, and Kiwi shows how far it is. If
+one stops with an error, it says why and offers *Retry*. *Stop* ends a running job
+and leaves what it has not reached as it was. Earlier jobs are in the *Audit log*.
+
+## Update
+
+*Update network*, on *Machines* and on *Home*, brings every machine to the newest
+versions, one after the other. This takes a while, and some services restart.
+
+## Unlock, restart, switch off
+
+- A machine that waits for unlock has *Unlock disk* on its page. If the control
+  node itself waits, see [Unlock a machine at home](unlock.md).
+- *Reboot…*, *Power off…* and other rare actions are in the machine's ⋮ menu. Kiwi
+  asks before each, and says when the machine is one the others depend on.
+
+## Back up and restore
+
+Apps are backed up every night. Under *Backups*:
+
+- *Back up now* makes a backup of a machine at once.
+- A machine's ⋮, *Restore…* lists its snapshots. A restore replaces what the app
+  has now.
+
+More about backups:
+[Backups](https://kiwi-network.eu/docs/server/kiwi-server/backups/).
+
+## Add something
+
+**+** adds a smartphone or PC, a machine, an app, an account, a linked network or
+another controller. A QR code that comes with it is shown once, and Android keeps
+it out of screenshots.
+
+For a machine that is installed from a USB stick, Kiwi downloads its install media
+to the phone and checks the file. Write it with
+[EtchDroid](https://f-droid.org/packages/eu.depau.etchdroid/).
+
+## Open the secret store
+
+The secret store holds the network's keys and passwords, encrypted. After the
+control node restarts it can be closed, and Kiwi then says *The secret store is
+closed*. Press *Open the secret store* and type the control page's password.

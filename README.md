@@ -1,35 +1,26 @@
 # kiwi-app
 
-The Android app of the Kiwi Network: what the control page and the kiwi-server desktop app do,
-from a phone. It is a front end for the network's control node.
+Kiwi is the Android app of a Kiwi Network, the private network of servers and
+devices that [kiwi-server](https://github.com/derlocke-ng/kiwi-server) builds. It
+puts the phone on the network's VPN, opens the services that run there, and lets
+the people who run the network look after its machines from anywhere.
 
-It joins a fleet with an invite's QR code or link and logs in. Then, from the control node's
-JSON API (kiwi-server 2.213.0 and newer for most of it):
+- **The VPN.** WireGuard is built in, so the phone needs no other VPN app. Kiwi can
+  turn it on and off by itself when you leave home and come back.
+- **Your services.** Kiwi lists the network's services, says whether they work, and
+  opens them. It checks their certificates against the network's own CA, so you do
+  not have to install that on the phone.
+- **The machines**, for whoever manages the network: their state, problems,
+  settings, updates, backups and logins. Kiwi shows the same places as the control
+  page, the web page of the network's control node. Every action runs there.
 
-- **Home**: how the network is, what needs a look, emergencies with "I have it"; it follows the
-  control node's changes while it is on the screen.
-- **A machine**: its state, problems, containers and Kiwi's units, services and logins; Apply,
-  Preview, Check, Restart, Unlock it, Wake it, a container restarted, stopped, started or its
-  log, its data saved now or brought back; its settings, saved and applied.
-- **More**: settings for every machine, who may reach what, linked networks, module sources,
-  accounts (Jabber's too), people's computers, devices on the VPN with their QR codes, an
-  invite for another computer that manages, Activity, Update everything, the phone's VPN and
-  its locks.
+Facts:
 
-Every action runs as a job on the control node; its log is followed in the app.
-
-It has a second part, for the people who use a network without running it: type a name of the
-network, and the app shows its services, whether they work, its game servers and the way to an
-account (kiwi-server 2.193.0 and newer). A service opens inside the app, which checks its
-certificate against the network's CA, so the CA need not be installed on the phone.
-
-It carries the phone's VPN itself: WireGuard, with every master of the network on one
-interface. A phone that joined the fleet asks the control node for its place; any other scans
-the device's QR code from the control page. No other VPN app is needed.
-
-The phone's key rests wrapped by the Android Keystore. The owner chooses what opens it, under
-More: a password, fingerprint or face alone, the phone's screen lock, or several of them. The
-app locks again after five minutes out of sight.
+- Latest release: [GitHub](https://github.com/derlocke-ng/kiwi-app/releases/latest)
+- Needs Android 8 or later, and a Kiwi Network with a control node
+- Tested on Android 16 and Android 17
+- License: GPL-3.0-or-later
+- Kiwi collects nothing: [privacy policy](PRIVACY.md)
 
 > [!NOTE]
 > Made with the help of AI (Anthropic's Claude, GitHub Copilot) and tested before every release.
@@ -38,52 +29,42 @@ app locks again after five minutes out of sight.
 ## Install
 
 With [Obtainium](https://github.com/ImranR98/Obtainium): add
-`https://github.com/derlocke-ng/kiwi-app` as an app. It installs the newest release and keeps
-it up to date.
+`https://github.com/derlocke-ng/kiwi-app` as an app. Obtainium installs the newest
+release and tells you about new ones.
 
-By hand, the newest release, signed with the release key:
-<https://github.com/derlocke-ng/kiwi-app/releases/latest/download/kiwi-app.apk>
+Or download the newest release yourself:
+[kiwi-app.apk](https://github.com/derlocke-ng/kiwi-app/releases/latest/download/kiwi-app.apk).
+Kiwi is not in an app store yet.
 
-## Build
+## Quick start
 
-    container/gradlew assembleDebug lint test
+1. On the control page: **+**, *Smartphone or PC*, *Smartphone*. Give the phone a
+   name and choose its group. Turn *Controller* on if it may manage the network.
+2. With *Controller* on: in Kiwi, *Join as controller*, and scan the QR code.
+   With it off: in Kiwi, *VPN*, *Scan a device's QR code*.
+3. To open the network's services on a phone that does not manage it: *Use a
+   network*, then *Scan this Wi-Fi*.
 
-That is `./gradlew` in a podman container with JDK 21 and the Android SDK (platform 37); the
-first run builds the image, which accepts the Android SDK licence. With both installed on the
-host, `./gradlew` does the same. `:core` holds what needs no Android and is tested alone:
+## Documentation
 
-    KIWI_BUILD_TARGET=jdk container/gradlew :core:test
+| Page | What it covers |
+|---|---|
+| [Install and update](docs/install.md) | what Kiwi needs, installing, updating, removing |
+| [Put a phone on the network](docs/join.md) | with a QR code, a link or the network's name |
+| [The phone's VPN](docs/vpn.md) | on and off, Auto-connect, what goes through it |
+| [Open your services](docs/services.md) | the service directory, signing up, game servers |
+| [When something does not work](docs/troubleshooting.md) | what Kiwi says, and what to do about it |
+| [Start a network](docs/start-a-network.md) | the first machine, set up from the phone |
+| [Look after the machines](docs/machines.md) | states, applying changes, updates, backups |
+| [Unlock a machine at home](docs/unlock.md) | a disk that waits while the control node is down |
+| [Kiwi's lock](docs/lock.md) | what opens Kiwi, and how the phone's key is kept |
+| [A lost or new phone](docs/lost-phone.md) | taking a phone off, moving to another one |
+| [Development](docs/development.md) | building, testing, releases |
+| [App stores](docs/stores.md) | F-Droid, Google Play |
 
-Pictures of the screens with a made-up fleet, without a phone, into `app/build/pictures`:
-
-    container/gradlew :app:testDebugUnitTest -Ppictures
-
-## Releases
-
-Every push to main is a release (`.github/workflows/release.yml`): `v0.1.<build>`, where the
-build is the number of commits. The app's `versionName` is the tag without the `v`, its
-`versionCode` the build, so each release installs over the one before. The first two parts are
-`kiwi.version` in `gradle.properties`.
-
-`container/gradlew` hands the same build number in, so a build of your own has the version of
-the commit it is made from.
-
-The workflow needs the release key in the repository's secrets, once:
-
-    keytool -genkeypair -keystore release.jks -alias kiwi -keyalg RSA -keysize 4096 -validity 20000
-    base64 -w0 release.jks | gh secret set KIWI_KEYSTORE
-    gh secret set KIWI_KEYSTORE_PASSWORD
-    gh secret set KIWI_KEY_PASSWORD
-    gh secret set KIWI_KEY_ALIAS --body kiwi
-
-Keep `release.jks` and its passwords somewhere safe, never in the repository: Android takes an
-update only when it is signed with the same key.
-
-## Stores and privacy
-
-How Kiwi gets into F-Droid, and what Google Play asks: [docs/stores.md](docs/stores.md). Kiwi collects nothing:
-[PRIVACY.md](PRIVACY.md).
+The documentation of all Kiwi tools is on
+[kiwi-network.eu](https://kiwi-network.eu/docs/).
 
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE).
+GPL-3.0-or-later; see [LICENSE](LICENSE).

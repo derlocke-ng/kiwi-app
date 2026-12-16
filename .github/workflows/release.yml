@@ -40,7 +40,7 @@ jobs:
           KEYSTORE: ${{ secrets.KIWI_KEYSTORE }}
         run: |
           if [ -z "$KEYSTORE" ]; then
-            echo "::error::No release key: set the secrets KIWI_KEYSTORE, KIWI_KEYSTORE_PASSWORD, KIWI_KEY_ALIAS and KIWI_KEY_PASSWORD (README, Releases)."
+            echo "::error::No release key: set the secrets KIWI_KEYSTORE, KIWI_KEYSTORE_PASSWORD, KIWI_KEY_ALIAS and KIWI_KEY_PASSWORD (docs/development.md, Releases)."
             exit 1
           fi
           printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
