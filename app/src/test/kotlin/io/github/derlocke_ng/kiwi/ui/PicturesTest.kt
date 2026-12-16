@@ -351,6 +351,13 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun about() = picture("about") { AboutScreen({}, {}) }
+
+    @Test
+    fun licence() = picture("licence", dark = true) { LicenceScreen("kiwi") }
+
+    @Test
     fun placeCompliance() = picture("place-compliance") {
         PlaceScreen("/compliance?rule=NIS2", io.github.derlocke_ng.kiwi.Shown(value = place("compliance")), {}, noWays)
     }

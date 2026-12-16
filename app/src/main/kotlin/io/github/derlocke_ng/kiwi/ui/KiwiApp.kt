@@ -927,9 +927,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         },
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
+                        onAbout = { navController.navigate("${Destination.More.route}/about") },
                         areas = null,
                     )
                 }
+                composable("${Destination.More.route}/about") {
+                    AboutScreen(
+                        onText = { navController.navigate("${Destination.More.route}/about/$it") },
+                        onSource = { runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KIWI_SOURCE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    )
+                }
+                composable("${Destination.More.route}/about/{text}") { entry -> LicenceScreen(entry.arguments?.getString("text").orEmpty()) }
                 composable("${Destination.More.route}/backups") {
                     BackupsScreen(
                         model.seen, model.starting, model::refresh,
@@ -1217,6 +1225,7 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
                 MenuRow(stringResource(R.string.vpn), "phone", false) { onGo("kiwi:${Destination.More.route}/vpn") }
                 MenuRow(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") }
                 MenuRow(stringResource(R.string.app_lock), "lock", false) { onGo("kiwi:${Destination.More.route}") }
+                MenuRow(stringResource(R.string.about), "help", false) { onGo("kiwi:${Destination.More.route}/about") }
             }
         }
     }
