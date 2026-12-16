@@ -13,7 +13,8 @@ ships **our** APK, signed with the release key: an install from GitHub and one f
 
 - The recipe is [fdroid.yml](fdroid.yml). It goes to F-Droid's repository
   [fdroiddata](https://gitlab.com/fdroid/fdroiddata) as `metadata/io.github.derlocke_ng.kiwi.yml`, by a merge
-  request from the owner's GitLab account. After that F-Droid takes new tags by itself.
+  request from the owner's GitLab account, with the newest release's version, build number and commit filled in
+  where it has zeros. After that F-Droid takes new tags by itself.
 - What keeps a build the same everywhere: no keys or dates in the APK, the version from the number of commits
   (git counts them where `KIWI_BUILD` is not given), fixed versions of every library, no dependency block for
   Google. Before changing the build, compare: two builds from two places, every file of the APK.
