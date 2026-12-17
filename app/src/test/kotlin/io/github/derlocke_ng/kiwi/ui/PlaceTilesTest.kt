@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Act
 import io.github.derlocke_ng.kiwi.core.Places
@@ -50,5 +51,34 @@ class PlaceTilesTest {
         compose.setContent { PlaceScreen("/devices", Shown(value = Places.of(json)), {}, PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})) }
         compose.onAllNodesWithText("Add smartphone or PC…").assertCountEquals(1)
         compose.onNodeWithText("No device yet.").assertExists()
+    }
+
+    /** A managed desktop's apps: one switched on and one that was off go as the page's form sends them, the hidden mark too. */
+    @Test
+    fun aSheetSendsItsSwitchesAndHiddenFields() {
+        val json = Json.parseToJsonElement(javaClass.getResource("/places/desk_settings.json")!!.readText()) as JsonObject
+        val sent = mutableListOf<Pair<String, String>>()
+        val ways = PlaceWays({ _, _, then -> then(Act.Send("/desktops/desk/save", emptyList())) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/desktops/desk?tab=settings", Shown(value = Places.of(json)), {}, ways) }
+        compose.onNodeWithText("Firefox").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals(listOf("app.org.mozilla.firefox" to "yes"), sent.filter { it.first.startsWith("app.") })
+        assertEquals(listOf("org.inkscape.Inkscape"), sent.filter { it.first == "apps_more" }.map { it.second })
+        assertEquals(listOf("1"), sent.filter { it.first == "apps_shown" }.map { it.second })
+        assertEquals(listOf("ring.quince" to "yes"), sent.filter { it.first.startsWith("ring.") })
+    }
+
+    /** What waits for a machine's window restarts only after the page's question. */
+    @Test
+    fun aRestartThatWaitsIsAskedFirst() {
+        val json = Json.parseToJsonElement(javaClass.getResource("/places/changes.json")!!.readText()) as JsonObject
+        val sent = mutableListOf<String>()
+        val ways = PlaceWays({ _, doing, then -> then(Act.Send("/" + doing, emptyList())) }, { _, act, _, _ -> sent += act.path }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/", Shown(value = Places.of(json)), {}, ways) }
+        compose.onNodeWithText("Now").performClick()
+        assertEquals(emptyList<String>(), sent)
+        compose.onNodeWithText("Restart").performClick()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("/held-now:quince", "/again:medlar"), sent)
     }
 }

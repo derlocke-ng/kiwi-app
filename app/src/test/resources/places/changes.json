@@ -1,0 +1,56 @@
+{
+ "place": {
+  "key": "home",
+  "title": "Home",
+  "sub": "",
+  "parts": [
+   {
+    "key": "changes",
+    "where": "page",
+    "kind": "group",
+    "title": "Changes",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "dot": "warn",
+      "go": "/hosts/quince",
+      "lines": 4,
+      "buttons": [
+       {
+        "label": "Now",
+        "do": "held-now:quince",
+        "style": "suggested",
+        "ask": [
+         "Restart now?",
+         "nextcloud, jellyfin on quince restart for a moment.",
+         "Restart"
+        ],
+        "icon": ""
+       }
+      ],
+      "title": "quince",
+      "sub": "nextcloud, jellyfin restart in its maintenance window (03:00 to 05:00). Everything else of the change is in place."
+     },
+     {
+      "dot": "bad",
+      "go": "/hosts/medlar",
+      "lines": 4,
+      "buttons": [
+       {
+        "label": "Try again",
+        "do": "again:medlar",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "medlar",
+      "sub": "What changed did not apply here (tried 3 times): the container image of paperless could not be fetched: the registry answered that too many were asked for in this hour, and the disk has 2 GB free where 6 GB are needed. It runs what it ran before."
+     }
+    ]
+   }
+  ]
+ }
+}

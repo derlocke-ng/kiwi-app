@@ -1,0 +1,795 @@
+{
+ "place": {
+  "key": "desktop",
+  "title": "desk",
+  "sub": "",
+  "parts": [
+   {
+    "kind": "sheet",
+    "do": "desk-save:desk",
+    "parts": [
+     {
+      "kind": "group",
+      "title": "This desktop",
+      "desc": "Save, then Apply profile brings it to the desktop.",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "managed"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "managed",
+         "post": "managed",
+         "kind": "switch",
+         "type": "str",
+         "value": true,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Managed desktop",
+        "sub": "Its people log in with network accounts, not as admins"
+       },
+       {
+        "property": true,
+        "lines": 0,
+        "title": "On the VPN",
+        "sub": "none"
+       }
+      ]
+     },
+     {
+      "kind": "group",
+      "title": "Kill switch",
+      "desc": "The network sets it; its people cannot change it",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "mode"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "mode",
+         "post": "mode",
+         "kind": "choice",
+         "type": "str",
+         "value": "full",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [
+          {
+           "value": "full",
+           "label": "Full tunnel"
+          },
+          {
+           "value": "network",
+           "label": "Split tunnel"
+          },
+          {
+           "value": "off",
+           "label": "Off"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Mode",
+        "sub": ""
+       }
+      ]
+     },
+     {
+      "key": "apps",
+      "kind": "group",
+      "title": "Apps",
+      "desc": "From Flathub, for everyone on it. Taken off, an app is uninstalled.",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "app.org.mozilla.firefox"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.mozilla.firefox",
+         "post": "app.org.mozilla.firefox",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Firefox",
+        "sub": "Web browser"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.mozilla.thunderbird"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.mozilla.thunderbird",
+         "post": "app.org.mozilla.thunderbird",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Thunderbird",
+        "sub": "Email and calendar"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.libreoffice.LibreOffice"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.libreoffice.LibreOffice",
+         "post": "app.org.libreoffice.LibreOffice",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "LibreOffice",
+        "sub": "Documents, spreadsheets, slides"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.onlyoffice.desktopeditors"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.onlyoffice.desktopeditors",
+         "post": "app.org.onlyoffice.desktopeditors",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "ONLYOFFICE",
+        "sub": "Documents in Microsoft's formats"
+       },
+       {
+        "mark": [
+         "field",
+         "app.com.nextcloud.desktopclient.nextcloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.com.nextcloud.desktopclient.nextcloud",
+         "post": "app.com.nextcloud.desktopclient.nextcloud",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Nextcloud",
+        "sub": "Keeps a folder in step with Nextcloud"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.keepassxc.KeePassXC"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.keepassxc.KeePassXC",
+         "post": "app.org.keepassxc.KeePassXC",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "KeePassXC",
+        "sub": "Passwords in a file"
+       },
+       {
+        "mark": [
+         "field",
+         "app.com.bitwarden.desktop"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.com.bitwarden.desktop",
+         "post": "app.com.bitwarden.desktop",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Bitwarden",
+        "sub": "Passwords, works with Vaultwarden"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.gnome.SimpleScan"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.gnome.SimpleScan",
+         "post": "app.org.gnome.SimpleScan",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Document Scanner",
+        "sub": "Scans to PDF"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.remmina.Remmina"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.remmina.Remmina",
+         "post": "app.org.remmina.Remmina",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Remmina",
+        "sub": "Remote desktop, RDP and VNC"
+       },
+       {
+        "mark": [
+         "field",
+         "app.org.gimp.GIMP"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "app.org.gimp.GIMP",
+         "post": "app.org.gimp.GIMP",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "GIMP",
+        "sub": "Photos and images"
+       },
+       {
+        "mark": [
+         "field",
+         "apps_more"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "apps_more",
+         "post": "apps_more",
+         "kind": "entry",
+         "type": "str",
+         "value": "org.inkscape.Inkscape",
+         "hint": "app IDs from Flathub, like org.inkscape.Inkscape",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "More apps",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "apps_shown"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "apps_shown",
+         "post": "apps_shown",
+         "kind": "hidden",
+         "type": "str",
+         "value": "1",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       }
+      ]
+     },
+     {
+      "kind": "group",
+      "title": "Disk",
+      "desc": "Its Clevis binding (NBDE) to these Tang servers",
+      "info": "Its LUKS password opens it at its console too.",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "ring.quince"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "ring.quince",
+         "post": "ring.quince",
+         "kind": "switch",
+         "type": "str",
+         "value": true,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Tang server quince",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "ring.medlar"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "ring.medlar",
+         "post": "ring.medlar",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Tang server medlar",
+        "sub": "The desktop cannot reach it at boot"
+       },
+       {
+        "mark": [
+         "field",
+         "rings_shown"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "rings_shown",
+         "post": "rings_shown",
+         "kind": "hidden",
+         "type": "str",
+         "value": "1",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       }
+      ]
+     },
+     {
+      "key": "install",
+      "kind": "group",
+      "title": "Installation",
+      "desc": "Its next install media are made with these.",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "system"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "system",
+         "post": "system",
+         "kind": "choice",
+         "type": "str",
+         "value": "",
+         "hint": "",
+         "help": "Phoenix Desktop is Bluefin whose encrypted disk the network's Tang servers unlock from the first start. DX: with developer tools.",
+         "doc": "",
+         "options": [
+          {
+           "value": "bluefin",
+           "label": "Bluefin Classic"
+          },
+          {
+           "value": "bluefin-dx",
+           "label": "Bluefin Classic DX"
+          },
+          {
+           "value": "silverblue",
+           "label": "Fedora Silverblue"
+          },
+          {
+           "value": "phoenix",
+           "label": "Phoenix Desktop"
+          },
+          {
+           "value": "phoenix-dx",
+           "label": "Phoenix Desktop DX"
+          },
+          {
+           "value": "phoenix-nvidia",
+           "label": "Phoenix Desktop, NVIDIA"
+          },
+          {
+           "value": "phoenix-dx-nvidia",
+           "label": "Phoenix Desktop DX, NVIDIA"
+          },
+          {
+           "value": "phoenix-t14amd",
+           "label": "Phoenix Desktop, T14 AMD"
+          },
+          {
+           "value": "phoenix-dx-t14amd",
+           "label": "Phoenix Desktop DX, T14 AMD"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Operating system",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "keymap"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "keymap",
+         "post": "keymap",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "us, de, fr…",
+         "help": "At the install and at the LUKS password prompt.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Keyboard layout",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "timezone"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "timezone",
+         "post": "timezone",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Time zone",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "lang"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "lang",
+         "post": "lang",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Language",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "disk"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "disk",
+         "post": "disk",
+         "kind": "entry",
+         "type": "str",
+         "value": "all",
+         "hint": "all: every disk is wiped; or one, like /dev/nvme0n1",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Install disk",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "disk_key"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "disk_key",
+         "post": "disk_key",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "Off: its person sets the LUKS password at the install.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Network-managed LUKS password",
+        "sub": "The Tang servers unlock the disk"
+       },
+       {
+        "mark": [
+         "field",
+         "address"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "address",
+         "post": "address",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "empty: from DHCP",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Static IP address",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "gateway"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "gateway",
+         "post": "gateway",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Default gateway",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "dns",
+         "post": "dns",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "empty: from DHCP",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "DNS servers",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "ssid"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "ssid",
+         "post": "ssid",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "empty: a cable",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Wi-Fi SSID",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "wifi_pw"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "wifi_pw",
+         "post": "wifi_pw",
+         "kind": "password",
+         "type": "str",
+         "value": "",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Wi-Fi password",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "admin_key"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "admin_key",
+         "post": "admin_key",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "logs in as kiwi",
+         "help": "An SSH public key that may log in as the local admin user kiwi. Empty: none.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Admin SSH key",
+        "sub": ""
+       }
+      ]
+     }
+    ],
+    "buttons": [
+     {
+      "label": "Save",
+      "do": "desk-save:desk",
+      "style": "suggested",
+      "ask": null,
+      "icon": ""
+     }
+    ],
+    "note": "Only what you change is saved. Apply profile brings it to the desktop."
+   }
+  ]
+ }
+}
