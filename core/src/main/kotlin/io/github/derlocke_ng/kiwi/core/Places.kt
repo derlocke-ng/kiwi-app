@@ -20,6 +20,8 @@ data class PlaceAnswer(
     val acts: Map<String, Act?>?,
     /** What the control node shows once (an invite code, a QR code): never part of [place], never kept. */
     val once: List<OnceShown> = emptyList(),
+    /** Why something asked for was not done (an order a machine's agent refused): said once, in red, as the page's banner. */
+    val error: String = "",
 )
 
 /** A code shown once (`shown_once`, kiwi-server 639), and whether it is shown as a QR code. */
@@ -72,7 +74,7 @@ object Places {
         // an answer that is no place carries only what is shown once (a device's config, a LUKS password)
         if (place == null && once.isEmpty()) return null
         val acts = (json["acts"] as? JsonObject)?.mapValues { (_, v) -> actOf(v) }
-        return PlaceAnswer(place, json.str("said"), json.str("here"), acts, once)
+        return PlaceAnswer(place, json.str("said"), json.str("here"), acts, once, json.str("error"))
     }
 
     /** What a `do` is, asked of the control node (`POST /api/act`); null where the page has no way for it. */
