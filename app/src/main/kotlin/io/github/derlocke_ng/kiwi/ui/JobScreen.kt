@@ -70,6 +70,7 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "rotate" -> R.string.job_rotate
     "rotate-seed" -> R.string.job_rotate_seed
     "rotate-ring" -> R.string.job_rotate_ring
+    "rotate-luks" -> R.string.job_rotate_luks
     "rotate-ca" -> R.string.job_rotate_ca
     "rotate-wireguard" -> R.string.job_rotate_wireguard
     else -> null

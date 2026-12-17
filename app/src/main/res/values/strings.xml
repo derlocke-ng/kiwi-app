@@ -619,6 +619,7 @@
     <string name="rotate_ring_ask">Rotate the Tang keys of %1$s, and bind every disk it unlocks to them again?</string>
     <string name="rotate_ring_leave_ask">Skip %1$s? Once the old Tang keys go, only its LUKS password opens it.</string>
     <string name="job_rotate_ring">Rotate Tang keys</string>
+    <string name="job_rotate_luks">New LUKS password for</string>
     <string name="confirm_switch">%1$s now? It goes on with the replica; %2$s gives it up when back.</string>
     <string name="moving_parts">Moving its apps</string>
     <string name="moving_parts_what">An app moves with its data, secrets and name. On warm standby nothing is lost.</string>
