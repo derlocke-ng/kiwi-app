@@ -85,4 +85,15 @@ class PlacesTest {
             assertTrue("ABCD" !in made.once.first().shown.toString())
         }
     }
+
+    /** An order the machine's agent refused: its words come with the machine's place, apart from what the page says. */
+    @Test
+    fun aPlaceCarriesWhyAnOrderWasRefused() {
+        val answer = Places.of(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"place": {"key": "host", "title": "quince", "parts": []}, "said": "", "here": "/hosts/quince", "acts": {},
+               "error": "its agent does not take orders yet"}""",
+        ) as kotlinx.serialization.json.JsonObject)!!
+        assertEquals("its agent does not take orders yet", answer.error)
+        assertEquals("", Places.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"place": {"parts": []}}""") as kotlinx.serialization.json.JsonObject)!!.error)
+    }
 }

@@ -161,7 +161,7 @@ internal fun PlaceScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             above()
             Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            (said ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
+            (said ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
                 Text(
                     text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
