@@ -113,7 +113,7 @@ object Jobs {
     private val KIND = mapOf(
         "apply" to "change", "setup" to "change", "restore" to "change", "move" to "change", "move-gone" to "change",
         "switch" to "change", "remove" to "change", "adopt" to "change", "rotate" to "change", "rotate-seed" to "change",
-        "rotate-ring" to "change", "erase" to "change", "update" to "update", "backup" to "backup", "save" to "backup",
+        "rotate-ring" to "change", "rotate-luks" to "change", "erase" to "change", "update" to "update", "backup" to "backup", "save" to "backup",
         "prune" to "backup", "start-new" to "backup", "reboot" to "start", "wake" to "start", "poweroff" to "start", "unlock" to "start",
         "firmware" to "update", "firmware-now" to "update", "netboot" to "change",
     )
