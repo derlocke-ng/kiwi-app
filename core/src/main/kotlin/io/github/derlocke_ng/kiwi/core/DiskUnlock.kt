@@ -44,6 +44,9 @@ sealed interface Unlocked {
     /** Its boot system does not take this phone's key (not written there yet). */
     data object NotLetIn : Unlocked
 
+    /** What the phone keeps for it (its key, the kit) could not be read now: nothing was sent. */
+    data object KeyUnread : Unlocked
+
     /** It took the password and still waits: the password was refused. [said] is what it said. */
     data class Refused(val said: String) : Unlocked
 

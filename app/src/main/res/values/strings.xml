@@ -569,6 +569,7 @@
     <string name="problem_locked">Unlock Kiwi to go on.</string>
     <string name="problem_last_lock">One way to unlock Kiwi has to stay.</string>
     <string name="problem_unexpected">Something went wrong in Kiwi.</string>
+    <string name="problem_kept_unread">Kiwi could not read what it keeps on this phone. Try again.</string>
     <string name="problem_key_lost">This way to unlock Kiwi is gone. Use another, or join as controller again.</string>
     <string name="store_keys">Controller keys</string>
     <string name="store_keys_classic">Classic</string>

@@ -106,6 +106,7 @@ fun Problem.text(): Int = when (this) {
     Problem.VpnFailed -> R.string.problem_vpn_failed
     Problem.Unexpected -> R.string.problem_unexpected
     Problem.KeyLost -> R.string.problem_key_lost
+    Problem.KeptUnread -> R.string.problem_kept_unread
 }
 
 /** What a lock is called. */
