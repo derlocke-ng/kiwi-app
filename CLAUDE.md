@@ -347,7 +347,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **A phone that blocks everything without a VPN** ("Block connections without VPN", on by
   default on GrapheneOS; no app can set or clear it): the running tunnel asks
   (`isLockdownEnabled`), the VPN's screen says what it means with the way to the phone's
-  settings, turning it off asks first, and Auto-connect keeps it on at a site.
+  settings, turning it off asks first, and Auto-connect keeps it on at a site. A split tunnel has no Internet
+  then: Kiwi asks before changing to it (the owner, 18 Dec 2026).
 - **Not there yet**: AmneziaWG.
 
 ## Build

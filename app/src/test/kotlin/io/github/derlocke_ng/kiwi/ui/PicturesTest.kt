@@ -1055,6 +1055,9 @@ class PicturesTest {
     fun vpnBlocks() = picture("vpn-blocks") { VpnScreen(vpnOn.copy(blocks = true, auto = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
 
     @Test
+    fun vpnBlocksSplit() = picture("vpn-blocks-split") { VpnScreen(vpnOn.copy(blocks = true, through = Through.Network), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
+
+    @Test
     fun vpnNew() = picture("vpn-new", dark = true) {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("devices", "family", "guests"), "family", closed = setOf("family", "guests")), {}, {}, { _, _, _ -> }, {}, {})
     }

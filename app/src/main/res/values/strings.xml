@@ -650,6 +650,8 @@
     <string name="job_switch">Switchover</string>
     <string name="vpn_blocks">This phone blocks everything without the VPN</string>
     <string name="vpn_blocks_what">“Block connections without VPN” is on: without the VPN, no network at all.</string>
+    <string name="vpn_blocks_split">Split tunnel has no Internet then. Turn the block off, or use Full tunnel.</string>
+    <string name="vpn_split_blocks_ask">Your phone blocks all else: Split tunnel leaves no Internet. Switch anyway?</string>
     <string name="vpn_past">Traffic can get past the VPN</string>
     <string name="vpn_past_what">While it restarts, as in an update. Turn on “Block connections without VPN”.</string>
     <string name="vpn_off_blocks_ask">Turn the VPN off? The phone has no network until it is on again.</string>

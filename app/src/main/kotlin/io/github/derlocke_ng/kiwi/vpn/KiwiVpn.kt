@@ -426,6 +426,11 @@ class KiwiVpn(private val app: Context) {
         seen = seen.copy(blocks = now)
     }
 
+    /** Whether the phone blocks, asked again: its owner may have changed it in the phone's settings meanwhile. */
+    fun lookAgain() {
+        if (up) scope.launch { lookWhetherItBlocks() }
+    }
+
     /** Show what is kept; and while the tunnel is up, watch its masters. */
     private fun show(trouble: KiwiException? = null) {
         val now = kept
