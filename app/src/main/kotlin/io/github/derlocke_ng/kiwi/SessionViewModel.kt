@@ -222,8 +222,12 @@ data class Shown<T>(
     val detail: String? = null,
 )
 
-class SessionViewModel(app: Application) : AndroidViewModel(app) {
+class SessionViewModel(app: Application, private val restore: androidx.lifecycle.SavedStateHandle) : AndroidViewModel(app) {
     companion object {
+        /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
+        private const val SAVED_STARTER = "first-run-starter"
+        private const val SAVED_HOSTER = "first-run-hoster"
+
         /** Android 17: the first to keep apps off the local network until the owner allows it. */
         const val LOCAL_NETWORK_SINCE = 37
 
@@ -2104,6 +2108,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val api = starterApi() ?: return
         firstRun = try {
             firstRun.copy(busy = false, form = io { FirstRun.read(api) }.knowing(phoneKnows()), problem = null, detail = null)
+                .also { now -> now.starter?.let { restore[SAVED_STARTER] = it.code() } }
         } catch (e: KiwiException) {
             firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
         }
@@ -2136,20 +2141,62 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         firstRun = firstRun.copy(busy = true, problem = null)
         hosterFollow = viewModelScope.launch {
             try {
-                var signIn = io { FirstRun.hoster(api, code, hoster) }
+                val signIn = io { FirstRun.hoster(api, code, hoster) }
                 firstRun = firstRun.copy(busy = false, hoster = signIn)
+                restore[SAVED_HOSTER] = signIn.handle
                 if (signIn.url.isNotEmpty()) open(signIn.url)
-                // followed until the servers are listed or it failed; a quarter of an hour at most
-                repeat(300) {
-                    if (signIn.state in setOf("listed", "failed") || firstRun.made != null) return@launch
-                    delay(3000)
-                    signIn = io { FirstRun.hosterState(api, signIn.handle) }
-                    firstRun = firstRun.copy(hoster = signIn)
-                }
+                followHoster(api, signIn)
             } catch (e: KiwiException) {
                 firstRun = firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
             }
         }
+    }
+
+    /** The hoster's sign-in followed until the servers are listed or it failed; a quarter of an hour at most. */
+    private suspend fun followHoster(api: ControlApi, first: HosterSignIn) {
+        var signIn = first
+        repeat(300) {
+            if (signIn.state in setOf("listed", "failed") || firstRun.made != null) return
+            delay(3000)
+            signIn = io { FirstRun.hosterState(api, signIn.handle) }
+            firstRun = firstRun.copy(hoster = signIn)
+        }
+    }
+
+    /**
+     * Android ended Kiwi during the first run (the hoster's sign-in in the browser): the first machine read again,
+     * and that sign-in followed on. The answers come back with the screen's saved state; the setup code is typed again.
+     */
+    private fun firstRunBack() {
+        val code = restore.get<String>(SAVED_STARTER) ?: return
+        val starter = runCatching { Starter.parse(code) }.getOrNull()
+        if (starter == null || phone.membership() != null) {
+            firstRunForget()
+            return
+        }
+        firstRun = FirstRunState(starter = starter, busy = true)
+        val handle = restore.get<String>(SAVED_HOSTER)
+        viewModelScope.launch {
+            readFirstRun()
+            val api = starterApi() ?: return@launch
+            if (handle.isNullOrEmpty() || firstRun.form == null) return@launch
+            hosterFollow = viewModelScope.launch {
+                runCatching {
+                    val signIn = io { FirstRun.hosterState(api, handle) }
+                    firstRun = firstRun.copy(hoster = signIn)
+                    followHoster(api, signIn)
+                }
+            }
+        }
+    }
+
+    private fun firstRunForget() {
+        restore.remove<String>(SAVED_STARTER)
+        restore.remove<String>(SAVED_HOSTER)
+    }
+
+    init {
+        firstRunBack()
     }
 
     /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */
@@ -2175,7 +2222,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 // the network takes this key now: the phone keeps its membership at once, not only once the
                 // recovery key is written down (a process ended meanwhile would lose the only key on the phone)
                 val kept = runCatching { io { phone.keep(membershipOf(starter, made, name), key, phonePassword) } }.isSuccess
-                firstRun.copy(busy = false, made = made, starter = starter, kept = kept)
+                firstRun.copy(busy = false, made = made, starter = starter, kept = kept).also { firstRunForget() }
             } catch (e: SetupRefused) {
                 firstRun.copy(busy = false, wrong = e.wrong, problem = Problem.Refused, detail = e.said)
             } catch (e: KiwiException) {
@@ -2220,6 +2267,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (firstRun.busy) return
         hosterFollow?.cancel()
         firstRun = FirstRunState()
+        firstRunForget()
     }
 
     /** This phone's membership of a network made on its first machine: there, by its certificate's sum, until its page moves. */

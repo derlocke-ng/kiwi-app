@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -188,10 +189,13 @@ private fun Questions(
     val form = state.form ?: return
     val all = form.steps.flatMap { it.questions }
     // every answer starts as its default: the conditions read them
-    val answers = remember(form) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines" && q.type != "apps") put(q.id, q.defaultText) } } }
+    // kept in the saved state: Android may end Kiwi while the hoster's sign-in is open in the browser
+    val answers = rememberSaveable(form, saver = AnswersSaver) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines" && q.type != "apps") put(q.id, q.defaultText) } } }
     var page by rememberSaveable { mutableStateOf(0) }
     // the setup code opens the machine: never kept in the saved state
     var code by remember { mutableStateOf("") }
+    // back after Android ended Kiwi: the answers are there, the setup code is typed again on the first page
+    LaunchedEffect(Unit) { if (page > 0 && code.isEmpty()) page = 0 }
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -376,3 +380,9 @@ private fun Recovery(state: FirstRunState, onDone: () -> Unit) {
         Button(onClick = onDone) { Text(stringResource(R.string.first_written)) }
     }
 }
+
+/** The first run's answers, kept in the saved state as id, answer, id, answer. */
+private val AnswersSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+    save = { m -> m.flatMap { (k, v) -> listOf(k, v) } },
+    restore = { l -> mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { if (it.size == 2) put(it[0], it[1]) } } },
+)

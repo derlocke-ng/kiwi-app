@@ -135,6 +135,22 @@ class WireTest {
     }
 
     @Test
+    fun `moved to the other master, the address in its range leaves first`() {
+        // as kiwi-server's join_configs makes it: the exit's master first, each address with its range's size
+        val joined = two
+            .replace("Address = 10.8.0.5/32, 10.9.0.5/32", "Address = 10.8.0.5/16, 10.9.0.5/16")
+            .replace("AllowedIPs = 10.8.0.0/16", "AllowedIPs = 10.8.0.0/16, 0.0.0.0/0, ::/0")
+        val wire = Wire.parse(joined)
+        assertEquals(0, wire.exit)
+        assertTrue(wire.text().contains("Address = 10.8.0.5/16, 10.9.0.5/16\nDNS = 10.8.0.1, 10.9.0.1"))
+        // the first master gone: everything through the second, from its address, its name server first
+        assertTrue(wire.text(out = 1).contains("Address = 10.9.0.5/16, 10.8.0.5/16\nDNS = 10.9.0.1, 10.8.0.1"))
+        assertEquals(listOf(listOf("10.8.0.0/16"), listOf("10.9.0.0/16", "0.0.0.0/0", "::/0")), allowed(wire.text(out = 1)))
+        // and back
+        assertEquals(wire.text(), wire.text(out = 0))
+    }
+
+    @Test
     fun `everything moves to the other master while its own is gone, and back`() {
         val now = 1_800_000_000_000L
         val fresh = now - 30_000

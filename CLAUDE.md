@@ -44,7 +44,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   trusted already (overlap, Finish, Undo) and a new CA in it has a cross certificate the trusted
   CA signed; after each login, every half hour and when the registry names another CA, for the
   session, the people's part and Auto-connect. A chain still ending in the cross certificate after
-  Finish counts up to the new CA. A phone off through the whole overlap joins again.
+  Finish counts up to the new CA. The background look (`Watcher`, every 15 minutes, no token) takes the
+  bundle too: only a phone switched off through the whole overlap joins again.
 - **At home the control node answers at its LAN address** (the LAN's DNS gives it). From
   Android 17 on an app is kept off the local network until the owner allows it
   (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"): the app asks before it joins or logs in.
@@ -65,6 +66,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   on record) and sends Unlock disk itself (`DiskUnlock` in `core`, JSch): over the Wi-Fi, at literal
   addresses inside its ranges, the key exchange post-quantum and classic at once (ML-KEM-768 or sntrup761
   with X25519; no other), the password on standard input without a line end. Another key: nothing sent.
+- **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
+  a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
+  every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
 - **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
   (`ControlApi.renew`); Kiwi locks only where that fails.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs
@@ -301,7 +305,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   control page: the same config.
 - **The one thing the app decides**: with a full tunnel and the master it leaves through
   gone while another answers, the full tunnel moves to that one, and back when the
-  config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`).
+  config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`); the address in the new exit's range then leaves first, as kiwi-server's `exit_first`.
 - **A master's key rotated** (kiwi-server 591): `GET /api/devices/{name}` says `vpn_next`
   (its address, old and new key) from Announce on; the app keeps both, asked at login and every
   half hour while it is open. A master so named without a handshake for 3 minutes awake and online

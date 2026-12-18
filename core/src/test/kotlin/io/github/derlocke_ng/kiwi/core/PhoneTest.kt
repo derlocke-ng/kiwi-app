@@ -220,6 +220,22 @@ class PhoneTest {
             assertNull(text, Phone(file(), FakeVault()).membership())
         }
     }
+
+    @Test
+    fun aRotatedCaTakenInTheBackgroundChangesOnlyTheCa() {
+        val vault = FakeVault()
+        val me = Membership("https://control.example.org", "phone", "store", "OLD CA")
+        val session = Phone(file(), vault)
+        session.keep(me, AgeKey.new())
+        val locks = session.locks()
+        // the background look has a Phone of its own
+        Phone(file(), vault).caMoved(me.url, "NEW CA")
+        assertEquals(me.copy(caPem = "NEW CA"), session.membership())
+        assertEquals(locks, session.locks())
+        // another network's CA is not taken
+        Phone(file(), vault).caMoved("https://elsewhere.example.org", "OTHER CA")
+        assertEquals("NEW CA", session.membership()!!.caPem)
+    }
 }
 
 class PasswordBoxTest {

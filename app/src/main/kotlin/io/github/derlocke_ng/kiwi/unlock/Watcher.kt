@@ -16,6 +16,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.github.derlocke_ng.kiwi.MainActivity
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.KiwiApplication
+import io.github.derlocke_ng.kiwi.core.CaBundle
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.Membership
@@ -35,6 +37,7 @@ import javax.crypto.spec.GCMParameterSpec
  * per wait, "NAME waits for unlock", whose tap opens its page. The controller key rests behind Kiwi's lock, so this
  * asks with the watch token a login got (`Watch` in core), sealed by a Keystore key no lock guards, as the VPN's
  * config: it reads which machines wait, nothing else. Every 15 minutes with a network, and once after each login.
+ * The same look follows a rotation of the network's CA (`/api/ca`, no token), as the session does.
  */
 object Watcher {
     private const val EVERY = 1
@@ -82,7 +85,8 @@ object Watcher {
     internal fun look(context: Context) {
         val store = WatchStore(context)
         val (url, token) = store.read() ?: return
-        val membership = Phone(File(context.filesDir, "controller.json"), KeystoreVault(context)).membership()
+        val phone = Phone(File(context.filesDir, "controller.json"), KeystoreVault(context))
+        val membership = phone.membership()
         if (membership == null || membership.url != url) {
             forget(context)
             return
@@ -95,6 +99,17 @@ object Watcher {
             lookup.beside.set(host, lan.split(',').filter { it.isNotBlank() })
         }
         val api = ControlApi(url, membership.caPem, token, lookup, pin = membership.pinBytes)
+        // a CA rotation followed while Kiwi is closed (backlog 33): its bundle, then its end, taken over this connection
+        // as the session does (CaBundle), so a phone not opened through the overlap does not have to join again
+        if (membership.pin == null && membership.caPem.isNotBlank()) {
+            runCatching { CaBundle.fresh(api, membership.caPem) }.getOrNull()?.let { ca ->
+                runCatching {
+                    api.trust(ca)
+                    phone.caMoved(url, ca)
+                    host?.let { (context.applicationContext as? KiwiApplication)?.vpn?.homeCa(it, ca) }
+                }
+            }
+        }
         val waiting = Watch.waiting(api)
         if (waiting == null) {
             // withdrawn (the controller removed or the store rekeyed): the next login asks for a new one
