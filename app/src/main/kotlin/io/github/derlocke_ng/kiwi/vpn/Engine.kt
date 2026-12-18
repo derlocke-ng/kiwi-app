@@ -120,8 +120,8 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     @Synchronized
     fun stats(): Map<String, PeerStats> = if (handle == NONE) emptyMap() else WireStats.parse(Native.config(handle).orEmpty())
 
-    /** Whether the phone blocks every connection without a VPN; null while there is no tunnel to ask with. */
-    fun blocks(): Boolean? = running.getNow(null)?.isLockdownEnabled
+    /** Whether the phone blocks every connection without a VPN; null while there is no tunnel to ask with, or before Android 10. */
+    fun blocks(): Boolean? = if (Build.VERSION.SDK_INT >= 29) running.getNow(null)?.isLockdownEnabled else null
 
     /** Android ended the service: another app's VPN, or the owner in the phone's settings. */
     @Synchronized
