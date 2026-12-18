@@ -37,6 +37,24 @@ class NextKeyTest {
     private val min = 60_000L
 
     @Test
+    fun `what the watch says is added, and an end it says takes no key away`() {
+        val config = Wire.parse(two)
+        assertEquals(rotating, Wire.learnt(config, emptyList(), rotating))
+        assertEquals(rotating, Wire.learnt(config, rotating, rotating))
+        // finished while Kiwi was closed: the config kept still has the old key, so the new one stays in use
+        val after = Wire.learnt(config, rotating, emptyList())
+        assertEquals(rotating, after)
+        assertEquals(new, config.withKeys(Wire.keysFor(config, after, mapOf(old to new))).peers[0].publicKey)
+        // cancelled and announced anew: the pair of the same master is the new one
+        val again = listOf(NextKey("10.8.0.1", old, key(9)))
+        assertEquals(again, Wire.learnt(config, rotating, again))
+        // another master's beside it; one about no key of this config changes nothing
+        val second = NextKey("10.9.0.1", other, key(11))
+        assertEquals(rotating + second, Wire.learnt(config, rotating, listOf(second)))
+        assertEquals(rotating, Wire.learnt(config, rotating, listOf(NextKey("10.8.0.1", new, key(12)))))
+    }
+
+    @Test
     fun `a master silent through a rotation takes its other key, one that shakes hands keeps its own`() {
         val s = Silence()
         // the first look: nothing yet, whatever was heard

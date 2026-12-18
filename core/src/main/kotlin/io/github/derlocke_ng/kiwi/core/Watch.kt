@@ -12,6 +12,12 @@ data class Wait(val name: String, val since: Long) {
 }
 
 /**
+ * One look with the watch token: the machines waiting, and for this phone's VPN device the masters whose
+ * WireGuard key is being rotated ([next]; null where the control node did not say: older, or no such device).
+ */
+data class Watched(val waiting: List<Wait>, val next: List<NextKey>?)
+
+/**
  * The machines waiting for unlock, asked while Kiwi is locked (the owner, 18 Dec 2026). The controller key rests
  * behind Kiwi's lock, so a login gets a watch token (`POST /api/watch`) that reads only `GET /api/watch`: which
  * machines wait, nothing else. It is kept apart from the key, as the VPN's config, and the control node withdraws it
@@ -29,15 +35,34 @@ object Watch {
     }
 
     /** The machines waiting now, asked with a watch token; null when that token is no longer taken (withdrawn). */
-    fun waiting(api: ControlApi): List<Wait>? {
-        val answer = api.call("GET", "/api/watch")
+    fun waiting(api: ControlApi): List<Wait>? = look(api)?.waiting
+
+    /**
+     * The machines waiting now and, with [device] (this phone's VPN, kiwi-server 2.404), its `vpn_next` as
+     * `GET /api/devices/{name}` gives it, so a master's key rotation is followed while Kiwi is closed. Null when
+     * the token is no longer taken (withdrawn).
+     */
+    fun look(api: ControlApi, device: String = ""): Watched? {
+        val path = if (device.isNotEmpty() && isDeviceName(device)) "/api/watch?device=$device" else "/api/watch"
+        val answer = api.call("GET", path)
         return when (answer.status) {
-            200 -> (answer.json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
-                val o = w as? JsonObject ?: return@mapNotNull null
-                val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
-                val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
-                Wait(name, since)
-            }
+            200 -> Watched(
+                (answer.json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
+                    val o = w as? JsonObject ?: return@mapNotNull null
+                    val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
+                    val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
+                    Wait(name, since)
+                },
+                // left out: not said (older, no such device); null: none announced
+                if (device.isEmpty() || "vpn_next" !in answer.json) {
+                    null
+                } else {
+                    Wire.nextOf(
+                        (answer.json["vpn_next"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                            .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
+                    )
+                },
+            )
             401, 403, 404 -> null
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
         }

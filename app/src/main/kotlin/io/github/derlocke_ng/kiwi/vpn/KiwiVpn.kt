@@ -241,6 +241,30 @@ class KiwiVpn(private val app: Context) {
     private fun mine(config: String, kept: VpnKept?): String =
         kept?.let { WireKey.privateOf(it.config) }?.let { WireKey.fill(config, it) } ?: config
 
+    /** The device this VPN is on the control node, once what is kept was read (the app may have just started); else "". */
+    suspend fun deviceName(): String = withContext(Dispatchers.Main.immediate) {
+        oneAtATime.withLock { kept?.name.orEmpty() }
+    }
+
+    /**
+     * The masters whose key is being rotated, as the watch [said] with Kiwi closed: added to those known
+     * ([Wire.learnt]), none taken away. Kept once this returns: the control node counts this phone as told.
+     */
+    suspend fun learnNext(said: List<NextKey>) = withContext(Dispatchers.Main.immediate) {
+        val now = oneAtATime.withLock { kept } ?: return@withContext
+        if (Wire.learnt(Wire.parse(now.config), now.next, said) == now.next) return@withContext
+        var refit = false
+        change(refit = false) { k ->
+            k ?: return@change null
+            val config = Wire.parse(k.config)
+            val next = Wire.learnt(config, k.next, said)
+            val keys = Wire.keysFor(config, next, k.keys)
+            refit = keys != k.keys
+            k.copy(next = next, keys = keys)
+        }
+        if (refit) change { it }
+    }
+
     /** The device this VPN is on the control node, found after it was taken without one (a scanned code). */
     fun named(name: String) {
         if (!io.github.derlocke_ng.kiwi.core.isDeviceName(name)) return

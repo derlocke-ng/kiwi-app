@@ -25,6 +25,7 @@ import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Wait
 import io.github.derlocke_ng.kiwi.core.Watch
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -110,7 +111,12 @@ object Watcher {
                 }
             }
         }
-        val waiting = Watch.waiting(api)
+        // this phone's VPN by its device name: a master's key rotation followed while Kiwi is closed (backlog 33)
+        val vpn = (context.applicationContext as? KiwiApplication)?.vpn
+        val looked = Watch.look(api, vpn?.let { runBlocking { it.deviceName() } }.orEmpty())
+        // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
+        looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
+        val waiting = looked?.waiting
         if (waiting == null) {
             // withdrawn (the controller removed or the store rekeyed): the next login asks for a new one
             forget(context)
