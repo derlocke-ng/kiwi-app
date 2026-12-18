@@ -124,6 +124,67 @@ class DiskUnlockTest {
         }
     }
 
+    /** A master's end of a tunnel: it passes bytes on, and takes a connection even where the boot system is gone. */
+    private class Master(private val to: Int) : AutoCloseable {
+        private val server = java.net.ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        val port: Int get() = server.localPort
+
+        init {
+            Thread {
+                runCatching {
+                    while (true) {
+                        val phone = server.accept()
+                        Thread {
+                            runCatching {
+                                java.net.Socket("127.0.0.1", to).use { boot ->
+                                    val back = Thread { runCatching { boot.getInputStream().copyTo(phone.getOutputStream()) }; runCatching { phone.close() } }
+                                    back.start()
+                                    runCatching { phone.getInputStream().copyTo(boot.getOutputStream()) }
+                                    runCatching { boot.shutdownOutput() }
+                                    back.join()
+                                }
+                            }
+                        }.apply { isDaemon = true }.start()
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+        }
+
+        override fun close() = server.close()
+    }
+
+    @Test
+    fun `through a master's tunnel it is the same boot system, opened the same way`() {
+        val phone = SshKey.new()
+        BootSystem(phone, "made-up-password").use { boot ->
+            Master(boot.server.port).use { master ->
+                val closed = java.net.ServerSocket(0).use { it.localPort }
+                // its own port is nothing here (another LAN), the master's leads to it
+                val ways = listOf(DiskUnlock.Way(here, closed), DiskUnlock.Way(here, master.port))
+                assertEquals(BootShows.Silent, DiskUnlock.shows(boot.machine, ways[0]))
+                assertEquals(BootShows.Waits, DiskUnlock.shows(boot.machine, ways[1]))
+                // opened: the master still takes connections, but no boot system greets behind it
+                assertEquals(Unlocked.Opened, DiskUnlock.unlock(boot.machine, ways, phone, "made-up-password"))
+                assertEquals(listOf("unlock:made-up-password"), boot.heard.toList())
+            }
+        }
+    }
+
+    @Test
+    fun `another key at one way gets nothing, and the next way is tried`() {
+        val phone = SshKey.new()
+        BootSystem(phone, "another-password").use { stranger ->
+            BootSystem(phone, "made-up-password").use { boot ->
+                val strangers = DiskUnlock.Way(here, stranger.server.port)
+                // a stranger through a tunnel: never sent the password
+                assertEquals(Unlocked.OtherKey, DiskUnlock.unlock(boot.machine, listOf(strangers), phone, "made-up-password"))
+                assertEquals(Unlocked.Opened, DiskUnlock.unlock(boot.machine, listOf(strangers, DiskUnlock.Way(here, boot.server.port)), phone, "made-up-password"))
+                assertTrue(stranger.heard.isEmpty())
+            }
+        }
+        assertEquals(Unlocked.Silent, DiskUnlock.unlock(KitMachine("damson", emptyList(), 2222, PublicKeyEntry.toString(net.i2p.crypto.eddsa.KeyPairGenerator().generateKeyPair().public), true), emptyList<DiskUnlock.Way>(), phone, "x"))
+    }
+
     @Test
     fun `nothing at its addresses is silent`() {
         val phone = SshKey.new()

@@ -61,7 +61,7 @@ versions, one after the other. This takes a while, and some services restart.
 ## Unlock, restart, switch off
 
 - A machine that waits for unlock has *Unlock disk* on its page. If the control
-  node itself waits, see [Unlock a machine at home](unlock.md).
+  node itself waits, see [Unlock a machine from the phone](unlock.md).
 - *Reboot…*, *Power off…* and other rare actions are in the machine's ⋮ menu. Kiwi
   asks before each, and says when the machine is one the others depend on.
 

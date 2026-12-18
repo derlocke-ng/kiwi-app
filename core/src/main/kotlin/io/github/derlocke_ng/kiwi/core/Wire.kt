@@ -75,18 +75,35 @@ data class Wire(
      * Android sends all that goes into a VPN from the first address, and a master drops what comes from another
      * one's range (seen in the emulator, 18 Dec 2026: only WireGuard's own answer came, after ten seconds).
      */
-    fun askable(out: Int): List<Ask?> {
-        val ranges = peers.map { p -> p.allowed.filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) } }
-        fun behind(i: Int, a: String) = Range.parse(a)?.let { r -> ranges[i].any { it.holds(r) } } == true
-        // the exit's own range may be in "everything" only: what no other master's range has
-        fun leads(i: Int, a: String) = behind(i, a) || i == out && through == Through.Everything && peers.indices.none { behind(it, a) }
-        return peers.indices.map { i ->
-            // what is in its own range first
-            fun of(all: List<String>) = all.firstOrNull { behind(i, it) } ?: all.firstOrNull { leads(i, it) }
-            val server = of(dns) ?: return@map null
-            Ask(server, of(addresses.filter { (':' in it) == (':' in server) })?.substringBefore('/'))
-        }
+    fun askable(out: Int): List<Ask?> = peers.indices.map { i ->
+        val server = dns.behind(i, out) ?: return@map null
+        Ask(server, ownFor(server, i, out))
     }
+
+    /**
+     * The phone's address to reach [address] from while it leaves through [out]: the one in the range of the master
+     * that leads there, "" where it has none; null where nothing leads there.
+     */
+    fun source(address: String, out: Int): String? {
+        val i = peers.indices.firstOrNull { holds(it, address) } ?: peers.indices.firstOrNull { leads(it, address, out) } ?: return null
+        return ownFor(address, i, out).orEmpty()
+    }
+
+    private fun ownFor(address: String, i: Int, out: Int): String? =
+        addresses.filter { (':' in it) == (':' in address) }.behind(i, out)?.substringBefore('/')
+
+    /** Whether [a] is in a range the master [i] is named for. */
+    private fun holds(i: Int, a: String): Boolean {
+        val r = Range.parse(a) ?: return false
+        return peers[i].allowed.any { it !in EVERYTHING && Range.parse(it)?.holds(r) == true }
+    }
+
+    /** The same, and for the exit what no other one's range has: its own may be in "everything" only. */
+    private fun leads(i: Int, a: String, out: Int): Boolean =
+        holds(i, a) || i == out && through == Through.Everything && Range.parse(a) != null && peers.indices.none { holds(it, a) }
+
+    /** The first of these behind the master [i], what is in its own range before anything else. */
+    private fun List<String>.behind(i: Int, out: Int): String? = firstOrNull { holds(i, it) } ?: firstOrNull { leads(i, it, out) }
 
     /**
      * The config the tunnel is started with: as the control node made it. Only where the master it names first is

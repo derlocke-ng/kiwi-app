@@ -10,7 +10,7 @@ pages:
   - troubleshooting.md: When something does not work
   - start-a-network.md: Start a network
   - machines.md: Look after the machines
-  - unlock.md: Unlock a machine at home
+  - unlock.md: Unlock a machine from the phone
   - lock.md: Kiwi's lock
   - lost-phone.md: A lost or new phone
   - development.md: Development

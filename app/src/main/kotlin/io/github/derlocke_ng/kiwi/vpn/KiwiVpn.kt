@@ -265,6 +265,12 @@ class KiwiVpn(private val app: Context) {
         scope.launch { change(refit = false) { k -> k?.takeIf { it.name.isEmpty() }?.copy(name = name) } }
     }
 
+    /** The phone's address to reach [address] from through the VPN ("": any); null while it does not lead there, or is off. */
+    fun sourceTo(address: String): String? {
+        val now = kept?.takeIf { up } ?: return null
+        return runCatching { now.wire().let { it.source(address, now.exit ?: it.exit) } }.getOrNull()
+    }
+
     /** The network whose sites the VPN is off at, while it is on by itself; else null. */
     val home: Home? get() = kept?.home
 

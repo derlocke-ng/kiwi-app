@@ -1,4 +1,4 @@
-# Unlock a machine at home
+# Unlock a machine from the phone
 
 A machine whose disk is encrypted may wait for its password after a restart. While
 the control node runs, *Unlock disk* on the machine's page is enough. Most of this
@@ -28,18 +28,32 @@ Removing the phone under *Controllers* withdraws it.
   settings. After you turn it on and apply it, the machine has to restart once
   before it works.
   A machine with Fedora CoreOS or uCore takes its password only at its own screen.
-- The phone is on the Wi-Fi of the place where the machine stands. This does not
-  work from elsewhere, not even over the VPN.
+- The phone is on the Wi-Fi of the place where the machine stands, or its VPN is
+  on: see *From anywhere else*.
 
 Try it once before you need it.
 
 ## Unlock it
 
-1. Connect the phone to the Wi-Fi at home.
+1. Connect the phone to the Wi-Fi at home, or turn the VPN on.
 2. Open Kiwi and unlock it. Kiwi says *The control node does not answer* and lists
-   the machines under *Unlock at home*.
+   the machines under *Unlock from this phone*.
 3. Press *Unlock disk* at the machine that says *Waits for unlock*.
 4. Kiwi says *Opened. It boots on.* Give it a few minutes, then press *Try again*.
+
+## From anywhere else
+
+A waiting machine also opens a way to itself through your masters (the machines that
+carry the VPN). Kiwi uses it when the machine is not on the phone's own Wi-Fi.
+
+- It needs a kiwi-server that has this, every master and the machine applied since
+  its update, and one login to Kiwi after that.
+- The phone's group has to reach the admin pages.
+- The machine has to stand where it always stands. The masters refuse one that
+  starts anywhere else, so a stolen machine is not offered to you.
+- A master that waits itself is reached through your other master, if you have one.
+
+The master only passes the connection on: it never sees the password.
 
 ## What else it may say
 
@@ -48,7 +62,9 @@ Try it once before you need it.
 | *Does not wait here: up, off, or on another LAN.* | nothing at that machine's address is waiting |
 | *Waits for unlock. This phone's key may not be there yet.* | the machine was not applied since this phone joined; try it, it may refuse |
 | *Its boot system does not take this phone's key yet.* | unlock it at its screen this time, then apply it from its page |
-| *Only from its own LAN: connect to its Wi-Fi.* | the phone is at another place |
+| *Only from its own LAN: connect to its Wi-Fi.* | the phone is at another place, and the machine has no way through a master |
+| *Turn the VPN on, or connect to its Wi-Fi.* | the way through a master needs the phone's VPN |
+| *Not seen waiting: up, off, or not at its own place.* | no master has a connection from that machine's boot system |
 | *Shows another key. The password was not sent.* | this is not the machine Kiwi knows, or it was installed again |
 | *No post-quantum key exchange. The password was not sent.* | the machine's system is too old for a connection that Kiwi trusts |
 

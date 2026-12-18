@@ -82,7 +82,11 @@ import io.github.derlocke_ng.kiwi.core.HosterSignIn
 import io.github.derlocke_ng.kiwi.core.Made
 import io.github.derlocke_ng.kiwi.core.SetupForm
 import io.github.derlocke_ng.kiwi.core.Starter
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.StoreKeys
 import io.github.derlocke_ng.kiwi.core.isDeviceName
@@ -3493,7 +3497,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** A machine of the kit as the phone sees it now: [shows] is one of [Shows]. */
     data class AwayMachine(val name: String, val shows: Shows, val ready: Boolean = true)
 
-    enum class Shows { Looking, Waits, Silent, OtherKey, OldKex, Elsewhere, NoKey, Opened }
+    enum class Shows { Looking, Waits, Silent, SilentFar, OtherKey, OldKex, Elsewhere, NeedsVpn, NoKey, Opened }
 
     var awayMachines: List<AwayMachine> by mutableStateOf(emptyList())
         private set
@@ -3544,6 +3548,43 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         return true
     }
 
+    /** The ways to [machine]'s boot system from here: on its LAN first, then through each master over the VPN. */
+    private fun waysTo(machine: io.github.derlocke_ng.kiwi.core.KitMachine, lan: Pair<android.net.Network, List<android.net.LinkAddress>>?): List<io.github.derlocke_ng.kiwi.core.DiskUnlock.Way> {
+        val here = lan?.let { (wifi, ranges) ->
+            addressesHere(machine, ranges).map { io.github.derlocke_ng.kiwi.core.DiskUnlock.Way(it, machine.port) { wifi.socketFactory.createSocket() } }
+        }.orEmpty()
+        val vpn = getApplication<KiwiApplication>().vpn
+        val through = machine.tunnels.mapNotNull { t ->
+            // from the phone's address in that master's range: Android would take the first one, which another master drops
+            val own = vpn.sourceTo(t.address) ?: return@mapNotNull null
+            io.github.derlocke_ng.kiwi.core.DiskUnlock.Way(java.net.InetAddress.getByName(t.address), t.port) {
+                java.net.Socket().apply { if (own.isNotEmpty()) bind(java.net.InetSocketAddress(java.net.InetAddress.getByName(own), 0)) }
+            }
+        }
+        return here + through
+    }
+
+    /** What [m]'s boot system shows by the ways there are from here. Blocks. */
+    private fun showsOf(m: io.github.derlocke_ng.kiwi.core.KitMachine, lan: Pair<android.net.Network, List<android.net.LinkAddress>>?): Shows {
+        if (m.hostKey.isEmpty()) return Shows.NoKey
+        // its dropbear has no hybrid key exchange, as the control node saw at its last apply
+        if (m.pq == false) return Shows.OldKex
+        val ways = waysTo(m, lan)
+        if (ways.isEmpty()) return if (m.tunnels.isEmpty()) Shows.Elsewhere else Shows.NeedsVpn
+        val met = mutableSetOf<io.github.derlocke_ng.kiwi.core.BootShows>()
+        for (way in ways) {
+            val b = io.github.derlocke_ng.kiwi.core.DiskUnlock.shows(m, way)
+            if (b == io.github.derlocke_ng.kiwi.core.BootShows.Waits) return Shows.Waits
+            met += b
+        }
+        return when {
+            io.github.derlocke_ng.kiwi.core.BootShows.OtherKey in met -> Shows.OtherKey
+            io.github.derlocke_ng.kiwi.core.BootShows.OldKex in met -> Shows.OldKex
+            lan == null || addressesHere(m, lan.second).isEmpty() -> Shows.SilentFar
+            else -> Shows.Silent
+        }
+    }
+
     /** Whether each machine of the kit waits for its password here: its boot system with the key on record. */
     fun awayLook() {
         val now = session as? Session.Away ?: return
@@ -3553,39 +3594,19 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         awayMachines = names.map { AwayMachine(it, Shows.Looking) }
         awayLooking = viewModelScope.launch {
             val seen = runCatching {
-                io {
-                    val kept = kits.read()?.first ?: return@io emptyList()
-                    // the kit opened in memory, its passwords dropped with it at the end of this
-                    val machines = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key).machines
-                    val lan = lan()
-                    machines.map { m ->
-                        val here = lan?.let { addressesHere(m, it.second) }.orEmpty()
-                        val shows = when {
-                            m.hostKey.isEmpty() -> Shows.NoKey
-                            // its dropbear has no hybrid key exchange, as the control node saw at its last apply
-                            m.pq == false -> Shows.OldKex
-                            lan == null || here.isEmpty() -> Shows.Elsewhere
-                            else -> here.asSequence()
-                                .map { io.github.derlocke_ng.kiwi.core.DiskUnlock.shows(m, it, socket = { lan.first.socketFactory.createSocket() }) }
-                                .firstOrNull { it != io.github.derlocke_ng.kiwi.core.BootShows.Silent }
-                                ?.let { b ->
-                                    when (b) {
-                                        io.github.derlocke_ng.kiwi.core.BootShows.Waits -> Shows.Waits
-                                        io.github.derlocke_ng.kiwi.core.BootShows.OtherKey -> Shows.OtherKey
-                                        io.github.derlocke_ng.kiwi.core.BootShows.OldKex -> Shows.OldKex
-                                        io.github.derlocke_ng.kiwi.core.BootShows.Silent -> Shows.Silent
-                                    }
-                                } ?: Shows.Silent
-                        }
-                        AwayMachine(m.name, shows, m.ready)
-                    }
-                }
+                // the kit opened in memory, its passwords dropped with it at the end of this
+                val machines = io { kits.read()?.first?.let { io.github.derlocke_ng.kiwi.core.UnlockKit.open(it, now.key).machines }.orEmpty() }
+                val lan = lan()
+                // side by side: one that is silent takes seconds, through a master that is gone more
+                coroutineScope { machines.map { m -> async { AwayMachine(m.name, io { showsOf(m, lan) }, m.ready) } }.awaitAll() }
             }.getOrDefault(emptyList())
+            // another look took its place (the VPN came on): what this one did not finish is no answer
+            if (!isActive) return@launch
             if (session is Session.Away) awayMachines = seen.ifEmpty { awayMachines.map { it.copy(shows = Shows.Silent) } }
         }
     }
 
-    /** Send [name] its LUKS password from the kit, over the Wi-Fi: Unlock disk, from the phone itself. */
+    /** Send [name] its LUKS password from the kit, over the Wi-Fi or through a master: Unlock disk, from the phone itself. */
     fun awayUnlock(name: String) {
         val now = session as? Session.Away ?: return
         if (awayOpening != null) return
@@ -3598,8 +3619,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     val opened = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key)
                     val machine = opened.machines.firstOrNull { it.name == name } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
                     val password = opened.password(name) ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
-                    val lan = lan() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
-                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, addressesHere(machine, lan.second), kits.sshKey(), password, socket = { lan.first.socketFactory.createSocket() })
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, waysTo(machine, lan()), kits.sshKey(), password)
                 }
             }.getOrElse { io.github.derlocke_ng.kiwi.core.Unlocked.Refused(it.message.orEmpty().take(200)) }
             awayOpening = null

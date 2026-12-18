@@ -66,6 +66,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   on record) and sends Unlock disk itself (`DiskUnlock` in `core`, JSch): over the Wi-Fi, at literal
   addresses inside its ranges, the key exchange post-quantum and classic at once (ML-KEM-768 or sntrup761
   with X25519; no other), the password on standard input without a line end. Another key: nothing sent.
+  Not on its LAN, or silent there: through each master over the VPN (kiwi-server's backlog 209, `tunnels` in the
+  kit, `waysTo`), the same SSH session with the same host key, from the phone's address in that master's range.
 - **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
   a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
   every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
