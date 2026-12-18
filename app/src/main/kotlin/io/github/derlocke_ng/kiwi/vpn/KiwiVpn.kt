@@ -11,6 +11,7 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.crypto.Key
+import io.github.derlocke_ng.kiwi.core.Answers
 import io.github.derlocke_ng.kiwi.core.ByItself
 import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.core.KiwiException
@@ -469,31 +470,38 @@ class KiwiVpn(private val app: Context) {
     }.getOrDefault(true)
 
     /**
-     * While the tunnel is up: when each master was last heard of. With everything through the
-     * tunnel and its master gone while another answers, everything moves to that one. A master
+     * While the tunnel is up: when each master was last heard of. With the master the config names first
+     * gone while another answers, the exit and the name server asked first move to that one: within half a
+     * minute where the phone is in use ([Answers]), else once its handshake is too old. A master
      * whose WireGuard key is being rotated and that is silent long enough ([Silence]) takes its
      * other key, as the machines' agents do. Both in one change: the tunnel starts again with it.
      */
     private suspend fun watch(wire: Wire) {
         val keys = wire.peers.map { runCatching { Key.fromBase64(it.publicKey) }.getOrNull() }
         val started = System.currentTimeMillis()
+        val several = wire.peers.size >= 2
+        val answers = Answers()
         while (true) {
-            delay(WATCH_MS)
-            val heard = withContext(Dispatchers.IO) {
+            delay(if (several) WATCH_SEVERAL_MS else WATCH_MS)
+            val stats = withContext(Dispatchers.IO) {
                 runCatching {
                     val all = backend.getStatistics(tunnel)
-                    keys.map { key -> key?.let { all.peer(it) }?.latestHandshakeEpochMillis()?.takeIf { it > 0 } }
+                    keys.map { key -> key?.let { all.peer(it) } }
                 }.getOrNull()
             } ?: continue
+            val heard = stats.map { s -> s?.latestHandshakeEpochMillis()?.takeIf { it > 0 } }
             seen = seen.copy(masters = seen.masters.mapIndexed { i, m -> m.copy(heard = heard.getOrNull(i)) })
             val now = kept ?: return
             // the keys to change: masters rotated and silent, on a clock that stands still while the phone sleeps
             val awake = android.os.SystemClock.uptimeMillis()
             val due = if (now.next.isEmpty()) emptyList() else silence.note(wire.peers.map { it.publicKey }, heard, now.next, awake, online())
             val swaps = due.mapNotNull { (i, to) -> runCatching { Wire.parse(now.config).peers[i].publicKey to (wire.peers[i].publicKey to to) }.getOrNull() }
-            // everything through the tunnel and its master gone: through another (not in the first minutes of a start)
             val current = now.exit ?: wire.exit
-            val exit = if (wire.through == Through.Everything && wire.peers.size >= 2 && System.currentTimeMillis() - started >= Wire.STALE_MS) {
+            // what is sent stays unanswered: every master is asked, and one that answers takes over
+            val look = if (several) answers.note(stats.map { it?.txBytes() ?: 0L }, stats.map { it?.rxBytes() ?: 0L }, current, wire.exit, awake) else Answers.Look()
+            if (look.ask) withContext(Dispatchers.IO) { wire.askable(current).filterNotNull().forEach { runCatching { Answers.ask(it) } } }
+            // its master gone by the handshakes, or back: through another (not in the first minutes of a start)
+            val exit = look.to ?: if (several && System.currentTimeMillis() - started >= Wire.STALE_MS) {
                 Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
             } else {
                 current
@@ -515,6 +523,9 @@ class KiwiVpn(private val app: Context) {
 
     private companion object {
         const val WATCH_MS = 20_000L
+
+        /** With more than one master: a look is a few numbers read, and none while the phone sleeps. */
+        const val WATCH_SEVERAL_MS = 5_000L
         const val SETTLES_MS = 1_500L
     }
 }

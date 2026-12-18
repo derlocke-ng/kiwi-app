@@ -306,6 +306,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **The one thing the app decides**: with a full tunnel and the master it leaves through
   gone while another answers, the full tunnel moves to that one, and back when the
   config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`); the address in the new exit's range then leaves first, as kiwi-server's `exit_first`.
+  Sent and nothing back for 15 seconds (`Answers`: the tunnel's counters, every 5 seconds) has every master asked
+  at its name server, and one that answers takes over: about 25 seconds in use, else the handshake's 3 minutes.
+  With a split tunnel the name server asked first moves the same way.
 - **A master's key rotated** (kiwi-server 591): `GET /api/devices/{name}` says `vpn_next`
   (its address, old and new key) from Announce on; the app keeps both, asked at login and every
   half hour while it is open. A master so named without a handshake for 3 minutes awake and online
