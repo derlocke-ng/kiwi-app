@@ -1863,6 +1863,17 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         device({ api -> Devices.through(api, name, split = !everything) }) { to(it.config, it.sum) }
 
     /** Look whether the control node has another config for this phone's device by now: a problem here is no news. */
+    /** The phone's VPN taken without a device name (a scanned code): its device on the control node, found by its address. */
+    fun findOwnDevice(addresses: List<String>, then: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        if (addresses.isEmpty()) return
+        viewModelScope.launch {
+            val rows = runCatching { io { Devices.list(now.api) } }.getOrNull()?.rows ?: return@launch
+            val name = Devices.ownOf(rows, addresses) ?: return@launch
+            if (stillIn(now)) then(name)
+        }
+    }
+
     fun lookAtDevice(name: String, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>) -> Unit) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
