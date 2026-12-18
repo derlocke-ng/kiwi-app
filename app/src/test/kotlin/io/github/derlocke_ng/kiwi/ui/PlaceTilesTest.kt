@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Act
 import io.github.derlocke_ng.kiwi.core.Places
+import io.github.derlocke_ng.kiwi.core.Sent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -80,5 +81,29 @@ class PlaceTilesTest {
         compose.onNodeWithText("Restart").performClick()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("/held-now:quince", "/again:medlar"), sent)
+    }
+
+    @Test
+    fun takeSiteSavesItAndStaysOnTheMachine() {
+        // kiwi-server 881's quiet row on a machine's overview, as ui.site_row makes it
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "machine", "title": "lychee", "sub": "", "parts": [{"key": "", "where": "page", "kind": "group",
+            "title": "", "desc": "", "info": "", "link": "", "rows": [{"title": "Reports from office", "sub": "Settings say home",
+            "lines": 0, "buttons": [{"label": "Take office", "do": "take-site:office:lychee", "style": "flat", "icon": ""}]}]}]}}""",
+        ) as JsonObject
+        val sent = mutableListOf<Pair<String, List<Pair<String, String>>>>()
+        var read = 0
+        val ways = PlaceWays(
+            { _, doing, then -> then(Act.Send("/hosts/lychee/settings", listOf("f:network.site" to doing.split(':')[1]))) },
+            { _, act, _, then -> sent += act.path to act.fields; then(Sent.Place("/hosts/lychee/settings?saved=1")) },
+            {}, { error("not replaced: Kiwi stays on the machine") }, {}, {},
+        )
+        compose.setContent { PlaceScreen("/hosts/lychee", Shown(value = Places.of(json)), { read++ }, ways) }
+        compose.onNodeWithText("Reports from office").assertExists()
+        val before = read
+        compose.onNodeWithText("Take office").performClick()
+        assertEquals(listOf("/hosts/lychee/settings" to listOf("f:network.site" to "office")), sent)
+        // read again where it is: the row goes once the settings say office
+        assertEquals(before + 1, read)
     }
 }

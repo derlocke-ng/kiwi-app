@@ -421,6 +421,15 @@ internal fun installMediaPlace(to: String): String =
 /** The machine whose settings a setup step links (`/hosts/NAME/settings`), or null: Kiwi has that screen itself. */
 internal fun stepSettings(to: String): String? = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/settings$").find(to)?.groupValues?.get(1)
 
+/**
+ * A machine's settings saved from its own page (Take SITE, kiwi-server 881: the settings form posted with one field),
+ * whose answer leads to its settings (`/hosts/NAME/settings?saved=1`): Kiwi stays on [here] and reads it again.
+ */
+internal fun savedFrom(to: String, here: String): Boolean {
+    val name = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})$").find(here.substringBefore('?').substringBefore('#'))?.groupValues?.get(1) ?: return false
+    return to.substringBefore('#').substringBefore('?') == "/hosts/$name/settings" && Regex("[?&]saved=").containsMatchIn(to)
+}
+
 /** Whether Kiwi has its own screen for it (a chevron), or it is the page's (an arrow out). */
 internal fun pageInKiwi(to: String): Boolean = kiwiRoute(to) != null
 
