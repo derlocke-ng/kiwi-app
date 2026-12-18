@@ -91,9 +91,10 @@ data class Wire(
     /**
      * The config the tunnel is started with: as the control node made it. Only where the master it names first is
      * gone, "everything" is moved to the master at [out] (with a full tunnel); the ranges each master leads to stay
-     * as they are. The address and name server in that master's range then come first, as kiwi-server's `exit_first`
-     * puts them: what leaves for the Internet leaves from the address there, since a master drops what comes from
-     * another one's range, and names are not asked of the one that is gone first (with a split tunnel too).
+     * as they are. The address in that master's range then comes first, as kiwi-server's `exit_first` puts it: what
+     * leaves for the Internet leaves from there, since a master drops what comes from another one's range. Names are
+     * asked of that master only (with a split tunnel too): Android goes on asking one that is gone, and waits for it
+     * some seconds each time (the owner's phone, 18 Dec 2026).
      */
     fun text(out: Int = exit): String {
         val home = exit
@@ -101,7 +102,7 @@ data class Wire(
         val own = peers.getOrNull(to)?.allowed.orEmpty().filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) }
         fun inside(a: String) = Range.parse(a)?.let { r -> own.any { it.holds(r) } } == true
         val addresses = if (to == home) addresses else addresses.sortedBy { !inside(it) }
-        val dns = if (to == home) dns else dns.sortedBy { !inside(it) }
+        val dns = if (to == home) dns else dns.filter { inside(it) }.ifEmpty { dns }
         val allowed = peers.mapIndexed { i, peer ->
             when {
                 to == home -> peer.allowed

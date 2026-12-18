@@ -143,19 +143,22 @@ class WireTest {
         val wire = Wire.parse(joined)
         assertEquals(0, wire.exit)
         assertTrue(wire.text().contains("Address = 10.8.0.5/16, 10.9.0.5/16\nDNS = 10.8.0.1, 10.9.0.1"))
-        // the first master gone: everything through the second, from its address, its name server first
-        assertTrue(wire.text(out = 1).contains("Address = 10.9.0.5/16, 10.8.0.5/16\nDNS = 10.9.0.1, 10.8.0.1"))
+        // the first master gone: everything through the second, from its address, its name server alone
+        assertTrue(wire.text(out = 1).contains("Address = 10.9.0.5/16, 10.8.0.5/16\nDNS = 10.9.0.1\n"))
         assertEquals(listOf(listOf("10.8.0.0/16"), listOf("10.9.0.0/16", "0.0.0.0/0", "::/0")), allowed(wire.text(out = 1)))
         // and back
         assertEquals(wire.text(), wire.text(out = 0))
     }
 
     @Test
-    fun `with a split tunnel, only the name server asked first moves`() {
+    fun `with a split tunnel, only the name server asked moves`() {
         val wire = Wire.parse(two)
         val moved = wire.text(out = 1)
-        assertTrue(moved.contains("DNS = 10.9.0.1, 10.8.0.1"))
+        assertTrue(moved.contains("DNS = 10.9.0.1\n"))
         assertEquals(allowed(wire.text()), allowed(moved))
+        // a config whose name servers are behind no master keeps them
+        val public = Wire.parse(two.replace("DNS = 10.8.0.1, 10.9.0.1", "DNS = 9.9.9.9"))
+        assertTrue(public.text(out = 1).contains("DNS = 9.9.9.9\n"))
     }
 
     @Test
