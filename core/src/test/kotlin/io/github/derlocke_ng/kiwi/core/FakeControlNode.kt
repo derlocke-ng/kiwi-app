@@ -258,6 +258,10 @@ class FakeControlNode(
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
 
+    /** Watch tokens given, by token (whose); the machines waiting for unlock, as `GET /api/watch` gives them. */
+    val watchTokens = mutableMapOf<String, String>()
+    var waiting = """{"waiting": []}"""
+
     /** The unlock kit (kiwi-server 2.349): what is inside, as JSON, encrypted to the asking controller; null: none. */
     var kitInside: String? = null
     var kitSum = "sum-1"
@@ -346,6 +350,23 @@ class FakeControlNode(
                         Age.encryptStream(listOf(to), ByteArrayInputStream(token.toByteArray()), out, false)
                         x.send(200, "challenge" to Base64.getEncoder().encodeToString(out.toByteArray()))
                     }
+                }
+                "POST /api/watch" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    when {
+                        old -> x.send(404, "error" to "not found")
+                        who == null -> x.send(401, "error" to "log in")
+                        else -> {
+                            val token = "watch-${watchTokens.size}-${System.nanoTime()}"
+                            watchTokens[token] = who
+                            x.send(200, "token" to token)
+                        }
+                    }
+                }
+                "GET /api/watch" -> {
+                    // a watch token reads this and nothing else; a controller's token is no watch token
+                    val who = watchTokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null) x.send(401, "error" to "withdrawn") else x.sendText(200, waiting)
                 }
                 "GET /api/fleet/revision" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]

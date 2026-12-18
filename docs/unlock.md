@@ -1,9 +1,22 @@
 # Unlock a machine at home
 
 A machine whose disk is encrypted may wait for its password after a restart. While
-the control node runs, *Unlock disk* on the machine's page is enough. This page is
-about the other case: the control node itself waits, or is down. Then Kiwi sends
-the password to the machine itself.
+the control node runs, *Unlock disk* on the machine's page is enough. Most of this
+page is about the other case: the control node itself waits, or is down. Then Kiwi
+sends the password to the machine itself.
+
+## Kiwi tells you
+
+When a machine waits, Kiwi shows a notification: *quince waits for unlock*. Tap it,
+unlock Kiwi, and press *Unlock disk* on the machine's page. Kiwi looks every 15
+minutes, also while it is locked or closed.
+
+- It needs kiwi-server 2.393.0 or newer, and one login to Kiwi after that.
+- Allow Kiwi's notifications when Android asks.
+- When the control node itself waits, nobody can tell Kiwi. No notification comes.
+
+While Kiwi is locked it asks with a token that reads only which machines wait.
+Removing the phone under *Controllers* withdraws it.
 
 ![The control node does not answer, with a machine that waits for unlock](images/unlock.png)
 

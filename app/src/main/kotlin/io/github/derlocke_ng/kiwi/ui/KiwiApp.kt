@@ -519,6 +519,26 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     navController.navigate("${Destination.More.route}/vpn") { launchSingleTop = true }
                 }
             }
+            // a note of a machine waiting for unlock: its page, with Unlock disk
+            LaunchedEffect(model.machineAsked) {
+                model.machineAsked?.let {
+                    model.machineShown()
+                    toMachine(it)
+                }
+            }
+            // a machine waiting for unlock is told by a note: Android asks once whether Kiwi may show notes
+            val context = LocalContext.current
+            val askNotes = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+            LaunchedEffect(model.watching) {
+                val prefs = context.getSharedPreferences("watch-asked", android.content.Context.MODE_PRIVATE)
+                if (model.watching && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                    !prefs.getBoolean("asked", false)
+                ) {
+                    prefs.edit().putBoolean("asked", true).apply()
+                    askNotes.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
             LaunchedEffect(model.sharedLinkFile) {
                 if (model.sharedLinkFile != null) navController.navigate("add/linked") { launchSingleTop = true }
             }

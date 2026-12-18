@@ -989,6 +989,9 @@
     <string name="away_none">No machine takes its password from this phone.</string>
     <string name="away_looking">Looking…</string>
     <string name="away_waits">Waits for unlock</string>
+    <string name="watch_channel">Waiting for unlock</string>
+    <string name="watch_title">%1$s waits for unlock</string>
+    <string name="watch_text">Unlock disk</string>
     <string name="away_waits_no_key">Waits for unlock. This phone\'s key may not be there yet.</string>
     <string name="away_silent">Does not wait here: up, off, or on another LAN.</string>
     <string name="away_other_key">Shows another key. The password was not sent.</string>

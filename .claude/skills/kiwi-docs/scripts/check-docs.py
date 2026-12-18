@@ -18,7 +18,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # pages the site leaves out (docs-sources.yml in kiwi-network): they may be long
-DEVELOPERS = re.compile(r"^design/|(^|/)(ROADMAP|TODO|architecture|decisions|detection-notes|development|testing-hardware)\.md$")
+DEVELOPERS = re.compile(r"^design/|(^|/)(ROADMAP|TODO|architecture|decisions|detection-notes|development|stores|testing-hardware)\.md$")
 UPSTREAM_VERSION = ("https://raw.githubusercontent.com/derlocke-ng/kiwi-network/main/"
                     "plugins/kiwi-docs/skills/kiwi-docs/VERSION")
 LANGS = ("de", "fr", "es", "it", "nl", "pl", "pt")
