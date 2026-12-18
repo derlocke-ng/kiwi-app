@@ -313,7 +313,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   `Engine` (Kiwi's own in place of the library's `GoBackend`, whose native functions it calls) starts the new tunnel
   before the old one goes: Android leaves a few milliseconds open, where it was 0.2 s. An update of Kiwi ends the
   tunnel: traffic goes past the VPN meanwhile unless Android blocks it, which the VPN's screen says.
-  With a split tunnel the name server asked first moves the same way.
+  Names are asked of that master only until the exit goes back;
+  with a split tunnel the same.
 - **A master's key rotated** (kiwi-server 591): `GET /api/devices/{name}` says `vpn_next`
   (its address, old and new key) from Announce on; the app keeps both, asked at login and every
   half hour while it is open. A master so named without a handshake for 3 minutes awake and online
