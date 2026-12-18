@@ -84,6 +84,12 @@
                 android:value="Switches the phone's VPN on and off by the network the phone is on" />
         </service>
 
+        <!-- Looks every 15 minutes whether a machine waits for unlock (the watch token only). -->
+        <service
+            android:name=".unlock.WatchJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Kiwi's VPN as a Quick Settings tile. -->
         <service
             android:name=".vpn.VpnTile"

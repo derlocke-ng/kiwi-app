@@ -1,0 +1,52 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+
+/** A machine whose disk waits to be unlocked, and since when (seconds since 1970): one wait. */
+data class Wait(val name: String, val since: Long) {
+    /** This wait, apart from an earlier or a later one of the same machine. */
+    val key: String get() = "$name@$since"
+}
+
+/**
+ * The machines waiting for unlock, asked while Kiwi is locked (the owner, 18 Dec 2026). The controller key rests
+ * behind Kiwi's lock, so a login gets a watch token (`POST /api/watch`) that reads only `GET /api/watch`: which
+ * machines wait, nothing else. It is kept apart from the key, as the VPN's config, and the control node withdraws it
+ * with the controller.
+ */
+object Watch {
+    /** A watch token for this controller; null from a control node that has none (older). */
+    fun token(api: ControlApi): String? {
+        val answer = api.call("POST", "/api/watch", JsonObject(emptyMap()))
+        return when (answer.status) {
+            200 -> answer.text("token")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
+            401, 403 -> throw KiwiException(Problem.LoggedOut)
+            else -> null
+        }
+    }
+
+    /** The machines waiting now, asked with a watch token; null when that token is no longer taken (withdrawn). */
+    fun waiting(api: ControlApi): List<Wait>? {
+        val answer = api.call("GET", "/api/watch")
+        return when (answer.status) {
+            200 -> (answer.json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
+                val o = w as? JsonObject ?: return@mapNotNull null
+                val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
+                val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
+                Wait(name, since)
+            }
+            401, 403, 404 -> null
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
+    /**
+     * Of the machines waiting [now], those not told of yet, given what was told before ([told], by [Wait.key]);
+     * and what is told from now on: only waits that go on, so a machine that waits again is told again.
+     */
+    fun news(now: List<Wait>, told: Set<String>): Pair<List<Wait>, Set<String>> =
+        now.filter { it.key !in told } to now.map { it.key }.toSet()
+}

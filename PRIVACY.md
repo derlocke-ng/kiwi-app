@@ -33,7 +33,7 @@ it last connected, and, if it is a controller, what it did. Ask them what they k
 
 - **Camera**: to scan a code. The picture is not kept.
 - **Nearby devices** (Android 17 and newer): to reach your network on the same Wi-Fi.
-- **Notifications**: while the VPN or Auto-connect runs.
+- **Notifications**: while the VPN or Auto-connect runs, and when a machine waits for unlock.
 - **VPN**: to connect to your network.
 
 ## Questions

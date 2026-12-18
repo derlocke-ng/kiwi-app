@@ -2255,6 +2255,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         vpnAsked = true
     }
 
+    /** A machine's page asked for (the note of a machine waiting for unlock), until taken. */
+    var machineAsked: String? by mutableStateOf(null)
+        private set
+
+    fun openMachine(name: String) {
+        if (io.github.derlocke_ng.kiwi.core.isDeviceName(name)) machineAsked = name
+    }
+
+    fun machineShown() {
+        machineAsked = null
+    }
+
     /** Something shared into Kiwi: an invite goes to joining, a VPN config to the VPN, a link file to Link a network. */
     fun offerShared(text: String) {
         val t = text.trim()
@@ -2481,6 +2493,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 caFresh(now)
                 lookAtKit()
                 lookAtLan(now)
+                lookAtWatch(now)
                 watchChanges()
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there
@@ -3395,6 +3408,22 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A watch token kept (or none from an older control node), so a machine waiting for unlock is told while Kiwi is locked. */
+    var watching by mutableStateOf(false)
+        private set
+
+    private fun lookAtWatch(now: Session.In) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            watching = runCatching {
+                io {
+                    io.github.derlocke_ng.kiwi.unlock.Watcher.has(app, now.membership) ||
+                        (io.github.derlocke_ng.kiwi.core.Watch.token(now.api)?.also { io.github.derlocke_ng.kiwi.unlock.Watcher.keep(app, now.membership, it) } != null)
+                }
+            }.getOrDefault(false)
+        }
+    }
+
     /** The away state where the login failed for want of an answer and a kit for [key] is kept; else null. Blocks. */
     private fun awayWith(now: Session.Locked, key: AgeKey, e: KiwiException): Session.Away? {
         if (e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) return null
@@ -3573,6 +3602,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
+            runCatching { io { io.github.derlocke_ng.kiwi.unlock.Watcher.forget(getApplication()) } }
+            watching = false
             lookup.beside.addresses = emptyMap()
             awayForget()
             session = Session.Out()

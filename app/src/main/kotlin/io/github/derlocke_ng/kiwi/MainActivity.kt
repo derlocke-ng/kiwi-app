@@ -48,6 +48,11 @@ class MainActivity : FragmentActivity() {
             model.openVpn()
             return
         }
+        // a note of a machine waiting for unlock: its page, once Kiwi is open
+        if (intent.getStringExtra(OPEN) == OPEN_MACHINE) {
+            intent.getStringExtra(MACHINE)?.let(model::openMachine)
+            return
+        }
         if (intent.action == Intent.ACTION_SEND) {
             // a shared file is read away from the screen's thread: a slow or endless one never freezes Kiwi
             lifecycleScope.launch {
@@ -101,6 +106,8 @@ class MainActivity : FragmentActivity() {
         /** What the tile asks Kiwi to open. */
         const val OPEN = "open"
         const val OPEN_VPN = "vpn"
+        const val OPEN_MACHINE = "machine"
+        const val MACHINE = "name"
 
         /** In the app's own files: what the app said when it last stopped by itself. */
         const val CRASH_FILE = "crash.txt"
