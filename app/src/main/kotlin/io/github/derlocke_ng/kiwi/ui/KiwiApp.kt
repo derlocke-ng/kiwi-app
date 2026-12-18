@@ -282,6 +282,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         while (true) {
             val name = vpn?.seen?.name.orEmpty()
             if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+            // a VPN taken from a scanned code knows no device name: found by its address, then followed as any other
+            if (vpn != null && name.isEmpty() && vpn.seen.addresses.isNotEmpty()) {
+                model.findOwnDevice(vpn.seen.addresses) { found ->
+                    vpn.named(found)
+                    model.lookAtDevice(found, vpn::follow)
+                }
+            }
             // the unlock kit as the control node has it now (fetched again only where it changed)
             model.lookAtKit()
             kotlinx.coroutines.delay(30 * 60_000L)

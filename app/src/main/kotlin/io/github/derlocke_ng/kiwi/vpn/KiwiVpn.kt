@@ -241,6 +241,12 @@ class KiwiVpn(private val app: Context) {
     private fun mine(config: String, kept: VpnKept?): String =
         kept?.let { WireKey.privateOf(it.config) }?.let { WireKey.fill(config, it) } ?: config
 
+    /** The device this VPN is on the control node, found after it was taken without one (a scanned code). */
+    fun named(name: String) {
+        if (!io.github.derlocke_ng.kiwi.core.isDeviceName(name)) return
+        scope.launch { change(refit = false) { k -> k?.takeIf { it.name.isEmpty() }?.copy(name = name) } }
+    }
+
     /** The network whose sites the VPN is off at, while it is on by itself; else null. */
     val home: Home? get() = kept?.home
 

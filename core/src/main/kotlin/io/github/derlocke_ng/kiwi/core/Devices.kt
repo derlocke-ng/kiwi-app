@@ -77,6 +77,16 @@ object Devices {
      * A device's config as the control node has it now (`GET /api/devices/<name>`): to take a
      * place that is there already, and to see whether the config changed (its sum).
      */
+    /**
+     * The device this phone's VPN is, where it was taken without a name (a scanned code, a config shared into Kiwi):
+     * the one row whose address is one of the phone's [addresses]; null where none or more than one is.
+     */
+    fun ownOf(rows: List<DeviceRow>, addresses: List<String>): String? {
+        val mine = addresses.map { it.substringBefore('/').trim() }.filter { it.isNotEmpty() }.toSet()
+        fun bare(a: String) = a.substringBefore('/').trim()
+        return rows.filter { r -> bare(r.address) in mine || r.places.any { bare(it.second) in mine } }.map { it.name }.distinct().singleOrNull()
+    }
+
     fun get(api: ControlApi, name: String): DeviceInfo {
         if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
         return info(answered(api.call("GET", "/api/devices/$name")))
