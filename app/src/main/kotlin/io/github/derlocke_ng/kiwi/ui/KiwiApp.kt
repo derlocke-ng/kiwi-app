@@ -234,7 +234,12 @@ fun KiwiApp(model: SessionViewModel) {
                 onRepinSame = model::repinSame,
             )
         }
-        is Session.Away -> AwayScreen(
+        is Session.Away -> {
+            // the VPN came on, or moved to another master: other ways to the machines
+            val ways = vpn?.seen?.let { it.on to it.exit }
+            var looked by remember { mutableStateOf(ways) }
+            LaunchedEffect(ways) { if (ways != looked) { looked = ways; model.awayLook() } }
+            AwayScreen(
             session, model.awayMachines, model.awayOpening, model.awayEnded,
             onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
             onLook = { onLocalNetwork { model.awayLook() } },
@@ -243,6 +248,7 @@ fun KiwiApp(model: SessionViewModel) {
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
+        }
         is Session.In -> {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }

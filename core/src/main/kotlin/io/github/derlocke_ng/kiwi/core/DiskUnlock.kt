@@ -60,9 +60,34 @@ sealed interface Unlocked {
  * stop, the password is never sent), logged in as root with this phone's key, the command `unlock`, the LUKS
  * password on its standard input without a line end. Done when its boot system goes away.
  *
- * Every socket comes from [socket], which ties it to the Wi-Fi: a boot system has no VPN.
+ * Every socket comes from its [Way]: at home tied to the Wi-Fi, since a boot system has no VPN; from elsewhere into
+ * the VPN, to a master that passes the bytes on to the tunnel the boot system opened there. Either way this is the
+ * same SSH session with the boot system itself, its host key the one on record.
  */
 object DiskUnlock {
+    /** A way to a boot system: an address, its port there, and sockets that go that way. */
+    class Way(val address: InetAddress, val port: Int, val socket: () -> Socket = { Socket() })
+
+    /** Whether [machine]'s boot system waits at the end of [way]. Logs in to nothing. */
+    fun shows(machine: KitMachine, way: Way): BootShows = shows(machine.copy(port = way.port), way.address, way.socket)
+
+    /**
+     * Send [password] to [machine]'s boot system by the first of [ways] where it waits. One that shows another key
+     * gets nothing, and the next is tried.
+     */
+    fun unlock(machine: KitMachine, ways: List<Way>, key: SshKey, password: String, goneWithinMs: Long = GONE_MS): Unlocked {
+        val met = mutableListOf<Unlocked>()
+        for (way in ways) {
+            val ended = unlock(machine.copy(port = way.port), listOf(way.address), key, password, way.socket, goneWithinMs)
+            if (ended !in NOT_SENT) return ended
+            met += ended
+        }
+        return NOT_SENT.firstOrNull { it in met } ?: Unlocked.Silent
+    }
+
+    /** What ends a way before anything was sent, the weightiest first. */
+    private val NOT_SENT = listOf(Unlocked.NoKeyOnRecord, Unlocked.OtherKey, Unlocked.OldKex, Unlocked.Silent)
+
     /** Whether [machine]'s boot system waits at [address]. Logs in to nothing. */
     fun shows(machine: KitMachine, address: InetAddress, socket: () -> Socket = { Socket() }): BootShows {
         val onRecord = blobOf(machine.hostKey) ?: return BootShows.Silent
@@ -167,13 +192,24 @@ object DiskUnlock {
         }
     }
 
-    /** Whether nothing takes a connection at [address] [port] any longer, within [withinMs]. */
+    /**
+     * Whether no SSH server greets at [address] [port] any longer, within [withinMs]. A greeting, not a connection
+     * alone: a master may take one for a tunnel whose boot system is gone. Twice in a row: one try may get lost.
+     */
     private fun gone(address: InetAddress, port: Int, socket: () -> Socket, withinMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + withinMs
+        var silent = 0
         while (true) {
-            val answers = runCatching { socket().use { s -> s.connect(InetSocketAddress(address, port), PROBE_MS); true } }.getOrDefault(false)
-            if (!answers) return true
-            if (System.currentTimeMillis() >= deadline) return false
+            val greets = runCatching {
+                socket().use { s ->
+                    s.connect(InetSocketAddress(address, port), PROBE_MS)
+                    s.soTimeout = PROBE_MS
+                    s.getInputStream().read() >= 0
+                }
+            }.getOrDefault(false)
+            silent = if (greets) 0 else silent + 1
+            if (silent >= 2) return true
+            if (silent == 0 && System.currentTimeMillis() >= deadline) return false
             Thread.sleep(GONE_STEP_MS)
         }
     }

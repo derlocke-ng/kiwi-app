@@ -31,7 +31,7 @@ import io.github.derlocke_ng.kiwi.core.Unlocked
 
 /**
  * Kiwi unlocked while the control node does not answer: the unlock kit's machines, each opened from the phone
- * over the Wi-Fi when its boot system waits (kiwi-server's docs/design/unlock-kit.md).
+ * over the Wi-Fi, or over the VPN through a master, when its boot system waits (kiwi-server's docs/design/unlock-kit.md).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,9 +105,11 @@ private fun lineOf(m: AwayMachine): Int = when (m.shows) {
     Shows.Looking -> R.string.away_looking
     Shows.Waits -> if (m.ready) R.string.away_waits else R.string.away_waits_no_key
     Shows.Silent -> R.string.away_silent
+    Shows.SilentFar -> R.string.away_silent_far
     Shows.OtherKey -> R.string.away_other_key
     Shows.OldKex -> R.string.away_old_kex
     Shows.Elsewhere -> R.string.away_elsewhere
+    Shows.NeedsVpn -> R.string.away_needs_vpn
     Shows.NoKey -> R.string.away_no_key
     Shows.Opened -> R.string.away_opened
 }

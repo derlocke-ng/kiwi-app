@@ -66,7 +66,19 @@ data class KitState(val sum: String, val key: Boolean, val ready: List<String>, 
  * A machine of the kit, without its LUKS password: where its boot system waits and the key it shows there. [pq]:
  * whether its dropbear has a post-quantum key exchange (kiwi-server 673), null where not known yet: tried.
  */
-data class KitMachine(val name: String, val addresses: List<String>, val port: Int, val hostKey: String, val ready: Boolean, val pq: Boolean? = null)
+data class KitMachine(
+    val name: String,
+    val addresses: List<String>,
+    val port: Int,
+    val hostKey: String,
+    val ready: Boolean,
+    val pq: Boolean? = null,
+    /** Where the same boot system answers through a master on the VPN, with the same host key (kiwi-server's backlog 209). */
+    val tunnels: List<KitTunnel> = emptyList(),
+)
+
+/** A boot system's tunnel: [master]'s VPN address and the machine's own port there. The master passes bytes only. */
+data class KitTunnel(val master: String, val address: String, val port: Int)
 
 /** The kit as fetched: the age file only the controller key opens, its [sum], and the key it is for ([forKey]). */
 class KeptKit(val blob: ByteArray, val sum: String, val forKey: String) {
@@ -147,6 +159,12 @@ object UnlockKit {
                 hostKey = m.text("host_key").orEmpty(),
                 ready = m.flag("ready"),
                 pq = (m["pq"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull(),
+                // an address as numbers only: nothing is looked up for a password's way
+                tunnels = m.objects("tunnels").mapNotNull { t ->
+                    val address = t.text("address")?.takeIf { '/' !in it && Range.parse(it) != null } ?: return@mapNotNull null
+                    val port = (t["port"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@mapNotNull null
+                    KitTunnel(t.text("master").orEmpty(), address, port)
+                },
             )
         }
         val made = (inside["made"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L

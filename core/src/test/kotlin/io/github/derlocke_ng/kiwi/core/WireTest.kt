@@ -169,6 +169,13 @@ class WireTest {
         // the exit's own range is in "everything" alone (an older device's config): what no other master's range has
         val all = Wire.parse(two.replace("AllowedIPs = 10.8.0.0/16", "AllowedIPs = 0.0.0.0/0, ::/0"))
         assertEquals(listOf(a, b), all.askable(0))
+        // a boot system's tunnel at a master's VPN address is reached from the phone's address there
+        assertEquals("10.9.0.5", all.source("10.9.0.1", 0))
+        assertEquals("10.8.0.5", all.source("10.8.0.1", 0))
+        assertEquals("10.8.0.5", Wire.parse(two).source("10.8.0.1", 1))
+        // with a split tunnel nothing else leads into the VPN
+        assertNull(Wire.parse(two).source("192.168.2.9", 0))
+        assertNull(Wire.parse(two).source("not an address", 0))
         // left through the other one: nothing leads to the first but its handshakes
         assertEquals(listOf(null, b), all.askable(1))
     }

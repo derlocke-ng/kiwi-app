@@ -985,11 +985,11 @@
     <string name="job_rotate_wireguard">Rotate the WireGuard key of</string>
     <!-- the control node does not answer: the unlock kit's machines, opened from the phone (kiwi-server's docs/design/unlock-kit.md) -->
     <string name="away_title">The control node does not answer</string>
-    <string name="away_what">A machine that waits at boot is opened from here, over this Wi-Fi.</string>
+    <string name="away_what">A machine that waits at boot is unlocked from here, over the Wi-Fi or the VPN.</string>
     <string name="away_again">Try again</string>
     <string name="away_look">Look again</string>
     <string name="away_lock">Lock Kiwi</string>
-    <string name="away_machines">Unlock at home</string>
+    <string name="away_machines">Unlock from this phone</string>
     <string name="away_none">No machine takes its password from this phone.</string>
     <string name="away_looking">Looking…</string>
     <string name="away_waits">Waits for unlock</string>
@@ -998,6 +998,8 @@
     <string name="watch_text">Unlock disk</string>
     <string name="away_waits_no_key">Waits for unlock. This phone\'s key may not be there yet.</string>
     <string name="away_silent">Does not wait here: up, off, or on another LAN.</string>
+    <string name="away_silent_far">Not seen waiting: up, off, or not at its own place.</string>
+    <string name="away_needs_vpn">Turn the VPN on, or connect to its Wi-Fi.</string>
     <string name="away_other_key">Shows another key. The password was not sent.</string>
     <string name="away_old_kex">No post-quantum key exchange. The password was not sent.</string>
     <string name="away_elsewhere">Only from its own LAN: connect to its Wi-Fi.</string>

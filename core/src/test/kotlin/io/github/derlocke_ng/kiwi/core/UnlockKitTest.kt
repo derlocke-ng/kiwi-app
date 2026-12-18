@@ -9,7 +9,7 @@ import org.junit.Test
 class UnlockKitTest {
     private val inside = """{"made": 1765600000, "sum": "sum-1", "machines": [
       {"name": "damson", "addresses": ["192.168.1.2", "damson.example.internal", "10.10.0.1"], "port": 2222,
-       "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample", "password": "made-up-password", "ready": true, "dropbear": "2025.89", "pq": true},
+       "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample", "password": "made-up-password", "ready": true, "dropbear": "2025.89", "pq": true, "tunnels": [{"master": "crumble", "address": "10.10.0.1", "port": 61009}, {"master": "x", "address": "evil.example.org", "port": 22}, {"master": "y", "address": "10.11.0.1", "port": 0}]},
       {"name": "quince", "addresses": ["192.168.1.3"], "port": 2222, "host_key": "", "password": "another", "ready": false, "dropbear": "2020.81", "pq": false}]}"""
 
     @Test
@@ -32,7 +32,8 @@ class UnlockKitTest {
             // what rests on the phone is the age file, not what is in it
             assertTrue("made-up-password" !in kept.blob.decodeToString())
             val opened = UnlockKit.open(kept, key)
-            assertEquals(KitMachine("damson", listOf("192.168.1.2", "damson.example.internal", "10.10.0.1"), 2222, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample", true, true), opened.machines[0])
+            assertEquals(KitMachine("damson", listOf("192.168.1.2", "damson.example.internal", "10.10.0.1"), 2222, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample", true, true, listOf(KitTunnel("crumble", "10.10.0.1", 61009))), opened.machines[0])
+            // a kit from before has none; a name or no port is no tunnel
             assertEquals(false, opened.machines[1].pq)
             assertEquals("made-up-password", opened.password("damson"))
             assertTrue("made-up-password" !in opened.toString())

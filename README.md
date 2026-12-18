@@ -56,7 +56,7 @@ Kiwi is not in an app store yet.
 | [When something does not work](docs/troubleshooting.md) | what Kiwi says, and what to do about it |
 | [Start a network](docs/start-a-network.md) | the first machine, set up from the phone |
 | [Look after the machines](docs/machines.md) | states, applying changes, updates, backups |
-| [Unlock a machine at home](docs/unlock.md) | a disk that waits while the control node is down |
+| [Unlock a machine from the phone](docs/unlock.md) | a disk that waits while the control node is down |
 | [Kiwi's lock](docs/lock.md) | what opens Kiwi, and how the phone's key is kept |
 | [A lost or new phone](docs/lost-phone.md) | taking a phone off, moving to another one |
 | [Development](docs/development.md) | building, testing, releases |

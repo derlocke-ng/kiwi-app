@@ -1277,6 +1277,23 @@ class PicturesTest {
         )
     }
 
+    /** On mobile data: through a master, and what a machine without a tunnel and one not waiting say. */
+    @Test
+    fun awayFar() = picture("away-far") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), problem = Problem.NoAnswer),
+            listOf(
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.SilentFar),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Elsewhere),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("medlar", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.NeedsVpn),
+            ),
+            opening = null,
+            ended = null,
+            onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+        )
+    }
+
     @Test
     fun addedWaiting() = picture("add-given-waiting") {
         Given(
