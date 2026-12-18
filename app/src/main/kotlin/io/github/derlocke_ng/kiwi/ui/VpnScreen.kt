@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import io.github.derlocke_ng.kiwi.ui.theme.tone
 import io.github.derlocke_ng.kiwi.core.State
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.Box
@@ -308,6 +309,15 @@ fun VpnScreen(
             val mayAsk = adding != null && seen.name.isNotEmpty()
             for (way in Through.entries) {
                 ThroughRow(way, selected = seen.through == way, enabled = mayAsk && !seen.busy && !adding.busy && seen.through != way) { onThrough(way) }
+            }
+            // full tunnel, and the phone lets everything past it while it restarts: only Android can hold that back
+            if (seen.on && seen.through == Through.Everything && !seen.blocks) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.vpn_past)) },
+                    supportingContent = { Text(stringResource(R.string.vpn_past_what)) },
+                    trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onPhoneSettings),
+                )
             }
             if (!mayAsk) {
                 Text(

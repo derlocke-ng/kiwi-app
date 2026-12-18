@@ -7,11 +7,13 @@ import java.net.InetAddress
 /**
  * Whether the master the phone leaves through still answers, told from what is sent and received: its last handshake
  * is up to two minutes old anyway and says it only after [Wire.STALE_MS] (the owner, 18 Dec 2026: far too long).
- * WireGuard answers whatever it gets within ten seconds, so something sent and nothing back for [wait] is a master
- * that is gone, or a phone without a network. Which of the two, the other masters tell: all are asked, and only one
- * that answers meanwhile is moved to. An idle phone sends keepalives only and asks nobody.
+ * Something sent and nothing back is a master that is gone, or a phone without a network. Which of the two, the other
+ * masters tell: all are asked at their name servers, and only one that answers meanwhile is moved to. A master asked
+ * [TRIES] times and silent for [wait] is gone: one lost packet is not. Where it has no name server to ask, only
+ * WireGuard's own answer counts, which comes within ten seconds: [alone]. An idle phone sends keepalives only and
+ * asks nobody.
  */
-class Answers(private val wait: Long = 15_000L) {
+class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L) {
     /** What to do after a look: the masters to ask now, and the one to move to, or null. */
     data class Look(val ask: Boolean = false, val to: Int? = null)
 
@@ -19,9 +21,10 @@ class Answers(private val wait: Long = 15_000L) {
     private var got: List<Long> = emptyList()
     private var since: Long? = null
     private var gotThen: List<Long> = emptyList()
+    private var asked = 0
 
-    /** The bytes [sentNow] to and [gotNow] from each master so far; [current] is left through, [home] is the config's own. */
-    fun note(sentNow: List<Long>, gotNow: List<Long>, current: Int, home: Int, now: Long): Look {
+    /** The bytes [sentNow] to and [gotNow] from each master so far; [current] is left through, [home] is the config's own; [canAsk]: the current one has a name server to ask. */
+    fun note(sentNow: List<Long>, gotNow: List<Long>, current: Int, home: Int, now: Long, canAsk: Boolean = true): Look {
         val before = sent
         val gotBefore = got
         sent = sentNow
@@ -36,9 +39,13 @@ class Answers(private val wait: Long = 15_000L) {
             if (sentNow[current] - before[current] <= KEEPALIVE_BYTES) return Look()
             since = now
             gotThen = gotNow
+            asked = 1
             return Look(ask = true)
         }
-        if (now - began < wait) return Look(ask = true)
+        if (asked < TRIES || now - began < (if (canAsk) wait else alone)) {
+            asked++
+            return Look(ask = true)
+        }
         val there = (listOf(home) + gotNow.indices).firstOrNull { it != current && it in gotNow.indices && gotNow[it] > gotThen[it] }
         return Look(ask = there == null, to = there)
     }
@@ -46,6 +53,8 @@ class Answers(private val wait: Long = 15_000L) {
     companion object {
         /** One WireGuard keepalive: at most one between two looks. */
         private const val KEEPALIVE_BYTES = 32L
+
+        private const val TRIES = 3
 
         /** Ask something of the name server at [address]; that anything comes back is seen in the tunnel's counters. */
         fun ask(address: String) {
