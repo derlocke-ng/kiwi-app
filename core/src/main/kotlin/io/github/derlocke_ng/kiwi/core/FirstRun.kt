@@ -14,6 +14,9 @@ import java.util.Base64
 class Starter(val url: String, val pin: ByteArray?) {
     override fun toString(): String = "Starter($url${if (pin != null) ", pinned" else ""})"
 
+    /** As its QR code says it ([parse] reads it back): kept while Android may end Kiwi during the first run. */
+    fun code(): String = url + (pin?.let { "#fp=" + Base64.getUrlEncoder().withoutPadding().encodeToString(it) } ?: "")
+
     companion object {
         /** The QR code on its screen, or an address typed (kiwi.local, 192.168.1.30). */
         fun parse(text: String): Starter {

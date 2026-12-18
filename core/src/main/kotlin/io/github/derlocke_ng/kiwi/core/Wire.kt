@@ -69,11 +69,17 @@ data class Wire(
     /**
      * The config the tunnel is started with: as the control node made it. Only where everything
      * goes through the tunnel and the master it leaves through is gone, "everything" is moved
-     * to the master at [out]; the ranges each master leads to stay as they are.
+     * to the master at [out]; the ranges each master leads to stay as they are. The address and name server in
+     * that master's range then come first, as kiwi-server's `exit_first` puts them: what leaves for the Internet
+     * leaves from the address there, since a master drops what comes from another one's range.
      */
     fun text(out: Int = exit): String {
         val home = exit
         val to = if (out in peers.indices && through == Through.Everything) out else home
+        val own = peers.getOrNull(to)?.allowed.orEmpty().filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) }
+        fun inside(a: String) = Range.parse(a)?.let { r -> own.any { it.holds(r) } } == true
+        val addresses = if (to == home) addresses else addresses.sortedBy { !inside(it) }
+        val dns = if (to == home) dns else dns.sortedBy { !inside(it) }
         val allowed = peers.mapIndexed { i, peer ->
             when {
                 to == home -> peer.allowed
@@ -202,6 +208,17 @@ internal class Range private constructor(private val bytes: ByteArray, private v
             first[i] = (first[i].toInt() and (0xff shl (8 - keep))).toByte()
         }
         return InetAddress.getByAddress(first).hostAddress + "/" + bits
+    }
+
+    /** Whether [other]'s address lies in this range. */
+    fun holds(other: Range): Boolean {
+        if (other.bytes.size != bytes.size) return false
+        for (i in bytes.indices) {
+            val keep = (bits - i * 8).coerceIn(0, 8)
+            val mask = 0xff shl (8 - keep) and 0xff
+            if ((bytes[i].toInt() and mask) != (other.bytes[i].toInt() and mask)) return false
+        }
+        return true
     }
 
     /** The address alone as a range of one. */

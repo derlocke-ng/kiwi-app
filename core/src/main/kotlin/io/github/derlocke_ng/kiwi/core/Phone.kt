@@ -54,6 +54,9 @@ data class PendingRekey(val id: String, val public: String)
  * This phone as a controller, as it rests in [file]: the membership and the key, wrapped once
  * for every lock that is set. Every call blocks.
  */
+/** One change of the kept file at a time in the whole app: the session and the background look each have a Phone. */
+private val WRITING = Any()
+
 class Phone(private val file: File, private val vault: Vault, private val lookup: Lookup = Lookup()) {
     private class Kept(val membership: Membership, val locks: Map<Lock, ByteArray>, val rekey: Rekeying? = null)
 
@@ -71,23 +74,24 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * lock set, the password's with [password] (Kiwi's own, checked). [Problem.WrongPassword]
      * when the password's lock is set and it does not open the key of now. Returns the locks.
      */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun rekeyBegin(id: String, key: AgeKey, password: String?): Set<Lock> {
-        val kept = read() ?: throw KiwiException(Problem.KeyLost)
-        if (kept.rekey != null) throw KiwiException(Problem.Refused)
-        val secret = key.secret.toByteArray()
-        // under every lock that is set: the password's needs the password (checked: it opens the key of now)
-        val locks = kept.locks.keys.associateWith { lock ->
-            if (lock != Lock.Password) {
-                vault.wrapBeside(lock, secret)
-            } else {
-                if (password == null || runCatching { open(Lock.Password, password) }.isFailure) throw KiwiException(Problem.WrongPassword)
-                vault.wrapBeside(lock, PasswordBox.seal(password, secret))
+        return synchronized(WRITING) {
+            val kept = read() ?: throw KiwiException(Problem.KeyLost)
+            if (kept.rekey != null) throw KiwiException(Problem.Refused)
+            val secret = key.secret.toByteArray()
+            // under every lock that is set: the password's needs the password (checked: it opens the key of now)
+            val locks = kept.locks.keys.associateWith { lock ->
+                if (lock != Lock.Password) {
+                    vault.wrapBeside(lock, secret)
+                } else {
+                    if (password == null || runCatching { open(Lock.Password, password) }.isFailure) throw KiwiException(Problem.WrongPassword)
+                    vault.wrapBeside(lock, PasswordBox.seal(password, secret))
+                }
             }
+            write(Kept(kept.membership, kept.locks, Rekeying(id, key.public, locks)))
+            return locks.keys
         }
-        write(Kept(kept.membership, kept.locks, Rekeying(id, key.public, locks)))
-        return locks.keys
     }
 
     /** The locks the new key of a rekey asked has. */
@@ -101,13 +105,14 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** The control node said: [done], the new key holds and the old one goes; else the old one stays. */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun rekeyEnded(done: Boolean) {
-        val kept = read() ?: return
-        val r = kept.rekey ?: return
-        // the new key's locks are every one set (rekeyBegin, and none changes while it waits): never none
-        write(Kept(kept.membership, if (done && r.locks.isNotEmpty()) r.locks else kept.locks))
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            val r = kept.rekey ?: return
+            // the new key's locks are every one set (rekeyBegin, and none changes while it waits): never none
+            write(Kept(kept.membership, if (done && r.locks.isNotEmpty()) r.locks else kept.locks))
+        }
     }
 
     /** The ways to unlock that are set. */
@@ -154,20 +159,21 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * because the code was used: by that very try) is joined all the same where the control node
      * knows this key: its challenge opens with it, under the name asked or the one it gave instead.
      */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun finishJoin(j: Joining): Membership {
-        val me = try {
-            Controller.join(j.invite, j.fleet, j.name, j.key, lookup)
-        } catch (e: KiwiException) {
-            if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
-            (listOf(j.name) + (2..5).map { "${j.name}-$it" }).firstNotNullOfOrNull { n ->
-                val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
-                maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }
-            } ?: throw e
+        return synchronized(WRITING) {
+            val me = try {
+                Controller.join(j.invite, j.fleet, j.name, j.key, lookup)
+            } catch (e: KiwiException) {
+                if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
+                (listOf(j.name) + (2..5).map { "${j.name}-$it" }).firstNotNullOfOrNull { n ->
+                    val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
+                    maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }
+                } ?: throw e
+            }
+            write(Kept(me, mapOf(j.lock to j.wrapped)))
+            return me
         }
-        write(Kept(me, mapOf(j.lock to j.wrapped)))
-        return me
     }
 
     /**
@@ -175,20 +181,34 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * first run), with the [key] it made for it. With a [password] the key rests under it, without
      * one under the screen lock.
      */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun keep(me: Membership, key: AgeKey, password: String? = null) {
-        val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
-        check(lock, password)
-        write(Kept(me, mapOf(lock to wrap(lock, key, password))))
+        synchronized(WRITING) {
+            val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
+            check(lock, password)
+            write(Kept(me, mapOf(lock to wrap(lock, key, password))))
+        }
     }
 
     /** The membership moves (the first machine's page went onto the VPN): its address, its CA, no pin. Its locks stay. */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun moved(me: Membership) {
-        val kept = read() ?: throw KiwiException(Problem.KeyLost)
-        write(Kept(me, kept.locks, kept.rekey))
+        synchronized(WRITING) {
+            val kept = read() ?: throw KiwiException(Problem.KeyLost)
+            write(Kept(me, kept.locks, kept.rekey))
+        }
+    }
+
+    /**
+     * The network's CA moved on (a rotation's bundle, or its end), taken by the background look: only the CA
+     * changes, and only for [url]'s network; everything else stays as it is kept now.
+     */
+    fun caMoved(url: String, caPem: String) {
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            if (kept.membership.url != url || kept.membership.caPem == caPem) return
+            write(Kept(kept.membership.copy(caPem = caPem), kept.locks, kept.rekey))
+        }
     }
 
     /**
@@ -203,38 +223,41 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** Set a lock, or set it anew (another password). [key] is the opened key. */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun set(lock: Lock, key: AgeKey, password: String? = null) {
-        val kept = read() ?: throw KiwiException(Problem.KeyLost)
-        // which key a lock opens is open while a rekey waits: no lock changes until it is settled
-        if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
-        check(lock, password)
-        // a lock set anew while a rekey is asked: the new key is not under it, the old one is
-        write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password)), kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
+        synchronized(WRITING) {
+            val kept = read() ?: throw KiwiException(Problem.KeyLost)
+            // which key a lock opens is open while a rekey waits: no lock changes until it is settled
+            if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
+            check(lock, password)
+            // a lock set anew while a rekey is asked: the new key is not under it, the old one is
+            write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password)), kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
+        }
     }
 
     /** Take a lock away. The last one stays. */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun remove(lock: Lock) {
-        val kept = read() ?: return
-        if (lock !in kept.locks) return
-        if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
-        if (kept.locks.size == 1) throw KiwiException(Problem.LastLock)
-        write(Kept(kept.membership, kept.locks - lock, kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
-        vault.forget(lock)
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            if (lock !in kept.locks) return
+            if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
+            if (kept.locks.size == 1) throw KiwiException(Problem.LastLock)
+            write(Kept(kept.membership, kept.locks - lock, kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
+            vault.forget(lock)
+        }
     }
 
     /** Log in with the opened key. */
     fun login(membership: Membership, key: AgeKey): ControlApi = Controller.login(membership, key, lookup)
 
     /** Drop the membership and the key. The control node still lists this phone until it is removed there. */
-    // one change of the kept file at a time: each reads it, then writes it whole
-    @Synchronized
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun forget() {
-        file.delete()
-        Lock.entries.forEach(vault::forget)
+        synchronized(WRITING) {
+            file.delete()
+            Lock.entries.forEach(vault::forget)
+        }
     }
 
     private fun check(lock: Lock, password: String?) {
