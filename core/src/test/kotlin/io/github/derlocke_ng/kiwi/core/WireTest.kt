@@ -159,13 +159,15 @@ class WireTest {
     }
 
     @Test
-    fun `each master is asked at the name server behind it`() {
-        assertEquals(listOf("10.8.0.1", "10.9.0.1"), Wire.parse(two).askable(0))
+    fun `each master is asked at the name server behind it, from the phone's address in its range`() {
+        val a = Wire.Ask("10.8.0.1", "10.8.0.5")
+        val b = Wire.Ask("10.9.0.1", "10.9.0.5")
+        assertEquals(listOf(a, b), Wire.parse(two).askable(0))
         // the exit's own range is in "everything" alone (an older device's config): what no other master's range has
         val all = Wire.parse(two.replace("AllowedIPs = 10.8.0.0/16", "AllowedIPs = 0.0.0.0/0, ::/0"))
-        assertEquals(listOf("10.8.0.1", "10.9.0.1"), all.askable(0))
+        assertEquals(listOf(a, b), all.askable(0))
         // left through the other one: nothing leads to the first but its handshakes
-        assertEquals(listOf(null, "10.9.0.1"), all.askable(1))
+        assertEquals(listOf(null, b), all.askable(1))
     }
 
     @Test

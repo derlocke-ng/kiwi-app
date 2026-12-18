@@ -7,10 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.wireguard.android.backend.BackendException
-import com.wireguard.android.backend.GoBackend
-import com.wireguard.android.backend.Tunnel
-import com.wireguard.config.Config
-import com.wireguard.crypto.Key
 import io.github.derlocke_ng.kiwi.core.Answers
 import io.github.derlocke_ng.kiwi.core.ByItself
 import io.github.derlocke_ng.kiwi.core.Home
@@ -92,7 +88,6 @@ class KiwiVpn(private val app: Context) {
     private val store = VpnStore(File(app.filesDir, "vpn.bin"))
     private val prefs = app.getSharedPreferences("vpn", Context.MODE_PRIVATE)
     private var blocks: Boolean = prefs.getBoolean("blocks", false)
-    private val backend by lazy { GoBackend(app) }
     // what goes wrong in here is said on the VPN's screen; nothing of it stops the app
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> seen = seen.copy(busy = false, problem = Problem.VpnFailed, detail = e.toString().take(300)) },
@@ -105,16 +100,14 @@ class KiwiVpn(private val app: Context) {
     private var up = false
     private var watching: Job? = null
 
-    private val tunnel = object : Tunnel {
-        override fun getName(): String = "kiwi"
-
-        override fun onStateChange(newState: Tunnel.State) {
-            up = newState == Tunnel.State.UP
+    private val engine by lazy {
+        Engine(app) { now ->
+            up = now
             scope.launch {
                 // what is shown is the tunnel as it is (down when the phone took it away), not only the wish
                 show()
                 VpnTile.refresh(app)
-                if (newState == Tunnel.State.UP) lookWhetherItBlocks()
+                if (now) lookWhetherItBlocks()
             }
         }
     }
@@ -357,7 +350,7 @@ class KiwiVpn(private val app: Context) {
             oneAtATime.withLock {
                 seen = seen.copy(busy = true, problem = null, detail = null)
                 withContext(Dispatchers.IO) {
-                    runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+                    runCatching { engine.down() }
                     store.forget()
                 }
                 AutoService.stop(app)
@@ -394,7 +387,8 @@ class KiwiVpn(private val app: Context) {
             next != null
         } catch (e: Exception) {
             show(told(e))
-            seen = seen.copy(on = false)
+            // (one that was up before may still be: only a new one that started takes its place)
+            if (!up) seen = seen.copy(on = false)
             false
         }
     }
@@ -402,10 +396,11 @@ class KiwiVpn(private val app: Context) {
     /** Bring the tunnel up as [now] says, or down. Blocks. */
     private fun fit(now: VpnKept) {
         if (!now.on) {
-            backend.setState(tunnel, Tunnel.State.DOWN, null)
+            engine.down()
         } else {
             val wire = now.wire()
-            backend.setState(tunnel, Tunnel.State.UP, Config.parse(wire.text(now.exit ?: wire.exit).byteInputStream()))
+            // one that is up is handed over to the new one, with nothing sent beside the VPN in between
+            engine.up(wire.text(now.exit ?: wire.exit))
         }
     }
 
@@ -418,7 +413,7 @@ class KiwiVpn(private val app: Context) {
 
     /** While the tunnel is up, the phone says whether it blocks everything without a VPN; kept for when it is down. */
     private suspend fun lookWhetherItBlocks() {
-        val now = withContext(Dispatchers.IO) { runCatching { backend.isLockdownEnabled() }.getOrNull() } ?: return
+        val now = withContext(Dispatchers.IO) { runCatching { engine.blocks() }.getOrNull() } ?: return
         if (now != blocks) {
             blocks = now
             prefs.edit().putBoolean("blocks", now).apply()
@@ -482,7 +477,6 @@ class KiwiVpn(private val app: Context) {
      * other key, as the machines' agents do. Both in one change: the tunnel starts again with it.
      */
     private suspend fun watch(wire: Wire) {
-        val keys = wire.peers.map { runCatching { Key.fromBase64(it.publicKey) }.getOrNull() }
         val started = System.currentTimeMillis()
         val several = wire.peers.size >= 2
         val answers = Answers()
@@ -500,11 +494,11 @@ class KiwiVpn(private val app: Context) {
             )
             val stats = withContext(Dispatchers.IO) {
                 runCatching {
-                    val all = backend.getStatistics(tunnel)
-                    keys.map { key -> key?.let { all.peer(it) } }
+                    val all = engine.stats()
+                    wire.peers.map { all[it.publicKey] }
                 }.getOrNull()
             } ?: continue
-            val heard = stats.map { s -> s?.latestHandshakeEpochMillis()?.takeIf { it > 0 } }
+            val heard = stats.map { it?.heard }
             seen = seen.copy(masters = seen.masters.mapIndexed { i, m -> m.copy(heard = heard.getOrNull(i)) })
             val now = kept ?: return
             // the keys to change: masters rotated and silent, on a clock that stands still while the phone sleeps
@@ -515,7 +509,7 @@ class KiwiVpn(private val app: Context) {
             // what is sent stays unanswered: every master is asked, and one that answers takes over
             val look = if (several) {
                 val ask = wire.askable(current)
-                answers.note(stats.map { it?.txBytes() ?: 0L }, stats.map { it?.rxBytes() ?: 0L }, current, wire.exit, awake, canAsk = ask.getOrNull(current) != null)
+                answers.note(stats.map { it?.sent ?: 0L }, stats.map { it?.got ?: 0L }, current, wire.exit, awake, canAsk = ask.getOrNull(current) != null)
                     .also { if (it.ask) withContext(Dispatchers.IO) { ask.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
             } else {
                 Answers.Look()

@@ -56,10 +56,11 @@ class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L
 
         private const val TRIES = 3
 
-        /** Ask something of the name server at [address]; that anything comes back is seen in the tunnel's counters. */
-        fun ask(address: String) {
+        /** Ask something of a master's name server; that anything comes back is seen in the tunnel's counters. */
+        fun ask(it: Wire.Ask) {
             val question = DnsQuery.question(1, "kiwi.invalid")
-            DatagramSocket().use { it.send(DatagramPacket(question, question.size, InetAddress.getByName(address), 53)) }
+            val socket = it.from?.let { own -> DatagramSocket(0, InetAddress.getByName(own)) } ?: DatagramSocket()
+            socket.use { s -> s.send(DatagramPacket(question, question.size, InetAddress.getByName(it.server), 53)) }
         }
     }
 }

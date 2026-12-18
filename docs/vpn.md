@@ -52,9 +52,10 @@ when each one last answered.
 
 ## Keep the phone from sending anything without the VPN
 
-Without this setting, traffic goes out beside the VPN while the VPN restarts. That
-happens for a moment when the phone changes to another master, and longer while an
-update of Kiwi is installed. Sites then see the address of the network you are on.
+Without this setting, traffic goes out beside the VPN while Kiwi does not run: an
+update of Kiwi takes a few seconds. Sites then see the address of the network you
+are on, and with a split tunnel its name server sees the names you look up. When the
+phone changes to another master, only a few milliseconds are open.
 
 Android can do this: *The phone's VPN settings* opens its page. *Always-on VPN*
 starts the VPN with the phone, and *Block connections without VPN* keeps

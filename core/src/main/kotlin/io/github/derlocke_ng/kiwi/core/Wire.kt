@@ -66,17 +66,25 @@ data class Wire(
     val exit: Int
         get() = peers.indexOfFirst { p -> p.allowed.any { it in EVERYTHING } }.coerceAtLeast(0)
 
+    /** A name server behind a master, and the phone's address in that master's range to ask it from (null: any). */
+    data class Ask(val server: String, val from: String?)
+
     /**
-     * An address behind each master to ask whether it answers ([Answers]), while the phone leaves through [out]: its
-     * name server; null where the config names none that leads there.
+     * What to ask each master by whether it answers ([Answers]), while the phone leaves through [out]: its name
+     * server; null where the config names none that leads there. Asked from the phone's address in its range:
+     * Android sends all that goes into a VPN from the first address, and a master drops what comes from another
+     * one's range (seen in the emulator, 18 Dec 2026: only WireGuard's own answer came, after ten seconds).
      */
-    fun askable(out: Int): List<String?> {
+    fun askable(out: Int): List<Ask?> {
         val ranges = peers.map { p -> p.allowed.filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) } }
         fun behind(i: Int, a: String) = Range.parse(a)?.let { r -> ranges[i].any { it.holds(r) } } == true
+        // the exit's own range may be in "everything" only: what no other master's range has
+        fun leads(i: Int, a: String) = behind(i, a) || i == out && through == Through.Everything && peers.indices.none { behind(it, a) }
         return peers.indices.map { i ->
-            dns.firstOrNull { behind(i, it) }
-                // the exit's own range may be in "everything" only
-                ?: dns.firstOrNull { d -> i == out && through == Through.Everything && peers.indices.none { behind(it, d) } }
+            // what is in its own range first
+            fun of(all: List<String>) = all.firstOrNull { behind(i, it) } ?: all.firstOrNull { leads(i, it) }
+            val server = of(dns) ?: return@map null
+            Ask(server, of(addresses.filter { (':' in it) == (':' in server) })?.substringBefore('/'))
         }
     }
 

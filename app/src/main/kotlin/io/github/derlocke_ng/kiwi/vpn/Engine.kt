@@ -1,0 +1,269 @@
+package io.github.derlocke_ng.kiwi.vpn
+
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.os.Build
+import android.os.SystemClock
+import android.system.OsConstants
+import com.wireguard.android.backend.BackendException
+import com.wireguard.android.backend.BackendException.Reason
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.util.SharedLibraryLoader
+import com.wireguard.config.Config
+import io.github.derlocke_ng.kiwi.core.PeerStats
+import io.github.derlocke_ng.kiwi.core.WireStats
+import java.lang.reflect.InvocationTargetException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * The phone's tunnel: wireguard-go, the WireGuard library's own, behind Android's VPN. It does what the library's
+ * `GoBackend` does (Apache 2.0, WireGuard LLC), but for one thing: that one takes a tunnel down before it starts it
+ * with another config, and whatever the phone sends in between goes out beside the VPN (the owner, 18 Dec 2026).
+ * Here the new tunnel is there first, Android hands over to it, then the old one goes. Where the new one cannot be
+ * started, the old one stays.
+ *
+ * Not quite without a gap: Android takes the old interface out of its network some milliseconds before the new one's
+ * routes are set (emulator, Android 16, 18 Dec 2026, 50 packets a second: one to four in six handovers, where the
+ * library's way let out six in one; started twice in a row, its service could end on its way down and take the new
+ * tunnel with it: the VPN stayed off). Having it make a second network instead (it does when the apps left out change) was far
+ * worse. Only Android's "Block connections without VPN" holds those back.
+ */
+class Engine(private val app: Context, private val onChange: (up: Boolean) -> Unit) {
+    private var handle = NONE
+
+    /** The config up now, as it was asked for: asked for again, nothing happens. */
+    private var now = ""
+
+    /** The service the tunnel up now was made with. */
+    private var serving: Service? = null
+
+    /** Where each master's name led the last time: asked again only for a tunnel that starts from nothing. */
+    private val known = mutableMapOf<String, String>()
+
+    init {
+        SharedLibraryLoader.loadSharedLibrary(app, "wg-go")
+    }
+
+    /** The tunnel as [text] says (wg-quick's form), in place of one that is up. Blocks. */
+    @Synchronized
+    fun up(text: String) {
+        if (handle != NONE && text == now && running.getNow(null) === serving) return
+        if (VpnService.prepare(app) != null) throw BackendException(Reason.VPN_NOT_AUTHORIZED)
+        val service = service()
+        val config = resolved(text, fresh = handle == NONE)
+        val go = config.toWgUserspaceString()
+        val old = handle
+        val before = if (old == NONE) emptySet() else interfaces()
+        val tun = service.builder(config).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
+        val made = tun.use { Native.turnOn(NAME, it.detachFd(), go) }
+        if (made < 0) {
+            // Android's side already is the new one, with nobody behind it: the old one cannot be had back
+            if (old != NONE) Native.turnOff(old)
+            handle = NONE
+            serving = null
+            onChange(false)
+            throw BackendException(Reason.GO_ACTIVATION_ERROR_CODE, made)
+        }
+        handle = made
+        now = text
+        serving = service
+        service.owner = this
+        service.protect(Native.socketV4(made))
+        service.protect(Native.socketV6(made))
+        onChange(true)
+        if (old != NONE) {
+            handedOver(before)
+            Native.turnOff(old)
+        }
+    }
+
+    /** The VPN's interfaces as Android routes to them now. */
+    private fun interfaces(): Set<String> {
+        val networks = app.getSystemService(ConnectivityManager::class.java) ?: return emptySet()
+        @Suppress("DEPRECATION")
+        return networks.allNetworks.filter { networks.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+            .mapNotNull { networks.getLinkProperties(it)?.interfaceName }.toSet()
+    }
+
+    /**
+     * Until Android leads everything into the new interface and none into those of [before]. It does so a moment
+     * after it gave the new one out, and an interface that goes earlier lets out what is still led to it.
+     */
+    private fun handedOver(before: Set<String>) {
+        val end = SystemClock.elapsedRealtime() + HANDOVER_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            val now = interfaces()
+            if (now.isNotEmpty() && now.none { it in before }) break
+            Thread.sleep(20)
+        }
+        Thread.sleep(SETTLE_MS)
+    }
+
+    /** The tunnel gone, where there is one. */
+    @Synchronized
+    fun down() {
+        if (handle == NONE) return
+        Native.turnOff(handle)
+        handle = NONE
+        // a tunnel started right after gets a service that stays, not this one on its way out
+        serving?.let { leaves(it); it.stopSelf() }
+        serving = null
+        onChange(false)
+    }
+
+    /** What passed so far, by each master's public key; empty while it is down. */
+    @Synchronized
+    fun stats(): Map<String, PeerStats> = if (handle == NONE) emptyMap() else WireStats.parse(Native.config(handle).orEmpty())
+
+    /** Whether the phone blocks every connection without a VPN; null while there is no tunnel to ask with. */
+    fun blocks(): Boolean? = running.getNow(null)?.isLockdownEnabled
+
+    /** Android ended the service: another app's VPN, or the owner in the phone's settings. */
+    @Synchronized
+    private fun ended(service: Service) {
+        if (handle == NONE || serving !== service) return
+        Native.turnOff(handle)
+        handle = NONE
+        serving = null
+        onChange(false)
+    }
+
+    private fun service(): Service {
+        if (!running.isDone) app.startService(Intent(app, Service::class.java))
+        return try {
+            running.get(2, TimeUnit.SECONDS)
+        } catch (e: TimeoutException) {
+            throw BackendException(Reason.UNABLE_TO_START_VPN).apply { initCause(e) }
+        }
+    }
+
+    /**
+     * The config with each master's name as an address. While a tunnel is up, names are asked through it, perhaps of
+     * a master that is gone: the address a name had is used then, and only a name not known yet is asked for.
+     */
+    private fun resolved(text: String, fresh: Boolean): Config {
+        val lines = text.lines().map { line ->
+            val endpoint = line.substringAfter("Endpoint = ", "")
+            val host = endpoint.substringBeforeLast(':')
+            if (endpoint.isEmpty() || host.startsWith("[")) return@map line
+            val at = known[host].takeIf { !fresh } ?: address(host).also { known[host] = it }
+            "Endpoint = $at:${endpoint.substringAfterLast(':')}"
+        }
+        return Config.parse(lines.joinToString("\n").byteInputStream())
+    }
+
+    /** A name's address, IPv4 first as the library takes it; tried for some seconds (a phone that just got its network). */
+    private fun address(host: String): String {
+        repeat(TRIES) { n ->
+            val all = runCatching { java.net.InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
+            all.minByOrNull { if (it is java.net.Inet4Address) 0 else 1 }?.let { return if (it is java.net.Inet4Address) it.hostAddress!! else "[${it.hostAddress}]" }
+            if (n < TRIES - 1) Thread.sleep(1000)
+        }
+        throw BackendException(Reason.DNS_RESOLUTION_FAILURE, host)
+    }
+
+    /** Android's side of the VPN; the system starts it by itself where the owner set Always-on. */
+    class Service : VpnService() {
+        internal var owner: Engine? = null
+
+        override fun onCreate() {
+            super.onCreate()
+            running.complete(this)
+        }
+
+        override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+            running.complete(this)
+            // not started by Kiwi itself: always-on, or the system after it had ended Kiwi
+            if (intent?.component?.packageName != packageName) alwaysOn?.invoke()
+            return super.onStartCommand(intent, flags, startId)
+        }
+
+        override fun onDestroy() {
+            leaves(this)
+            // not on the app's main thread: a tunnel being started may hold the engine for some seconds
+            owner?.let { o -> Thread { o.ended(this) }.start() }
+            super.onDestroy()
+        }
+
+        internal fun builder(config: Config): Builder = Builder().apply {
+            val own = config.`interface`
+            setSession(NAME)
+            own.addresses.forEach { addAddress(it.address, it.mask) }
+            own.dnsServers.forEach { addDnsServer(it.hostAddress!!) }
+            own.dnsSearchDomains.forEach { addSearchDomain(it) }
+            var all = false
+            for (peer in config.peers) for (range in peer.allowedIps) {
+                if (range.mask == 0) all = true
+                addRoute(range.address, range.mask)
+            }
+            // a family the tunnel has no address in goes its own way, unless everything goes through one master
+            if (!(all && config.peers.size == 1)) {
+                allowFamily(OsConstants.AF_INET)
+                allowFamily(OsConstants.AF_INET6)
+            }
+            setMtu(own.mtu.orElse(1280))
+            if (Build.VERSION.SDK_INT >= 29) setMetered(false)
+            setUnderlyingNetworks(null)
+            setBlocking(true)
+        }
+    }
+
+    /**
+     * wireguard-go's functions: the library keeps them to `GoBackend`, whose name is in their native names, so they
+     * are called as its own. `EngineTest` says so when a new version of the library has others.
+     */
+    internal object Native {
+        private fun method(name: String, vararg types: Class<*>) =
+            GoBackend::class.java.getDeclaredMethod(name, *types).apply { isAccessible = true }
+
+        private val int = Int::class.javaPrimitiveType!!
+        private val on = method("wgTurnOn", String::class.java, int, String::class.java)
+        private val off = method("wgTurnOff", int)
+        private val v4 = method("wgGetSocketV4", int)
+        private val v6 = method("wgGetSocketV6", int)
+        private val config = method("wgGetConfig", int)
+
+        private fun call(m: java.lang.reflect.Method, vararg args: Any): Any? = try {
+            m.invoke(null, *args)
+        } catch (e: InvocationTargetException) {
+            throw e.targetException
+        }
+
+        fun turnOn(name: String, tun: Int, settings: String): Int = call(on, name, tun, settings) as Int
+        fun turnOff(handle: Int) {
+            call(off, handle)
+        }
+        fun socketV4(handle: Int): Int = call(v4, handle) as Int
+        fun socketV6(handle: Int): Int = call(v6, handle) as Int
+        fun config(handle: Int): String? = call(config, handle) as String?
+    }
+
+    companion object {
+        private const val NONE = -1
+        private const val NAME = "kiwi"
+        private const val TRIES = 10
+
+        /** The longest a handover is waited for, and a moment after it. */
+        private const val HANDOVER_MS = 3_000L
+        private const val SETTLE_MS = 200L
+
+        /** The service while it runs. */
+        @Volatile
+        private var running = CompletableFuture<Service>()
+
+        /** [service] is no more the one to use; another that came meanwhile stays. */
+        @Synchronized
+        private fun leaves(service: Service) {
+            if (running.getNow(null) === service) running = CompletableFuture()
+        }
+
+        /** What to do when the system starts the VPN by itself. */
+        @Volatile
+        var alwaysOn: (() -> Unit)? = null
+    }
+}
