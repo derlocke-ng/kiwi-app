@@ -471,8 +471,8 @@ class KiwiVpn(private val app: Context) {
 
     /**
      * While the tunnel is up: when each master was last heard of. With the master the config names first
-     * gone while another answers, the exit and the name server asked first move to that one: within half a
-     * minute where the phone is in use ([Answers]), else once its handshake is too old. A master
+     * gone while another answers, the exit and the name server asked first move to that one: within a few
+     * seconds where the phone is in use ([Answers]), else once its handshake is too old. A master
      * whose WireGuard key is being rotated and that is silent long enough ([Silence]) takes its
      * other key, as the machines' agents do. Both in one change: the tunnel starts again with it.
      */
@@ -481,8 +481,18 @@ class KiwiVpn(private val app: Context) {
         val started = System.currentTimeMillis()
         val several = wire.peers.size >= 2
         val answers = Answers()
+        var asking = 0
+        val power = app.getSystemService(android.os.PowerManager::class.java)
         while (true) {
-            delay(if (several) WATCH_SEVERAL_MS else WATCH_MS)
+            delay(
+                when {
+                    !several -> WATCH_MS
+                    // something is unanswered: at once again, and no more often than usual where nobody answers
+                    asking in 1..ASK_FAST -> WATCH_ASKING_MS
+                    asking == 0 && power?.isInteractive == true -> WATCH_USED_MS
+                    else -> WATCH_SEVERAL_MS
+                },
+            )
             val stats = withContext(Dispatchers.IO) {
                 runCatching {
                     val all = backend.getStatistics(tunnel)
@@ -498,8 +508,14 @@ class KiwiVpn(private val app: Context) {
             val swaps = due.mapNotNull { (i, to) -> runCatching { Wire.parse(now.config).peers[i].publicKey to (wire.peers[i].publicKey to to) }.getOrNull() }
             val current = now.exit ?: wire.exit
             // what is sent stays unanswered: every master is asked, and one that answers takes over
-            val look = if (several) answers.note(stats.map { it?.txBytes() ?: 0L }, stats.map { it?.rxBytes() ?: 0L }, current, wire.exit, awake) else Answers.Look()
-            if (look.ask) withContext(Dispatchers.IO) { wire.askable(current).filterNotNull().forEach { runCatching { Answers.ask(it) } } }
+            val look = if (several) {
+                val ask = wire.askable(current)
+                answers.note(stats.map { it?.txBytes() ?: 0L }, stats.map { it?.rxBytes() ?: 0L }, current, wire.exit, awake, canAsk = ask.getOrNull(current) != null)
+                    .also { if (it.ask) withContext(Dispatchers.IO) { ask.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
+            } else {
+                Answers.Look()
+            }
+            asking = if (look.ask) asking + 1 else 0
             // its master gone by the handshakes, or back: through another (not in the first minutes of a start)
             val exit = look.to ?: if (several && System.currentTimeMillis() - started >= Wire.STALE_MS) {
                 Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
@@ -526,6 +542,13 @@ class KiwiVpn(private val app: Context) {
 
         /** With more than one master: a look is a few numbers read, and none while the phone sleeps. */
         const val WATCH_SEVERAL_MS = 5_000L
+
+        /** The same while the phone's screen is on: somebody waits for an answer. */
+        const val WATCH_USED_MS = 1_000L
+
+        /** While a master owes an answer, for the first ten seconds. */
+        const val WATCH_ASKING_MS = 500L
+        const val ASK_FAST = 20
         const val SETTLES_MS = 1_500L
     }
 }

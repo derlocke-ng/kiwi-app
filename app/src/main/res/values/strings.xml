@@ -650,6 +650,8 @@
     <string name="job_switch">Switchover</string>
     <string name="vpn_blocks">This phone blocks everything without the VPN</string>
     <string name="vpn_blocks_what">“Block connections without VPN” is on: without the VPN, no network at all.</string>
+    <string name="vpn_past">Traffic can get past the VPN</string>
+    <string name="vpn_past_what">While it restarts, as in an update. Turn on “Block connections without VPN”.</string>
     <string name="vpn_off_blocks_ask">Turn the VPN off? The phone has no network until it is on again.</string>
     <string name="settings_find">Find a setting</string>
     <string name="settings_all">Every setting</string>
