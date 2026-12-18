@@ -188,6 +188,18 @@ data class Wire(
                     next.any { e -> setOf(e.old, e.new) == setOf(from, to) }
             }
 
+        /**
+         * The rotations known after the watch [said] some, where no config came with them: they are added, or take
+         * the place of the one [known] of the same master, and none goes. A rotation that ended looks the same as one
+         * cancelled, and [config] still has the old key: without the pair the phone could not reach that master any
+         * more. The next login's look brings the config and clears them. One about no key of the config is no help.
+         */
+        fun learnt(config: Wire, known: List<NextKey>, said: List<NextKey>): List<NextKey> {
+            val mine = config.peers.map { it.publicKey }.toSet()
+            val fresh = said.filter { it.old in mine || it.new in mine }
+            return known.filter { k -> fresh.none { it.address == k.address } } + fresh
+        }
+
         /** [vpn_next] as the device API gives it: entries with an address and two WireGuard keys; anything else is left out. */
         fun nextOf(entries: List<Triple<String?, String?, String?>>): List<NextKey> = entries.mapNotNull { (address, old, new) ->
             if (address == null || old == null || new == null || old == new) return@mapNotNull null

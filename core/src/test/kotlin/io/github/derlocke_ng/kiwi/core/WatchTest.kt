@@ -33,6 +33,25 @@ class WatchTest {
     }
 
     @Test
+    fun `with the phone's device named, a master's key rotation comes with the look`() {
+        FakeControlNode().use { node ->
+            val (membership, key) = joined(node)
+            val watch = ControlApi(membership.url, membership.caPem, Watch.token(Controller.login(membership, key))!!)
+            fun k(n: Int) = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + n).toByte() })
+            node.waiting = """{"waiting": [], "vpn_next": [{"address": "10.10.0.1", "old": "${k(1)}", "new": "${k(2)}"}]}"""
+            assertEquals(listOf(NextKey("10.10.0.1", k(1), k(2))), Watch.look(watch, "pixel")!!.next)
+            // without the device asked: nothing said of it
+            assertNull(Watch.look(watch)!!.next)
+            // none announced
+            node.waiting = """{"waiting": [], "vpn_next": null}"""
+            assertEquals(emptyList<NextKey>(), Watch.look(watch, "pixel")!!.next)
+            // an older control node, or no such device: the key left out, nothing to change
+            node.waiting = """{"waiting": []}"""
+            assertNull(Watch.look(watch, "pixel")!!.next)
+        }
+    }
+
+    @Test
     fun `an older control node gives no watch token`() {
         FakeControlNode(old = true).use { node ->
             val (membership, _) = joined(node)

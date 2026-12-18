@@ -311,8 +311,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   half hour while it is open. A master so named without a handshake for 3 minutes awake and online
   (`Silence`: uptime, a validated network) takes its other key, as the agents do; a key that does not
   answer either waits twice as long, at most 15 minutes. The key followed is kept beside the config,
-  never in it, and goes when the rotation does. A phone not opened between Announce and Switch needs
-  a new config (the page lists it).
+  never in it, and goes when the rotation does. The watch's look (`GET /api/watch?device=NAME`,
+  kiwi-server 910) learns them with Kiwi closed too; it only adds (`Wire.learnt`), as no config comes with it: a login
+  clears them. Only a phone that asked neither way between Announce and Switch needs a new config (the page lists it).
 - **Kept apart from both parts**: `vpn/` in `app` and `Wire.kt` in `core` know nothing of a
   controller. It works with the app locked, and is reached from the start, the lock screen,
   the people's part and More. The config (it holds the phone's WireGuard key) rests sealed by
