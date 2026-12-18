@@ -64,6 +64,9 @@ by default.
 While it blocks, the phone has no Internet without the VPN. So Kiwi asks before
 it turns the VPN off, and Auto-connect leaves it on at home.
 
+Use it with *Full tunnel* only. With *Split tunnel* the Internet goes beside the
+VPN, and Android blocks that too. Kiwi asks before you change to it.
+
 ## Take it off the phone
 
 *Take the VPN off this phone* deletes its WireGuard key from the phone. Then

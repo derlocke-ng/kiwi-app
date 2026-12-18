@@ -178,6 +178,11 @@ fun VpnPane(
         }
         return
     }
+    // back from the phone's settings: whether it blocks may have changed there
+    androidx.lifecycle.compose.LifecycleResumeEffect(vpn) {
+        vpn.lookAgain()
+        onPauseOrDispose { }
+    }
     VpnScreen(
         seen = vpn.seen,
         adding = adding,
@@ -219,6 +224,11 @@ fun VpnScreen(
     var offing by rememberSaveable { mutableStateOf(false) }
     if (offing) {
         ConfirmAction(R.string.vpn_off_blocks_ask, onYes = { offing = false; onSwitch(false) }, onNo = { offing = false })
+    }
+    // a split tunnel on such a phone: Android blocks all that goes beside the VPN, the Internet with it
+    var splitting by rememberSaveable { mutableStateOf(false) }
+    if (splitting) {
+        ConfirmAction(R.string.vpn_split_blocks_ask, onYes = { splitting = false; onThrough(Through.Network) }, onNo = { splitting = false })
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) { Title(stringResource(R.string.vpn)) }
@@ -291,7 +301,7 @@ fun VpnScreen(
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.vpn_blocks), fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.vpn_blocks_what))
+                        Text(stringResource(if (seen.through == Through.Network) R.string.vpn_blocks_split else R.string.vpn_blocks_what))
                         OutlinedButton(onClick = onPhoneSettings) { Text(stringResource(R.string.vpn_phone_settings)) }
                     }
                 }
@@ -308,7 +318,9 @@ fun VpnScreen(
             // it is the device's setting on the control node: changed there, by this phone where it may ask
             val mayAsk = adding != null && seen.name.isNotEmpty()
             for (way in Through.entries) {
-                ThroughRow(way, selected = seen.through == way, enabled = mayAsk && !seen.busy && !adding.busy && seen.through != way) { onThrough(way) }
+                ThroughRow(way, selected = seen.through == way, enabled = mayAsk && !seen.busy && !adding.busy && seen.through != way) {
+                    if (way == Through.Network && seen.blocks) splitting = true else onThrough(way)
+                }
             }
             // full tunnel, and the phone lets everything past it while it restarts: only Android can hold that back
             if (seen.on && seen.through == Through.Everything && !seen.blocks) {
