@@ -1,0 +1,57 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Two masters, 0 the config's own: what is sent and received says sooner than a handshake whether one is gone. */
+class AnswersTest {
+    private val nothing = Answers.Look()
+    private val ask = Answers.Look(ask = true)
+
+    @Test
+    fun `sent and nothing back asks every master, and one that answers takes over after a quarter minute`() {
+        val a = Answers()
+        assertEquals(nothing, a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0))
+        // in use, and answered
+        assertEquals(nothing, a.note(listOf(5000, 100), listOf(90_000, 100), 0, 0, 5_000))
+        // gone: something sent, nothing back
+        assertEquals(ask, a.note(listOf(6000, 100), listOf(90_000, 100), 0, 0, 10_000))
+        assertEquals(ask, a.note(listOf(6300, 200), listOf(90_000, 300), 0, 0, 15_000))
+        assertEquals(ask, a.note(listOf(6600, 300), listOf(90_000, 500), 0, 0, 20_000))
+        assertEquals(Answers.Look(to = 1), a.note(listOf(6900, 400), listOf(90_000, 700), 0, 0, 25_000))
+    }
+
+    @Test
+    fun `a phone without a network moves nowhere, however long`() {
+        val a = Answers()
+        a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0)
+        for (t in 1..60) assertEquals(ask, a.note(listOf(1000L + 300 * t, 100L + 300 * t), listOf(9000, 100), 0, 0, 5_000L * t))
+        // its own master answers again: all is well, and an answer of the other from before counts for nothing later
+        assertEquals(nothing, a.note(listOf(30_000, 30_000), listOf(9500, 400), 0, 0, 305_000))
+        assertEquals(ask, a.note(listOf(31_000, 30_000), listOf(9500, 400), 0, 0, 310_000))
+        assertEquals(ask, a.note(listOf(32_000, 30_300), listOf(9500, 400), 0, 0, 325_000))
+    }
+
+    @Test
+    fun `an idle phone sends keepalives only, and asks nobody`() {
+        val a = Answers()
+        for (t in 0..100) assertEquals(nothing, a.note(listOf(1000L + 32 * t, 0), listOf(9000, 0), 0, 0, 25_000L * t))
+    }
+
+    @Test
+    fun `a lost packet or a slow answer is not a master gone`() {
+        val a = Answers()
+        a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0)
+        assertEquals(ask, a.note(listOf(1100, 100), listOf(9000, 100), 0, 0, 5_000))
+        assertEquals(ask, a.note(listOf(1200, 200), listOf(9000, 200), 0, 0, 15_000))
+        assertEquals(nothing, a.note(listOf(1300, 300), listOf(9032, 300), 0, 0, 20_000))
+    }
+
+    @Test
+    fun `the other one gone while left through, the config's own comes first`() {
+        val a = Answers()
+        a.note(listOf(0, 1000, 0), listOf(0, 9000, 0), 1, 2, 0)
+        a.note(listOf(0, 2000, 0), listOf(0, 9000, 0), 1, 2, 5_000)
+        assertEquals(Answers.Look(to = 2), a.note(listOf(100, 3000, 100), listOf(200, 9000, 200), 1, 2, 20_000))
+    }
+}

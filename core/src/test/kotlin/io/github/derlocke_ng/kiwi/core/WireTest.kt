@@ -104,7 +104,7 @@ class WireTest {
         assertTrue(text.contains("MTU = 1280"))
         // what comes out is a config again, the same one
         assertEquals(wire, Wire.parse(text).let { it.copy(peers = it.peers.map { p -> p.copy(keepalive = 0) }) })
-        // nothing to move where only the network goes through
+        // a master that is not there: nothing moves
         assertEquals(text, wire.text(out = 3))
 
         val everything = Wire.parse(full)
@@ -148,6 +148,24 @@ class WireTest {
         assertEquals(listOf(listOf("10.8.0.0/16"), listOf("10.9.0.0/16", "0.0.0.0/0", "::/0")), allowed(wire.text(out = 1)))
         // and back
         assertEquals(wire.text(), wire.text(out = 0))
+    }
+
+    @Test
+    fun `with a split tunnel, only the name server asked first moves`() {
+        val wire = Wire.parse(two)
+        val moved = wire.text(out = 1)
+        assertTrue(moved.contains("DNS = 10.9.0.1, 10.8.0.1"))
+        assertEquals(allowed(wire.text()), allowed(moved))
+    }
+
+    @Test
+    fun `each master is asked at the name server behind it`() {
+        assertEquals(listOf("10.8.0.1", "10.9.0.1"), Wire.parse(two).askable(0))
+        // the exit's own range is in "everything" alone (an older device's config): what no other master's range has
+        val all = Wire.parse(two.replace("AllowedIPs = 10.8.0.0/16", "AllowedIPs = 0.0.0.0/0, ::/0"))
+        assertEquals(listOf("10.8.0.1", "10.9.0.1"), all.askable(0))
+        // left through the other one: nothing leads to the first but its handshakes
+        assertEquals(listOf(null, "10.9.0.1"), all.askable(1))
     }
 
     @Test

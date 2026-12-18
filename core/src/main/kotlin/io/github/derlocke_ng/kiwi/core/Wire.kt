@@ -67,15 +67,29 @@ data class Wire(
         get() = peers.indexOfFirst { p -> p.allowed.any { it in EVERYTHING } }.coerceAtLeast(0)
 
     /**
-     * The config the tunnel is started with: as the control node made it. Only where everything
-     * goes through the tunnel and the master it leaves through is gone, "everything" is moved
-     * to the master at [out]; the ranges each master leads to stay as they are. The address and name server in
-     * that master's range then come first, as kiwi-server's `exit_first` puts them: what leaves for the Internet
-     * leaves from the address there, since a master drops what comes from another one's range.
+     * An address behind each master to ask whether it answers ([Answers]), while the phone leaves through [out]: its
+     * name server; null where the config names none that leads there.
+     */
+    fun askable(out: Int): List<String?> {
+        val ranges = peers.map { p -> p.allowed.filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) } }
+        fun behind(i: Int, a: String) = Range.parse(a)?.let { r -> ranges[i].any { it.holds(r) } } == true
+        return peers.indices.map { i ->
+            dns.firstOrNull { behind(i, it) }
+                // the exit's own range may be in "everything" only
+                ?: dns.firstOrNull { d -> i == out && through == Through.Everything && peers.indices.none { behind(it, d) } }
+        }
+    }
+
+    /**
+     * The config the tunnel is started with: as the control node made it. Only where the master it names first is
+     * gone, "everything" is moved to the master at [out] (with a full tunnel); the ranges each master leads to stay
+     * as they are. The address and name server in that master's range then come first, as kiwi-server's `exit_first`
+     * puts them: what leaves for the Internet leaves from the address there, since a master drops what comes from
+     * another one's range, and names are not asked of the one that is gone first (with a split tunnel too).
      */
     fun text(out: Int = exit): String {
         val home = exit
-        val to = if (out in peers.indices && through == Through.Everything) out else home
+        val to = if (out in peers.indices) out else home
         val own = peers.getOrNull(to)?.allowed.orEmpty().filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) }
         fun inside(a: String) = Range.parse(a)?.let { r -> own.any { it.holds(r) } } == true
         val addresses = if (to == home) addresses else addresses.sortedBy { !inside(it) }
