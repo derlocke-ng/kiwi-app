@@ -66,6 +66,7 @@ The master only passes the connection on: it never sees the password.
 | *Turn the VPN on, or connect to its Wi-Fi.* | the way through a master needs the phone's VPN |
 | *Not seen waiting: up, off, or not at its own place.* | no master has a connection from that machine's boot system |
 | *Shows another key. The password was not sent.* | this is not the machine Kiwi knows, or it was installed again |
+| *Kiwi could not read what it keeps on this phone. Try again.* | the phone did not open Kiwi's own key for a moment; nothing was sent and nothing is lost |
 | *No post-quantum key exchange. The password was not sent.* | the machine's system is too old for a connection that Kiwi trusts |
 
 After *Shows another key*, find out why before you go on: somebody may be

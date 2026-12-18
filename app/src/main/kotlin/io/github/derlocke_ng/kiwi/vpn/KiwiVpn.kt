@@ -49,6 +49,8 @@ data class VpnSeen(
     /** On by itself, by where the phone is; and where that is, once it was looked at. */
     val auto: Boolean = false,
     val where: Where? = null,
+    /** One is kept on the phone and cannot be read now ([KiwiVpn.unread]). */
+    val unread: Boolean = false,
     /** On at a site as well, for as long as Kiwi is open ([KiwiVpn.hold]). */
     val held: Boolean = false,
     /**
@@ -69,7 +71,7 @@ data class VpnSeen(
  * What goes through the tunnel is the config's word, which is the control node's; the app only
  * moves "everything" to another master while the config's own is gone.
  */
-class KiwiVpn(private val app: Context) {
+class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(File(app.filesDir, "vpn.bin"))) {
     private var shown: VpnSeen by mutableStateOf(VpnSeen())
 
     /** What the VPN's screen and the tile show. A change the tile shows refreshes it, where the shade is open. */
@@ -85,7 +87,6 @@ class KiwiVpn(private val app: Context) {
     var loaded: Boolean by mutableStateOf(false)
         private set
 
-    private val store = VpnStore(File(app.filesDir, "vpn.bin"))
     private val prefs = app.getSharedPreferences("vpn", Context.MODE_PRIVATE)
     private var blocks: Boolean = prefs.getBoolean("blocks", false)
     // what goes wrong in here is said on the VPN's screen; nothing of it stops the app
@@ -115,10 +116,15 @@ class KiwiVpn(private val app: Context) {
     init {
         scope.launch {
             oneAtATime.withLock {
-                kept = withContext(Dispatchers.IO) { store.read() }
-                show()
+                load()
                 loaded = true
                 VpnTile.refresh(app)
+            }
+            // the Keystore did not answer: asked again for some minutes, the VPN is not just gone
+            for (wait in LOAD_AGAIN_MS) {
+                if (!unread) break
+                delay(wait)
+                oneAtATime.withLock { if (store.unreadable) load() }
             }
             // the app was stopped with the VPN on: on again, where the owner once allowed it
             if (kept?.on == true && consent() == null) switch(true)
@@ -126,6 +132,16 @@ class KiwiVpn(private val app: Context) {
             if (kept?.home != null) AutoService.start(app)
         }
     }
+
+    /** Under the lock: what is kept, read and shown. */
+    private suspend fun load() {
+        kept = withContext(Dispatchers.IO) { store.read() }
+        show()
+        VpnTile.refresh(app)
+    }
+
+    /** A VPN is kept on the phone and could not be read so far: nothing takes its place. */
+    val unread: Boolean get() = store.unreadable
 
     /** What the system wants to ask the owner before this app may be the phone's VPN, or null when it may. */
     fun consent(): Intent? = try {
@@ -178,12 +194,25 @@ class KiwiVpn(private val app: Context) {
         return up && seen.problem == null
     }
 
-    /** What is kept now: put back with [restore] where a join through a one-time place does not come through. */
-    fun keptNow(): VpnKept? = kept
+    /**
+     * What is kept now: put back with [restore] where a join through a one-time place does not come through. Read
+     * first where it was not yet; null with [unread]: there is one, and no one-time place may take its place.
+     */
+    suspend fun keptNow(): VpnKept? = withContext(Dispatchers.Main.immediate) {
+        oneAtATime.withLock {
+            if (store.unreadable) load()
+            kept
+        }
+    }
 
-    /** [previous] back as it was (the phone's own key in it), or the one-time place gone where there was none. */
+    /** [previous] back as it was (the phone's own key in it), or the one-time place gone where one was taken. */
     suspend fun restore(previous: VpnKept?) {
-        if (previous == null) forget() else change { previous }
+        if (previous != null) {
+            change { previous }
+        } else if (oneAtATime.withLock { kept } != null) {
+            // only what was written since goes: with nothing written, what rests there is not this join's
+            drop()
+        }
     }
 
     /**
@@ -352,18 +381,20 @@ class KiwiVpn(private val app: Context) {
 
     /** Take the VPN off this phone: down, and its key deleted. */
     fun forget() {
-        scope.launch {
-            oneAtATime.withLock {
-                seen = seen.copy(busy = true, problem = null, detail = null)
-                withContext(Dispatchers.IO) {
-                    runCatching { engine.down() }
-                    store.forget()
-                }
-                AutoService.stop(app)
-                kept = null
-                watching?.cancel()
-                show()
+        scope.launch { drop() }
+    }
+
+    private suspend fun drop() = withContext(Dispatchers.Main.immediate) {
+        oneAtATime.withLock {
+            seen = seen.copy(busy = true, problem = null, detail = null)
+            withContext(Dispatchers.IO) {
+                runCatching { engine.down() }
+                store.forget()
             }
+            AutoService.stop(app)
+            kept = null
+            watching?.cancel()
+            show()
         }
     }
 
@@ -437,7 +468,7 @@ class KiwiVpn(private val app: Context) {
         val now = kept
         val wire = now?.let { runCatching { it.wire() }.getOrNull() }
         seen = if (now == null || wire == null) {
-            VpnSeen(problem = trouble?.problem, detail = trouble?.detail, blocks = blocks)
+            VpnSeen(problem = trouble?.problem ?: Problem.KeptUnread.takeIf { store.unreadable }, detail = trouble?.detail, blocks = blocks, unread = store.unreadable)
         } else {
             VpnSeen(
                 has = true,
@@ -544,6 +575,9 @@ class KiwiVpn(private val app: Context) {
 
     private companion object {
         const val WATCH_MS = 20_000L
+
+        /** When a VPN kept that could not be read is read again. */
+        val LOAD_AGAIN_MS = listOf(500L, 2_000L, 5_000L, 15_000L, 60_000L, 120_000L)
 
         /** With more than one master: a look is a few numbers read, and none while the phone sleeps. */
         const val WATCH_SEVERAL_MS = 5_000L

@@ -71,6 +71,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
   a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
   every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
+- **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
+  VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
+  its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore
+  key, unlocking makes no SSH key (`KitStore.kept`), and a join undoes only what it wrote (`KiwiVpn.restore`).
 - **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
   (`ControlApi.renew`); Kiwi locks only where that fails.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs

@@ -130,6 +130,9 @@ enum class Problem {
     /** This way to unlock is the only one left: it stays. */
     LastLock,
 
+    /** What Kiwi keeps on the phone could not be read now (the Keystore did not answer): left as it is, another time it may. */
+    KeptUnread,
+
     /** The text is no WireGuard config: no key, no address, or no master to connect to. */
     NotAVpnConfig,
 

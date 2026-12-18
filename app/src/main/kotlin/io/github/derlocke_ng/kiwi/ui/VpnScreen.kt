@@ -275,6 +275,8 @@ fun VpnScreen(
                     }
                 }
                 Trouble(seen.problem, seen.detail)
+                // one is kept that stays closed: the way out, where it never opens again
+                if (seen.unread) OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy) { Text(stringResource(R.string.vpn_forget)) }
                 OutlinedButton(onClick = onScan, enabled = adding?.busy != true && !seen.busy) { Text(stringResource(R.string.vpn_scan)) }
             }
         } else {

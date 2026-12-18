@@ -12,10 +12,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import io.github.derlocke_ng.kiwi.MainActivity
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.KeystoreSealer
 import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.core.CaBundle
 import io.github.derlocke_ng.kiwi.core.ControlApi
@@ -25,13 +24,9 @@ import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Wait
 import io.github.derlocke_ng.kiwi.core.Watch
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
+import io.github.derlocke_ng.kiwi.replaceWith
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * A machine waiting for unlock, told while Kiwi is locked or closed (the owner, 18 Dec 2026): one note per machine
@@ -180,42 +175,19 @@ class WatchJob : JobService() {
 /** The watch token and the control node it is for, sealed by a Keystore key no lock guards (it reads only who waits). */
 private class WatchStore(context: Context) {
     private val file = File(context.filesDir, "watch.bin")
+    private val sealer = KeystoreSealer("kiwi-watch")
 
+    /** Null where there is none, or it cannot be read: the next login asks for another. */
     fun read(): Pair<String, String>? = runCatching {
         if (!file.isFile) return null
-        val sealed = file.readBytes()
-        val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV)) }
-        val text = cipher.doFinal(sealed, IV, sealed.size - IV).decodeToString()
+        val text = sealer.open(file.readBytes()).decodeToString()
         text.substringBefore('\n') to text.substringAfter('\n')
     }.getOrNull()
 
-    fun write(url: String, token: String) {
-        val cipher = Cipher.getInstance(AES_GCM).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val next = File(file.parentFile, file.name + ".new")
-        next.writeBytes(cipher.iv + cipher.doFinal("$url\n$token".toByteArray()))
-        java.nio.file.Files.move(next.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-    }
+    fun write(url: String, token: String) = file.replaceWith(sealer.seal("$url\n$token".toByteArray()))
 
     fun forget() {
         file.delete()
-        runCatching { KeyStore.getInstance(STORE).apply { load(null) }.deleteEntry(ALIAS) }
-    }
-
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance(STORE).apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .build()
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE).apply { init(spec) }.generateKey()
-    }
-
-    private companion object {
-        const val STORE = "AndroidKeyStore"
-        const val ALIAS = "kiwi-watch"
-        const val AES_GCM = "AES/GCM/NoPadding"
-        const val IV = 12
+        sealer.forget()
     }
 }

@@ -1978,6 +1978,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             triedByItself = true
             // what the VPN was before the one-time place: put back if the join does not come through
             val before = vpn.keptNow()
+            if (oneTime != null && vpn.unread) {
+                // there is one that cannot be read now: not written over, and the invite is not used up
+                session = Session.Out(problem = Problem.KeptUnread)
+                return@launch
+            }
             if (oneTime != null && !vpn.use(oneTime, invite.joinPlace ?: return@launch)) {
                 val problem = vpn.seen.problem ?: Problem.VpnFailed
                 val detail = vpn.seen.detail
@@ -3457,10 +3462,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             runCatching {
                 io {
                     val state = io.github.derlocke_ng.kiwi.core.UnlockKit.state(now.api) ?: return@io
-                    val ssh = kits.sshKey()
-                    if (!state.key || unlockPrefs.getString("sent", null) != ssh.public) {
-                        io.github.derlocke_ng.kiwi.core.UnlockKit.setKey(now.api, ssh.public)
-                        unlockPrefs.edit().putString("sent", ssh.public).apply()
+                    // a key that cannot be read now stays the one the boot systems know; the kit is fetched all the same
+                    runCatching {
+                        val ssh = kits.sshKey()
+                        if (!state.key || unlockPrefs.getString("sent", null) != ssh.public) {
+                            io.github.derlocke_ng.kiwi.core.UnlockKit.setKey(now.api, ssh.public)
+                            unlockPrefs.edit().putString("sent", ssh.public).apply()
+                        }
                     }
                     val kept = kits.read()?.first
                     if (kept == null || kept.sum != state.sum || kept.forKey != now.key.public) {
@@ -3615,11 +3623,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch {
             val ended = runCatching {
                 io {
-                    val kept = kits.read()?.first ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
+                    val kept = kits.read()?.first ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
                     val opened = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key)
                     val machine = opened.machines.firstOrNull { it.name == name } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
                     val password = opened.password(name) ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
-                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, waysTo(machine, lan()), kits.sshKey(), password)
+                    // only the key the boot systems know: none is made here, where no control node could pass it on
+                    val ssh = (1..3).firstNotNullOfOrNull { n ->
+                        runCatching { kits.kept() }.onFailure { if (n < 3) Thread.sleep(300) }.takeIf { it.isSuccess }
+                    } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
+                    val known = ssh.getOrNull() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.NotLetIn
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, waysTo(machine, lan()), known, password)
                 }
             }.getOrElse { io.github.derlocke_ng.kiwi.core.Unlocked.Refused(it.message.orEmpty().take(200)) }
             awayOpening = null

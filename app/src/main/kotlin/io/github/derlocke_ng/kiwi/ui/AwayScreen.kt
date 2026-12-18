@@ -120,6 +120,7 @@ private fun endedOf(e: Unlocked): Int = when (e) {
     Unlocked.OldKex -> R.string.away_old_kex
     Unlocked.Silent -> R.string.away_silent
     Unlocked.NotLetIn -> R.string.away_not_let_in
+    Unlocked.KeyUnread -> R.string.problem_kept_unread
     Unlocked.NoKeyOnRecord -> R.string.away_no_key
     is Unlocked.Refused -> R.string.away_refused
 }
