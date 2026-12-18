@@ -308,9 +308,11 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   config's own master answers again (`Wire.exitFor`, `KiwiVpn.watch`); the address in the new exit's range then leaves first, as kiwi-server's `exit_first`.
   Sent and nothing back (`Answers`: the tunnel's counters, every second while the screen is on, else 5) has every
   master asked at its name server, twice a second; 2 seconds of silence while another answers, and that one takes
-  over: about 4 seconds in use, else the handshake's 3 minutes. The tunnel restarts for it (the library cannot do
-  it in place), and an update of Kiwi ends it: traffic goes past the VPN meanwhile unless Android blocks it, which
-  the VPN's screen says.
+  over: about 4 seconds in use, else the handshake's 3 minutes. What each is asked leaves from the phone's address in
+  its range (`Wire.askable`): Android sends from the first address, and a master drops another range's.
+  `Engine` (Kiwi's own in place of the library's `GoBackend`, whose native functions it calls) starts the new tunnel
+  before the old one goes: Android leaves a few milliseconds open, where it was 0.2 s. An update of Kiwi ends the
+  tunnel: traffic goes past the VPN meanwhile unless Android blocks it, which the VPN's screen says.
   With a split tunnel the name server asked first moves the same way.
 - **A master's key rotated** (kiwi-server 591): `GET /api/devices/{name}` says `vpn_next`
   (its address, old and new key) from Announce on; the app keeps both, asked at login and every

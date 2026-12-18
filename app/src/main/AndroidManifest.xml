@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- To the control node, over the network's VPN. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -83,6 +84,19 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Switches the phone's VPN on and off by the network the phone is on" />
         </service>
+
+        <!-- The phone's VPN: Kiwi's own service around the WireGuard library, in place of the library's. -->
+        <service
+            android:name=".vpn.Engine$Service"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.wireguard.android.backend.GoBackend$VpnService"
+            tools:node="remove" />
 
         <!-- Looks every 15 minutes whether a machine waits for unlock (the watch token only). -->
         <service
