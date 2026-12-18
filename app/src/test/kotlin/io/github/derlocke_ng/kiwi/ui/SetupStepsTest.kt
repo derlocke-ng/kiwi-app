@@ -3,7 +3,9 @@ package io.github.derlocke_ng.kiwi.ui
 import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.StepAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetupStepsTest {
@@ -42,5 +44,11 @@ class SetupStepsTest {
     fun `a step's settings are Kiwi's own`() {
         assertEquals("papaya", stepSettings("/hosts/papaya/settings"))
         for (other in listOf("/hosts/papaya", "/settings", "/hosts/papaya/settings/x", "/devices")) assertNull(stepSettings(other))
+        // Take SITE on a machine's page saves its settings: Kiwi stays on that page
+        assertTrue(savedFrom("/hosts/papaya/settings?saved=1", "/hosts/papaya"))
+        assertTrue(savedFrom("/hosts/papaya/settings?saved=0", "/hosts/papaya?tab=overview"))
+        assertFalse(savedFrom("/hosts/papaya/settings", "/hosts/papaya"))
+        assertFalse(savedFrom("/hosts/papaya/settings?saved=1", "/hosts/medlar"))
+        assertFalse(savedFrom("/hosts/papaya/settings?saved=1", "/settings"))
     }
 }
