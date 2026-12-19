@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine
-import io.github.derlocke_ng.kiwi.SessionViewModel.Shows
+import io.github.derlocke_ng.kiwi.unlock.Shows
 import io.github.derlocke_ng.kiwi.core.AgeKey
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Membership
@@ -68,7 +68,7 @@ class AfterTheTrialTest {
         compose.setContent {
             AwayScreen(
                 Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Password), AgeKey.new()),
-                listOf(AwayMachine("damson", Shows.Opened)), null, "damson" to Unlocked.Opened, {}, {}, {}, {},
+                listOf(AwayMachine("damson", Shows.Opened)), null, "damson" to Unlocked.Opened, {}, {},
             )
         }
         compose.onAllNodesWithText("Opened. It boots on.").assertCountEquals(1)

@@ -1280,8 +1280,8 @@ class PicturesTest {
     fun awayAsking() = picture("away-asking") {
         AwayScreen(
             Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), busy = true),
-            listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits)),
-            opening = null, ended = null, onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+            listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.Waits)),
+            opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true,
         )
     }
 
@@ -1290,13 +1290,13 @@ class PicturesTest {
         AwayScreen(
             Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), problem = Problem.NoAnswer),
             listOf(
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits),
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Silent),
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.OldKex),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.Waits),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.unlock.Shows.Silent),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.unlock.Shows.OldKex),
             ),
             opening = null,
             ended = null,
-            onUnlock = {}, onLook = {}, onAgain = {}, onLock = {},
+            onUnlock = {}, onLock = {},
         )
     }
 
@@ -1306,14 +1306,14 @@ class PicturesTest {
         AwayScreen(
             Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), problem = Problem.NoAnswer),
             listOf(
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits),
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.SilentFar),
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Elsewhere),
-                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("medlar", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.NeedsVpn),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.Waits),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("papaya", io.github.derlocke_ng.kiwi.unlock.Shows.SilentFar),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("quince", io.github.derlocke_ng.kiwi.unlock.Shows.Elsewhere),
+                io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("medlar", io.github.derlocke_ng.kiwi.unlock.Shows.NeedsVpn),
             ),
             opening = null,
             ended = null,
-            onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+            onUnlock = {}, onLock = {}, vpnOn = true,
         )
     }
 
@@ -1356,12 +1356,12 @@ class PicturesTest {
         }
 
         @Composable
-        fun home(open: Boolean) {
+        fun home() {
             val bar = androidx.compose.runtime.remember { BarState() }
             androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
                 Column {
                     TopBar("damson.internal", back = false, onMenu = {}, bar = bar)
-                    DownBar(down, "15:08", open = open)
+                    NowBar(listOf(down), silent = true, seenAt = "15:08")
                     PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
                 }
             }
@@ -1376,12 +1376,12 @@ class PicturesTest {
             }
         }
         androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.padding(16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-            phone("1. Kiwi open: damson restarts") { home(false) }
+            phone("1. Kiwi open: damson restarts") { home() }
             phone("2. Kiwi open: it waits, shown by itself") {
                 AwayScreen(
                     Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
-                    listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits)),
-                    opening = null, ended = null, onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+                    listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.Waits)),
+                    opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true,
                 )
             }
             phone("3. Kiwi closed: only when you are needed") {

@@ -10,7 +10,8 @@ import okhttp3.Call
 /**
  * What the control node says changed (`/api/v1/events`): a mark at once, and a new one whenever
  * something a page shows changed. The app then reads again what it shows; nothing comes with
- * the mark. One stream at a time; [close] ends it from another thread.
+ * the mark. Only what cannot be read again comes whole: the machines that go down as planned (the control
+ * node itself is gone right after it) and those that wait for their unlock. One stream at a time; [close] ends it from another thread.
  */
 class Changes(private val api: ControlApi) : AutoCloseable {
     @Volatile
@@ -20,7 +21,7 @@ class Changes(private val api: ControlApi) : AutoCloseable {
     private var closed = false
 
     /** Blocks until the stream ends; [onChange] with each mark. The login ended: [Problem.LoggedOut]. */
-    fun watch(onChange: (mark: String) -> Unit) {
+    fun watch(onDown: (List<Down>) -> Unit = {}, onWaiting: (List<Wait>) -> Unit = {}, onChange: (mark: String) -> Unit) {
         var event = ""
         var data = ""
         api.stream("/api/v1/events", { call = it; if (closed) it.cancel() }) { line ->
@@ -30,6 +31,8 @@ class Changes(private val api: ControlApi) : AutoCloseable {
                 line.isEmpty() -> {
                     when (event) {
                         "change" -> onChange(markOf(data))
+                        "down" -> jsonOfEvent(data)?.let { Down.of(it) }?.let(onDown)
+                        "waiting" -> jsonOfEvent(data)?.let { onWaiting(Watch.waitingOf(it)) }
                         "gone" -> throw KiwiException(Problem.LoggedOut)
                     }
                     event = ""
@@ -44,6 +47,8 @@ class Changes(private val api: ControlApi) : AutoCloseable {
         closed = true
         call?.cancel()
     }
+
+    private fun jsonOfEvent(data: String): JsonObject? = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull()
 
     private fun markOf(data: String): String = try {
         ((Json.parseToJsonElement(data).jsonObject["mark"]) as? JsonPrimitive)?.content.orEmpty()

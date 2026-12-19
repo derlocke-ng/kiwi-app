@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -139,6 +140,48 @@ object UnlockKit {
         return KeptKit(blob, answer.text("sum").orEmpty(), key.public)
     }
 
+    private fun machineOf(m: JsonObject): KitMachine? {
+        val name = m.text("name")?.takeIf { it.isNotEmpty() } ?: return null
+        return KitMachine(
+            name = name,
+            addresses = m.texts("addresses"),
+            port = (m["port"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 2222,
+            hostKey = m.text("host_key").orEmpty(),
+            ready = m.flag("ready"),
+            pq = (m["pq"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull(),
+            // an address as numbers only: nothing is looked up for a password's way
+            tunnels = m.objects("tunnels").mapNotNull { t ->
+                val address = t.text("address")?.takeIf { '/' !in it && Range.parse(it) != null } ?: return@mapNotNull null
+                val port = (t["port"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@mapNotNull null
+                KitTunnel(t.text("master").orEmpty(), address, port)
+            },
+        )
+    }
+
+    /**
+     * Where [machines]' boot systems answer and the keys they show, without any password: enough to see that one waits
+     * while Kiwi is locked and the control node silent. [whereFrom] reads it.
+     */
+    fun where(machines: List<KitMachine>): String = JsonObject(
+        mapOf(
+            "machines" to JsonArray(
+                machines.map { m ->
+                    JsonObject(
+                        mapOf(
+                            "name" to JsonPrimitive(m.name), "addresses" to JsonArray(m.addresses.map { JsonPrimitive(it) }), "port" to JsonPrimitive(m.port),
+                            "host_key" to JsonPrimitive(m.hostKey), "ready" to JsonPrimitive(m.ready), "pq" to JsonPrimitive(m.pq),
+                            "tunnels" to JsonArray(m.tunnels.map { JsonObject(mapOf("master" to JsonPrimitive(it.master), "address" to JsonPrimitive(it.address), "port" to JsonPrimitive(it.port))) }),
+                        ),
+                    )
+                },
+            ),
+        ),
+    ).toString()
+
+    /** What [where] wrote; empty where it is none. */
+    fun whereFrom(text: String): List<KitMachine> =
+        runCatching { Json.parseToJsonElement(text).jsonObject.objects("machines").mapNotNull(::machineOf) }.getOrDefault(emptyList())
+
     /** The kit opened with the controller key that it was fetched for. */
     fun open(kit: KeptKit, key: AgeKey): OpenedKit {
         val inside = try {
@@ -150,22 +193,7 @@ object UnlockKit {
         }
         val passwords = mutableMapOf<String, String>()
         val machines = inside.objects("machines").mapNotNull { m ->
-            val name = m.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            m.text("password")?.let { passwords[name] = it }
-            KitMachine(
-                name = name,
-                addresses = m.texts("addresses"),
-                port = (m["port"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 2222,
-                hostKey = m.text("host_key").orEmpty(),
-                ready = m.flag("ready"),
-                pq = (m["pq"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull(),
-                // an address as numbers only: nothing is looked up for a password's way
-                tunnels = m.objects("tunnels").mapNotNull { t ->
-                    val address = t.text("address")?.takeIf { '/' !in it && Range.parse(it) != null } ?: return@mapNotNull null
-                    val port = (t["port"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@mapNotNull null
-                    KitTunnel(t.text("master").orEmpty(), address, port)
-                },
-            )
+            machineOf(m)?.also { k -> m.text("password")?.let { passwords[k.name] = it } }
         }
         val made = (inside["made"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
         return OpenedKit(made, inside.text("sum").orEmpty().ifEmpty { kit.sum }, machines, passwords)

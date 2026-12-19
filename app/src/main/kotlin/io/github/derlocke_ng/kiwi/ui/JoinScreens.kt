@@ -420,6 +420,8 @@ internal fun Page(content: @Composable () -> Unit) {
 @Composable
 fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
     if (problem == null) return
+    // the line under the header bar says it, for every screen at once
+    if (LocalSilent.current && problem.silence() != null) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Kiwi's own VPN: it knows whether it is on, so it says so instead of asking, and spares the system's words
         val vpn = LocalVpnSeen.current?.takeIf { it.has }
