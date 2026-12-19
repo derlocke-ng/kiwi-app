@@ -58,10 +58,8 @@ fun AwayScreen(
                 // "does not answer" is the title already; "Is the VPN on?" was the wrong hint when it waited at boot
                 if (state.problem != io.github.derlocke_ng.kiwi.core.Problem.NoAnswer) Trouble(state.problem, state.detail)
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onAgain, enabled = !state.busy) { Text(stringResource(R.string.away_again)) }
-                    OutlinedButton(onClick = onLook, enabled = opening == null) { Text(stringResource(R.string.away_look)) }
-                }
+                // no button to look: it looks by itself
+                Text(stringResource(R.string.away_by_itself), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         Text(stringResource(R.string.away_machines), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

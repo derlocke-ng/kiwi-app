@@ -39,11 +39,13 @@ import io.github.derlocke_ng.kiwi.ui.theme.tone
 @Composable
 internal fun DownBar(down: Down?, seenAt: String, open: Boolean = false, onUnlock: (() -> Unit)? = null) {
     var more by rememberSaveable(down?.name) { mutableStateOf(open) }
-    val tone = State.Warn.tone()
-    Surface(color = tone.container, contentColor = tone.onContainer) {
+    // planned is fine: no colour that asks for a look (the owner, 19 Dec 2026); silence nobody planned has it
+    val warn = State.Warn.tone().takeIf { down == null }
+    val ink = warn?.onContainer ?: MaterialTheme.colorScheme.onSurface
+    Surface(color = warn?.container ?: MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = ink) {
         Column(Modifier.fillMaxWidth().clickable { more = !more }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = tone.onContainer)
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ink)
                 Column(Modifier.weight(1f)) {
                     Text(
                         down?.let { stringResource(if (it.why == "poweroff") R.string.down_off else R.string.down_restarting, it.name) } ?: stringResource(R.string.away_title),

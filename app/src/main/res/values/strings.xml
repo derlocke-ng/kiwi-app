@@ -1011,6 +1011,7 @@
     <string name="down_planned">Planned, by %1$s, %2$s</string>
     <string name="down_will_wait">It will wait for its password.</string>
     <string name="down_seen_at">What you see here is from %1$s.</string>
+    <string name="away_by_itself">Kiwi looks again every few seconds.</string>
     <string name="away_asking">Waiting for the control node…</string>
     <string name="away_what">A machine that waits at boot is unlocked from here, over the Wi-Fi or the VPN.</string>
     <string name="away_again">Try again</string>
