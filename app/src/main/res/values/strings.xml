@@ -567,6 +567,8 @@
     <string name="vpn_is_on">The VPN is on.</string>
     <string name="vpn_is_off">The VPN is off.</string>
     <!-- why Kiwi asks to be unlocked -->
+    <string name="kiwi_password">Kiwi\'s password</string>
+    <string name="kiwi_password_what">Set in this app. Not the control page\'s password.</string>
     <string name="why_started">Kiwi was closed. Its key is never kept open.</string>
     <string name="why_idle">Locked: Kiwi was out of sight for over 5 minutes.</string>
     <!-- how what the owner did ended, once, at the foot of the screen -->

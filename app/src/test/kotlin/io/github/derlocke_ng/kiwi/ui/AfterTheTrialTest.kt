@@ -57,6 +57,13 @@ class AfterTheTrialTest {
     }
 
     @Test
+    fun aWrongPasswordIsSaidWithoutTheCiphersWords() {
+        compose.setContent { Trouble(Problem.WrongPassword, "AEADBadTagException: BAD_DECRYPT") }
+        compose.onNodeWithText("That is not the password.").assertExists()
+        compose.onAllNodesWithText("AEAD", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun openedIsSaidOnce() {
         compose.setContent {
             AwayScreen(

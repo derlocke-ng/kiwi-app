@@ -316,7 +316,9 @@ fun LockedScreen(
                         value = password,
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.lock_password)) },
+                        label = { Text(stringResource(R.string.kiwi_password)) },
+                        // the control page has a password of its own: told apart where one is asked for
+                        supportingText = { Text(stringResource(R.string.kiwi_password_what)) },
                         enabled = !state.busy,
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -427,7 +429,8 @@ fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
         } else {
             Text(stringResource(problem.text()), color = MaterialTheme.colorScheme.error)
         }
-        if (detail != null && silent == null) {
+        // a wrong password is said in full above: what the cipher threw says nothing more
+        if (detail != null && silent == null && problem != Problem.WrongPassword) {
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (problem.mayBeTheClock()) PhoneClockNote()
