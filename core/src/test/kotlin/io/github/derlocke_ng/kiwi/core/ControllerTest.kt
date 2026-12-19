@@ -214,6 +214,34 @@ class ControllerTest {
         }
     }
 
+    /** After a restart of the control node: its tokens are gone, and what a new one is asked of is not up yet. */
+    @Test
+    fun `a control node that starts is no ended login and no unknown phone`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val me = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
+            val api = Controller.login(me, key)
+            node.starting = true
+            assertEquals(Problem.NoAnswer, problem { Controller.login(me, key) })
+            assertEquals(Problem.NoAnswer, problem { Reading.network(api) })
+            assertEquals(Problem.NoAnswer, problem { api.form("/api/act", emptyList()) })
+            node.starting = false
+            // the old token refused, and the login for a new one not answered yet
+            node.forgetTokens()
+            node.helloStarting = true
+            assertEquals(Problem.NoAnswer, problem { Reading.network(api) })
+            assertEquals(Problem.NoAnswer, problem { api.stream("/api/v1/events", {}) { true } })
+            // up again: a new token, and nobody asked for anything
+            node.helloStarting = false
+            Reading.network(api)
+            // this phone removed there: the login has ended
+            node.forgetTokens()
+            node.controllers.remove("phone")
+            assertEquals(Problem.LoggedOut, problem { Reading.network(api) })
+        }
+    }
+
     @Test
     fun theWrongKeyDoesNotLogIn() {
         FakeControlNode().use { node ->

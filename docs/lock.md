@@ -15,6 +15,9 @@ any one of them then opens Kiwi. One has to stay on.
 | *Fingerprint or face* | only these, not the phone's PIN; needs Android 11 or later |
 | *Screen lock* | whatever unlocks the phone: PIN, pattern, password, fingerprint or face |
 
+Kiwi's password and the control page's password are two different ones. Kiwi's never
+leaves the phone, so it opens Kiwi while the control node is down too.
+
 With *Screen lock*, anyone who knows the phone's PIN can open Kiwi. Choose one of
 the others if you share the PIN.
 
@@ -27,9 +30,19 @@ you may have to join again.
 
 - When you come back to it after more than five minutes.
 - When you press *Lock now*.
+- When Android ended Kiwi in the background: its key is never kept open.
+
+The lock screen says which of them it was. A restart of the control node does not
+lock Kiwi.
 
 The VPN keeps running while Kiwi is locked, and its screen can be opened from the
 lock screen.
+
+## Block screenshots
+
+*Block screenshots*, under *Kiwi lock*, keeps all of Kiwi out of screenshots and
+screen recordings, and hides it in the list of recent apps. It is off until you
+turn it on. Screens that show a password, a code or a key are always kept out.
 
 ## If you cannot open it any more
 

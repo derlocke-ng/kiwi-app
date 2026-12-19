@@ -141,7 +141,12 @@ sealed interface Session {
         val ask: Lock? = null,
         val problem: Problem? = null,
         val detail: String? = null,
+        /** Why Kiwi asks to be unlocked, where nothing went wrong. */
+        val why: Why? = null,
     ) : Session
+
+    /** Why Kiwi is locked: it was started anew (its key is in memory only), or was out of sight too long. */
+    enum class Why { Started, Idle }
 
     /**
      * Unlocked, but the control node does not answer: the unlock kit's machines, opened from the phone over its
@@ -218,6 +223,11 @@ data class Followed(
     val ended: Boolean get() = state in Jobs.ENDED || (problem != null && !passing)
 }
 
+/** A word on how something the owner did here ended, shown once at the foot of the screen. */
+class Notice(val what: What, val job: Job? = null, val id: String = "", val state: String = "") {
+    enum class What { Saved, SavedApplying, Done, JobEnded }
+}
+
 /** Something asked of the control node for one screen. */
 data class Shown<T>(
     val loading: Boolean = false,
@@ -236,6 +246,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         const val LOCAL_NETWORK_SINCE = 37
 
         private const val FOLLOW_MS = 1500L
+
+        /** A job started here whose screen was left: how it ended is looked for this often, this long. */
+        private const val QUIET_EVERY_MS = 5_000L
+        private const val QUIET_TRIES = 1440
+
+        /** Unlocking, the control node silent this long: what the phone can open itself is shown beside it. */
+        private const val SILENT_AFTER_MS = 3_000L
 
         /** A new device on the VPN: asked every 5 s for 20 minutes, as the page does. */
         private const val ON_VPN_EVERY_MS = 5_000L
@@ -1354,7 +1371,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     settingsSaves++
                     readSettings(host)
                     saved = done
-                    done.job?.let(toJob)
+                    if (done.error == null) notice = Notice(if (done.job != null) Notice.What.SavedApplying else Notice.What.Saved)
+                    done.job?.let { startedHere(it); toJob(it) }
                 }
             } catch (e: KiwiException) {
                 settingsBusy = false
@@ -1393,6 +1411,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             try {
                 io { ask(now.api) }
                 accessBusy = false
+                notice = Notice(Notice.What.Saved)
                 readAccess()
                 then()
             } catch (e: KiwiException) {
@@ -1478,6 +1497,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             try {
                 io { Federation.save(now.api, p) }
                 linkedBusy = false
+                notice = Notice(Notice.What.Saved)
                 readLinked()
             } catch (e: KiwiException) {
                 linkedBusy = false
@@ -1593,6 +1613,45 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     private var following: kotlinx.coroutines.Job? = null
 
+    /** How what the owner did ended, until it was shown. */
+    var notice: Notice? by mutableStateOf(null)
+        private set
+
+    fun noticeSeen(shown: Notice) {
+        if (notice === shown) notice = null
+    }
+
+    /** The jobs started from this Kiwi whose end was not told yet, and those looked after with their screen left. */
+    private val mine = mutableSetOf<String>()
+    private val quietly = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    private fun startedHere(id: String) {
+        mine += id
+    }
+
+    private fun tellEnd(id: String, job: Job?, state: String) {
+        if (mine.remove(id)) notice = Notice(Notice.What.JobEnded, job, id, state)
+    }
+
+    /** A job started here whose screen was left before its end: how it ended is told all the same. */
+    private fun lookAfter(id: String, api: ControlApi) {
+        if (id !in mine || quietly[id]?.isActive == true) return
+        quietly[id] = viewModelScope.launch {
+            repeat(QUIET_TRIES) {
+                delay(QUIET_EVERY_MS)
+                if ((session as? Session.In)?.api !== api) return@launch
+                // its screen open again says it itself; out of sight nothing is asked
+                if (followed?.id == id || !inFront) return@repeat
+                val job = runCatching { io { Jobs.get(api, id) } }.getOrNull() ?: return@repeat
+                if (job.state in Jobs.ENDED) {
+                    tellEnd(id, job, job.state)
+                    refresh(quiet = true)
+                    return@launch
+                }
+            }
+        }
+    }
+
     /** Have the control node run [action] on [hosts]; [then] gets the job's name, to follow it. */
     fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) = run(action, hosts, "", "", then)
 
@@ -1609,7 +1668,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         if (action.startsWith("firmware") && firmware?.first in hosts) firmware = null
         viewModelScope.launch {
             try {
-                then(io { Jobs.start(now.api, action, hosts, at, module, only) })
+                val id = io { Jobs.start(now.api, action, hosts, at, module, only) }
+                startedHere(id)
+                then(id)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             } finally {
@@ -1667,6 +1728,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     if (piece.state in Jobs.ENDED) break
                     kotlinx.coroutines.delay(FOLLOW_MS)
                 }
+                followed?.let { tellEnd(id, it.job, it.state) }
                 refresh()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) followed = followed?.copy(problem = e.told(), detail = e.detail, passing = false)
@@ -1710,6 +1772,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch {
             try {
                 val id = io { Jobs.again(now.api, action, hosts) }
+                startedHere(id)
                 if (stillIn(now)) then(id)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
@@ -1732,6 +1795,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The job's screen closed: only that job's following ends. */
     fun unfollow(id: String) {
         if (followed?.id != id) return
+        (session as? Session.In)?.let { lookAfter(id, it.api) }
         following?.cancel()
         following = null
         followed = null
@@ -1924,7 +1988,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val visit = runCatching { io { visitor.visit() } }.getOrNull()
                 session = if (visit == null) Session.Out() else Session.Visiting(visit)
             } else {
-                session = Session.Locked(kept.first, kept.second)
+                session = Session.Locked(kept.first, kept.second, why = Session.Why.Started)
                 offeredLink = null
             }
         }
@@ -2376,9 +2440,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         besideFor(now.membership)
         session = now.copy(busy = true, ask = null, problem = null, detail = null)
         viewModelScope.launch {
-            session = try {
+            val turn = ++unlocking
+            var silent: kotlinx.coroutines.Job? = null
+            val got = try {
                 io {
                     val key = phone.open(lock, password)
+                    // a control node that says nothing for a while: the machines that wait are shown meanwhile
+                    silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(now, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
                     val rekeyed = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
                     val inside: Session = try {
@@ -2402,8 +2470,27 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     now.copy(busy = false, ask = null, problem = e.told(), detail = e.detail)
                 }
             }
-            refresh()
-            if (session is Session.Away) awayLook()
+            silent?.cancel()
+            if (turn != unlocking) {
+                // locked again by the owner meanwhile: this login opens nothing any more, whatever is typed since
+                (got as? Session.In)?.let {
+                    it.api.renew = null
+                    it.api.token = null
+                }
+                openedWith = null
+                rekeyedKey = null
+                return@launch
+            }
+            val shown = session
+            if (shown is Session.Away && got is Session.Away) {
+                // what is looked at or opened already goes on
+                session = shown.copy(busy = false, problem = got.problem, detail = got.detail)
+            } else {
+                if (shown is Session.Away) awayForget()
+                session = got
+                refresh()
+                if (session is Session.Away) awayLook()
+            }
             // a join that stopped before the phone's own place was made: the VPN is still on its one-time place
             val unfinished = getApplication<KiwiApplication>().vpn.seen.name.takeIf { it.endsWith("-join") }?.removeSuffix("-join")
             val inside = session as? Session.In
@@ -2414,6 +2501,17 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 rekeyAskAgain()
             }
         }
+    }
+
+    /** Which unlocking is the last one: one begun before Kiwi was locked again opens nothing. */
+    private var unlocking = 0
+
+    /** Still unlocking, and the control node has not answered: the kit's machines shown while the login goes on. */
+    private suspend fun awayMeanwhile(now: Session.Locked, key: AgeKey, turn: Int) {
+        if (runCatching { io { kits.read()?.first?.forKey } }.getOrNull() != key.public) return
+        if (turn != unlocking || (session as? Session.Locked)?.busy != true) return
+        session = Session.Away(now.membership, now.locks, key, busy = true)
+        awayLook()
     }
 
     private var reading = false
@@ -2757,6 +2855,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (sent is io.github.derlocke_ng.kiwi.core.Sent.Said) {
                     // stayed: the place again, with the page's words
                     readPlace(here, quiet = true)
+                }
+                when {
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Job -> startedHere(sent.id)
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Place && "saved=" in sent.to -> if ("saved=0" !in sent.to) notice = Notice(Notice.What.Saved)
+                    // no words of the page's own came with it
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Place || sent is io.github.derlocke_ng.kiwi.core.Sent.Said && sent.text.isEmpty() && !sent.bad -> notice = Notice(Notice.What.Done)
                 }
                 then(sent)
                 refresh(quiet = true)
@@ -3225,6 +3329,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         eraseRead?.cancel()
         settingsRead?.cancel()
         deviceRead?.cancel()
+        notice = null
+        mine.clear()
+        quietly.values.forEach { it.cancel() }
+        quietly.clear()
         seen = Seen()
         homePage = null
         servicesPage = null
@@ -3673,10 +3781,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    fun lock() {
+    fun lock(why: Session.Why? = null) {
         (session as? Session.Away)?.let { away ->
             triedByItself = true
-            session = Session.Locked(away.membership, away.locks)
+            unlocking++
+            session = Session.Locked(away.membership, away.locks, why = why)
             awayForget()
             return
         }
@@ -3685,7 +3794,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // the login ends here: no new token from the key, which goes with it
         now.api.renew = null
         now.api.token = null
-        session = Session.Locked(now.membership, now.locks)
+        session = Session.Locked(now.membership, now.locks, why = why)
         forgetWhatWasRead()
     }
 

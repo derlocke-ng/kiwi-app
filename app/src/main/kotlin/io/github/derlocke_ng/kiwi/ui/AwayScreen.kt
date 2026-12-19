@@ -51,7 +51,7 @@ fun AwayScreen(
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(if (state.busy) R.string.away_asking else R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.away_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // "does not answer" is the title already; "Is the VPN on?" was the wrong hint when it waited at boot
                 if (state.problem != io.github.derlocke_ng.kiwi.core.Problem.NoAnswer) Trouble(state.problem, state.detail)
@@ -82,11 +82,12 @@ fun AwayScreen(
                         }
                         if (m.shows == Shows.Looking || opening == m.name) CircularProgressIndicator(Modifier.padding(4.dp), strokeWidth = 2.dp)
                     }
-                    ended?.takeIf { it.first == m.name }?.second?.let { e ->
+                    // opened: its own line above says so already
+                    ended?.takeIf { it.first == m.name && it.second != Unlocked.Opened }?.second?.let { e ->
                         val said = (e as? Unlocked.Refused)?.said.orEmpty()
                         Text(
                             stringResource(endedOf(e)) + if (said.isNotEmpty()) "\n" + said else "",
-                            color = if (e == Unlocked.Opened) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

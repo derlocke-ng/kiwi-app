@@ -3,9 +3,7 @@ package io.github.derlocke_ng.kiwi.ui
 import android.Manifest
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -32,7 +30,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -364,11 +361,7 @@ private fun Question.lookupOf(): String = "master_where"
 @Composable
 private fun Recovery(state: FirstRunState, onDone: () -> Unit) {
     val made = state.made ?: return
-    val window = LocalActivity.current?.window
-    DisposableEffect(window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    KeepOutOfScreenshots()
     Page {
         Text(stringResource(R.string.first_made), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.first_recovery_what))

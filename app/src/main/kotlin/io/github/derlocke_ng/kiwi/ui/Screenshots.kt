@@ -1,0 +1,61 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import android.content.Context
+import android.view.Window
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalInspectionMode
+import java.util.WeakHashMap
+
+/**
+ * What keeps Kiwi's window out of screenshots, recordings and the list of recent apps: the owner's setting for all
+ * of Kiwi ([block]), and each screen that shows a secret while it is there ([KeepOutOfScreenshots]). One of them
+ * ending never opens the window while another still holds it.
+ */
+internal object Screenshots {
+    private val held = WeakHashMap<Window, Int>()
+    private val blocked = WeakHashMap<Window, Boolean>()
+
+    private fun prefs(context: Context) = context.getSharedPreferences("screenshots", Context.MODE_PRIVATE)
+
+    /** The owner's setting (More, Kiwi lock): off until it is turned on. */
+    fun isBlocked(context: Context): Boolean = prefs(context).getBoolean("block", false)
+
+    fun setBlocked(context: Context, on: Boolean) = prefs(context).edit().putBoolean("block", on).apply()
+
+    fun block(window: Window, on: Boolean) {
+        blocked[window] = on
+        show(window)
+    }
+
+    fun hold(window: Window) {
+        held[window] = (held[window] ?: 0) + 1
+        show(window)
+    }
+
+    fun letGo(window: Window) {
+        held[window] = ((held[window] ?: 0) - 1).coerceAtLeast(0)
+        show(window)
+    }
+
+    private fun show(window: Window) {
+        if (blocked[window] == true || (held[window] ?: 0) > 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+}
+
+/** While this is shown, Kiwi's window stays out of screenshots: a password, a code or a key is on it. */
+@Composable
+internal fun KeepOutOfScreenshots() {
+    // (not where it is only drawn: a picture has no window to keep)
+    val window = LocalActivity.current?.window?.takeUnless { LocalInspectionMode.current }
+    DisposableEffect(window) {
+        window?.let(Screenshots::hold)
+        onDispose { window?.let(Screenshots::letGo) }
+    }
+}

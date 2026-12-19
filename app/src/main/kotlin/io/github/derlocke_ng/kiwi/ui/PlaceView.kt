@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,6 +33,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -566,28 +569,33 @@ private fun EntryRow(label: String, hint: String, value: String, password: Boole
     )
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, info: String = "", onChange: (String) -> Unit) {
+internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, info: String = "", onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val chosen = options.firstOrNull { it.first == value }?.second ?: value
     // a long one (a sentence) stands under the title: beside it, it would leave the title one letter's width
     val below = chosen.length > 24
-    Row(Modifier.fillMaxWidth().clickable { open = true }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title)
-            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        InfoMark(info)
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // the menu opens under the whole row and is as wide: never a box beside its arrow
+        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = Modifier.weight(1f)) {
+            Row(
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title)
+                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (!below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 options.forEach { (v, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onChange(v) }) }
             }
         }
+        InfoMark(info)
     }
 }
 

@@ -293,6 +293,14 @@ class FakeControlNode(
     @Volatile
     var vpnOnly = false
 
+    /** The web server is up and the control page behind it is not (it starts): nginx's 502 page for everything. */
+    @Volatile
+    var starting = false
+
+    /** The control page starts for logins only, everything else answers: what a token's renewal meets right after a restart. */
+    @Volatile
+    var helloStarting = false
+
     /** That page: nginx's own, or kiwi-server 2.366's. */
     var door = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
 
@@ -309,6 +317,10 @@ class FakeControlNode(
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
             if (vpnOnly) {
                 x.sendText(403, door)
+                return@createContext
+            }
+            if (starting || helloStarting && x.requestURI.path == "/api/controller/hello") {
+                x.sendText(502, "<html><head><title>502 Bad Gateway</title></head><body><center>nginx</center></body></html>")
                 return@createContext
             }
             when ("${x.requestMethod} ${x.requestURI.path}") {

@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import io.github.derlocke_ng.kiwi.ui.KiwiApp
+import io.github.derlocke_ng.kiwi.ui.Screenshots
 import io.github.derlocke_ng.kiwi.ui.theme.KiwiTheme
 import java.io.File
 
@@ -24,6 +25,7 @@ class MainActivity : FragmentActivity() {
         keepCrashes(File(filesDir, CRASH_FILE))
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Screenshots.block(window, Screenshots.isBlocked(this))
         setContent {
             KiwiTheme {
                 KiwiApp(model)
@@ -95,7 +97,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         // out of sight for a while: locked again
-        if (model.leftAt != 0L && SystemClock.elapsedRealtime() - model.leftAt > LOCK_AFTER_MS) model.lock()
+        if (model.leftAt != 0L && SystemClock.elapsedRealtime() - model.leftAt > LOCK_AFTER_MS) model.lock(Session.Why.Idle)
         model.leftAt = 0L
         model.foreground(true)
     }

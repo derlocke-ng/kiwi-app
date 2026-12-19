@@ -1,7 +1,5 @@
 package io.github.derlocke_ng.kiwi.ui
 
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -244,11 +241,7 @@ fun DeviceScreen(
         Trouble(device.problem, device.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         val info = device.value?.takeIf { it.name == name }
         if (info != null) {
-            val window = LocalActivity.current?.window
-            DisposableEffect(window) {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-            }
+            KeepOutOfScreenshots()
             Text(
                 text = stringResource(if (thisPhone) R.string.device_this_phone else R.string.device_scan_how),
                 modifier = Modifier.padding(horizontal = 16.dp),
