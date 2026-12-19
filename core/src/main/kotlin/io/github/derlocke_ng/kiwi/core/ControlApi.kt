@@ -92,6 +92,14 @@ class ControlApi(
         if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)
     }
 
+    /**
+     * Throws where the web server answered for a control page that is not up (it starts): a gateway's 502, 503 or
+     * 504 without the page's own words ([error]). It says nothing of this phone or its login.
+     */
+    private fun up(code: Int, error: String?) {
+        if (code in 502..504 && error == null) throw KiwiException(Problem.NoAnswer)
+    }
+
     /** The time [response] was sent at, where its certificate was checked against the network's CA: the phone's clock is measured by it. */
     private fun clock(response: okhttp3.Response) {
         // (a first machine's is not asked: it may not have its time yet)
@@ -108,7 +116,19 @@ class ControlApi(
         val sent = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
         val fresh = synchronized(renewing) {
             // another request got one meanwhile: that one
-            if (token != null && token != sent) token else runCatching { get() }.getOrNull()?.also { token = it }
+            if (token != null && token != sent) {
+                token
+            } else {
+                try {
+                    get()?.also { token = it }
+                } catch (e: KiwiException) {
+                    // no answer (it restarts) says nothing of the login: the request failed so, and is asked again later
+                    if (e.problem in UNANSWERED) throw Unanswered(e)
+                    null
+                } catch (e: Exception) {
+                    null
+                }
+            }
         } ?: return null
         return response.request.newBuilder().header("Authorization", "Bearer $fresh").build()
     }
@@ -183,7 +203,7 @@ class ControlApi(
                 } catch (e: Exception) {
                     JsonObject(emptyMap())
                 }
-                return Answer(response.code, json, response.header("Location"))
+                return Answer(response.code, json, response.header("Location")).also { up(it.status, it.text("error")) }
             }
         } catch (e: IOException) {
             throw told(e)
@@ -215,7 +235,7 @@ class ControlApi(
                 val source = response.body.source()
                 if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
                 val json = runCatching { Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject }.getOrElse { JsonObject(emptyMap()) }
-                return Answer(response.code, json, response.header("Location"))
+                return Answer(response.code, json, response.header("Location")).also { up(it.status, it.text("error")) }
             }
         } catch (e: IOException) {
             throw told(e)
@@ -328,6 +348,7 @@ class ControlApi(
                     200 -> Unit
                     401, 403 -> throw KiwiException(Problem.LoggedOut)
                     404, 405 -> throw KiwiException(Problem.OldControlNode)
+                    in 502..504 -> throw KiwiException(Problem.NoAnswer)
                     else -> throw KiwiException(Problem.BadAnswer)
                 }
                 val source = response.body.source()
@@ -350,6 +371,7 @@ class ControlApi(
         val all = listOf<Throwable>(e) + e.suppressed
         val untrusted = all.firstOrNull { it is SSLException }
         return when {
+            e is Unanswered -> e.why
             untrusted != null -> KiwiException(Problem.NotTrusted, untrusted)
             e is BlankAddressException -> KiwiException(Problem.BlankAddress, e)
             e is UnknownHostException -> KiwiException(Problem.NoName, e)
@@ -357,7 +379,13 @@ class ControlApi(
         }
     }
 
+    /** A new token could not be asked for now: [why], as the request it was for then says it. */
+    private class Unanswered(val why: KiwiException) : IOException(why)
+
     private companion object {
+        /** What says only that nothing answers now, not that a login or a controller is none. */
+        val UNANSWERED = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.VpnOnly)
+
         val JSON = "application/json".toMediaType()
 
         /** How much of a refusal is looked at: nginx's own page is some 150 bytes, kiwi-server's has its style in it. */

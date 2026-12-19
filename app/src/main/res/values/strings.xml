@@ -559,7 +559,24 @@
     <string name="problem_unknown_controller">The control node does not know this phone. Join as controller again.</string>
     <string name="problem_wrong_key">This phone\'s controller key does not fit. Join as controller again.</string>
     <string name="problem_vpn_only">The control page opens on the VPN only, for groups with admin services.</string>
-    <string name="problem_logged_out">Logged out. Unlock Kiwi again.</string>
+    <string name="problem_logged_out">The control node ended this login. Unlock Kiwi again.</string>
+    <!-- nothing answers, and Kiwi's own VPN is there: what is known is said, with vpn_is_on or vpn_is_off after it -->
+    <string name="silent_no_answer">The control node does not answer.</string>
+    <string name="silent_no_name">The phone finds no address for the control node.</string>
+    <string name="silent_blank_address">The phone got a blank address for the control node.</string>
+    <string name="vpn_is_on">The VPN is on.</string>
+    <string name="vpn_is_off">The VPN is off.</string>
+    <!-- why Kiwi asks to be unlocked -->
+    <string name="why_started">Kiwi was closed. Its key is never kept open.</string>
+    <string name="why_idle">Locked: Kiwi was out of sight for over 5 minutes.</string>
+    <!-- how what the owner did ended, once, at the foot of the screen -->
+    <string name="notice_saved">Saved.</string>
+    <string name="notice_saved_applying">Saved. Applying it now.</string>
+    <string name="notice_done">Done.</string>
+    <string name="notice_job">%1$s: %2$s</string>
+    <string name="notice_show">Show</string>
+    <string name="no_screenshots">Block screenshots</string>
+    <string name="no_screenshots_what">Also hides Kiwi in screen recordings and recent apps.</string>
     <string name="problem_old_control_node">The control node is older than Kiwi on this phone. Bring it up to date.</string>
     <string name="problem_bad_answer">The control node gave an answer Kiwi does not understand.</string>
     <string name="problem_no_screen_lock">Set a screen lock on the phone first, or a password here.</string>
@@ -986,6 +1003,7 @@
     <string name="job_rotate_wireguard">Rotate the WireGuard key of</string>
     <!-- the control node does not answer: the unlock kit's machines, opened from the phone (kiwi-server's docs/design/unlock-kit.md) -->
     <string name="away_title">The control node does not answer</string>
+    <string name="away_asking">Waiting for the control node…</string>
     <string name="away_what">A machine that waits at boot is unlocked from here, over the Wi-Fi or the VPN.</string>
     <string name="away_again">Try again</string>
     <string name="away_look">Look again</string>

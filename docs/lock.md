@@ -27,9 +27,19 @@ you may have to join again.
 
 - When you come back to it after more than five minutes.
 - When you press *Lock now*.
+- When Android ended Kiwi in the background: its key is never kept open.
+
+The lock screen says which of them it was. A restart of the control node does not
+lock Kiwi.
 
 The VPN keeps running while Kiwi is locked, and its screen can be opened from the
 lock screen.
+
+## Block screenshots
+
+*Block screenshots*, under *Kiwi lock*, keeps all of Kiwi out of screenshots and
+screen recordings, and hides it in the list of recent apps. It is off until you
+turn it on. Screens that show a password, a code or a key are always kept out.
 
 ## If you cannot open it any more
 

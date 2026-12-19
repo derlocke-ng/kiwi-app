@@ -30,8 +30,6 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.os.Build
 import android.os.PersistableBundle
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -712,12 +710,7 @@ private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.pa
  */
 @Composable
 fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
-    // (not where it is only drawn: a picture has no window to keep)
-    val window = androidx.activity.compose.LocalActivity.current?.window?.takeUnless { androidx.compose.ui.platform.LocalInspectionMode.current }
-    DisposableEffect(window) {
-        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    KeepOutOfScreenshots()
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!opening) onDismiss() },
@@ -1532,11 +1525,7 @@ private fun Logins(logins: Shown<List<Login>>?, onLogins: (show: Boolean) -> Uni
         Trouble(logins.problem, logins.detail)
         val found = logins.value ?: return@Column
         // while passwords may be on the screen it is kept out of screenshots and the list of recent apps
-        val window = LocalActivity.current?.window
-        DisposableEffect(window) {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-        }
+        KeepOutOfScreenshots()
         if (found.isEmpty()) Text(stringResource(R.string.nothing_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
         found.forEach { LoginCard(it) }
         OutlinedButton(onClick = { onLogins(false) }) { Text(stringResource(R.string.logins_hide)) }

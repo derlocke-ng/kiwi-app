@@ -16,6 +16,7 @@ you are most likely to see.
 
 | Kiwi says | What to do |
 |---|---|
+| *The control node does not answer. The VPN is on.* | the control node may be restarting or off; a machine that waits for its password: [unlock it](unlock.md) |
 | *The control node does not answer. Is the VPN on?* | turn the VPN on; if it is on, the control node may be restarting or off |
 | *The phone finds no address for the control node. Is the VPN on?* | turn the VPN on, or connect to the Wi-Fi at home |
 | *The control page opens on the VPN only, for groups with admin services.* | turn the VPN on; if it is on, the phone is in a group that may not open the control page |

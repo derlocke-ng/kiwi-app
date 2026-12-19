@@ -109,6 +109,18 @@ fun Problem.text(): Int = when (this) {
     Problem.KeptUnread -> R.string.problem_kept_unread
 }
 
+/** This phone's VPN as it stands, for what a silent control node is told with; null where Kiwi has none. */
+internal val LocalVpnSeen = androidx.compose.runtime.compositionLocalOf<io.github.derlocke_ng.kiwi.vpn.VpnSeen?> { null }
+
+/** What says only that nothing answered, without the question whether the VPN is on; null for anything else. */
+@StringRes
+private fun Problem.silence(): Int? = when (this) {
+    Problem.NoAnswer -> R.string.silent_no_answer
+    Problem.NoName -> R.string.silent_no_name
+    Problem.BlankAddress -> R.string.silent_blank_address
+    else -> null
+}
+
 /** What a lock is called. */
 @StringRes
 fun Lock.label(): Int = when (this) {
@@ -287,6 +299,13 @@ fun LockedScreen(
                         Text(stringResource(R.string.this_phone_is, state.membership.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                if (state.problem == null && !state.busy) {
+                    when (state.why) {
+                        Session.Why.Started -> R.string.why_started
+                        Session.Why.Idle -> R.string.why_idle
+                        null -> null
+                    }?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 Trouble(state.problem, state.detail)
                 if (state.membership.pin != null && state.problem == Problem.NotTrusted) {
                     OutlinedButton(onClick = onRepinLook, enabled = !state.busy) { Text(stringResource(R.string.repin)) }
@@ -400,8 +419,15 @@ internal fun Page(content: @Composable () -> Unit) {
 fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
     if (problem == null) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(problem.text()), color = MaterialTheme.colorScheme.error)
-        if (detail != null) {
+        // Kiwi's own VPN: it knows whether it is on, so it says so instead of asking, and spares the system's words
+        val vpn = LocalVpnSeen.current?.takeIf { it.has }
+        val silent = vpn?.let { problem.silence() }
+        if (vpn != null && silent != null) {
+            Text(stringResource(silent) + " " + stringResource(if (vpn.on) R.string.vpn_is_on else R.string.vpn_is_off), color = MaterialTheme.colorScheme.error)
+        } else {
+            Text(stringResource(problem.text()), color = MaterialTheme.colorScheme.error)
+        }
+        if (detail != null && silent == null) {
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (problem.mayBeTheClock()) PhoneClockNote()

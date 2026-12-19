@@ -36,8 +36,8 @@ Try it once before you need it.
 ## Unlock it
 
 1. Connect the phone to the Wi-Fi at home, or turn the VPN on.
-2. Open Kiwi and unlock it. Kiwi says *The control node does not answer* and lists
-   the machines under *Unlock from this phone*.
+2. Open Kiwi and unlock it. After a few seconds without an answer from the control
+   node, Kiwi lists the machines under *Unlock from this phone*.
 3. Press *Unlock disk* at the machine that says *Waits for unlock*.
 4. Kiwi says *Opened. It boots on.* Give it a few minutes, then press *Try again*.
 

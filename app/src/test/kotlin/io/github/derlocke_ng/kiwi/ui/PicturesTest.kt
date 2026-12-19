@@ -1262,6 +1262,25 @@ class PicturesTest {
         )
     }
 
+    /** Locked by itself after a while out of sight: it says so. */
+    @Test
+    fun lockedIdle() = picture("locked-idle") {
+        LockedScreen(
+            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Password), why = Session.Why.Idle),
+            { _, _, _ -> }, {}, {},
+        )
+    }
+
+    /** Unlocking while the control node says nothing: the machines that wait, with the login still going on. */
+    @Test
+    fun awayAsking() = picture("away-asking") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new(), busy = true),
+            listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits)),
+            opening = null, ended = null, onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+        )
+    }
+
     @Test
     fun away() = picture("away") {
         AwayScreen(

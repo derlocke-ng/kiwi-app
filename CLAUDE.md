@@ -76,7 +76,13 @@ do, from a phone. It is a front end for the network's control node, not a second
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore
   key, unlocking makes no SSH key (`KitStore.kept`), and a join undoes only what it wrote (`KiwiVpn.restore`).
 - **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
-  (`ControlApi.renew`); Kiwi locks only where that fails.
+  (`ControlApi.renew`); Kiwi locks only where the control node refuses that. No answer, or a gateway's 502 while it
+  starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. Unlocking, 3 seconds of silence show
+  the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
+- **What the owner did has an end they see** (the owner, 19 Dec 2026): `Notice`, one line at the foot: Saved, Done, or
+  a job started here and how it ended, its screen left or not.
+- **Screenshots**: `KeepOutOfScreenshots` where a secret is shown, and the owner's own switch for all of Kiwi (More).
+  Never set or clear the window's flag elsewhere: one secret closing would open the window for another.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs
   run there as jobs.
 - **The JSON API today:**

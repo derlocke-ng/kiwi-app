@@ -101,10 +101,15 @@ import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 /** Join first, then the screen lock, then the app. */
 @Composable
 fun KiwiApp(model: SessionViewModel) {
-    model.crash?.let { CrashReport(it, model::crashSeen) }
-    val onLocalNetwork = rememberOnLocalNetwork()
     // the phone's VPN belongs to neither part: it is reached from the start, from the lock and from either
     val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
+    CompositionLocalProvider(LocalVpnSeen provides vpn?.seen) { Kiwi(model, vpn) }
+}
+
+@Composable
+private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
+    model.crash?.let { CrashReport(it, model::crashSeen) }
+    val onLocalNetwork = rememberOnLocalNetwork()
     var vpnOpen by rememberSaveable { mutableStateOf(false) }
     // the tile's tap, or a config shared into Kiwi: the VPN, where Kiwi is not logged in (logged in: its own route)
     if (model.vpnAsked && model.session !is Session.In) {
@@ -244,7 +249,7 @@ fun KiwiApp(model: SessionViewModel) {
             onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
             onLook = { onLocalNetwork { model.awayLook() } },
             onAgain = { onLocalNetwork { model.awayAgain() } },
-            onLock = model::lock,
+            onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
@@ -324,7 +329,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     }
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar) {
+    // how what the owner did ended, once, at the foot; a job left before its end has the way back to it
+    val notices = remember { androidx.compose.material3.SnackbarHostState() }
+    model.notice?.let { n ->
+        val text = noticeText(n)
+        val show = stringResource(R.string.notice_show).takeIf { n.id.isNotEmpty() && current?.route != "job/{id}" }
+        LaunchedEffect(n) {
+            val did = notices.showSnackbar(text, show, duration = androidx.compose.material3.SnackbarDuration.Short)
+            model.noticeSeen(n)
+            if (did == androidx.compose.material3.SnackbarResult.ActionPerformed) navController.navigate("job/${n.id}")
+        }
+    }
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(notices) },
         // the page's top bar: the sidebar's button and the network; on a screen opened from a tab, back too
         // (as the page's header bar has it; Android's back does the same)
         topBar = {
@@ -933,11 +950,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     )
                 }
                 composable(Destination.More.route) {
+                    val activity = androidx.activity.compose.LocalActivity.current
+                    var noShots by remember { mutableStateOf(Screenshots.isBlocked(browser)) }
                     MoreScreen(
+                        noShots = noShots,
+                        onNoShots = { on ->
+                            noShots = on
+                            Screenshots.setBlocked(browser, on)
+                            activity?.window?.let { Screenshots.block(it, on) }
+                        },
                         state = session,
                         can = model::can,
                         onSetLock = model::setLock,
-                        onLock = model::lock,
+                        onLock = { model.lock() },
                         onActivity = { if (usePlaces) openPlace("/activity") else navController.navigate("${Destination.More.route}/activity") },
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),

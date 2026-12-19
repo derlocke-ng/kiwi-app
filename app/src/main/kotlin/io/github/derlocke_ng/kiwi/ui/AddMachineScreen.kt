@@ -88,11 +88,7 @@ fun AddMachineScreen(
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
             if (added.joinCode.isNotEmpty()) {
                 // a code shown once: kept out of screenshots
-                val window = androidx.activity.compose.LocalActivity.current?.window
-                androidx.compose.runtime.DisposableEffect(window) {
-                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                    onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-                }
+                KeepOutOfScreenshots()
                 Text(stringResource(R.string.add_enrol_how))
                 Card(Modifier.fillMaxWidth()) { Text(added.joinCode, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineSmall) }
             }

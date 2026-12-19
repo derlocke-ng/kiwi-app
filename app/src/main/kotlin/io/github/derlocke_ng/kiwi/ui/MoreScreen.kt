@@ -62,6 +62,9 @@ fun MoreScreen(
     onHelp: (() -> Unit)? = null,
     onCompliance: (() -> Unit)? = null,
     onAbout: () -> Unit = {},
+    /** Kiwi kept out of screenshots, and changing it. */
+    noShots: Boolean = false,
+    onNoShots: (Boolean) -> Unit = {},
     /** The page's own menu (`/api/areas`) and what each area opens; null: Kiwi's list below. */
     areas: List<Pair<io.github.derlocke_ng.kiwi.core.AreaEntry, () -> Unit>>? = null,
 ) {
@@ -139,6 +142,11 @@ fun MoreScreen(
                 },
             )
         }
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.no_screenshots)) },
+            supportingContent = { Text(stringResource(R.string.no_screenshots_what)) },
+            trailingContent = { Switch(checked = noShots, onCheckedChange = onNoShots) },
+        )
         Trouble(state.problem, null, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         OutlinedButton(onClick = onLock, modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.lock_now))
