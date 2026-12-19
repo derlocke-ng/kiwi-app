@@ -267,9 +267,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** One waits: it is looked at less, as each look opens a connection to its boot system. */
         private const val LOOK_WAITS_MS = 20_000L
 
-        /** A planned restart of the control node begins within this; and is no planned one any more after this. */
+        /** A planned restart of the control node begins within this. */
         private const val GOES_WITHIN_MS = 60_000L
-        private const val DOWN_FOR_S = 20 * 60L
         private const val HELD_AFTER_MS = 2 * 60_000L
 
         /** How often the network's CA is asked again while logged in (a rotation's overlap lasts a day or more). */
@@ -3063,7 +3062,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
         stopWatching()
         // it waits for a person soon, or does already: looked for again before the quarter of an hour is over
-        if (down.isNotEmpty() || silentSince != null || session is Session.Away) io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
+        if (downNow().isNotEmpty() || silentSince != null || session is Session.Away) io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
         // a VPN held on at home goes off a while after Kiwi is out of sight, or after a download it still makes
         letGo = viewModelScope.launch {
             delay(HELD_AFTER_MS)
@@ -3802,7 +3801,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private var silence: kotlinx.coroutines.Job? = null
 
     /** The planned restarts to show now: one that takes far too long is no planned one any more. */
-    fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> = down.filter { System.currentTimeMillis() / 1000 - it.at < DOWN_FOR_S }
+    fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> = down.filter { it.goesOn(System.currentTimeMillis() / 1000) }
 
     private fun heardDown(now: Session.In, list: List<io.github.derlocke_ng.kiwi.core.Down>) {
         if (!stillIn(now)) return

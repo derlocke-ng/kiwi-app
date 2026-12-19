@@ -42,6 +42,13 @@ class DownTest {
     }
 
     @Test
+    fun `a restart that takes too long is none, and one switched off is soon just off`() {
+        assertEquals(listOf(true, true, false), listOf(0L, 599L, 601L).map { damson.goesOn(damson.at + it) })
+        val off = damson.copy(why = "poweroff")
+        assertEquals(listOf(true, false), listOf(299L, 3600L).map { off.goesOn(off.at + it) })
+    }
+
+    @Test
     fun `a wait the control node told already is not told again by the boot system`() {
         val (news, told) = Watch.newsByItself(listOf("damson", "quince"), setOf("quince@5"))
         assertEquals(listOf("damson"), news)

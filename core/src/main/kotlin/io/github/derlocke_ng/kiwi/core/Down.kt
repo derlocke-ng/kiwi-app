@@ -15,6 +15,12 @@ data class Down(val name: String, val why: String, val by: String, val at: Long,
     val time: String
         get() = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochSecond(at).atZone(java.time.ZoneId.systemDefault()))
 
+    /**
+     * Whether it goes on at [now] (seconds since 1970): a restart that takes longer than the control node's own ten
+     * minutes is a fault, and one switched off is off after a while (it stays in the list until it is back).
+     */
+    fun goesOn(now: Long): Boolean = now - at < if (why == "poweroff") 5 * 60 else 10 * 60
+
     companion object {
         /** The list `down` of [json]; null where the control node says none (older than it). */
         fun of(json: JsonObject): List<Down>? = (json["down"] as? JsonArray)?.mapNotNull { d ->

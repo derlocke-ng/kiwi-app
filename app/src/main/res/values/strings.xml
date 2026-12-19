@@ -63,6 +63,8 @@
     <string name="st_new">Not installed</string>
     <string name="st_unknown">Pending</string>
     <string name="st_asleep">Suspended</string>
+    <string name="st_restarting">Restarting</string>
+    <string name="st_off">Switched off</string>
     <string name="st_ok">OK</string>
     <string name="site_fine">%1$d OK</string>
     <string name="sites">Sites</string>

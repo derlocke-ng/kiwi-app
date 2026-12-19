@@ -148,7 +148,7 @@ object Watcher {
             lookAtBoots(context, vpn)
             return
         }
-        if (looked?.down.orEmpty().isNotEmpty()) soon(context) else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("soon", 0).apply()
+        if (looked?.down.orEmpty().any { it.goesOn(System.currentTimeMillis() / 1000) }) soon(context) else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("soon", 0).apply()
         // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
         val waiting = looked?.waiting
