@@ -51,7 +51,9 @@ fun AwayScreen(
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(if (state.busy) R.string.away_asking else R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                // which one waits is what the owner came for
+                val waits = machines.firstOrNull { it.shows == Shows.Waits }?.name
+                Text(if (waits != null) stringResource(R.string.watch_title, waits) else stringResource(if (state.busy) R.string.away_asking else R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.away_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // "does not answer" is the title already; "Is the VPN on?" was the wrong hint when it waited at boot
                 if (state.problem != io.github.derlocke_ng.kiwi.core.Problem.NoAnswer) Trouble(state.problem, state.detail)

@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -1338,4 +1342,51 @@ class PicturesTest {
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
     fun peopleLinked() = picture("people-linked") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry.copy(linked = listOf(kiwi2))), {}, { _, _ -> }, {}) }
+
+    /** A planned restart with Kiwi open, then closed, side by side, for the owner to say yes or no to. */
+    @Test
+    @Config(qualifiers = "w1300dp-h860dp-240dpi")
+    fun plannedRestart() = picture("planned-restart") {
+        val down = io.github.derlocke_ng.kiwi.core.Down("damson", "reboot", "pixel-10a", 1795014540L, control = true, unlock = true)
+
+        @Composable
+        fun phone(title: String, content: @Composable () -> Unit) = Column(androidx.compose.ui.Modifier.width(411.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            Surface(androidx.compose.ui.Modifier.fillMaxSize(), border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant)) { content() }
+        }
+
+        @Composable
+        fun home(open: Boolean) {
+            val bar = androidx.compose.runtime.remember { BarState() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+                Column {
+                    TopBar("damson.internal", back = false, onMenu = {}, bar = bar)
+                    DownBar(down, "15:08", open = open)
+                    PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
+                }
+            }
+        }
+
+        @Composable
+        fun note(title: String, text: String, time: String) = androidx.compose.material3.Card(androidx.compose.ui.Modifier.fillMaxWidth()) {
+            Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                Text("Kiwi · $time", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                if (text.isNotEmpty()) Text(text)
+            }
+        }
+        androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.padding(16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            phone("1. Kiwi open: damson restarts") { home(false) }
+            phone("2. Kiwi open: it waits, shown by itself") {
+                AwayScreen(
+                    Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
+                    listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.SessionViewModel.Shows.Waits)),
+                    opening = null, ended = null, onUnlock = {}, onLook = {}, onAgain = {}, onLock = {}, vpnOn = true,
+                )
+            }
+            phone("3. Kiwi closed: only when you are needed") {
+                Column(androidx.compose.ui.Modifier.padding(12.dp)) { note("damson waits for unlock", "Unlock disk", "15:11") }
+            }
+        }
+    }
 }
