@@ -13,7 +13,11 @@ minutes, also while it is locked or closed.
 
 - It needs kiwi-server 2.393.0 or newer, and one login to Kiwi after that.
 - Allow Kiwi's notifications when Android asks.
-- When the control node itself waits, nobody can tell Kiwi. No notification comes.
+- When the control node itself waits, Kiwi notices that it does not answer and asks
+  the waiting machine itself, at home or through a master. It sends no password. The
+  notification may come a few minutes later than from another machine.
+- A planned restart is no notification. With Kiwi open, a line at the top says
+  *quince is restarting*, and who started it.
 
 While Kiwi is locked it asks with a token that reads only which machines wait.
 Removing the phone under *Controllers* withdraws it.
@@ -37,9 +41,11 @@ Try it once before you need it.
 
 1. Connect the phone to the Wi-Fi at home, or turn the VPN on.
 2. Open Kiwi and unlock it. After a few seconds without an answer from the control
-   node, Kiwi lists the machines under *Unlock from this phone*.
+   node, Kiwi lists the machines under *Unlock from this phone*. If Kiwi is open
+   already, the list comes up by itself when a machine waits.
 3. Press *Unlock disk* at the machine that says *Waits for unlock*.
-4. Kiwi says *Opened. It boots on.* Give it a few minutes, then press *Try again*.
+4. Kiwi says *Opened. It boots on.* Give it a few minutes: Kiwi goes on by itself
+   when the control node answers again.
 
 ## From anywhere else
 

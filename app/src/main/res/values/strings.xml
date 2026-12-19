@@ -63,6 +63,8 @@
     <string name="st_new">Not installed</string>
     <string name="st_unknown">Pending</string>
     <string name="st_asleep">Suspended</string>
+    <string name="st_restarting">Restarting</string>
+    <string name="st_off">Switched off</string>
     <string name="st_ok">OK</string>
     <string name="site_fine">%1$d OK</string>
     <string name="sites">Sites</string>
@@ -1005,10 +1007,18 @@
     <string name="job_rotate_wireguard">Rotate the WireGuard key of</string>
     <!-- the control node does not answer: the unlock kit's machines, opened from the phone (kiwi-server's docs/design/unlock-kit.md) -->
     <string name="away_title">The control node does not answer</string>
+    <!-- a machine that restarts as planned: said in Kiwi only, never by a notification (the owner, 19 Dec 2026) -->
+    <string name="down_restarting">%1$s is restarting</string>
+    <string name="down_updating">%1$s is updating</string>
+    <string name="down_starting">%1$s is starting</string>
+    <string name="down_planned_at">Planned, %1$s</string>
+    <string name="down_off">%1$s is switching off</string>
+    <string name="down_planned">Planned, by %1$s, %2$s</string>
+    <string name="down_will_wait">It will wait for its password.</string>
+    <string name="down_seen_at">What you see here is from %1$s.</string>
+    <string name="away_by_itself">Kiwi looks again every few seconds.</string>
     <string name="away_asking">Waiting for the control node…</string>
     <string name="away_what">A machine that waits at boot is unlocked from here, over the Wi-Fi or the VPN.</string>
-    <string name="away_again">Try again</string>
-    <string name="away_look">Look again</string>
     <string name="away_lock">Lock Kiwi</string>
     <string name="away_machines">Unlock from this phone</string>
     <string name="away_none">No machine takes its password from this phone.</string>

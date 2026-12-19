@@ -15,7 +15,7 @@ data class Wait(val name: String, val since: Long) {
  * One look with the watch token: the machines waiting, and for this phone's VPN device the masters whose
  * WireGuard key is being rotated ([next]; null where the control node did not say: older, or no such device).
  */
-data class Watched(val waiting: List<Wait>, val next: List<NextKey>?)
+data class Watched(val waiting: List<Wait>, val next: List<NextKey>?, val down: List<Down> = emptyList())
 
 /**
  * The machines waiting for unlock, asked while Kiwi is locked (the owner, 18 Dec 2026). The controller key rests
@@ -47,12 +47,7 @@ object Watch {
         val answer = api.call("GET", path)
         return when (answer.status) {
             200 -> Watched(
-                (answer.json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
-                    val o = w as? JsonObject ?: return@mapNotNull null
-                    val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
-                    val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
-                    Wait(name, since)
-                },
+                waitingOf(answer.json),
                 // left out: not said (older, no such device); null: none announced
                 if (device.isEmpty() || "vpn_next" !in answer.json) {
                     null
@@ -62,11 +57,27 @@ object Watch {
                             .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
                     )
                 },
+                Down.of(answer.json).orEmpty(),
             )
             401, 403, 404 -> null
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
         }
     }
+
+    /** The list `waiting` of [json], as the look and the stream of changes give it. */
+    fun waitingOf(json: JsonObject): List<Wait> = (json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
+        val o = w as? JsonObject ?: return@mapNotNull null
+        val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
+        val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
+        Wait(name, since)
+    }
+
+    /**
+     * Of the machines [seen] waiting by their own boot systems while the control node is silent, those not told yet:
+     * neither this way nor by the control node before it went. And what is told from now on.
+     */
+    fun newsByItself(seen: List<String>, told: Set<String>): Pair<List<String>, Set<String>> =
+        seen.filter { name -> told.none { it.substringBefore('@') == name } } to told + seen.filter { name -> told.none { it.substringBefore('@') == name } }.map { "$it@boot" }
 
     /**
      * Of the machines waiting [now], those not told of yet, given what was told before ([told], by [Wait.key]);

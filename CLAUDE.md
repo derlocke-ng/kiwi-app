@@ -71,6 +71,13 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
   a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
   every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
+- **What goes on right now is one line under the header bar** (`NowBar`; the owner, 19 Dec 2026): a planned restart
+  (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
+  neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
+  nobody planned it, in the colour that asks for a look; a job started here and still running. While the control node
+  is silent (`silent` in the view model) it is asked every few seconds, no other screen says so, and the unlock list
+  (`Session.Away`) comes up by itself as soon as a boot system of the kit waits; it looks and logs in by itself too.
+  With Kiwi closed `Watcher` asks the boot systems itself then (`BootLook`, `BootPlaces`: no password in it).
 - **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
   VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore

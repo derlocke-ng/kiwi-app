@@ -18,13 +18,15 @@ import io.github.derlocke_ng.kiwi.KeystoreSealer
 import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.core.CaBundle
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Phone
-import io.github.derlocke_ng.kiwi.core.Wait
+import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Watch
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.replaceWith
+import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
@@ -38,8 +40,33 @@ import java.io.File
 object Watcher {
     private const val EVERY = 1
     private const val NOW = 2
+    private const val SOON = 3
     private const val CHANNEL = "waits"
     private const val PREFS = "watch"
+
+    /** Kiwi is on the screen: it shows a wait of the control node itself there, no note beside it. */
+    @Volatile
+    var inFront = false
+
+    /**
+     * Another look in a minute or three, not only in a quarter of an hour: a machine is restarting or the control node
+     * silent, and may wait for a person. [first]: counted anew; at most [SOON_TIMES] in a row.
+     */
+    fun soon(context: Context, first: Boolean = false) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val n = if (first) 0 else prefs.getInt("soon", 0)
+        if (n >= SOON_TIMES || WatchStore(context).read() == null) return
+        prefs.edit().putInt("soon", n + 1).apply()
+        context.getSystemService(JobScheduler::class.java)?.schedule(
+            JobInfo.Builder(SOON, ComponentName(context, WatchJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setMinimumLatency(if (n < 3) 60_000L else 180_000L).build(),
+        )
+    }
+
+    /** [name] was unlocked: its note goes. */
+    fun done(context: Context, name: String) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(TAG + name, 1)
+    }
 
     /** After a login: the watch token kept for [membership]'s control node, and the looks begun. */
     fun keep(context: Context, membership: Membership, token: String) {
@@ -56,6 +83,7 @@ object Watcher {
         context.getSystemService(JobScheduler::class.java)?.run {
             cancel(EVERY)
             cancel(NOW)
+            cancel(SOON)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         context.getSystemService(NotificationManager::class.java)?.activeNotifications?.filter { it.tag?.startsWith(TAG) == true }
@@ -95,6 +123,11 @@ object Watcher {
             lookup.beside.set(host, lan.split(',').filter { it.isNotBlank() })
         }
         val api = ControlApi(url, membership.caPem, token, lookup, pin = membership.pinBytes)
+        // asked with little patience first: a control node that is down costs no long waits
+        if (!api.answers()) {
+            lookAtBoots(context, (context.applicationContext as? KiwiApplication)?.vpn)
+            return
+        }
         // a CA rotation followed while Kiwi is closed (backlog 33): its bundle, then its end, taken over this connection
         // as the session does (CaBundle), so a phone not opened through the overlap does not have to join again
         if (membership.pin == null && membership.caPem.isNotBlank()) {
@@ -108,7 +141,14 @@ object Watcher {
         }
         // this phone's VPN by its device name: a master's key rotation followed while Kiwi is closed (backlog 33)
         val vpn = (context.applicationContext as? KiwiApplication)?.vpn
-        val looked = Watch.look(api, vpn?.let { runBlocking { it.deviceName() } }.orEmpty())
+        val looked = try {
+            Watch.look(api, vpn?.let { runBlocking { it.deviceName() } }.orEmpty())
+        } catch (e: KiwiException) {
+            if (e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
+            lookAtBoots(context, vpn)
+            return
+        }
+        if (looked?.down.orEmpty().any { it.goesOn(System.currentTimeMillis() / 1000) }) soon(context) else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("soon", 0).apply()
         // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
         val waiting = looked?.waiting
@@ -125,25 +165,47 @@ object Watcher {
         notes.activeNotifications.filter { it.tag?.startsWith(TAG) == true && it.tag.removePrefix(TAG) !in names }
             .forEach { notes.cancel(it.tag, it.id) }
         if (news.isEmpty()) return
-        notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
-        news.forEach { tell(context, notes, it) }
+        news.forEach { tell(context, notes, it.name) }
     }
 
-    private fun tell(context: Context, notes: NotificationManager, wait: Wait) {
+    /**
+     * The control node says nothing: it may be the one that waits, and nobody can tell. The kit's boot systems are asked
+     * themselves, on this Wi-Fi or through a master, whether they wait with the key on record; nothing is sent to them.
+     */
+    private fun lookAtBoots(context: Context, vpn: KiwiVpn?) {
+        if (inFront) return
+        val machines = BootPlaces(context.filesDir).read()
+        if (machines.isEmpty()) return
+        val boot = BootLook(context) { vpn?.sourceTo(it) }
+        val lan = boot.lan()
+        val shown = java.util.concurrent.ConcurrentHashMap<String, Shows>()
+        machines.map { m -> Thread { runCatching { shown[m.name] = boot.showsOf(m, lan) } }.apply { start() } }.forEach { it.join(LOOK_FOR_MS) }
+        val waiting = shown.filterValues { it == Shows.Waits }.keys.toList()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val (news, told) = Watch.newsByItself(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
+        prefs.edit().putStringSet("told", told).apply()
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        news.forEach { tell(context, notes, it) }
+        // it may still be on its way down, or up to where it waits
+        if (waiting.isEmpty()) soon(context)
+    }
+
+    private fun tell(context: Context, notes: NotificationManager, name: String) {
+        notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.OPEN, MainActivity.OPEN_MACHINE)
-            .putExtra(MainActivity.MACHINE, wait.name)
+            .putExtra(MainActivity.MACHINE, name)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val tap = PendingIntent.getActivity(context, wait.name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val tap = PendingIntent.getActivity(context, name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.watch_title, wait.name))
+            .setContentTitle(context.getString(R.string.watch_title, name))
             .setContentText(context.getString(R.string.watch_text))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .build()
-        runCatching { notes.notify(TAG + wait.name, 1, note) }
+        runCatching { notes.notify(TAG + name, 1, note) }
     }
 
     /** The DNS servers of the networks the phone is on, the one in use first (as the app's own lookup). */
@@ -156,6 +218,8 @@ object Watcher {
     }
 
     private const val TAG = "waits:"
+    private const val SOON_TIMES = 10
+    private const val LOOK_FOR_MS = 40_000L
 }
 
 /** The look, run by the phone's job scheduler. */

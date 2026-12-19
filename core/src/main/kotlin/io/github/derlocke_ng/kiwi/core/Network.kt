@@ -105,7 +105,7 @@ data class ProblemAction(val label: String, val run: String, val part: String, v
 data class Trouble(val text: String, val hint: String, val actions: List<ProblemAction>)
 
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
-data class Look(val at: Long?, val health: Map<String, Health>, val error: String?, val emergencies: List<Emergency> = emptyList()) {
+data class Look(val at: Long?, val health: Map<String, Health>, val error: String?, val emergencies: List<Emergency> = emptyList(), val down: List<Down> = emptyList()) {
     fun stateOf(machine: String): State = health[machine]?.state ?: State.Unknown
 }
 
@@ -219,7 +219,7 @@ object Reading {
             val key = e.text("key")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             Emergency(key, e.text("text").orEmpty().ifEmpty { key }, (e["since"] as? JsonPrimitive)?.doubleOrNull?.toLong()?.takeIf { it > 0 }, e.text("by").orEmpty())
         }
-        return Look(at, health.associateBy { it.machine }, json.text("error"), emergencies)
+        return Look(at, health.associateBy { it.machine }, json.text("error"), emergencies, Down.of(json).orEmpty())
     }
 
     /** The newest tasks and who did what (`GET /api/activity`). */

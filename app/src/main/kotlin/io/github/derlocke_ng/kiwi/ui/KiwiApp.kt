@@ -247,8 +247,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             AwayScreen(
             session, model.awayMachines, model.awayOpening, model.awayEnded,
             onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
-            onLook = { onLocalNetwork { model.awayLook() } },
-            onAgain = { onLocalNetwork { model.awayAgain() } },
+            restarting = model.downNow().firstOrNull { it.control }?.name,
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
@@ -328,7 +327,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar) {
+    CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar, LocalSilent provides (model.silentSince != null)) {
     // how what the owner did ended, once, at the foot; a job left before its end has the way back to it
     val notices = remember { androidx.compose.material3.SnackbarHostState() }
     model.notice?.let { n ->
@@ -348,12 +347,23 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val sub = current != null && Destination.entries.none { it.route == current.route }
             val previous = navController.previousBackStackEntry?.destination?.route
             val tab = Destination.entries.firstOrNull { it.route == previous }
-            TopBar(
-                domain.ifEmpty { session.membership.url.removePrefix("https://") },
-                back = sub,
-                onMenu = { menuOpen = !menuOpen },
-                bar = bar,
-            )
+            Column {
+                TopBar(
+                    domain.ifEmpty { session.membership.url.removePrefix("https://") },
+                    back = sub,
+                    onMenu = { menuOpen = !menuOpen },
+                    bar = bar,
+                )
+                NowBar(
+                    down = model.downNow(),
+                    waits = model.waits.map { it.name },
+                    silent = model.silentSince != null,
+                    seenAt = model.seenAt.takeIf { it > 0 }?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }.orEmpty(),
+                    running = model.running.values.toList(),
+                    onMachine = model::openMachine,
+                    onJob = { navController.navigate("job/$it") },
+                )
+            }
         },
         bottomBar = {
             NavigationBar {
@@ -535,7 +545,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
                     onDismissRequest = model::startProblemSeen,
-                    text = { Trouble(problem, detail) },
+                    // its own window, over the line that says the control node is silent: said here too
+                    text = { CompositionLocalProvider(LocalSilent provides false) { Trouble(problem, detail) } },
                     confirmButton = { TextButton(onClick = model::startProblemSeen) { Text(stringResource(R.string.close)) } },
                 )
             }

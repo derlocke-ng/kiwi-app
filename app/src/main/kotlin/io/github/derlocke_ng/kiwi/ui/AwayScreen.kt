@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine
-import io.github.derlocke_ng.kiwi.SessionViewModel.Shows
+import io.github.derlocke_ng.kiwi.unlock.Shows
 import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.core.Unlocked
 
@@ -41,25 +41,33 @@ fun AwayScreen(
     opening: String?,
     ended: Pair<String, Unlocked>?,
     onUnlock: (name: String) -> Unit,
-    onLook: () -> Unit,
-    onAgain: () -> Unit,
     onLock: () -> Unit,
     onVpn: () -> Unit = {},
     vpnOn: Boolean = false,
+    /** The control node's machine where it restarts as planned; null: it just does not answer. */
+    restarting: String? = null,
 ) {
     Page {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(if (state.busy) R.string.away_asking else R.string.away_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                // which one waits is what the owner came for
+                val waits = machines.firstOrNull { it.shows == Shows.Waits }?.name
+                val opened = machines.firstOrNull { it.shows == Shows.Opened }?.name
+                Text(
+                    when {
+                        waits != null -> stringResource(R.string.watch_title, waits)
+                        opened != null -> stringResource(R.string.down_starting, opened)
+                        restarting != null -> stringResource(R.string.down_restarting, restarting)
+                        else -> stringResource(if (state.busy) R.string.away_asking else R.string.away_title)
+                    },
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.away_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // "does not answer" is the title already; "Is the VPN on?" was the wrong hint when it waited at boot
                 if (state.problem != io.github.derlocke_ng.kiwi.core.Problem.NoAnswer) Trouble(state.problem, state.detail)
-                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onAgain, enabled = !state.busy) { Text(stringResource(R.string.away_again)) }
-                    OutlinedButton(onClick = onLook, enabled = opening == null) { Text(stringResource(R.string.away_look)) }
-                }
+                if (state.busy || machines.any { it.shows == Shows.Opened }) LinearProgressIndicator(Modifier.fillMaxWidth())
+                // no button to look: it looks by itself
+                Text(stringResource(R.string.away_by_itself), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         Text(stringResource(R.string.away_machines), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

@@ -170,6 +170,8 @@ private fun stWords(st: String): Int = when (st) {
     "installing" -> R.string.st_installing
     "new" -> R.string.st_new
     "asleep" -> R.string.st_asleep
+    "restarting" -> R.string.st_restarting
+    "off" -> R.string.st_off
     "ok" -> R.string.st_ok
     else -> R.string.st_unknown
 }

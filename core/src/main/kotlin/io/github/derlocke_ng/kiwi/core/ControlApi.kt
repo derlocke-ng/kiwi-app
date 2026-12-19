@@ -106,6 +106,17 @@ class ControlApi(
         if (fleet != null) response.headers.getDate("Date")?.let { PhoneClock.heard(it.time) }
     }
 
+    /** Whether the control page answers at all, whatever it says: asked with little patience. Blocks, 8 seconds at most. */
+    fun answers(): Boolean = try {
+        client.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
+            .newCall(Request.Builder().url(base + "/healthz").build()).execute().use { it.code !in 502..504 }
+    } catch (e: SSLException) {
+        // it is there, with another certificate: the login says what is wrong
+        true
+    } catch (e: IOException) {
+        false
+    }
+
     /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */
     fun afresh() = client.connectionPool.evictAll()
 
@@ -337,8 +348,8 @@ class ControlApi(
             .header("Accept", "text/event-stream")
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .build()
-        // quiet for a while is normal: the control node says something every 20 seconds
-        val call = client.newBuilder().readTimeout(90, TimeUnit.SECONDS).build().newCall(request)
+        // quiet for a while is normal: the control node says something every 20 seconds (a machine that died says nothing)
+        val call = client.newBuilder().readTimeout(50, TimeUnit.SECONDS).build().newCall(request)
         stopper(call)
         try {
             call.execute().use { response ->
