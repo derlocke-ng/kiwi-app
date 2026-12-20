@@ -16,6 +16,8 @@ import io.github.derlocke_ng.kiwi.MainActivity
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.KeystoreSealer
 import io.github.derlocke_ng.kiwi.KiwiApplication
+import io.github.derlocke_ng.kiwi.core.Alert
+import io.github.derlocke_ng.kiwi.core.AlertNews
 import io.github.derlocke_ng.kiwi.core.CaBundle
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.KiwiException
@@ -113,7 +115,7 @@ object Watcher {
             cancel(SOON)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.filter { it.tag?.startsWith(TAG) == true }
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.filter { it.tag?.let { t -> t.startsWith(TAG) || t.startsWith("e ") || t.startsWith("o") } == true }
             ?.forEach { context.getSystemService(NotificationManager::class.java)?.cancel(it.tag, it.id) }
     }
 
@@ -179,6 +181,7 @@ object Watcher {
         if (looked?.down.orEmpty().any { it.goesOn(System.currentTimeMillis() / 1000) }) soon(context) else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("soon", 0).apply()
         // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
+        looked?.alerts?.let { tellAlerts(context, it) }
         val waiting = looked?.waiting
         if (waiting == null) {
             // withdrawn (the controller removed or the store rekeyed): the next login asks for a new one
@@ -218,6 +221,51 @@ object Watcher {
         if (waiting.isEmpty()) soon(context)
     }
 
+    /**
+     * Emergencies and what is odd, one note each, its words changed quietly where the control node's change; an emergency
+     * that is taken or over takes its note with it. More than [ODD_AT_ONCE] odd ones at once are one note.
+     */
+    private fun tellAlerts(context: Context, now: List<Alert>) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val before = prefs.getString("alerts", null)?.let { kept ->
+            runCatching { org.json.JSONObject(kept).let { j -> j.keys().asSequence().associateWith { k -> j.getString(k) } } }.getOrNull()
+        }
+        val news = AlertNews.of(now, before)
+        prefs.edit().putString("alerts", org.json.JSONObject(news.told as Map<*, *>).toString()).apply()
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        val there = notes.activeNotifications.mapNotNull { it.tag }.toSet()
+        news.gone.filter { it.startsWith("e ") }.forEach { notes.cancel(it, 1) }
+        val (urgent, odd) = news.tell.partition { it.emergency }
+        urgent.forEach { show(context, notes, it.id, it.text, emergency = true) }
+        if (odd.size > ODD_AT_ONCE) {
+            show(context, notes, "o", context.resources.getQuantityString(R.plurals.odd_many, odd.size, odd.size), emergency = false)
+        } else {
+            odd.forEach { show(context, notes, it.id, it.text, emergency = false) }
+        }
+        // only a note still there: one that was put away is not brought back for a word
+        news.change.filter { it.id in there }.forEach { show(context, notes, it.id, it.text, it.emergency) }
+    }
+
+    private fun show(context: Context, notes: NotificationManager, tag: String, text: String, emergency: Boolean) {
+        val channel = if (emergency) CHANNEL_EMERGENCY else CHANNEL_ODD
+        val title = context.getString(if (emergency) R.string.alert_emergency else R.string.alert_odd)
+        notes.createNotificationChannel(NotificationChannel(channel, title, if (emergency) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
+        val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // an emergency stands on Home with Acknowledge; what is odd in the audit log
+        if (!emergency) open.putExtra(MainActivity.OPEN, MainActivity.OPEN_LOG)
+        val tap = PendingIntent.getActivity(context, if (emergency) 1 else 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val note = Notification.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        runCatching { notes.notify(tag, 1, note) }
+    }
+
     private fun tell(context: Context, notes: NotificationManager, name: String) {
         notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = Intent(context, MainActivity::class.java)
@@ -248,6 +296,9 @@ object Watcher {
     private const val TAG = "waits:"
     private const val SOON_TIMES = 10
     private const val CHANNEL_MORE = "more"
+    private const val CHANNEL_EMERGENCY = "emergencies"
+    private const val CHANNEL_ODD = "odd"
+    private const val ODD_AT_ONCE = 3
     private const val NOTES = "notifications"
     private const val BACK = "back"
     private const val LOOK_FOR_MS = 40_000L

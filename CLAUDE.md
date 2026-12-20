@@ -85,6 +85,8 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **An unlock from the phone is written down** (`UnlockLog`; the owner, 20 Dec 2026): the control node is away while it
   happens, so Kiwi keeps machine, time, way and how it ended, and hands it over after the next login
   (`POST /api/unlock/done`, not in kiwi-server yet: kept until it is).
+- **A closed Kiwi is told emergencies and what is odd** (kiwi-server 2.412: `emergencies` and `odd` in
+  `GET /api/watch`; `Alert`, `AlertNews` in core): the control node's own short sentences, one note per key, two channels.
 - **Notifications only where a person is needed** (the owner, 20 Dec 2026: "I don't want to be bombarded if something
   happens that should happen"). With Kiwi on the screen the end of what was waited for is a line and one vibration
   (`Notice.What.Back`); closed, a notification only with "More notifications" (More), a channel of its own. A new kind

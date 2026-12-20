@@ -2478,6 +2478,18 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         machineAsked = null
     }
 
+    /** The audit log asked for (the note of something odd), until it is shown. */
+    var logAsked by mutableStateOf(false)
+        private set
+
+    fun openLog() {
+        logAsked = true
+    }
+
+    fun logShown() {
+        logAsked = false
+    }
+
     /** Something shared into Kiwi: an invite goes to joining, a VPN config to the VPN, a link file to Link a network. */
     fun offerShared(text: String) {
         val t = text.trim()

@@ -584,6 +584,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
             }
             // a note of a machine waiting for unlock: its page, with Unlock disk
+            LaunchedEffect(model.logAsked) {
+                if (model.logAsked) {
+                    model.logShown()
+                    if (model.placesFor(session.membership.url) != false) navController.navigate("place?to=" + Uri.encode("/activity")) else navController.navigate("${Destination.More.route}/activity")
+                }
+            }
             LaunchedEffect(model.machineAsked) {
                 model.machineAsked?.let {
                     model.machineShown()
