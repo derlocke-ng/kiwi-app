@@ -284,8 +284,9 @@ network: a user is no controller, has no key and never asks the control node's A
   game servers, the sign-up page, the game page, the status page.
 - **A name is enough to find it**: a machine's name or its address on the LAN answers
   `/.well-known/kiwi` with a redirect to the registry. Only that lead is taken from it. The
-  CA is taken from the status name on first use (`/api/ca`); everything after is checked
-  against it.
+  CA is taken from the status name (`/api/ca`) only where it fits the mark in the network's QR code
+  (`https://status.HOST/#use=MARK`, `UseCode`), or once a person compared the mark (`Visitor.ask`, then `use`; the
+  owner, 20 Dec 2026): nothing is kept before. Everything after is checked against it.
 - **Pages open inside the app** (`Web` in `ui`, a web view), the admin's services too: the
   phone does not know the network's CA, so the app checks a page's certificate against it and
   the name itself, and only for names of the network. Any other page goes to the browser.

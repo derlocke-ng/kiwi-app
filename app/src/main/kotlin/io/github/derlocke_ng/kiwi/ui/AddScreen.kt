@@ -214,7 +214,7 @@ internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: S
 }
 
 @Composable
-private fun Qr(text: String) {
+internal fun Qr(text: String) {
     val code = remember(text) { qrOf(text) } ?: return
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Image(

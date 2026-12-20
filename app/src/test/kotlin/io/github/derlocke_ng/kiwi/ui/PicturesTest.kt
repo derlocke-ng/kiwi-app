@@ -1334,6 +1334,18 @@ class PicturesTest {
     }
 
     @Test
+    fun findFirst() = picture("find-first") { FindScreen(Session.Out(), {}) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
+    fun letIn() = picture("let-in") {
+        NetworkScreen(visit.url, null, Shown(value = registry), {}, { _, _ -> }, null, letIn = io.github.derlocke_ng.kiwi.core.UseCode("status.gate.home", visit.caMark))
+    }
+
+    @Test
+    fun findCompare() = picture("find-compare") { FindScreen(Session.Out(), {}, found = visit) }
+
+    @Test
     fun people() = picture("people") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry), {}, { _, _ -> }, {}) }
 
     @Test

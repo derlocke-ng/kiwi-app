@@ -16,6 +16,16 @@ import androidx.compose.material.icons.Icons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import io.github.derlocke_ng.kiwi.core.UseCode
+import io.github.derlocke_ng.kiwi.core.Visit
+import io.github.derlocke_ng.kiwi.ui.Qr
+import io.github.derlocke_ng.kiwi.ui.Scanner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,17 +147,46 @@ private fun Way(icon: ImageVector, @StringRes title: Int, @StringRes what: Int, 
     }
 }
 
-/** Find a network by a name of it. */
+/**
+ * Find a network: by its QR code, which names its CA, or by a name of it. With a name alone anyone on the way could
+ * answer: [found] is then shown by its CA's code, to compare, and [onSame] says whether it is the one.
+ */
 @Composable
 fun FindScreen(
     state: Session.Out,
     onFind: (name: String) -> Unit,
     around: Shown<List<String>> = Shown(),
     onLook: () -> Unit = {},
+    found: Visit? = null,
+    onSame: (Boolean) -> Unit = {},
 ) {
     var name by rememberSaveable { mutableStateOf("") }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
+    if (scanning) {
+        BackHandler { scanning = false }
+        Box(Modifier.fillMaxSize()) {
+            Scanner(
+                onText = { text -> if (scanning && UseCode.parse(text) != null) { scanning = false; onFind(text) } },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.find_scan_how), color = Color.White)
+                Button(onClick = { scanning = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        return
+    }
+    if (found != null) {
+        BackHandler { onSame(false) }
+        CompareNetwork(found, onSame)
+        return
+    }
     Page {
         Text(stringResource(R.string.start_use), style = MaterialTheme.typography.headlineLarge)
+        Text(stringResource(R.string.find_scan_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy) { Text(stringResource(R.string.first_scan)) }
+        Text(stringResource(R.string.find_or), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         Text(stringResource(R.string.find_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = name,
@@ -161,7 +200,7 @@ fun FindScreen(
         )
         Trouble(state.problem, state.detail)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button(onClick = { onFind(name) }, enabled = !state.busy && name.isNotBlank()) {
+        OutlinedButton(onClick = { onFind(name) }, enabled = !state.busy && name.isNotBlank()) {
             Text(stringResource(R.string.find))
         }
         // or the network's machines on this Wi-Fi are asked: each leads to its network's status page
@@ -186,10 +225,45 @@ fun FindScreen(
     }
 }
 
+/** For someone who wants to use the network: its QR code to scan in Kiwi, and the code to compare. */
+@Composable
+private fun LetIn(code: UseCode, modifier: Modifier = Modifier) {
+    Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.let_in), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.let_in_what), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            Qr(code.text)
+            Text(stringResource(R.string.let_in_how), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            code.lines.forEach { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge) }
+        }
+    }
+}
+
+/** The network found, by its CA's code as the control page shows it: the same, or not. */
+@Composable
+private fun CompareNetwork(found: Visit, onSame: (Boolean) -> Unit) {
+    Page {
+        Text(stringResource(R.string.compare_network), style = MaterialTheme.typography.headlineLarge)
+        Text(found.url.removePrefix("https://"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // eight groups of four, two in a line, as the control page writes it
+                UseCode.linesOf(found.caMark).forEach { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge) }
+            }
+        }
+        Text(stringResource(R.string.compare_network_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onSame(true) }) { Text(stringResource(R.string.first_same)) }
+            OutlinedButton(onClick = { onSame(false) }) { Text(stringResource(R.string.first_not_same)) }
+        }
+    }
+}
+
 /**
  * What the network offers: how it is in one card, its services, its game servers, and the way
  * to an account. [caMark] and [onLeave] are for a phone that uses the network; one that joined
- * its fleet has neither.
+ * its fleet has neither, and [letIn] instead: the network's code, for someone who wants to use it. Only a controller
+ * has it to show: its CA was checked by its own invite.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,6 +275,7 @@ fun NetworkScreen(
     onOpen: (url: String, title: String) -> Unit,
     onLeave: (() -> Unit)?,
     onVpn: (() -> Unit)? = null,
+    letIn: UseCode? = null,
 ) {
     val registry = offered.value
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -265,6 +340,7 @@ fun NetworkScreen(
                         }
                     }
                 }
+                if (letIn != null) item { LetIn(letIn, Modifier.padding(horizontal = Gutter).padding(top = 24.dp)) }
                 if (caMark != null && onLeave != null) {
                     item {
                         Column(Modifier.padding(horizontal = Gutter).padding(top = 24.dp)) {
