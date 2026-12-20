@@ -264,6 +264,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val SILENT_EVERY_MS = 3_000L
         private const val LOOK_EVERY_MS = 5_000L
 
+        /** A machine just opened is not looked at again for this long: it boots on. */
+        private const val OPENED_FOR_MS = 2 * 60_000L
+
         /** One waits: it is looked at less, as each look opens a connection to its boot system. */
         private const val LOOK_WAITS_MS = 20_000L
 
@@ -3770,12 +3773,19 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     private val boot by lazy { io.github.derlocke_ng.kiwi.unlock.BootLook(getApplication()) { getApplication<KiwiApplication>().vpn.sourceTo(it) } }
 
+    /** When (epoch ms) this phone opened a machine. */
+    private val openedAt = mutableMapOf<String, Long>()
+
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {
         // the kit opened in memory, its passwords dropped with it at the end of this
         val machines = io { kits.read()?.first?.takeIf { it.forKey == key.public }?.let { io.github.derlocke_ng.kiwi.core.UnlockKit.open(it, key).machines }.orEmpty() }
         val lan = boot.lan()
-        return coroutineScope { machines.map { m -> async { AwayMachine(m.name, io { boot.showsOf(m, lan) }, m.ready) } }.awaitAll() }
+        // one just opened boots on: its boot system is gone, and knocking at it opens connections for nothing (20 Dec 2026)
+        fun justOpened(name: String) = openedAt[name]?.let { System.currentTimeMillis() - it < OPENED_FOR_MS } == true
+        return coroutineScope {
+            machines.map { m -> async { AwayMachine(m.name, if (justOpened(m.name)) Shows.Opened else io { boot.showsOf(m, lan) }, m.ready) } }.awaitAll()
+        }
     }
 
     /** Whether each machine of the kit waits for its password here; [quiet]: what is shown stays until it is known. */
@@ -3849,6 +3859,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             awayEnded = name to ended
             if (ended == io.github.derlocke_ng.kiwi.core.Unlocked.Opened) {
                 // it boots on: the watch logs in as soon as the control node answers
+                openedAt[name] = System.currentTimeMillis()
                 awayMachines = awayMachines.map { if (it.name == name) it.copy(shows = Shows.Opened) else it }
                 io.github.derlocke_ng.kiwi.unlock.Watcher.done(getApplication(), name)
             }
