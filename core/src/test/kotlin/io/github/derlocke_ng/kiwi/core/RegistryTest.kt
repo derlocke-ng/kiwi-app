@@ -146,8 +146,10 @@ class RegistryTest {
             assertEquals(listOf("internal"), found.linkedCas.map { it.first })
             // never for this network's own domain, one above or below it, or a domain of the Internet
             val ca = "-----BEGIN CERTIFICATE-----x"
-            val odd = found.copy(linked = listOf("home", "gate.home", "com", "example.org", "internal").map { LinkedNetwork(it, it, ca, emptyList()) })
+            val odd = found.copy(linked = listOf("home", "gate.home", "com", "example.org", "ai", "someone.ca", "xn--p1ai", "\u0440\u0444", "arpa", "", "internal").map { LinkedNetwork(it, it, ca, emptyList()) })
             assertEquals(listOf("internal"), odd.linkedCas.map { it.first })
+            // the one name under arpa that is for networks at home (RFC 8375)
+            assertEquals(listOf("home.arpa", "box.home.arpa"), found.copy(linked = listOf("home.arpa", "box.home.arpa", "in-addr.arpa").map { LinkedNetwork(it, it, ca, emptyList()) }).linkedCas.map { it.first })
             assertTrue(found.services.all { it.checked })
         }
     }

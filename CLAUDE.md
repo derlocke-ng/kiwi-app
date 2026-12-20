@@ -86,6 +86,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`ControlApi.renew`); Kiwi locks only where the control node refuses that. No answer, or a gateway's 502 while it
   starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. Unlocking, 3 seconds of silence show
   the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
+- **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
+  seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
+  one at a time, given up after ten seconds; a linked network's CA counts for no domain of the Internet
+  (`PublicDomains`, the whole list; `home.arpa` stays private). The page's link for Android is an `intent:` that names
+  Kiwi's package, with the invite in `?f=` (`Invite`): another app cannot take it, as it can a plain `kiwi://` link.
 - **What the owner did has an end they see** (the owner, 19 Dec 2026): `Notice`, one line at the foot: Saved, Done, or
   a job started here and how it ended, its screen left or not.
 - **Screenshots**: `KeepOutOfScreenshots` where a secret is shown, and the owner's own switch for all of Kiwi (More).

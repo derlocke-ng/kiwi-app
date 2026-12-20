@@ -23,9 +23,19 @@ import java.util.concurrent.Executors
  * the server; nothing can be read or changed here.
  *
  * Any app on the phone can knock at this door, so it opens only to what [allowed] says: the
- * names of the network, which those apps reach by themselves as well.
+ * names of the network, which those apps reach by themselves as well. And to so many at once, each
+ * of which says soon where it wants to go ([limits]): no app can have Kiwi run out of threads here.
  */
-class Tunnel(private val lookup: Lookup, private val allowed: (host: String, port: Int) -> Boolean) : AutoCloseable {
+class Tunnel(
+    private val lookup: Lookup,
+    private val limits: Limits = Limits(),
+    private val allowed: (host: String, port: Int) -> Boolean,
+) : AutoCloseable {
+    /** [clients] at once (a web view opens 32 at most); the whole request within [headMs]; closed after [idleMs] without a byte either way. */
+    class Limits(val clients: Int = 64, val headMs: Long = 5_000, val idleMs: Long = 10 * 60_000L)
+
+    private val slots = java.util.concurrent.Semaphore(limits.clients)
+    private val clients: MutableSet<Socket> = Collections.synchronizedSet(mutableSetOf())
     // by its numbers: what a system calls its loopback address is ::1 on Android, and the web view is told 127.0.0.1
     private val server = ServerSocket(0, 50, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     private val open: MutableSet<Socket> = Collections.synchronizedSet(mutableSetOf())
@@ -45,6 +55,12 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
                 } catch (e: IOException) {
                     break
                 }
+                // refused before anything is kept of it
+                if (!slots.tryAcquire()) {
+                    runCatching { client.close() }
+                    continue
+                }
+                clients += client
                 open += client
                 workers.execute { serve(client) }
             }
@@ -54,16 +70,16 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
     private fun serve(client: Socket) {
         var far: Socket? = null
         try {
-            client.soTimeout = HEAD_TIMEOUT_MS
-            val (host, port) = target(head(client.getInputStream())) ?: return client.answer("405 Method Not Allowed")
+            val (host, port) = target(head(client)) ?: return client.answer("405 Method Not Allowed")
             if (!allowed(host, port)) return client.answer("403 Forbidden")
             far = reach(host, port) ?: return client.answer("502 Bad Gateway")
             open += far
-            client.soTimeout = 0
             client.answer("200 Connection Established", close = false)
             val back = far
-            workers.execute { pass(back.getInputStream(), client.getOutputStream(), back, client) }
-            pass(client.getInputStream(), far.getOutputStream(), client, far)
+            // the last byte either way: a page that only listens is not idle
+            val last = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
+            workers.execute { pass(back, client, last) }
+            pass(client, far, last)
         } catch (e: IOException) {
             shut(client)
             far?.let { shut(it) }
@@ -71,9 +87,15 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
     }
 
     /** What was asked, up to the empty line. Null when it is too long or ends early. */
-    private fun head(from: InputStream): String? {
+    private fun head(client: Socket): String? {
+        val from = client.getInputStream()
+        val until = System.nanoTime() + limits.headMs * 1_000_000
         val bytes = StringBuilder()
         while (bytes.length < MAX_HEAD) {
+            // for the whole of it, not for each byte
+            val left = (until - System.nanoTime()) / 1_000_000
+            if (left <= 0) return null
+            client.soTimeout = left.toInt().coerceAtLeast(1)
             val b = from.read()
             if (b < 0) return null
             bytes.append(b.toChar())
@@ -133,10 +155,24 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
         return null
     }
 
-    /** Pass along what comes until one side ends; then both are closed. */
-    private fun pass(from: InputStream, to: OutputStream, one: Socket, other: Socket) {
+    /** Pass along what comes until one side ends, or nothing came either way for long; then both are closed. */
+    private fun pass(one: Socket, other: Socket, last: java.util.concurrent.atomic.AtomicLong) {
         try {
-            from.copyTo(to)
+            val from = one.getInputStream()
+            val to = other.getOutputStream()
+            one.soTimeout = (limits.idleMs / 4).toInt().coerceAtLeast(1)
+            val buffer = ByteArray(8192)
+            while (true) {
+                val n = try {
+                    from.read(buffer)
+                } catch (e: java.net.SocketTimeoutException) {
+                    if ((System.nanoTime() - last.get()) / 1_000_000 >= limits.idleMs) break
+                    continue
+                }
+                if (n < 0) break
+                last.set(System.nanoTime())
+                to.write(buffer, 0, n)
+            }
         } catch (e: IOException) {
             // one side is gone
         } finally {
@@ -159,6 +195,8 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
     private fun shut(socket: Socket) {
         open -= socket
         runCatching { socket.close() }
+        // its place is free again, once
+        if (clients.remove(socket)) slots.release()
     }
 
     override fun close() {
@@ -169,7 +207,6 @@ class Tunnel(private val lookup: Lookup, private val allowed: (host: String, por
 
     private companion object {
         const val MAX_HEAD = 8192
-        const val HEAD_TIMEOUT_MS = 15_000
         const val CONNECT_TIMEOUT_MS = 6_000
         const val MAX_ADDRESSES = 4
         const val HEAD_START_MS = 400L

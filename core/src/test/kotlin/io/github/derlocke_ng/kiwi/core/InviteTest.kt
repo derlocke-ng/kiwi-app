@@ -127,4 +127,15 @@ class InviteTest {
         assertTrue(isControllerName(controllerNameFrom("A very long model name that goes on and on")))
         assertTrue(isControllerName(controllerNameFrom("abcdefghijklmnopqrstuvwxyz - x")))
     }
+
+    @Test
+    fun `the page's link for Android carries the same invite in its query`() {
+        val mark = "0a1b2c3d".repeat(4)
+        val old = Invite.parse("kiwi://control.box.example.org/#join=abcdefgh.$mark&as=pixel&group=family")
+        assertEquals(old, Invite.parse("kiwi://control.box.example.org/?f=join%3Dabcdefgh.$mark%26as%3Dpixel%26group%3Dfamily"))
+        // only under Kiwi's own scheme, and only what is an invite
+        for (bad in listOf("https://control.box.example.org/?f=join%3Dabcdefgh.$mark", "kiwi://control.box.example.org/?f=%zz", "kiwi://control.box.example.org/?f=", "kiwi:///?f=join%3Dabcdefgh.$mark", "kiwi://control.box.example.org/?g=join%3Dabcdefgh.$mark")) {
+            assertEquals(bad, Problem.NotAnInvite, assertThrows(KiwiException::class.java) { Invite.parse(bad) }.problem)
+        }
+    }
 }

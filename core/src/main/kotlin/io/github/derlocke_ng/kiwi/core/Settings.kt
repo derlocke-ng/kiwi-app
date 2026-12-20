@@ -117,7 +117,13 @@ object Settings {
             return Saved(0, null, answer.text("error"), wrong.ifEmpty { mapOf("" to answer.text("error").orEmpty()) })
         }
         val j = answered(answer)
-        return Saved((j["saved"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap())
+        // the names of what was saved; a number from an older control node
+        val saved = when (val s = j["saved"]) {
+            is JsonArray -> s.size
+            is JsonPrimitive -> s.content.toIntOrNull() ?: 0
+            else -> 0
+        }
+        return Saved(saved, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap())
     }
 
     private fun field(f: JsonObject): Field? {
