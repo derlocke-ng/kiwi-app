@@ -64,12 +64,19 @@ other off the VPN.
 
 1. Connect the phone to the network's Wi-Fi, or turn its VPN on.
 2. Press *Use a network*.
-3. Press *Scan this Wi-Fi* and choose your network. Or type the name of one of
+3. Press *Scan its QR code* and scan the code that whoever runs the network shows
+   you. You are done.
+
+Without a QR code:
+
+1. Press *Scan this Wi-Fi* and choose your network. Or type the name of one of
    its machines, or of its status page, and press *Find*.
+2. Kiwi shows a code and asks *Is it this network?* Ask whoever runs the network
+   for theirs. Press *Same* only if every group is the same.
 
 Kiwi then shows the network's services: [Open your services](services.md). No
 password is asked for here. A service may ask for its own login.
 
-**Note.** On this first contact, Kiwi remembers the network's CA certificate, the
-certificate all its other certificates are checked against. Do it at home or over
-the VPN, not on a Wi-Fi you do not know.
+**Note.** The code stands for the network's CA certificate, the certificate all its
+other certificates are checked against. On a Wi-Fi you do not know, someone else
+could answer in the network's place; their code would be another one.

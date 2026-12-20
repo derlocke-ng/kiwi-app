@@ -428,6 +428,14 @@
     <string name="start_run">Join as controller</string>
     <string name="start_run_what">Scan the code from Add controller.</string>
 
+    <string name="find_scan_what">Scan the code from whoever runs it.</string>
+    <string name="find_scan_how">Point the camera at the network\'s QR code.</string>
+    <string name="let_in">Use this network</string>
+    <string name="let_in_what">For people who only use its services.</string>
+    <string name="let_in_how">Scan it in Kiwi, or compare the code:</string>
+    <string name="find_or">Or find it by a name</string>
+    <string name="compare_network">Is it this network?</string>
+    <string name="compare_network_what">Ask whoever runs it for the code. It has to be the same.</string>
     <string name="find_how">Type a machine\'s or the status page\'s name. Be on its Wi-Fi or VPN.</string>
     <string name="find_name">Name</string>
     <string name="find">Find</string>
@@ -556,6 +564,7 @@
     <string name="problem_vpn_failed">The phone did not start the VPN.</string>
     <string name="problem_job_refused">The control node did not start it.</string>
     <string name="problem_refused">The control node did not do it.</string>
+    <string name="problem_other_network">The code does not fit this network. Take the one the control page shows now.</string>
     <string name="problem_wrong_fleet">That is not the network this invite is from. Nothing was sent.</string>
     <string name="problem_invite_refused">The controller invite is used, or older than fifteen minutes. Make a new one.</string>
     <string name="problem_unknown_controller">The control node does not know this phone. Join as controller again.</string>

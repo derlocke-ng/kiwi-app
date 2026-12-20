@@ -37,6 +37,14 @@ beforehand. The button is there only if the network has accounts.
 Admins find the passwords that were made with a service on the machine's page,
 under *Services*, *Logins*. Showing one is written to the audit log.
 
+## Let someone use the network
+
+On a controller's phone, *Service directory* ends with *Use this network*: a QR
+code and a code of eight groups. The other person presses *Use a network* in Kiwi
+and scans it, or compares the groups. It gives no access to the control page and
+holds nothing secret. After the network's CA certificate was replaced, show the
+new one.
+
 ## Game servers
 
 Tap a game server to copy its address, and paste it into the game. *Idle: starts

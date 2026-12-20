@@ -74,6 +74,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NotANetwork -> R.string.problem_not_a_network
     Problem.NoLan -> R.string.problem_no_lan
     Problem.WrongFleet -> R.string.problem_wrong_fleet
+    Problem.OtherNetwork -> R.string.problem_other_network
     Problem.InviteRefused -> R.string.problem_invite_refused
     Problem.SetUpAlready -> R.string.problem_set_up_already
     Problem.RekeyPending -> R.string.problem_rekey_pending

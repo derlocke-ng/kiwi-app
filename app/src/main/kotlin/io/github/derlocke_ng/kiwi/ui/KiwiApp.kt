@@ -142,7 +142,10 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             if (model.offeredLink != null && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
-                "use" -> FindScreen(session, { name -> onLocalNetwork { model.find(name) } }, model.around) { onLocalNetwork { model.lookAround() } }
+                "use" -> FindScreen(
+                    session, { name -> onLocalNetwork { model.find(name) } }, model.around, { onLocalNetwork { model.lookAround() } },
+                    found = model.foundNetwork, onSame = model::foundSame,
+                )
                 "run" -> {
                     // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN
                     var waiting by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
@@ -1114,7 +1117,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 // what the people who use the network see, on the phone of the one who runs it
                 composable("${Destination.More.route}/people") {
                     LaunchedEffect(Unit) { if (model.offered.value == null) model.readRegistry() }
-                    NetworkScreen(session.membership.url, null, model.offered, model::readRegistry, { url, _ -> inApp.openUri(url) }, null)
+                    val letIn = model.offered.value?.status?.takeIf { session.membership.pin == null && it.isNotEmpty() }
+                        ?.let { io.github.derlocke_ng.kiwi.core.UseCode.of(it, session.membership.caPem) }
+                    NetworkScreen(session.membership.url, null, model.offered, model::readRegistry, { url, _ -> inApp.openUri(url) }, null, letIn = letIn)
                 }
             }
             // the page's menu, over the screen and above the bottom bar, as the page's More opens it

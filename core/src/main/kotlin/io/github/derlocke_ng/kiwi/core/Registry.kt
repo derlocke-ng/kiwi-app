@@ -108,6 +108,36 @@ data class Visit(val url: String, val caPem: String) {
         Regex("[0-9a-f]{8,64}").matches(mark.lowercase()) && sha256Hex(caPem.toByteArray()).startsWith(mark.lowercase())
 }
 
+/**
+ * The QR code "Use this network" on the control page: `https://status.HOST/#use=MARK`, where its registry is and the
+ * mark of its CA (kiwi-server's `ca_mark`), all 32 digits or more of it. Nothing in it is secret.
+ */
+data class UseCode(val host: String, val mark: String) {
+    /** As the QR code says it. */
+    val text: String get() = "https://$host/#use=$mark"
+
+    /** The mark as people compare it: eight groups of four, two in a line. */
+    val lines: List<String> get() = linesOf(mark)
+
+    companion object {
+        fun linesOf(mark: String): List<String> = mark.take(32).uppercase().chunked(4).chunked(2).map { it.joinToString("  ") }
+
+        /** The code of the network whose status page is [status] (its own name for it) and whose CA is [caPem]; null without a status page. */
+        fun of(status: String, caPem: String): UseCode? {
+            val host = runCatching { hostOf(status) }.getOrNull()?.takeIf { status.startsWith("https://") } ?: return null
+            return UseCode(host, Visit(status, caPem).caMark)
+        }
+
+        /** What [text] says, or null where it is no such code. */
+        fun parse(text: String): UseCode? {
+            val at = text.trim().takeIf { it.startsWith("https://") && "#use=" in it } ?: return null
+            val mark = at.substringAfter("#use=").substringBefore('&').lowercase()
+            if (!Regex("[0-9a-f]{32,64}").matches(mark)) return null
+            return runCatching { UseCode(hostOf(at.substringBefore('#')), mark) }.getOrNull()
+        }
+    }
+}
+
 /** This phone as a user of a network, as it rests in [file]. Every call blocks. */
 class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
     /** The network this phone uses, or null. */
@@ -124,10 +154,11 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
      * Find the network from what was typed: a machine's name (`papaya.home`), its address on
      * the LAN, or the status page's name. A machine leads to the status name from
      * `/.well-known/kiwi`; only that lead is taken from it, since its certificate cannot be
-     * checked yet (and at an address never fits). The CA is taken as the status name shows it,
-     * on first use, and everything after is checked against it. Keeps the network.
+     * checked yet (and at an address never fits). The CA is what the status name shows, and anyone on the way
+     * could show another: it is believed only where it fits [mark], from the network's QR code
+     * ([Problem.OtherNetwork] else), or once a person compared [Visit.caMark]. Nothing is kept here: [use] does.
      */
-    fun find(typed: String): Pair<Visit, Registry> {
+    fun ask(typed: String, mark: String? = null): Visit {
         val first = "https://" + hostOf(typed)
         val lead = ControlApi(first, caPem = null, lookup = lookup).call("GET", "/.well-known/kiwi")
         val at = if (lead.status in 300..399) originOf(first, lead.location) else first
@@ -135,10 +166,12 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
         val ca = shown.text("ca")
         if (shown.status != 200 || ca.isNullOrEmpty()) throw KiwiException(Problem.NotANetwork)
         val visit = Visit(at, ca)
-        val registry = registry(visit)
-        keep(visit)
-        return visit to registry
+        if (mark != null && !visit.isMarkedBy(mark)) throw KiwiException(Problem.OtherNetwork)
+        return visit
     }
+
+    /** Use the network of [visit], whose CA is known to be its own: its registry read, and the network kept. */
+    fun use(visit: Visit): Registry = registry(visit).also { keep(visit) }
 
     /**
      * The networks whose machines answer on a LAN: each of [addresses] that takes a connection at

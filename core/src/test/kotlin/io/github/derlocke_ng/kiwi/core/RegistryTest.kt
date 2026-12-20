@@ -19,6 +19,59 @@ class RegistryTest {
 
     private fun visitor() = Visitor(File(folder.root, "network.json"))
 
+    /** Found, and said to be the same: what a person does after comparing the code. */
+    private fun Visitor.find(typed: String): Pair<Visit, Registry> = ask(typed).let { it to use(it) }
+
+    private val mark = "0a1b2c3d".repeat(4)
+
+    @Test
+    fun `nothing is kept before the network's CA is known to be its own`() {
+        FakeControlNode().use { node ->
+            node.registry = registry
+            val visitor = visitor()
+            val found = visitor.ask(node.url)
+            assertNull(visitor.visit())
+            assertFalse("GET /api/registry" in node.requests)
+            visitor.use(found)
+            assertEquals(found, visitor.visit())
+        }
+    }
+
+    @Test
+    fun `the QR code's mark decides, and another network behind the same name is refused`() {
+        FakeControlNode().use { node ->
+            node.registry = registry
+            val right = UseCode.parse("${node.url}/#use=" + sha256Hex(node.ca.pem.toByteArray()).take(32).uppercase())!!
+            assertEquals(node.ca.pem, visitor().ask(right.host, right.mark).caPem)
+            // someone on the Wi-Fi answers with a CA of their own
+            node.requests.clear()
+            assertEquals(Problem.OtherNetwork, problem { visitor().ask(right.host, mark) })
+            assertFalse("GET /api/registry" in node.requests)
+            assertNull(visitor().visit())
+        }
+    }
+
+    @Test
+    fun `what a controller shows is what Kiwi reads`() {
+        val pem = "-----BEGIN CERTIFICATE-----\r\nx\n"
+        val shown = UseCode.of("https://status.damson.home/", pem)!!
+        assertEquals("https://status.damson.home/#use=" + sha256Hex(pem.toByteArray()).take(32), shown.text)
+        assertEquals(shown, UseCode.parse(shown.text))
+        assertEquals(Visit("https://status.damson.home", pem).caMark.uppercase(), shown.lines.joinToString("").replace(" ", ""))
+        assertEquals(4, shown.lines.size)
+        assertNull(UseCode.of("", pem))
+        assertNull(UseCode.of("http://status.damson.home/", pem))
+    }
+
+    @Test
+    fun `only the whole mark under https is a network's code`() {
+        assertEquals(UseCode("status.damson.home", mark), UseCode.parse(" https://status.damson.home/#use=$mark "))
+        assertEquals(UseCode("status.damson.home:8443", mark), UseCode.parse("https://status.damson.home:8443/#use=$mark&x=1"))
+        for (no in listOf("https://status.damson.home/#use=0a1b2c3d", "http://status.damson.home/#use=$mark", "https://status.damson.home/", "https://control.damson.home/#join=abc.$mark", "https:///#use=$mark", "https://a b/#use=$mark", "")) {
+            assertNull(no, UseCode.parse(no))
+        }
+    }
+
     // as kiwi-server's /api/registry answers, shortened
     private val registry = """
         {"kind": "kiwi-registry", "version": 1, "network": "Kiwi", "domain": "home", "checked": 1795000000.5,

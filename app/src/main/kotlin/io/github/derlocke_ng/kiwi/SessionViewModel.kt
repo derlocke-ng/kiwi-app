@@ -3461,6 +3461,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // a look around still running is ended: its answer would come in over the next
         looking?.cancel()
         around = Shown()
+        foundNetwork = null
         if ((session as? Session.Out)?.busy == false) session = Session.Out()
     }
 
@@ -3501,15 +3502,49 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    /** Find the network from a name of it, and use it from now on. */
+    /** A network found by a name, until a person said whether its code is the right one ([foundSame]). */
+    var foundNetwork: Visit? by mutableStateOf(null)
+        private set
+
+    /**
+     * Find the network from a name of it, or from its QR code (or that code's link, pasted). The QR code names the
+     * network's CA and it is used from now on; with a name alone its mark is compared first, and nothing kept before.
+     */
     fun find(name: String) {
         if ((session as? Session.Out)?.busy != false) return
+        val code = io.github.derlocke_ng.kiwi.core.UseCode.parse(name)
+        foundNetwork = null
         session = Session.Out(busy = true)
         viewModelScope.launch {
             session = try {
-                val (visit, registry) = io { visitor.find(name) }
-                offered = Shown(value = registry)
-                Session.Visiting(visit)
+                val visit = io { visitor.ask(code?.host ?: name, code?.mark) }
+                if (code != null) {
+                    use(visit)
+                } else {
+                    foundNetwork = visit
+                    Session.Out()
+                }
+            } catch (e: KiwiException) {
+                Session.Out(problem = e.told(), detail = e.detail)
+            }
+        }
+    }
+
+    private suspend fun use(visit: Visit): Session {
+        offered = Shown(value = io { visitor.use(visit) })
+        return Session.Visiting(visit)
+    }
+
+    /** The person compared the code of [foundNetwork]: the same, and the network is used; else it is forgotten. */
+    fun foundSame(same: Boolean) {
+        val visit = foundNetwork ?: return
+        if ((session as? Session.Out)?.busy != false) return
+        foundNetwork = null
+        if (!same) return
+        session = Session.Out(busy = true)
+        viewModelScope.launch {
+            session = try {
+                use(visit)
             } catch (e: KiwiException) {
                 Session.Out(problem = e.told(), detail = e.detail)
             }

@@ -88,6 +88,9 @@ enum class Problem {
     /** The fleet there is not the one the invite is from. Nothing was sent. */
     WrongFleet,
 
+    /** The network answering is not the one its QR code names: its CA is another. Nothing was kept. */
+    OtherNetwork,
+
     /** The invite is used, or older than fifteen minutes. */
     InviteRefused,
 
