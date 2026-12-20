@@ -2725,6 +2725,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 seenAt = System.currentTimeMillis()
                 down = read.look?.down.orEmpty().withControl()
                 goingDown = io.github.derlocke_ng.kiwi.core.Down.ofControl(down, goingDown, System.currentTimeMillis() / 1000)
+                // read here before the stream said it: waited for all the same (20 Dec 2026: the job's page said "does not answer")
+                if (downNow().any { it.control }) silent(now, planned = true)
                 readTable(quiet = true)
                 readSteps(now)
                 readPages(now)
@@ -3919,11 +3921,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun heardDown(now: Session.In, said: List<io.github.derlocke_ng.kiwi.core.Down>) {
         if (!stillIn(now)) return
         val list = said.withControl()
-        val went = list.any { it.control } && down.none { it.control }
         down = list
         list.firstOrNull { it.control }?.let { goingDown = it }
-        // it goes in a moment, and its stream may end without a word
-        if (went) silent(now, planned = true)
+        // it goes in a moment, and its stream may end without a word (one look at it at a time, however often it is said)
+        if (list.any { it.control }) silent(now, planned = true)
     }
 
     /**

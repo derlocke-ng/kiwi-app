@@ -81,6 +81,22 @@ class NowBarTest {
         compose.onNodeWithText("That is not the password.").assertExists()
     }
 
+    /** The job's page is open when its own restart takes the control node away: the line above says why. */
+    @Test
+    fun theRestartsOwnPageDoesNotSayThatNothingAnswers() {
+        val job = Job("20261220-082738-a1", "reboot", listOf("damson"), "pixel", "running")
+        compose.setContent {
+            CompositionLocalProvider(LocalSilent provides true) {
+                Column {
+                    NowBar(listOf(down("damson", control = true)), silent = false)
+                    JobScreen(io.github.derlocke_ng.kiwi.Followed(job.id, job, state = "running", problem = Problem.NoAnswer, passing = true, awaySince = 1), job.id, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("damson is restarting").assertExists()
+        compose.onAllNodesWithText("does not answer", substring = true).assertCountEquals(0)
+    }
+
     @Test
     fun theUnlockListSaysWhichOneAndWhatItDoes() {
         val shown = androidx.compose.runtime.mutableStateOf(Shows.Silent)
