@@ -83,6 +83,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **An unlock from the phone is written down** (`UnlockLog`; the owner, 20 Dec 2026): the control node is away while it
   happens, so Kiwi keeps machine, time, way and how it ended, and hands it over after the next login
   (`POST /api/unlock/done`, not in kiwi-server yet: kept until it is).
+- **Notifications only where a person is needed** (the owner, 20 Dec 2026: "I don't want to be bombarded if something
+  happens that should happen"). With Kiwi on the screen the end of what was waited for is a line and one vibration
+  (`Notice.What.Back`); closed, a notification only with "More notifications" (More), a channel of its own. A new kind
+  of notification that needs nobody goes there too.
 - **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
   VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore

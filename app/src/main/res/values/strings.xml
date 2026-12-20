@@ -586,6 +586,10 @@
     <!-- how what the owner did ended, once, at the foot of the screen -->
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
+    <string name="notice_back">%1$s is running again.</string>
+    <string name="notes">Notifications</string>
+    <string name="notes_more">More notifications</string>
+    <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_done">Done.</string>
     <string name="notice_job">%1$s: %2$s</string>
     <string name="notice_show">Show</string>

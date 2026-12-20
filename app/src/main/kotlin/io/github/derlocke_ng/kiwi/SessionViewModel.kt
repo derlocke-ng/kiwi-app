@@ -226,7 +226,12 @@ data class Followed(
 
 /** A word on how something the owner did here ended, shown once at the foot of the screen. */
 class Notice(val what: What, val job: Job? = null, val id: String = "", val state: String = "") {
-    enum class What { Saved, SavedApplying, Done, JobEnded }
+    enum class What {
+        Saved, SavedApplying, Done, JobEnded,
+
+        /** The machine ([id]) that was waited for runs again: said with one vibration too. */
+        Back,
+    }
 }
 
 /** Something asked of the control node for one screen. */
@@ -3125,7 +3130,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
         stopWatching()
         // it waits for a person soon, or does already: looked for again before the quarter of an hour is over
-        if (downNow().isNotEmpty() || silentSince != null || session is Session.Away) io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
+        if (downNow().isNotEmpty() || silentSince != null || session is Session.Away) {
+            io.github.derlocke_ng.kiwi.unlock.Watcher.waitedFor(getApplication(), awayMachines.firstOrNull { it.shows == Shows.Opened }?.name ?: goingDown?.name)
+            io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
+        }
         // a VPN held on at home goes off a while after Kiwi is out of sight, or after a download it still makes
         letGo = viewModelScope.launch {
             delay(HELD_AFTER_MS)
@@ -3891,8 +3899,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         try {
             val api = io { loginHere(me, now.key) }
             if (session !is Session.Away) return
+            // the one that was waited for: opened from here, or restarted as planned
+            val back = awayMachines.firstOrNull { it.shows == Shows.Opened }?.name ?: goingDown?.name
             session = Session.In(me, api, now.key, now.locks)
             silentSince = null
+            isBack(back)
             refresh()
             // last: it ends the watch this runs in
             awayForget()
@@ -3930,6 +3941,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The planned restarts to show now: one that takes far too long is no planned one any more. */
     fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> =
         (down + listOfNotNull(goingDown?.takeIf { g -> down.none { it.name == g.name } })).filter { it.goesOn(System.currentTimeMillis() / 1000) }
+
+    /** [name] was waited for and runs again: a line and one vibration, as Kiwi is on the screen. */
+    private fun isBack(name: String?) {
+        if (name == null) return
+        notice = Notice(Notice.What.Back, id = name)
+        io.github.derlocke_ng.kiwi.unlock.Watcher.waitedFor(getApplication(), null)
+    }
 
     /** Whether the control page itself runs on machine [name]: known from the network, whatever an announcement says of it. */
     private fun isControl(name: String): Boolean = seen.network?.machines.orEmpty().any { it.name == name && "control" in it.modules }
@@ -3985,6 +4003,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             }
             if (!stillIn(now) || !inFront) return@launch
             silentSince = null
+            if (gone) isBack(goingDown?.name)
             stopWatching()
             // the screens that failed meanwhile, and the rest; the stream begins again after it
             placeShown.filterValues { it.problem != null }.keys.toList().forEach { readPlace(it, quiet = true) }

@@ -63,6 +63,8 @@ fun MoreScreen(
     onCompliance: (() -> Unit)? = null,
     onAbout: () -> Unit = {},
     /** Kiwi kept out of screenshots, and changing it. */
+    moreNotes: Boolean = false,
+    onMoreNotes: (Boolean) -> Unit = {},
     noShots: Boolean = false,
     onNoShots: (Boolean) -> Unit = {},
     /** The page's own menu (`/api/areas`) and what each area opens; null: Kiwi's list below. */
@@ -151,6 +153,12 @@ fun MoreScreen(
         OutlinedButton(onClick = onLock, modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.lock_now))
         }
+        AreaGroup(R.string.notes)
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.notes_more)) },
+            supportingContent = { Text(stringResource(R.string.notes_more_what)) },
+            trailingContent = { Switch(checked = moreNotes, onCheckedChange = onMoreNotes) },
+        )
         ListItem(
             headlineContent = { Text(stringResource(R.string.about)) },
             supportingContent = { Text(stringResource(R.string.version, kiwiVersion())) },
