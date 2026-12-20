@@ -76,16 +76,35 @@ object Controller {
         }
     }
 
+    /**
+     * The control node's challenge for [name]. Too many logins at once (429, kiwi-server 2.410): asked again after the
+     * time it says. Only its own 404 `unknown` means that it does not know this phone; anything else says nothing of it.
+     */
+    private fun challenge(api: ControlApi, name: String): String {
+        var tries = 0
+        while (true) {
+            val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to name))
+            val said = answer.text("error")
+            when {
+                answer.status == 200 -> return answer.text("challenge") ?: throw KiwiException(Problem.BadAnswer)
+                answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
+                answer.status != 429 -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
+                ++tries > BUSY_TRIES -> throw KiwiException(Problem.Refused, said = said)
+            }
+            Thread.sleep((answer.retryAfter ?: 2L).coerceIn(1L, 10L) * 1000)
+        }
+    }
+
+    private const val BUSY_TRIES = 3
+
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup()): ControlApi {
         val api = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
-        val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to membership.name))
-        val challenge = answer.text("challenge")
-        if (answer.status != 200 || challenge == null) throw KiwiException(Problem.UnknownController)
+        val challenge = challenge(api, membership.name)
         val blob = try {
             Base64.getDecoder().decode(challenge)
         } catch (e: IllegalArgumentException) {
-            throw KiwiException(Problem.UnknownController, e)
+            throw KiwiException(Problem.BadAnswer, e)
         }
         api.token = key.open(blob).decodeToString().trim()
         // a token that ends while the key is open: a new one the same way

@@ -206,7 +206,7 @@ class ControllerTest {
             assertEquals(Problem.VpnOnly, problem { Controller.login(me, key) })
             // any other refusal is none of it
             node.door = "<html><body>no</body></html>"
-            assertEquals(Problem.UnknownController, problem { Controller.login(me, key) })
+            assertEquals(Problem.BadAnswer, problem { Controller.login(me, key) })
             // on the VPN the same login goes on
             node.vpnOnly = false
             api.afresh()
@@ -239,6 +239,27 @@ class ControllerTest {
             node.forgetTokens()
             node.controllers.remove("phone")
             assertEquals(Problem.LoggedOut, problem { Reading.network(api) })
+        }
+    }
+
+    /** kiwi-server 2.410 turns a login away when too many come at once: it knows this phone all the same. */
+    @Test
+    fun `a busy control node is asked again, and ends no login`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val me = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
+            node.hellosTurnedAway = 1
+            val api = Controller.login(me, key)
+            // the same where a token is renewed
+            node.forgetTokens()
+            node.hellosTurnedAway = 1
+            Reading.network(api)
+            // busy for longer: said as it is, and the login is still there after it
+            node.forgetTokens()
+            node.hellosTurnedAway = 4
+            assertEquals(Problem.Refused, problem { Reading.network(api) })
+            Reading.network(api)
         }
     }
 

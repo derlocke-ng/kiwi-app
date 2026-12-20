@@ -301,6 +301,10 @@ class FakeControlNode(
     @Volatile
     var helloStarting = false
 
+    /** So many logins are turned away with a 429, as too many at once are (kiwi-server 2.410). */
+    @Volatile
+    var hellosTurnedAway = 0
+
     /** That page: nginx's own, or kiwi-server 2.366's. */
     var door = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
 
@@ -351,6 +355,12 @@ class FakeControlNode(
                     }
                 }
                 "POST /api/controller/hello" -> {
+                    if (hellosTurnedAway > 0) {
+                        hellosTurnedAway--
+                        x.responseHeaders.add("Retry-After", "1")
+                        x.send(429, "error" to "too many at once: try again")
+                        return@createContext
+                    }
                     val key = controllers[text("name")]
                     if (key == null) {
                         x.send(404, "error" to "unknown")
