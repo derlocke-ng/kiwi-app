@@ -28,6 +28,7 @@ class PlacesTest {
             acts.values.filterNotNull().forEach { a ->
                 when (a) {
                     is Act.Open -> assertTrue(a.to, Places.pathOk(a.to) || a.to.startsWith("https://"))
+                    is Act.Download -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Send -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Copy -> Unit
                 }
