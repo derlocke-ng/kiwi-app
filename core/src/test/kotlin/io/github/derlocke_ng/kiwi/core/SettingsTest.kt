@@ -108,6 +108,9 @@ class SettingsTest {
             // every machine's, without applying
             assertNull(Settings.save(api, null, mapOf("network.dns" to Change.Text("")), apply = false).job)
             assertEquals(JsonNull, node.settingsPosted.last()["host"])
+            // an older control node says only how many
+            node.savedAsNumber = true
+            assertEquals(1, Settings.save(api, "papaya", mapOf("network.address" to Change.Text("10.0.0.9")), apply = false).saved)
         }
     }
 

@@ -48,7 +48,7 @@ class Invite(
 
         fun parse(link: String): Invite {
             // the control page's "Open in Kiwi app" link is the same code under the app's own scheme
-            val text = link.trim().let { if (it.startsWith("kiwi://")) "https://" + it.removePrefix("kiwi://") else it }
+            val text = inQuery(link.trim()) ?: link.trim().let { if (it.startsWith("kiwi://")) "https://" + it.removePrefix("kiwi://") else it }
             val at = text.indexOf("#join=")
             if (at < 0) throw KiwiException(Problem.NotAnInvite)
             val url = text.substring(0, at).trimEnd('/')
@@ -69,6 +69,23 @@ class Invite(
             val vpn = parts["vpn"]?.takeIf { it.isNotEmpty() }?.let { unpack(it) }
             if (vpn != null && name == null) throw KiwiException(Problem.NotAnInvite)
             return Invite(url, code, name, group, vpn)
+        }
+
+        /**
+         * `kiwi://HOST/?f=join%3D…`, as the page's link for Android gives it to Kiwi: an `intent:` link that names Kiwi's
+         * package, so that no other app can take it, keeps the `#` for itself. The decoded `f` is what stands after the
+         * `#` otherwise. Null for any other link.
+         */
+        private fun inQuery(link: String): String? {
+            if (!link.startsWith("kiwi://") || '#' in link) return null
+            val at = link.indexOf("/?f=")
+            if (at < 0) return null
+            val f = try {
+                java.net.URLDecoder.decode(link.substring(at + 4).substringBefore('&'), "UTF-8")
+            } catch (e: IllegalArgumentException) {
+                throw KiwiException(Problem.NotAnInvite, e)
+            }
+            return "https://" + link.substring("kiwi://".length, at) + "/#" + f
         }
 
         /** base64url without padding, then zlib; and a WireGuard config it must be. */

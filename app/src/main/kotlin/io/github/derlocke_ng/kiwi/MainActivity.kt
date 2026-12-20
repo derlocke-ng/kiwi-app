@@ -71,20 +71,7 @@ class MainActivity : FragmentActivity() {
     private fun sharedFile(intent: Intent): String? {
         @Suppress("DEPRECATION")
         val uri = (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)) ?: return null
-        return runCatching {
-            contentResolver.openInputStream(uri)?.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    // more than a config or a link file ever is: no such thing
-                    if (out.size() > MAX_SHARED) return@runCatching null
-                }
-                out.toByteArray().decodeToString()
-            }
-        }.getOrNull()
+        return SHARED.text { contentResolver.openInputStream(uri) }
     }
 
     override fun onStop() {
@@ -104,6 +91,9 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val MAX_SHARED = 64 * 1024
+
+        /** One for all of Kiwi: each share may come with an activity of its own. */
+        private val SHARED = SharedRead(MAX_SHARED)
 
         /** What the tile asks Kiwi to open. */
         const val OPEN = "open"

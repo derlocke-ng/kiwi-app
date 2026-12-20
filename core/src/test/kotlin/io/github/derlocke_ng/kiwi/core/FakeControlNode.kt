@@ -133,6 +133,9 @@ class FakeControlNode(
     var settings = """{"host": null, "groups": []}"""
     val settingsPosted = mutableListOf<JsonObject>()
 
+    /** `saved` as an older control node says it: how many, not which. */
+    var savedAsNumber = false
+
     /** What `GET /api/access` answers, and the bodies `POST /api/access` was sent. */
     var access = """{"master": "gate", "who": [], "machines": []}"""
     val accessPosted = mutableListOf<JsonObject>()
@@ -301,6 +304,10 @@ class FakeControlNode(
     @Volatile
     var helloStarting = false
 
+    /** So many logins are turned away with a 429, as too many at once are (kiwi-server 2.410). */
+    @Volatile
+    var hellosTurnedAway = 0
+
     /** That page: nginx's own, or kiwi-server 2.366's. */
     var door = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
 
@@ -351,6 +358,12 @@ class FakeControlNode(
                     }
                 }
                 "POST /api/controller/hello" -> {
+                    if (hellosTurnedAway > 0) {
+                        hellosTurnedAway--
+                        x.responseHeaders.add("Retry-After", "1")
+                        x.send(429, "error" to "too many at once: try again")
+                        return@createContext
+                    }
                     val key = controllers[text("name")]
                     if (key == null) {
                         x.send(404, "error" to "unknown")
@@ -424,7 +437,8 @@ class FakeControlNode(
                         }
                     }
                 }
-                "POST /run" -> {
+                // as kiwi-server's: /run takes one host (of several the last one), /run-many several, for a few actions
+                "POST /run", "POST /run-many" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val form = raw.split('&').filter { it.isNotEmpty() }.map { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
                     formsSent += raw
@@ -432,8 +446,15 @@ class FakeControlNode(
                         x.send(401, "error" to "who?")
                     } else {
                         val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
-                        jobs[id] = FakeJob(form.firstOrNull { it.first == "action" }?.second.orEmpty(), form.filter { it.first == "host" }.map { it.second })
-                        x.responseHeaders.add("Location", "/jobs/$id")
+                        val action = form.firstOrNull { it.first == "action" }?.second.orEmpty()
+                        val hosts = form.filter { it.first == "host" }.map { it.second }
+                        val many = x.requestURI.path == "/run-many"
+                        if (many && action !in setOf("status", "plan", "apply", "update")) {
+                            x.responseHeaders.add("Location", "/machines")
+                        } else {
+                            jobs[id] = FakeJob(action, if (many) hosts else hosts.takeLast(1))
+                            x.responseHeaders.add("Location", "/jobs/$id")
+                        }
                         x.sendResponseHeaders(303, -1)
                         x.close()
                     }
@@ -496,7 +517,7 @@ class FakeControlNode(
                                 x.sendText(400, """{"error": "Not saved: not an address", "wrong": {"network.address": "not an address"}}""")
                             } else {
                                 val apply = body["apply"].toString() == "true"
-                                x.sendText(200, """{"saved": ${values?.size ?: 0}, "job": ${if (apply) "\"20261208-100000-abc123\"" else "null"}, "error": null}""")
+                                x.sendText(200, """{"saved": ${if (savedAsNumber) (values?.size ?: 0).toString() else values.orEmpty().keys.joinToString(prefix = "[", postfix = "]") { "\"$it\"" }}, "job": ${if (apply) "\"20261208-100000-abc123\"" else "null"}, "error": null}""")
                             }
                         }
                     }

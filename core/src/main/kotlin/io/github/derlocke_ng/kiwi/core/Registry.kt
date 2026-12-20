@@ -76,7 +76,7 @@ data class Registry(
      */
     val linkedCas: List<Pair<String, String>>
         get() = linked.mapNotNull { l -> l.caPem?.let { l.domain to it } }.filter { (d, _) ->
-            d.isNotEmpty() && d != domain && !domain.endsWith(".$d") && !d.endsWith(".$domain") && d.substringAfterLast('.') !in PUBLIC
+            d.isNotEmpty() && d != domain && !domain.endsWith(".$d") && !d.endsWith(".$domain") && !PublicDomains.has(d)
         }
 
     /**
@@ -89,7 +89,7 @@ data class Registry(
             (services.map { it.url } + listOf(join, play, status)).filter { it.isNotEmpty() }.map { hostIn(it) }.distinct()
 
     /** The network's private domain, where it may be one: never a domain of the Internet itself (`com`, `org`…). */
-    private val ownDomain: String get() = domain.takeIf { it.contains('.') || it !in PUBLIC }.orEmpty()
+    private val ownDomain: String get() = domain.takeIf { it.contains('.') || !PublicDomains.has(it) }.orEmpty()
 
     fun has(host: String): Boolean {
         val name = host.lowercase().trimEnd('.')
@@ -323,9 +323,3 @@ internal fun hostIn(url: String): String = try {
 } catch (e: Exception) {
     ""
 }
-
-/** Top-level domains of the Internet: no linked network's private domain is one, or under one of these alone. */
-private val PUBLIC = setOf(
-    "com", "org", "net", "edu", "gov", "io", "dev", "app", "eu", "de", "at", "ch", "nl", "fr", "uk", "us", "info", "biz", "me", "co",
-    "xyz", "online", "site", "cloud", "page", "it", "es", "pl", "se", "no", "dk", "fi", "be", "cz", "ru", "cn", "jp",
-)

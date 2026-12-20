@@ -112,6 +112,27 @@ class JobsTest {
             assertEquals(listOf("crumble-b", "crumble", "damson"), node.jobs[again]!!.hosts)
             assertEquals("action=update&host=crumble-b&host=crumble&host=damson", node.formsSent.last())
             org.junit.Assert.assertThrows(KiwiException::class.java) { Jobs.again(api, "update", listOf("bad name!")) }
+            // one machine, an action that is no Apply or Update; several are refused here, not run on the last of them
+            assertEquals(listOf("damson"), node.jobs[Jobs.again(api, "reboot", listOf("damson"))]!!.hosts)
+            org.junit.Assert.assertThrows(KiwiException::class.java) { Jobs.again(api, "reboot", listOf("crumble", "damson")) }
         }
+    }
+
+    private fun ended(action: String, vararg steps: Pair<String, String>, left: List<String> = emptyList(), module: String? = null) =
+        Job("20261220-100000-a1", action, steps.map { it.first }, "pixel", "failed", module, JobSummary(steps.map { JobStep(it.first, it.second, "", "") }, "", left))
+
+    @Test
+    fun `Retry is there for the last machine that failed and for a job that was cut off`() {
+        // the last one failed: nothing is left, and it is the one to run again
+        assertEquals(listOf("damson"), Jobs.unfinished(ended("apply", "crumble" to "ok", "damson" to "failed"), "failed"))
+        assertEquals(listOf("damson"), Jobs.unfinished(ended("backup", "damson" to "failed"), "failed"))
+        // the control node restarted in the middle of it: what it was at counts too
+        val cut = ended("update", "crumble" to "ok", "damson" to "running", "quince" to "waiting")
+        assertEquals(listOf("damson", "quince"), Jobs.unfinished(cut, "restarted"))
+        assertEquals(emptyList<String>(), Jobs.unfinished(ended("apply", "crumble" to "ok"), "ok"))
+        // asked with more than its machine (a snapshot, an app): its action alone would be another job
+        assertEquals(emptyList<String>(), Jobs.unfinished(ended("restore", "damson" to "failed"), "failed"))
+        assertEquals(emptyList<String>(), Jobs.unfinished(ended("backup", "damson" to "failed", module = "cloud"), "failed"))
+        assertEquals(emptyList<String>(), Jobs.unfinished(ended("reboot", "crumble" to "failed", "damson" to "failed"), "failed"))
     }
 }

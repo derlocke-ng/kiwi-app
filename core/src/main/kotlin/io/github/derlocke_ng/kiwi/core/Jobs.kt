@@ -73,15 +73,38 @@ object Jobs {
         return (answered(api.call("POST", "/api/jobs/$id/stop"))["stopped"] as? JsonPrimitive)?.content == "true"
     }
 
+    /** What Retry runs again, as the page counts it: what failed and what was not reached; of one that was cut off, what it was at too. */
+    fun unfinished(job: Job, state: String): List<String> {
+        val open = if (state in setOf("restarted", "stopped")) setOf("failed", "left", "waiting", "running") else setOf("failed", "left")
+        val summary = job.summary ?: return emptyList()
+        val hosts = (summary.steps.filter { it.state in open }.map { it.name } + summary.left).distinct()
+        return hosts.takeIf { state in setOf("failed", "restarted", "stopped") && mayRunAgain(job, it) }.orEmpty()
+    }
+
     /**
-     * The same [action] again on [hosts], as the page's Retry and Skip do (`POST /run`, its form,
-     * a host field for each machine): the new job's name.
+     * Whether [job] can run again on [hosts] by its action alone: several machines for Apply and Update only, and
+     * nothing that was asked with more than machines (a snapshot's time, an app): that would be another job.
+     */
+    fun mayRunAgain(job: Job, hosts: List<String>): Boolean =
+        job.module.isNullOrEmpty() && when (hosts.size) {
+            0 -> false
+            1 -> job.action in MANY || job.action in PLAIN
+            else -> job.action in MANY
+        }
+
+    private val MANY = setOf("apply", "update")
+    private val PLAIN = setOf("status", "plan", "check", "backup", "unlock", "wake", "reboot", "mtu")
+
+    /**
+     * The same [action] again on [hosts], as the page's Retry and Skip do: the new job's name. Several machines go to
+     * `/run-many`: `/run` takes one, and would run the last of them only.
      */
     fun again(api: ControlApi, action: String, hosts: List<String>): String {
         if (hosts.isEmpty() || hosts.any { !isControllerName(it) && !isDeviceName(it) } || !Regex("[a-z][a-z0-9-]{0,31}").matches(action)) {
             throw KiwiException(Problem.BadName)
         }
-        return when (val sent = Places.send(api, "/run", listOf("action" to action) + hosts.map { "host" to it })) {
+        if (hosts.size > 1 && action !in MANY) throw KiwiException(Problem.JobRefused)
+        return when (val sent = Places.send(api, if (action in MANY) "/run-many" else "/run", listOf("action" to action) + hosts.map { "host" to it })) {
             is Sent.Job -> sent.id.takeIf { isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
             is Sent.Said -> throw KiwiException(Problem.JobRefused, said = sent.text.ifEmpty { null })
             else -> throw KiwiException(Problem.BadAnswer)

@@ -29,7 +29,7 @@ import javax.net.ssl.X509TrustManager
  * What the control node answered: the HTTP status and the JSON object (empty when it sent none).
  * [location] is where a redirect leads; it is never followed by itself.
  */
-class Answer(val status: Int, val json: JsonObject, val location: String? = null) {
+class Answer(val status: Int, val json: JsonObject, val location: String? = null, val retryAfter: Long? = null) {
     fun text(key: String): String? = (json[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
@@ -133,8 +133,9 @@ class ControlApi(
                 try {
                     get()?.also { token = it }
                 } catch (e: KiwiException) {
-                    // no answer (it restarts) says nothing of the login: the request failed so, and is asked again later
-                    if (e.problem in UNANSWERED) throw Unanswered(e)
+                    // only the control node's own no ends a login; anything else (it restarts, it is busy) says nothing of
+                    // it: the request failed so, and is asked again later
+                    if (e.problem !in ENDED) throw Unanswered(e)
                     null
                 } catch (e: Exception) {
                     null
@@ -214,7 +215,7 @@ class ControlApi(
                 } catch (e: Exception) {
                     JsonObject(emptyMap())
                 }
-                return Answer(response.code, json, response.header("Location")).also { up(it.status, it.text("error")) }
+                return Answer(response.code, json, response.header("Location"), response.header("Retry-After")?.toLongOrNull()).also { up(it.status, it.text("error")) }
             }
         } catch (e: IOException) {
             throw told(e)
@@ -246,7 +247,7 @@ class ControlApi(
                 val source = response.body.source()
                 if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
                 val json = runCatching { Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject }.getOrElse { JsonObject(emptyMap()) }
-                return Answer(response.code, json, response.header("Location")).also { up(it.status, it.text("error")) }
+                return Answer(response.code, json, response.header("Location"), response.header("Retry-After")?.toLongOrNull()).also { up(it.status, it.text("error")) }
             }
         } catch (e: IOException) {
             throw told(e)
@@ -394,8 +395,8 @@ class ControlApi(
     private class Unanswered(val why: KiwiException) : IOException(why)
 
     private companion object {
-        /** What says only that nothing answers now, not that a login or a controller is none. */
-        val UNANSWERED = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.VpnOnly)
+        /** What ends a login when a new token is asked for: the control node does not know this phone, or not its key. */
+        val ENDED = setOf(Problem.UnknownController, Problem.WrongKey)
 
         val JSON = "application/json".toMediaType()
 

@@ -119,4 +119,64 @@ class TunnelTest {
         tunnel.close()
         assertThrows(IOException::class.java) { Socket("127.0.0.1", port).use { it.getInputStream().read() } }
     }
+
+    /** Whether the tunnel ends [knock] by itself within [ms]. */
+    private fun ended(knock: Socket, ms: Int): Boolean {
+        knock.soTimeout = ms
+        return try {
+            knock.getInputStream().read() < 0
+        } catch (e: java.net.SocketTimeoutException) {
+            false
+        } catch (e: IOException) {
+            true
+        }
+    }
+
+    @Test
+    fun `an app that knocks without end takes only so many places, and gives them back`() {
+        val ca = TestCa()
+        FakeControlNode(ca, tls = ca.serverContext(name)).use { node ->
+            Tunnel(lookup, Tunnel.Limits(clients = 3, headMs = 60_000)) { host, _ -> host == name }.use { tunnel ->
+                val held = List(3) { Socket("127.0.0.1", tunnel.port) }
+                // one after the other: the three are taken in before the fourth
+                Thread.sleep(300)
+                Socket("127.0.0.1", tunnel.port).use { assertTrue("one too many is closed at once", ended(it, 3_000)) }
+                held.forEach { it.close() }
+                Thread.sleep(300)
+                browser(tunnel, ca).newCall(page(node)).execute().use { assertEquals(200, it.code) }
+            }
+        }
+    }
+
+    @Test
+    fun `one that says its request a byte at a time is ended`() {
+        Tunnel(lookup, Tunnel.Limits(headMs = 600)) { _, _ -> true }.use { tunnel ->
+            Socket("127.0.0.1", tunnel.port).use { slow ->
+                val until = System.nanoTime() + 5_000_000_000
+                var cut = false
+                while (!cut && System.nanoTime() < until) {
+                    cut = runCatching { slow.getOutputStream().write('C'.code) }.isFailure || ended(slow, 100)
+                }
+                assertTrue(cut)
+            }
+        }
+    }
+
+    @Test
+    fun `a tunnel nobody uses any more is closed`() {
+        val ca = TestCa()
+        FakeControlNode(ca, tls = ca.serverContext(name)).use { node ->
+            Tunnel(lookup, Tunnel.Limits(idleMs = 400)) { host, _ -> host == name }.use { tunnel ->
+                Socket("127.0.0.1", tunnel.port).use { s ->
+                    s.getOutputStream().write("CONNECT $name:${java.net.URI(node.url).port} HTTP/1.1\r\n\r\n".toByteArray())
+                    s.soTimeout = 3_000
+                    val said = ByteArray(39)
+                    var n = 0
+                    while (n < said.size) n += s.getInputStream().read(said, n, said.size - n).also { check(it > 0) }
+                    assertTrue(said.decodeToString().startsWith("HTTP/1.1 200"))
+                    assertTrue(ended(s, 4_000))
+                }
+            }
+        }
+    }
 }

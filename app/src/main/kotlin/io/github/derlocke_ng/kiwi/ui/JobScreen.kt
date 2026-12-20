@@ -99,7 +99,8 @@ fun jobState(state: String): Pair<Int, State> = when (state) {
     "failed" -> R.string.job_failed to State.Bad
     "running" -> R.string.job_running to State.Warn
     "waiting" -> R.string.job_waiting to State.Unknown
-    "restarted" -> R.string.job_restarted to State.Ok
+    // it was cut off by the control node's own restart: how it went is not known
+    "restarted" -> R.string.job_restarted to State.Unknown
     "stopped" -> R.string.job_stopped to State.Warn
     "skipped" -> R.string.step_skipped to State.Bad
     "left" -> R.string.step_left to State.Unknown
@@ -178,11 +179,13 @@ fun JobScreen(
         // what the job did on each machine, first: its state, its step, a failure in a line
         if (summary != null && summary.steps.isNotEmpty()) {
             if (summary.stopped.isNotEmpty()) Text(summary.stopped, Modifier.padding(vertical = 4.dp), color = State.Bad.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            if (onAgain != null && followed?.ended == true && summary.left.isNotEmpty()) {
+            val open = io.github.derlocke_ng.kiwi.core.Jobs.unfinished(job, followed?.state.orEmpty())
+            if (onAgain != null && followed?.ended == true && open.isNotEmpty()) {
                 val failed = summary.steps.filter { it.state == "failed" }.map { it.name }
+                val left = open - failed.toSet()
                 Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Button(onClick = { onAgain(job.action, failed + summary.left) }) { Text(stringResource(R.string.job_retry)) }
-                    if (failed.isNotEmpty()) OutlinedButton(onClick = { onAgain(job.action, summary.left) }) { Text(stringResource(R.string.job_skip, failed.joinToString(", "))) }
+                    androidx.compose.material3.Button(onClick = { onAgain(job.action, open) }) { Text(stringResource(R.string.job_retry)) }
+                    if (failed.isNotEmpty() && left.isNotEmpty()) OutlinedButton(onClick = { onAgain(job.action, left) }) { Text(stringResource(R.string.job_skip, failed.joinToString(", "))) }
                 }
             }
             androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
