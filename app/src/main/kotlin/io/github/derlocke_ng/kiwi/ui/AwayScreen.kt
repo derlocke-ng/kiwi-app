@@ -123,7 +123,7 @@ private fun lineOf(m: AwayMachine): Int = when (m.shows) {
     Shows.Opened -> R.string.away_opened
 }
 
-private fun endedOf(e: Unlocked): Int = when (e) {
+internal fun endedOf(e: Unlocked): Int = when (e) {
     Unlocked.Opened -> R.string.away_opened
     Unlocked.OtherKey -> R.string.away_other_key
     Unlocked.OldKex -> R.string.away_old_kex

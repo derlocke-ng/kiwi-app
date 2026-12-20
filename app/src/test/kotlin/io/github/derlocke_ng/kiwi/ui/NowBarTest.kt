@@ -50,12 +50,37 @@ class NowBarTest {
     }
 
     @Test
-    fun oneThatWaitsIsNotRestartingAnyMoreAndLeadsToIt() {
+    fun oneThatWaitsIsUnlockedRightThere() {
         var opened = ""
-        compose.setContent { NowBar(listOf(down("quince", unlock = true)), waits = listOf("quince"), onMachine = { opened = it }) }
+        var unlocked = ""
+        compose.setContent { NowBar(listOf(down("quince", unlock = true)), waits = listOf("quince"), onMachine = { opened = it }, onUnlock = { unlocked = it }) }
         compose.onAllNodesWithText("quince is restarting").assertCountEquals(0)
+        compose.onNodeWithText("Unlock disk").performClick()
+        assertEquals("quince", unlocked)
+        assertEquals("", opened)
+        // beside the button it still leads to the machine
         compose.onNodeWithText("quince waits for unlock").performClick()
         assertEquals("quince", opened)
+    }
+
+    @Test
+    fun whileItIsUnlockedThereIsNoSecondTapAndThenItStarts() {
+        val opening = androidx.compose.runtime.mutableStateOf<String?>("damson")
+        val waits = androidx.compose.runtime.mutableStateOf(listOf("damson"))
+        val opened = androidx.compose.runtime.mutableStateOf(emptyList<String>())
+        val ended = androidx.compose.runtime.mutableStateOf<Pair<String, io.github.derlocke_ng.kiwi.core.Unlocked>?>(null)
+        compose.setContent { NowBar(listOf(down("damson", control = true, unlock = true)), waits = waits.value, silent = true, opened = opened.value, opening = opening.value, ended = ended.value) }
+        compose.onAllNodesWithText("Unlock disk").assertCountEquals(0)
+        compose.onAllNodesWithText("The control node does not answer").assertCountEquals(0)
+        // refused: said here, and tried again here
+        opening.value = null
+        ended.value = "damson" to io.github.derlocke_ng.kiwi.core.Unlocked.Refused("")
+        compose.onNodeWithText("The password was refused.").assertExists()
+        compose.onNodeWithText("Unlock disk").assertExists()
+        waits.value = emptyList()
+        opened.value = listOf("damson")
+        compose.onNodeWithText("damson is starting").assertExists()
+        compose.onAllNodesWithText("damson is restarting").assertCountEquals(0)
     }
 
     @Test

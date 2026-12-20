@@ -2731,7 +2731,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (!stillIn(now)) return@launch
                 seen = read
                 seenAt = System.currentTimeMillis()
-                down = read.look?.down.orEmpty().withControl()
+                nowDown(now, read.look?.down.orEmpty().withControl())
                 goingDown = io.github.derlocke_ng.kiwi.core.Down.ofControl(down, goingDown, System.currentTimeMillis() / 1000)
                 // read here before the stream said it: waited for all the same (20 Dec 2026: the job's page said "does not answer")
                 if (downNow().any { it.control }) silent(now, planned = true)
@@ -3438,6 +3438,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         notice = null
         down = emptyList()
         waits = emptyList()
+        awayForget()
         silentSince = null
         silence?.cancel()
         running.clear()
@@ -3843,9 +3844,32 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    private fun keyInHand(): AgeKey? = when (val now = session) {
+        is Session.Away -> now.key
+        is Session.In -> now.key
+        else -> null
+    }
+
+    /**
+     * Unlock disk from the line under the header bar, the screen staying as it is (the owner, 20 Dec 2026): from the
+     * phone itself while the control node is silent, else by the control node's job, which that line then follows.
+     */
+    fun unlockHere(name: String) {
+        val now = session as? Session.In ?: return
+        if (silentSince != null) {
+            awayUnlock(name)
+            return
+        }
+        run("unlock", listOf(name)) { id ->
+            running[id] = Job(id, "unlock", listOf(name), now.membership.name, "running")
+            lookAfter(id, now.api)
+        }
+    }
+
     /** Send [name] its LUKS password from the kit, over the Wi-Fi or through a master: Unlock disk, from the phone itself. */
     fun awayUnlock(name: String) {
-        val now = session as? Session.Away ?: return
+        // with Kiwi locked out of the control node, or still where its owner was when it went silent
+        val key = keyInHand() ?: return
         if (awayOpening != null) return
         awayLooking?.cancel()
         awayOpening = name
@@ -3855,7 +3879,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             val ended = runCatching {
                 io {
                     val kept = kits.read()?.first ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
-                    val opened = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, now.key)
+                    val opened = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, key)
                     val machine = opened.machines.firstOrNull { it.name == name } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
                     val password = opened.password(name) ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.Silent
                     // only the key the boot systems know: none is made here, where no control node could pass it on
@@ -3878,7 +3902,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             }?.let { how ->
                 runCatching { io { unlockLog.add(io.github.derlocke_ng.kiwi.core.UnlockDone(name, System.currentTimeMillis() / 1000, how, way)) } }
             }
-            if (session !is Session.Away) return@launch
+            if (keyInHand() !== key) return@launch
             awayEnded = name to ended
             if (ended == io.github.derlocke_ng.kiwi.core.Unlocked.Opened) {
                 // it boots on: the watch logs in as soon as the control node answers
@@ -3962,10 +3986,18 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         silent(now, planned = true)
     }
 
+    /** The list as it is now; a machine this phone restarted itself that left it is back, if it did not take too long. */
+    private fun nowDown(now: Session.In, list: List<io.github.derlocke_ng.kiwi.core.Down>) {
+        val time = System.currentTimeMillis() / 1000
+        val back = down.firstOrNull { d -> !d.control && d.why != "poweroff" && d.by == now.membership.name && d.goesOn(time) && list.none { it.name == d.name } }
+        down = list
+        isBack(back?.name)
+    }
+
     private fun heardDown(now: Session.In, said: List<io.github.derlocke_ng.kiwi.core.Down>) {
         if (!stillIn(now)) return
         val list = said.withControl()
-        down = list
+        nowDown(now, list)
         list.firstOrNull { it.control }?.let { goingDown = it }
         // it goes in a moment, and its stream may end without a word (one look at it at a time, however often it is said)
         if (list.any { it.control }) silent(now, planned = true)
@@ -3973,37 +4005,35 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     /**
      * Nothing came back from the control node: it is asked again every few seconds, the line under the header bar says
-     * so, and as soon as a machine of the kit waits for its password the unlock list comes up by itself. [planned]: it
-     * still answers, and goes in a moment.
+     * so, and as soon as a machine of the kit waits for its password that line has Unlock disk; no screen is left for it.
+     * [planned]: it still answers, and goes in a moment.
      */
     private fun silent(now: Session.In, planned: Boolean = false) {
         if (silence?.isActive == true || !stillIn(now) || !inFront) return
         val from = System.currentTimeMillis()
         silence = viewModelScope.launch {
             var gone = false
+            var looked = 0L
             while (stillIn(now) && inFront) {
                 if (io { now.api.answers() }) {
                     if (gone || !planned || System.currentTimeMillis() - from > GOES_WITHIN_MS) break
                 } else {
                     gone = true
                     if (silentSince == null) silentSince = from
-                    val boots = runCatching { lookAtBoots(now.key) }.getOrDefault(emptyList())
-                    // what is shown once, or a rekey under way, is not taken from under the owner
-                    if (boots.any { it.shows == Shows.Waits } && stillIn(now) && shownOnce == null && rekey == RekeyShown() && !placeBusy) {
-                        now.api.renew = null
-                        now.api.token = null
-                        stopWatching()
-                        awayMachines = boots
-                        session = Session.Away(now.membership, now.locks, now.key, problem = Problem.NoAnswer)
-                        awayWatch()
-                        return@launch
+                    // one waits already: looked at less, as each look opens a connection to its boot system
+                    val every = if (awayMachines.any { it.shows == Shows.Waits }) LOOK_WAITS_MS else 0L
+                    if (awayOpening == null && System.currentTimeMillis() - looked >= every) {
+                        val boots = runCatching { lookAtBoots(now.key) }.getOrDefault(emptyList())
+                        looked = System.currentTimeMillis()
+                        if (stillIn(now) && awayOpening == null) awayMachines = boots
                     }
                 }
                 delay(SILENT_EVERY_MS)
             }
             if (!stillIn(now) || !inFront) return@launch
             silentSince = null
-            if (gone) isBack(goingDown?.name)
+            if (gone) isBack(awayMachines.firstOrNull { it.shows == Shows.Opened }?.name ?: goingDown?.name)
+            awayForget()
             stopWatching()
             // the screens that failed meanwhile, and the rest; the stream begins again after it
             placeShown.filterValues { it.problem != null }.keys.toList().forEach { readPlace(it, quiet = true) }

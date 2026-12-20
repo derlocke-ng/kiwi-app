@@ -363,11 +363,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 )
                 NowBar(
                     down = model.downNow(),
-                    waits = model.waits.map { it.name },
+                    waits = (model.awayMachines.filter { it.shows == io.github.derlocke_ng.kiwi.unlock.Shows.Waits }.map { it.name } + model.waits.map { it.name }).distinct(),
+                    opened = model.awayMachines.filter { it.shows == io.github.derlocke_ng.kiwi.unlock.Shows.Opened }.map { it.name },
+                    opening = model.awayOpening,
+                    ended = model.awayEnded,
+                    onUnlock = model::unlockHere,
                     silent = model.silentSince != null,
                     seenAt = model.seenAt.takeIf { it > 0 }?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }.orEmpty(),
                     running = model.running.values.toList(),
-                    onMachine = model::openMachine,
+                    onMachine = { name -> if (model.silentSince == null) model.openMachine(name) },
                     onJob = { navController.navigate("job/$it") },
                 )
             }
