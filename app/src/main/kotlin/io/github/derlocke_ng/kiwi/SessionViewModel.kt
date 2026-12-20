@@ -1651,6 +1651,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     private fun tellEnd(id: String, job: Job?, state: String) {
+        if (job?.action == "unlock" && state == "ok") job.machines.forEach { openedAt[it] = System.currentTimeMillis() }
         running.remove(id)
         if (mine.remove(id)) notice = Notice(Notice.What.JobEnded, job, id, state)
     }
@@ -3439,6 +3440,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         down = emptyList()
         waits = emptyList()
         awayForget()
+        openedAt.clear()
         silentSince = null
         silence?.cancel()
         running.clear()
@@ -3785,8 +3787,17 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     private val boot by lazy { io.github.derlocke_ng.kiwi.unlock.BootLook(getApplication()) { getApplication<KiwiApplication>().vpn.sourceTo(it) } }
 
-    /** When (epoch ms) this phone opened a machine. */
-    private val openedAt = mutableMapOf<String, Long>()
+    /** When (epoch ms) a machine was opened: from this phone, or by the job it asked for. */
+    private val openedAt = androidx.compose.runtime.mutableStateMapOf<String, Long>()
+
+    private fun justOpened(name: String) = openedAt[name]?.let { System.currentTimeMillis() - it < OPENED_FOR_MS } == true
+
+    /**
+     * Who waits for a person now, and who was just opened and starts: the control node goes on naming a machine until it
+     * reports again, a minute or so after its disk opened (the owner, 20 Dec 2026: "it still wants to get unlocked").
+     */
+    fun waitingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Waits }.map { it.name } + waits.map { it.name }).distinct().filterNot(::justOpened)
+    fun startingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Opened }.map { it.name } + waits.map { it.name }.filter(::justOpened)).distinct()
 
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {
@@ -3794,7 +3805,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val machines = io { kits.read()?.first?.takeIf { it.forKey == key.public }?.let { io.github.derlocke_ng.kiwi.core.UnlockKit.open(it, key).machines }.orEmpty() }
         val lan = boot.lan()
         // one just opened boots on: its boot system is gone, and knocking at it opens connections for nothing (20 Dec 2026)
-        fun justOpened(name: String) = openedAt[name]?.let { System.currentTimeMillis() - it < OPENED_FOR_MS } == true
         return coroutineScope {
             machines.map { m -> async { AwayMachine(m.name, if (justOpened(m.name)) Shows.Opened else io { boot.showsOf(m, lan) }, m.ready) } }.awaitAll()
         }

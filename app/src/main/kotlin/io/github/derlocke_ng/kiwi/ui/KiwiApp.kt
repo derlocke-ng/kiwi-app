@@ -363,8 +363,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 )
                 NowBar(
                     down = model.downNow(),
-                    waits = (model.awayMachines.filter { it.shows == io.github.derlocke_ng.kiwi.unlock.Shows.Waits }.map { it.name } + model.waits.map { it.name }).distinct(),
-                    opened = model.awayMachines.filter { it.shows == io.github.derlocke_ng.kiwi.unlock.Shows.Opened }.map { it.name },
+                    waits = model.waitingNow(),
+                    opened = model.startingNow(),
                     opening = model.awayOpening,
                     ended = model.awayEnded,
                     onUnlock = model::unlockHere,
