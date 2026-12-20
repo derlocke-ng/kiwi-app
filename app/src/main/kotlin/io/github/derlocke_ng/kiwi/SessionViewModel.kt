@@ -1687,6 +1687,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             try {
                 val id = io { Jobs.start(now.api, action, hosts, at, module, only) }
                 startedHere(id)
+                askedDown(now, action, hosts)
                 then(id)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
@@ -2721,6 +2722,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 seen = read
                 seenAt = System.currentTimeMillis()
                 down = read.look?.down.orEmpty()
+                goingDown = io.github.derlocke_ng.kiwi.core.Down.ofControl(down, goingDown, System.currentTimeMillis() / 1000)
                 readTable(quiet = true)
                 readSteps(now)
                 readPages(now)
@@ -3884,13 +3886,29 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private set
     private var silence: kotlinx.coroutines.Job? = null
 
+    /**
+     * The control node's own planned restart: it cannot say it again while it is gone. Kept when Kiwi locks meanwhile
+     * (the phone went dark while its owner waited, 20 Dec 2026), until the control node answers without it.
+     */
+    private var goingDown: io.github.derlocke_ng.kiwi.core.Down? by mutableStateOf(null)
+
     /** The planned restarts to show now: one that takes far too long is no planned one any more. */
-    fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> = down.filter { it.goesOn(System.currentTimeMillis() / 1000) }
+    fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> =
+        (down + listOfNotNull(goingDown?.takeIf { g -> down.none { it.name == g.name } })).filter { it.goesOn(System.currentTimeMillis() / 1000) }
+
+    /** Kiwi itself asked for the control node's restart: known at once, whether or not its word still reaches the phone. */
+    private fun askedDown(now: Session.In, action: String, hosts: List<String>) {
+        if (action != "reboot" && action != "poweroff") return
+        val control = seen.network?.machines.orEmpty().firstOrNull { it.name in hosts && "control" in it.modules } ?: return
+        goingDown = io.github.derlocke_ng.kiwi.core.Down(control.name, action, now.membership.name, System.currentTimeMillis() / 1000, control = true, unlock = false)
+        silent(now, planned = true)
+    }
 
     private fun heardDown(now: Session.In, list: List<io.github.derlocke_ng.kiwi.core.Down>) {
         if (!stillIn(now)) return
         val went = list.any { it.control } && down.none { it.control }
         down = list
+        list.firstOrNull { it.control }?.let { goingDown = it }
         // it goes in a moment, and its stream may end without a word
         if (went) silent(now, planned = true)
     }
@@ -3959,6 +3977,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
             runCatching { io { io.github.derlocke_ng.kiwi.unlock.Watcher.forget(getApplication()) } }
             watching = false
+            goingDown = null
             lookup.beside.addresses = emptyMap()
             awayForget()
             session = Session.Out()

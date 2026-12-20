@@ -67,4 +67,15 @@ class DownTest {
         assertFalse(text.contains("password"))
         assertEquals(emptyList<KitMachine>(), UnlockKit.whereFrom("nonsense"))
     }
+
+    @Test
+    fun `the control node's own restart is over only when it answers without it`() {
+        val at = damson.at
+        // it still answers, and its list does not have it yet
+        assertEquals(damson, Down.ofControl(emptyList(), damson, at + 5))
+        assertEquals(damson, Down.ofControl(listOf(damson), null, at + 5))
+        // back, or an older one that never says it
+        assertEquals(null, Down.ofControl(emptyList(), damson, at + 60))
+        assertEquals(null, Down.ofControl(listOf(damson.copy(name = "quince", control = false)), null, at))
+    }
 }

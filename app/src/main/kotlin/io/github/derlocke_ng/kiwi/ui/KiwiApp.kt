@@ -109,6 +109,8 @@ fun KiwiApp(model: SessionViewModel) {
 @Composable
 private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
     model.crash?.let { CrashReport(it, model::crashSeen) }
+    // waited for: the control node restarts or is silent, or a machine waits for its password
+    KeepAwake(model.session.let { it is Session.Away || it is Session.In && (model.silentSince != null || model.downNow().any { d -> d.control }) })
     val onLocalNetwork = rememberOnLocalNetwork()
     var vpnOpen by rememberSaveable { mutableStateOf(false) }
     // the tile's tap, or a config shared into Kiwi: the VPN, where Kiwi is not logged in (logged in: its own route)

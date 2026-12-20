@@ -18,6 +18,8 @@ minutes, also while it is locked or closed.
   notification may come a few minutes later than from another machine.
 - A planned restart is no notification. With Kiwi open, a line at the top says
   *quince is restarting*, and who started it.
+- While you wait for the control node with Kiwi open, the phone's screen stays on,
+  for ten minutes at most.
 
 While Kiwi is locked it asks with a token that reads only which machines wait.
 Removing the phone under *Controllers* withdraws it.
