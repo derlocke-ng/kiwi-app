@@ -3797,7 +3797,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
      * reports again, a minute or so after its disk opened (the owner, 20 Dec 2026: "it still wants to get unlocked").
      */
     fun waitingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Waits }.map { it.name } + waits.map { it.name }).distinct().filterNot(::justOpened)
-    fun startingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Opened }.map { it.name } + waits.map { it.name }.filter(::justOpened)).distinct()
+    fun startingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Opened }.map { it.name } +
+        // kiwi-server 2.411 takes it off the waiting ones at once and counts it as restarting until it reports
+        (waits.map { it.name } + down.map { it.name }).filter(::justOpened)).distinct()
 
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {
