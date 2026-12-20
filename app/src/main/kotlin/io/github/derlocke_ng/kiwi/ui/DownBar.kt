@@ -50,18 +50,33 @@ internal fun NowBar(
     silent: Boolean = false,
     seenAt: String = "",
     running: List<Job> = emptyList(),
+    /** Opened from this phone and booting on. */
+    opened: List<String> = emptyList(),
+    /** The machine the phone sends its password to now, and how the last one ended. */
+    opening: String? = null,
+    ended: Pair<String, io.github.derlocke_ng.kiwi.core.Unlocked>? = null,
+    onUnlock: (String) -> Unit = {},
     onMachine: (String) -> Unit = {},
     onJob: (String) -> Unit = {},
 ) {
     Column {
         waits.forEach { name ->
-            NowRow(stringResource(R.string.watch_title, name), stringResource(R.string.watch_text), warn = true, busy = false, icon = Icons.AutoMirrored.Filled.KeyboardArrowRight) { onMachine(name) }
+            // Unlock disk right here: whoever reads a log or fills in a form stays where they are (the owner, 20 Dec 2026)
+            val under = opening == name || running.any { it.action == "unlock" && name in it.machines }
+            val failed = ended?.takeIf { it.first == name }?.second
+            NowRow(
+                stringResource(R.string.watch_title, name),
+                if (failed != null && !under) stringResource(endedOf(failed)) else "",
+                warn = true, busy = under,
+                button = if (under) null else stringResource(R.string.unlock_it) to { onUnlock(name) },
+            ) { onMachine(name) }
         }
+        opened.filter { it !in waits }.forEach { NowRow(stringResource(R.string.down_starting, it), stringResource(R.string.away_opened)) }
         // planned: the restart's own line says it
-        if (silent && down.none { it.control }) {
+        if (silent && down.none { it.control } && waits.isEmpty() && opened.isEmpty()) {
             NowRow(stringResource(R.string.away_title), if (seenAt.isEmpty()) "" else stringResource(R.string.down_seen_at, seenAt), warn = true)
         }
-        down.filter { it.name !in waits }.forEach { d ->
+        down.filter { it.name !in waits && it.name !in opened }.forEach { d ->
             var more by rememberSaveable(d.name) { mutableStateOf(false) }
             val has = d.unlock || silent && d.control && seenAt.isNotEmpty()
             NowRow(
@@ -96,6 +111,7 @@ private fun NowRow(
     busy: Boolean = true,
     icon: ImageVector? = null,
     more: List<String> = emptyList(),
+    button: Pair<String, () -> Unit>? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val tone = State.Warn.tone().takeIf { warn }
@@ -111,6 +127,7 @@ private fun NowRow(
                     Text(title, fontWeight = FontWeight.SemiBold)
                     if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall)
                 }
+                button?.let { (label, go) -> androidx.compose.material3.Button(onClick = go) { Text(label) } }
                 icon?.let { Icon(it, contentDescription = null) }
             }
             more.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }

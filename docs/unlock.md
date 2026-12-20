@@ -18,6 +18,9 @@ minutes, also while it is locked or closed.
   notification may come a few minutes later than from another machine.
 - A planned restart is no notification. With Kiwi open, a line at the top says
   *quince is restarting*, and who started it.
+- When it is back, Kiwi says *quince is running again.* and vibrates once if it is
+  open. If it is closed, a notification comes only with *More notifications* on,
+  under *This phone*.
 - While you wait for the control node with Kiwi open, the phone's screen stays on,
   for ten minutes at most.
 
@@ -44,7 +47,7 @@ Try it once before you need it.
 1. Connect the phone to the Wi-Fi at home, or turn the VPN on.
 2. Open Kiwi and unlock it. After a few seconds without an answer from the control
    node, Kiwi lists the machines under *Unlock from this phone*. If Kiwi is open
-   already, the list comes up by itself when a machine waits.
+   already, you stay where you are: a line at the top has *Unlock disk*.
 3. Press *Unlock disk* at the machine that says *Waits for unlock*.
 4. Kiwi says *Opened. It boots on.* Give it a few minutes: Kiwi goes on by itself
    when the control node answers again.

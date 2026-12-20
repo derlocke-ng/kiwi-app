@@ -63,6 +63,33 @@ object Watcher {
         )
     }
 
+    /** More notifications (More, Notifications): off, Kiwi tells only what needs a person (the owner, 20 Dec 2026). */
+    fun more(context: Context): Boolean = context.getSharedPreferences(NOTES, Context.MODE_PRIVATE).getBoolean("more", false)
+
+    fun setMore(context: Context, on: Boolean) = context.getSharedPreferences(NOTES, Context.MODE_PRIVATE).edit().putBoolean("more", on).apply()
+
+    /** The control node's machine its owner waited for when Kiwi left the screen; null: it is back, or nobody waits. */
+    fun waitedFor(context: Context, name: String?) {
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (name == null) edit.remove("back") else edit.putString("back", name)
+        edit.apply()
+    }
+
+    /** The control node answers: where its machine was waited for and more notifications are on, that it runs again. */
+    private fun tellBack(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val name = prefs.getString("back", null) ?: return
+        prefs.edit().remove("back").apply()
+        if (inFront || !more(context)) return
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        // a quieter one than a wait, and its own in the phone's settings
+        notes.createNotificationChannel(NotificationChannel(CHANNEL_MORE, context.getString(R.string.notes_more), NotificationManager.IMPORTANCE_DEFAULT))
+        val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        val note = Notification.Builder(context, CHANNEL_MORE).setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(context.getString(R.string.notice_back, name)).setContentIntent(tap).setAutoCancel(true).build()
+        runCatching { notes.notify(BACK, 1, note) }
+    }
+
     /** [name] was unlocked: its note goes. */
     fun done(context: Context, name: String) {
         context.getSystemService(NotificationManager::class.java)?.cancel(TAG + name, 1)
@@ -148,6 +175,7 @@ object Watcher {
             lookAtBoots(context, vpn)
             return
         }
+        if (looked != null && looked.down.none { it.control }) tellBack(context)
         if (looked?.down.orEmpty().any { it.goesOn(System.currentTimeMillis() / 1000) }) soon(context) else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("soon", 0).apply()
         // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
@@ -219,6 +247,9 @@ object Watcher {
 
     private const val TAG = "waits:"
     private const val SOON_TIMES = 10
+    private const val CHANNEL_MORE = "more"
+    private const val NOTES = "notifications"
+    private const val BACK = "back"
     private const val LOOK_FOR_MS = 40_000L
 }
 

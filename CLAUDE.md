@@ -75,11 +75,20 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
   neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
   nobody planned it, in the colour that asks for a look; a job started here and still running. While the control node
-  is silent (`silent` in the view model) it is asked every few seconds, no other screen says so, and the unlock list
-  (`Session.Away`) comes up by itself as soon as a boot system of the kit waits; it looks and logs in by itself too.
+  is silent (`silent` in the view model) it is asked every few seconds, no other screen says so, and the line itself has
+  Unlock disk as soon as a boot system of the kit waits: no screen is left for it (the owner, 20 Dec 2026). Another
+  machine is unlocked there too, by the control node's job. The unlock list (`Session.Away`) is for Kiwi opened while the
+  control node is away; it looks and logs in by itself.
   With Kiwi closed `Watcher` asks the boot systems itself then (`BootLook`, `BootPlaces`: no password in it).
   The control node's own restart is remembered over Kiwi's lock (`goingDown`), known at once where Kiwi asked for it,
   and the screen stays on while one waits (`KeepAwake`, ten minutes at most; the owner, 20 Dec 2026).
+- **An unlock from the phone is written down** (`UnlockLog`; the owner, 20 Dec 2026): the control node is away while it
+  happens, so Kiwi keeps machine, time, way and how it ended, and hands it over after the next login
+  (`POST /api/unlock/done`, not in kiwi-server yet: kept until it is).
+- **Notifications only where a person is needed** (the owner, 20 Dec 2026: "I don't want to be bombarded if something
+  happens that should happen"). With Kiwi on the screen the end of what was waited for is a line and one vibration
+  (`Notice.What.Back`); closed, a notification only with "More notifications" (More), a channel of its own. A new kind
+  of notification that needs nobody goes there too.
 - **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
   VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore

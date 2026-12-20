@@ -337,8 +337,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     val notices = remember { androidx.compose.material3.SnackbarHostState() }
     model.notice?.let { n ->
         val text = noticeText(n)
-        val show = stringResource(R.string.notice_show).takeIf { n.id.isNotEmpty() && current?.route != "job/{id}" }
+        val show = stringResource(R.string.notice_show).takeIf { n.what == io.github.derlocke_ng.kiwi.Notice.What.JobEnded && current?.route != "job/{id}" }
+        val context = LocalContext.current
         LaunchedEffect(n) {
+            if (n.what == io.github.derlocke_ng.kiwi.Notice.What.Back) vibrateOnce(context)
             val did = notices.showSnackbar(text, show, duration = androidx.compose.material3.SnackbarDuration.Short)
             model.noticeSeen(n)
             if (did == androidx.compose.material3.SnackbarResult.ActionPerformed) navController.navigate("job/${n.id}")
@@ -361,11 +363,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 )
                 NowBar(
                     down = model.downNow(),
-                    waits = model.waits.map { it.name },
+                    waits = model.waitingNow(),
+                    opened = model.startingNow(),
+                    opening = model.awayOpening,
+                    ended = model.awayEnded,
+                    onUnlock = model::unlockHere,
                     silent = model.silentSince != null,
                     seenAt = model.seenAt.takeIf { it > 0 }?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }.orEmpty(),
                     running = model.running.values.toList(),
-                    onMachine = model::openMachine,
+                    onMachine = { name -> if (model.silentSince == null) model.openMachine(name) },
                     onJob = { navController.navigate("job/$it") },
                 )
             }
@@ -981,7 +987,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable(Destination.More.route) {
                     val activity = androidx.activity.compose.LocalActivity.current
                     var noShots by remember { mutableStateOf(Screenshots.isBlocked(browser)) }
+                    var moreNotes by remember { mutableStateOf(io.github.derlocke_ng.kiwi.unlock.Watcher.more(browser)) }
                     MoreScreen(
+                        moreNotes = moreNotes,
+                        onMoreNotes = { on -> moreNotes = on; io.github.derlocke_ng.kiwi.unlock.Watcher.setMore(browser, on) },
                         noShots = noShots,
                         onNoShots = { on ->
                             noShots = on
@@ -1171,6 +1180,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
     }
+}
+
+/** One short vibration: what was waited for is there, also for who looked away. Without a vibrator, nothing. */
+private fun vibrateOnce(context: android.content.Context) {
+    @Suppress("DEPRECATION")
+    val vibrator = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+    runCatching { vibrator?.takeIf { it.hasVibrator() }?.vibrate(android.os.VibrationEffect.createOneShot(250, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) }
 }
 
 /** Back from [entry] once what it started is done: only if the owner is still on it. */
