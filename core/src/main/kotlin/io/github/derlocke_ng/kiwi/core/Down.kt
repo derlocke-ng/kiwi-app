@@ -22,6 +22,16 @@ data class Down(val name: String, val why: String, val by: String, val at: Long,
     fun goesOn(now: Long): Boolean = now - at < if (why == "poweroff") 5 * 60 else 10 * 60
 
     companion object {
+        /** An order takes this long to begin: the control node may still answer, and not say it yet. */
+        private const val BEGINS_S = 20
+
+        /**
+         * The control node's own restart as it stands after it answered at [now] with [said]: what it says itself, or
+         * [known] from before while that can not have begun yet. Else it is up, and the restart over.
+         */
+        fun ofControl(said: List<Down>, known: Down?, now: Long): Down? =
+            said.firstOrNull { it.control } ?: known?.takeIf { now - it.at < BEGINS_S }
+
         /** The list `down` of [json]; null where the control node says none (older than it). */
         fun of(json: JsonObject): List<Down>? = (json["down"] as? JsonArray)?.mapNotNull { d ->
             val o = d as? JsonObject ?: return@mapNotNull null

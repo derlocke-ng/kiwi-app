@@ -78,6 +78,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   is silent (`silent` in the view model) it is asked every few seconds, no other screen says so, and the unlock list
   (`Session.Away`) comes up by itself as soon as a boot system of the kit waits; it looks and logs in by itself too.
   With Kiwi closed `Watcher` asks the boot systems itself then (`BootLook`, `BootPlaces`: no password in it).
+  The control node's own restart is remembered over Kiwi's lock (`goingDown`), known at once where Kiwi asked for it,
+  and the screen stays on while one waits (`KeepAwake`, ten minutes at most; the owner, 20 Dec 2026).
 - **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
   VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore
