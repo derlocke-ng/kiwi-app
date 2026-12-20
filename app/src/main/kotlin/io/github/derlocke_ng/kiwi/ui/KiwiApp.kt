@@ -450,7 +450,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     path.startsWith("/machines") -> { model.machinesPlace(path); toTab(Destination.Machines) }
                     path == "/" || path == "/services" -> toTab(if (path == "/") Destination.Home else Destination.Services)
                     // Settings: Kiwi's own until the page's sections come as a place on every control node
-                    route != null && route.endsWith("settings") -> navController.navigate(route)
+                    route != null && (route.endsWith("settings") || route.endsWith("/snapshots")) -> navController.navigate(route)
                     else -> navController.navigate(placeRoute(path))
                 }
             }
@@ -463,6 +463,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     model.placesFor(session.membership.url) != false -> openPlace(path)
                     else -> openPage(path)
                 }
+            }
+            // a file of the control node: the phone asks where it goes, then Kiwi writes it there
+            var saving by rememberSaveable { mutableStateOf("") }
+            val savePlace = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { to ->
+                if (to != null && saving.isNotEmpty()) model.saveFile(saving, to)
+                saving = ""
             }
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
@@ -489,6 +495,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 job = toJob,
                 busy = model.placeBusy,
                 fetch = { name -> model.fetchMedia(name) },
+                save = { path ->
+                    saving = path
+                    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+                    val name = if (path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP) "kiwi-network-$day.tar" else path.substringBefore('?').substringAfterLast('/')
+                    runCatching { savePlace.launch(name) }
+                },
             )
             val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
                 when (name) {
@@ -806,7 +818,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.Machines.route}/{name}/snapshots") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    SnapshotsScreen(name, model.snapshots, model.starting, { model.readSnapshots(name) }) { part, time ->
+                    SnapshotsScreen(name, model.snapshots, model.starting, { model.readSnapshots(name) }, onRestoreAll = { model.run("restore", listOf(name), toJob) }) { part, time ->
                         model.run("restore", listOf(name), time, part, toJob)
                     }
                 }
@@ -951,6 +963,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         shownLog = model.shownLog, onShow = { show -> model.showLog(jobId, show) },
                         onStop = model::stopJob,
                         // the new job in place of this one
+                        onAgainById = { skip -> model.againById(jobId, skip) { id -> navController.navigate("job/$id") { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } } } },
                         onAgain = { action, hosts -> model.again(action, hosts) { id -> navController.navigate("job/$id") { navController.currentDestination?.id?.let { popUpTo(it) { inclusive = true } } } } },
                         onShare = { id ->
                             model.shareLog(id) { text ->

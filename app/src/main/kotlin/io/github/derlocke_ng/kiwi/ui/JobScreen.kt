@@ -120,6 +120,8 @@ fun JobScreen(
     onShow: (String) -> Unit = {},
     /** A stopped job again on these machines. */
     onAgain: ((action: String, hosts: List<String>) -> Unit)? = null,
+    /** The same by the job itself, where the control node says what Retry runs on (kiwi-server 2.411). */
+    onAgainById: ((skip: Boolean) -> Unit)? = null,
     /** Stop it while it runs (kiwi-server 676), asked first. */
     onStop: ((String) -> Unit)? = null,
 ) {
@@ -176,11 +178,22 @@ fun JobScreen(
             Trouble(followed?.problem, followed?.detail, Modifier.padding(vertical = 8.dp))
         }
         val summary = job?.summary
+        // the control node's own word on Retry: the same job, its app and its snapshot, with its question where it asks one
+        val retry = job?.retry
+        if (retry != null && followed?.ended == true && onAgainById != null) {
+            var asking by remember(id) { mutableStateOf(false) }
+            if (asking) ConfirmAction(retry.ask, onYes = { asking = false; onAgainById(false) }, onNo = { asking = false })
+            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.Button(onClick = { if (retry.ask.isNotEmpty()) asking = true else onAgainById(false) }) { Text(stringResource(R.string.job_retry)) }
+                val failed = retry.hosts - retry.skip.toSet()
+                if (retry.skip.isNotEmpty()) OutlinedButton(onClick = { onAgainById(true) }) { Text(stringResource(R.string.job_skip, failed.joinToString(", "))) }
+            }
+        }
         // what the job did on each machine, first: its state, its step, a failure in a line
         if (summary != null && summary.steps.isNotEmpty()) {
             if (summary.stopped.isNotEmpty()) Text(summary.stopped, Modifier.padding(vertical = 4.dp), color = State.Bad.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             val open = io.github.derlocke_ng.kiwi.core.Jobs.unfinished(job, followed?.state.orEmpty())
-            if (onAgain != null && followed?.ended == true && open.isNotEmpty()) {
+            if (onAgain != null && !job.retrySaid && followed?.ended == true && open.isNotEmpty()) {
                 val failed = summary.steps.filter { it.state == "failed" }.map { it.name }
                 val left = open - failed.toSet()
                 Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -88,8 +88,8 @@ data class Registry(
         get() = listOfNotNull("*.$ownDomain".takeIf { ownDomain.isNotEmpty() }) +
             (services.map { it.url } + listOf(join, play, status)).filter { it.isNotEmpty() }.map { hostIn(it) }.distinct()
 
-    /** The network's private domain, where it may be one: never a domain of the Internet itself (`com`, `org`…). */
-    private val ownDomain: String get() = domain.takeIf { it.contains('.') || !PublicDomains.has(it) }.orEmpty()
+    /** The network's own domain, where it may be one: never one of the big endings of the Internet (`com`, `org`…); `kiwi` is one networks really have. */
+    private val ownDomain: String get() = domain.takeIf { it.contains('.') || !PublicDomains.isCommon(it) }.orEmpty()
 
     fun has(host: String): Boolean {
         val name = host.lowercase().trimEnd('.')

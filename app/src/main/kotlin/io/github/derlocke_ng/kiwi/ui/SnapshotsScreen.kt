@@ -31,13 +31,30 @@ import io.github.derlocke_ng.kiwi.core.Snapshots
  * each is kept. One brought back replaces what the part has now; the part stops for a moment.
  */
 @Composable
-fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, onRead: () -> Unit, onRestore: (part: String, time: String) -> Unit) {
+fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, onRead: () -> Unit, onRestoreAll: (() -> Unit)? = null, onRestore: (part: String, time: String) -> Unit) {
     // read anew each time: a backup or a prune since changes which is the newest
     LaunchedEffect(host) { onRead() }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     asking?.let { what ->
         val (part, time) = what.split(' ', limit = 2)
         ConfirmAction(R.string.confirm_restore_part, part, host, shortTime(time), onYes = { asking = null; onRestore(part, time) }, onNo = { asking = null })
+    }
+    var askingAll by rememberSaveable { mutableStateOf(false) }
+    val all = snapshots.value?.takeIf { it.host == host && !snapshots.loading }
+    if (askingAll && all != null && onRestoreAll != null) {
+        // what is replaced, and by what: each app with the day its newest snapshot is from
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askingAll = false },
+            title = { Text(stringResource(R.string.confirm_restore, host)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    all.parts.forEach { (part, times) -> Text(stringResource(R.string.part_from, part, times.maxOf { it.time }.let(::shortTime))) }
+                    if (all.missed.isNotEmpty()) Text(stringResource(R.string.backups_missed, all.missed.joinToString(", ")), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askingAll = false; onRestoreAll() }) { Text(stringResource(R.string.restore_all), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askingAll = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -57,7 +74,9 @@ fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, on
         if (seen.missed.isNotEmpty()) {
             Text(stringResource(R.string.backups_missed, seen.missed.joinToString(", ")), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
         }
-        if (seen.parts.isEmpty()) Text(stringResource(R.string.no_snapshots), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // a backup machine that did not answer may have some: nothing found is no "none yet" then
+        if (seen.missed.isNotEmpty()) androidx.compose.material3.OutlinedButton(onClick = onRead, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.try_again)) }
+        if (seen.parts.isEmpty() && seen.missed.isEmpty()) Text(stringResource(R.string.no_snapshots), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         seen.parts.forEach { (part, times) ->
             Text(part, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             times.forEach { s ->
@@ -67,6 +86,9 @@ fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, on
                     trailingContent = { OutlinedButton(onClick = { asking = "$part ${s.time}" }, enabled = !busy) { Text(stringResource(R.string.bring_back)) } },
                 )
             }
+        }
+        if (seen.parts.isNotEmpty() && onRestoreAll != null) {
+            OutlinedButton(onClick = { askingAll = true }, enabled = !busy, modifier = Modifier.padding(16.dp)) { Text(stringResource(R.string.restore_all) + "…") }
         }
     }
 }

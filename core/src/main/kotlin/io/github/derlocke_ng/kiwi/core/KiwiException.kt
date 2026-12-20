@@ -160,6 +160,9 @@ enum class Problem {
     /** The phone did not start the VPN: its detail says what it said. */
     VpnFailed,
 
+    /** A file could not be saved where the owner said: the place is full, or gone. */
+    NotSaved,
+
     /** An error the app did not expect: its detail says what. */
     Unexpected,
 

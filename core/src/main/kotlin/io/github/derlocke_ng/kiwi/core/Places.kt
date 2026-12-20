@@ -30,6 +30,9 @@ class OnceShown(val shown: ShownOnce, val qr: Boolean)
 /** What a `do` is on the page: a place to open, a form to send (asked first where [confirm] says), text to copy. */
 sealed interface Act {
     data class Open(val to: String) : Act
+
+    /** A file of the control node ([path]): saved where the owner says, never shown as a place. */
+    data class Download(val path: String) : Act
     data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act
     data class Copy(val text: String) : Act
 }
@@ -45,6 +48,9 @@ sealed interface Sent {
 }
 
 object Places {
+    /** The network backup as a file, made at that moment. */
+    const val NETWORK_BACKUP = "/backups/network.tar"
+
     /** A path of the control page Kiwi may ask: its own, never another host's or a scheme. */
     fun pathOk(path: String): Boolean =
         path.startsWith("/") && !path.startsWith("//") && '\\' !in path && path.length <= 512 && path.none { it.isISOControl() }
@@ -93,6 +99,8 @@ object Places {
     fun actOf(e: JsonElement?): Act? {
         val o = e as? JsonObject ?: return null
         o.str("href").takeIf { it.isNotEmpty() }?.let { to ->
+            // said by its type (kiwi-server 2.411); an older control node's network backup is known by its path
+            if (pathOk(to) && (o.str("type") == "download" || to == NETWORK_BACKUP)) return Act.Download(to)
             return if (pathOk(to) || to.startsWith("https://")) Act.Open(to) else null
         }
         o.str("copy").takeIf { o.containsKey("copy") }?.let { return Act.Copy(it) }

@@ -19,6 +19,18 @@ internal object PublicDomains {
         return ascii.isEmpty() || ascii in TOP
     }
 
+    /**
+     * Whether [domain] is one of the endings most of the Internet is under. For the network a phone uses itself, whose CA
+     * was checked: it may be called by any other ending (networks are really called `kiwi`, which is one), and all its
+     * pages would be refused by the whole list.
+     */
+    fun isCommon(domain: String): Boolean = domain.lowercase().trim('.') in COMMON
+
+    private val COMMON = setOf(
+        "com", "org", "net", "edu", "gov", "io", "dev", "app", "eu", "de", "at", "ch", "nl", "fr", "uk", "us", "info", "biz", "me", "co",
+        "xyz", "online", "site", "cloud", "page", "it", "es", "pl", "se", "no", "dk", "fi", "be", "cz", "ru", "cn", "jp",
+    )
+
     private const val HOME = "home.arpa"
     private val TOP: Set<String> by lazy { LIST.split(' ', '\n').filter { it.isNotEmpty() }.toHashSet() }
 

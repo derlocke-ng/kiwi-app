@@ -71,7 +71,10 @@ Apps are backed up every night. Under *Backups*:
 
 - *Back up now* makes a backup of a machine at once.
 - A machine's ⋮, *Restore…* lists its snapshots. A restore replaces what the app
-  has now.
+  has now. *Restore all…* at the end takes the newest snapshot of every app; it
+  shows them with their dates first.
+- *Back up…* at *Backup to file* saves the network backup where you choose. Kiwi
+  says *Saved.* after it has read the file again. Only the recovery key opens it.
 
 More about backups:
 [Backups](https://kiwi-network.eu/docs/server/kiwi-server/backups/).

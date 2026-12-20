@@ -28,6 +28,7 @@ class PlacesTest {
             acts.values.filterNotNull().forEach { a ->
                 when (a) {
                     is Act.Open -> assertTrue(a.to, Places.pathOk(a.to) || a.to.startsWith("https://"))
+                    is Act.Download -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Send -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Copy -> Unit
                 }
@@ -95,5 +96,35 @@ class PlacesTest {
         ) as kotlinx.serialization.json.JsonObject)!!
         assertEquals("its agent does not take orders yet", answer.error)
         assertEquals("", Places.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"place": {"parts": []}}""") as kotlinx.serialization.json.JsonObject)!!.error)
+    }
+
+    @Test
+    fun `a file is a download by its type, and the network backup by its path from an older control node`() {
+        fun act(json: String) = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(json))
+        assertEquals(Act.Download("/federation/card.yaml"), act("""{"href": "/federation/card.yaml", "type": "download"}"""))
+        assertEquals(Act.Download("/backups/network.tar"), act("""{"href": "/backups/network.tar"}"""))
+        assertEquals(Act.Open("/backups/papaya"), act("""{"href": "/backups/papaya", "type": "page"}"""))
+        assertEquals(Act.Send("/run", listOf("action" to "apply", "host" to "a")), act("""{"post": "/run", "fields": {"action": "apply", "host": "a"}, "type": "job"}"""))
+        assertEquals("Close the secret store?", (act("""{"post": "/lock", "confirm": "Close the secret store?", "type": "form"}""") as Act.Send).confirm)
+        // never a file of another host
+        assertEquals(null, act("""{"href": "data:application/yaml;charset=utf-8,x", "type": "download", "download": "x.yaml"}"""))
+    }
+
+    @Test
+    fun `a file is saved whole, and a page in its place is none`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            val tar = ByteArray(1024).also { "ustar".toByteArray().copyInto(it, 257) }
+            node.networkBackup = "application/x-tar" to tar
+            val out = java.io.ByteArrayOutputStream()
+            assertEquals(1024L, api.save(Places.NETWORK_BACKUP, out))
+            assertTrue(Backups.isTar(out.toByteArray()))
+            // why there is none comes as a page, with 200
+            node.networkBackup = "text/html; charset=utf-8" to "<html>No network backup was made</html>".toByteArray()
+            assertEquals(Problem.Refused, org.junit.Assert.assertThrows(KiwiException::class.java) { api.save(Places.NETWORK_BACKUP, java.io.ByteArrayOutputStream()) }.problem)
+            assertEquals(false, Backups.isTar("<html>".toByteArray()))
+        }
     }
 }

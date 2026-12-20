@@ -407,6 +407,8 @@ internal fun kiwiRoute(to: String): String? {
     if ('#' in to) return null
     val path = to.substringBefore('?').trimEnd('/').ifEmpty { if (to.startsWith("/")) "/" else "" }
     PAGE_ROUTES[path]?.let { return it }
+    // Restore… at a machine: the page's is HTML only, Kiwi has the screen itself
+    Regex("^/backups/([a-z0-9][a-z0-9-]{0,62})$").find(path)?.let { return "machines/${it.groupValues[1]}/snapshots" }
     val name = Regex("^/(?:hosts|machines)/([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: Regex("^logins:([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: return null

@@ -340,6 +340,33 @@ class ControlApi(
     }
 
     /**
+     * A small file of the control node into [to]: how many bytes. Whole or not at all: a page in its place (the login,
+     * what went wrong) or one that breaks off is an error. Blocks.
+     */
+    fun save(path: String, to: java.io.OutputStream): Long {
+        val request = Request.Builder().url(base + path).apply { token?.let { header("Authorization", "Bearer $it") } }.build()
+        try {
+            client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                clock(response)
+                pastTheDoor(response)
+                val kind = response.header("Content-Type").orEmpty().lowercase()
+                when {
+                    response.code == 401 || response.code == 403 -> throw KiwiException(Problem.LoggedOut)
+                    response.code in 502..504 -> throw KiwiException(Problem.NoAnswer)
+                    response.code == 404 -> throw KiwiException(Problem.OldControlNode)
+                    response.code != 200 || kind.startsWith("text/html") || kind.startsWith("application/json") -> throw KiwiException(Problem.Refused)
+                }
+                val length = response.body.contentLength()
+                val done = response.body.byteStream().copyTo(to)
+                if (length >= 0 && done != length) throw KiwiException(Problem.NoAnswer)
+                return done
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
+    /**
      * A stream of the control node's (server-sent events at [path]): each line to [onLine]
      * until it says stop, the stream ends, or [stopper] is cancelled from elsewhere. Blocks.
      */

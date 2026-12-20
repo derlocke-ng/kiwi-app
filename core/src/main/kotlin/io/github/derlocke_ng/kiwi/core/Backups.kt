@@ -33,6 +33,9 @@ object Backups {
         return Snapshots(j.text("host").orEmpty().ifEmpty { host }, parts.toSortedMap(), j.texts("missed"))
     }
 
+    /** Whether [start] (the first 512 bytes of a file) is the start of a tar archive, as a network backup is. */
+    fun isTar(start: ByteArray): Boolean = start.size >= 262 && start.copyOfRange(257, 262).decodeToString() == "ustar"
+
     /** Bring [part] of [host] back to the snapshot at [time] (null: every part to its newest), as a job. What it has now is replaced. */
     fun restore(api: ControlApi, host: String, part: String? = null, time: String? = null): String =
         Jobs.start(api, "restore", listOf(host), at = time.orEmpty(), module = part.orEmpty())

@@ -122,7 +122,14 @@ data class Job(
     val summary: JobSummary? = null,
     /** It applies the control node's own machine: the control node goes away for a moment and comes back. */
     val restartsControl: Boolean = false,
+    /** What Retry and Skip run on, as the control node says it; null: no Retry, or not said ([retrySaid]). */
+    val retry: Retry? = null,
+    /** Whether the control node says it at all (kiwi-server 2.411): an older one leaves it to [Jobs.unfinished]. */
+    val retrySaid: Boolean = false,
 )
+
+/** A job run again: on [hosts], or, skipping what failed, on [skip] (empty: no Skip); [ask]: the question before it, or "". */
+data class Retry(val hosts: List<String>, val skip: List<String>, val ask: String)
 
 /** A machine's part of a job: waiting, running, ok, failed, skipped (unreachable) or left (not reached); its step, its error in a line. */
 data class JobStep(val name: String, val state: String, val step: String, val error: String)

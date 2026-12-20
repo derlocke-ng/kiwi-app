@@ -1784,6 +1784,55 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    /** The job [id] again as it was asked, by the control node's own word on it; [skip] without what failed. */
+    fun againById(id: String, skip: Boolean, then: (String) -> Unit) {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            try {
+                val next = io { Jobs.again(now.api, id, skip) }
+                startedHere(next)
+                if (stillIn(now)) then(next)
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            }
+        }
+    }
+
+    /**
+     * A file of the control node saved to [to], where the owner said: fetched whole first, a network backup looked at
+     * (it is an archive, not a page that says why there is none), then written and read again. "Saved" only after that;
+     * what could not be saved leaves no file behind.
+     */
+    fun saveFile(path: String, to: android.net.Uri) {
+        val now = session as? Session.In ?: return
+        if (placeBusy) return
+        placeBusy = true
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val here = File(getApplication<Application>().cacheDir, "save.part")
+            try {
+                io {
+                    val size = here.outputStream().use { now.api.save(path, it) }
+                    if (path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP &&
+                        !io.github.derlocke_ng.kiwi.core.Backups.isTar(here.inputStream().use { i -> ByteArray(512).let { b -> b.copyOf(i.read(b).coerceAtLeast(0)) } })
+                    ) throw KiwiException(Problem.BadAnswer)
+                    (resolver.openOutputStream(to, "wt") ?: throw KiwiException(Problem.NotSaved)).use { out -> here.inputStream().use { it.copyTo(out) } }
+                    val sum = here.inputStream().use { sha256Of(it) }
+                    if (size == 0L || resolver.openInputStream(to)?.use { sha256Of(it) } != sum) throw KiwiException(Problem.NotSaved)
+                }
+                notice = Notice(Notice.What.Saved)
+            } catch (e: Exception) {
+                runCatching { io { android.provider.DocumentsContract.deleteDocument(resolver, to) } }
+                val said = e as? KiwiException ?: throw e
+                // an error nobody expected while writing is the place's: full, or gone
+                if (!loggedOut(now, said) && stillIn(now)) startProblem = (if (said.problem == Problem.Unexpected) Problem.NotSaved else said.told()) to said.detail
+            } finally {
+                here.delete()
+                placeBusy = false
+            }
+        }
+    }
+
     /** A stopped job again: Retry (the failed machine and those not reached) or Skip (those not reached only). */
     fun again(action: String, hosts: List<String>, then: (String) -> Unit) {
         val now = session as? Session.In ?: return
