@@ -51,6 +51,11 @@ class MainActivity : FragmentActivity() {
             return
         }
         // a note of a machine waiting for unlock: its page, once Kiwi is open
+        // a note of something odd: the audit log, where it stands with the rest of that day
+        if (intent.getStringExtra(OPEN) == OPEN_LOG) {
+            model.openLog()
+            return
+        }
         if (intent.getStringExtra(OPEN) == OPEN_MACHINE) {
             intent.getStringExtra(MACHINE)?.let(model::openMachine)
             return
@@ -99,6 +104,7 @@ class MainActivity : FragmentActivity() {
         const val OPEN = "open"
         const val OPEN_VPN = "vpn"
         const val OPEN_MACHINE = "machine"
+        const val OPEN_LOG = "log"
         const val MACHINE = "name"
 
         /** In the app's own files: what the app said when it last stopped by itself. */

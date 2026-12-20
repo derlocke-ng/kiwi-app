@@ -587,6 +587,12 @@
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
     <string name="notice_back">%1$s is running again.</string>
+    <string name="alert_emergency">Incident</string>
+    <string name="alert_odd">Something odd</string>
+    <plurals name="odd_many">
+        <item quantity="one">%1$d thing happened that nobody planned</item>
+        <item quantity="other">%1$d things happened that nobody planned</item>
+    </plurals>
     <string name="notifications">Notifications</string>
     <string name="notes_more">More notifications</string>
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
