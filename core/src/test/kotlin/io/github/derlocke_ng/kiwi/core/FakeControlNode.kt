@@ -1118,7 +1118,7 @@ class FakeControlNode(
                 } else if (x.requestURI.path.startsWith("/api/jobs/")) {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val rest = x.requestURI.path.removePrefix("/api/jobs/")
-                    val job = jobs[rest.removeSuffix("/log").removeSuffix("/stop")]
+                    val job = jobs[rest.removeSuffix("/log").removeSuffix("/stop").removeSuffix("/again")]
                     val offset = (x.requestURI.query ?: "").substringAfter("offset=", "0").substringBefore('&').toIntOrNull() ?: 0
                     when {
                         who == null -> x.send(401, "error" to "log in")
