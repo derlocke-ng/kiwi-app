@@ -93,6 +93,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   Kiwi's package, with the invite in `?f=` (`Invite`): another app cannot take it, as it can a plain `kiwi://` link.
 - **What the owner did has an end they see** (the owner, 19 Dec 2026): `Notice`, one line at the foot: Saved, Done, or
   a job started here and how it ended, its screen left or not.
+- **Files and Retry are the control node's word** (kiwi-server 2.411): a button's `type: download` (`Act.Download`; the
+  network backup by its path from an older one) is saved where the owner says, fetched whole, looked at and read again
+  before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and
+  `POST /api/jobs/ID/again` runs the same job. Without the field `Jobs.unfinished` decides. The page's Restore… leads to
+  Kiwi's own screen (`/backups/NAME` is HTML only).
 - **Screenshots**: `KeepOutOfScreenshots` where a secret is shown, and the owner's own switch for all of Kiwi (More).
   Never set or clear the window's flag elsewhere: one secret closing would open the window for another.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs

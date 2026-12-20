@@ -118,6 +118,32 @@ class JobsTest {
         }
     }
 
+    /** kiwi-server 2.411's own examples: what Retry is, and the job again by its id. */
+    @Test
+    fun `the control node says what Retry runs, with its question, and runs the job as it was asked`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            val id = Jobs.start(api, "restore", listOf("papaya"), at = "2026-12-19T03:15:00", module = "vault")
+            // an older control node says nothing of it
+            assertFalse(Jobs.get(api, id).retrySaid)
+            node.jobs[id]!!.retry = "null"
+            assertTrue(Jobs.get(api, id).let { it.retrySaid && it.retry == null })
+            val ask = "Restore vault on papaya to 2026-12-19 03:15? What it has now is replaced."
+            node.jobs[id]!!.retry = """{"hosts": ["papaya"], "skip": [], "ask": "$ask"}"""
+            assertEquals(Retry(listOf("papaya"), emptyList(), ask), Jobs.get(api, id).retry)
+            val again = node.jobs[Jobs.again(api, id, skip = false)]!!
+            assertEquals(listOf("restore", "vault", "2026-12-19T03:15:00"), listOf(again.action, again.module, again.at))
+            assertEquals("no machine is left to go on with", org.junit.Assert.assertThrows(KiwiException::class.java) { Jobs.again(api, id, skip = true) }.detail)
+
+            val update = Jobs.start(api, "update")
+            node.jobs[update]!!.retry = """{"hosts": ["quince","mango"], "skip": ["mango"], "ask": ""}"""
+            assertEquals(listOf("mango"), node.jobs[Jobs.again(api, update, skip = true)]!!.hosts)
+            assertEquals(listOf("quince", "mango"), node.jobs[Jobs.again(api, update, skip = false)]!!.hosts)
+        }
+    }
+
     private fun ended(action: String, vararg steps: Pair<String, String>, left: List<String> = emptyList(), module: String? = null) =
         Job("20261220-100000-a1", action, steps.map { it.first }, "pixel", "failed", module, JobSummary(steps.map { JobStep(it.first, it.second, "", "") }, "", left))
 

@@ -134,6 +134,7 @@
     <string name="no_snapshots">No snapshots yet. The first backup runs in the night, or with Back up now.</string>
     <string name="kept_on">repositories: %1$s</string>
     <string name="bring_back">Restore</string>
+    <string name="part_from">%1$s: %2$s</string>
     <string name="confirm_restore_part">Restore %1$s on %2$s to %3$s? What it has now is replaced.</string>
     <string name="save_now">Back up now</string>
     <string name="backups_none">Nothing here is backed up. A machine with your data needs the backup app.</string>
@@ -598,6 +599,7 @@
     <string name="problem_wrong_password">That is not the password.</string>
     <string name="problem_locked">Unlock Kiwi to go on.</string>
     <string name="problem_last_lock">One way to unlock Kiwi has to stay.</string>
+    <string name="problem_not_saved">The file could not be saved there. Choose another place.</string>
     <string name="problem_unexpected">Something went wrong in Kiwi.</string>
     <string name="problem_kept_unread">Kiwi could not read what it keeps on this phone. Try again.</string>
     <string name="problem_key_lost">This way to unlock Kiwi is gone. Use another, or join as controller again.</string>

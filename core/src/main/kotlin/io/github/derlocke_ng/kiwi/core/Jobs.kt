@@ -52,6 +52,8 @@ object Jobs {
         return Job(
             j.text("id") ?: id, j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"),
             summary, (j["restarts_control"] as? JsonPrimitive)?.content == "true",
+            (j["retry"] as? JsonObject)?.let { r -> Retry(r.texts("hosts"), r.texts("skip"), r.text("ask").orEmpty()) }?.takeIf { it.hosts.isNotEmpty() },
+            "retry" in j,
         )
     }
 
@@ -94,6 +96,16 @@ object Jobs {
 
     private val MANY = setOf("apply", "update")
     private val PLAIN = setOf("status", "plan", "check", "backup", "unlock", "wake", "reboot", "mtu")
+
+    /**
+     * The job [id] again as it was asked (its app, its snapshot), on the machines its `retry` names; with [skip] without
+     * those that failed (kiwi-server 2.411): the new job's name.
+     */
+    fun again(api: ControlApi, id: String, skip: Boolean): String {
+        if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
+        val j = answered(api.call("POST", "/api/jobs/$id/again", JsonObject(if (skip) mapOf("skip" to JsonPrimitive(true)) else emptyMap())))
+        return j.text("job")?.takeIf { isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
+    }
 
     /**
      * The same [action] again on [hosts], as the page's Retry and Skip do: the new job's name. Several machines go to

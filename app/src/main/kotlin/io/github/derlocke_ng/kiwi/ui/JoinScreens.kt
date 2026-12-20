@@ -105,6 +105,7 @@ fun Problem.text(): Int = when (this) {
     Problem.Refused -> R.string.problem_refused
     Problem.VpnNotAllowed -> R.string.problem_vpn_not_allowed
     Problem.VpnFailed -> R.string.problem_vpn_failed
+    Problem.NotSaved -> R.string.problem_not_saved
     Problem.Unexpected -> R.string.problem_unexpected
     Problem.KeyLost -> R.string.problem_key_lost
     Problem.KeptUnread -> R.string.problem_kept_unread

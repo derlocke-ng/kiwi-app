@@ -46,6 +46,8 @@ internal class PlaceWays(
     val busy: Boolean = false,
     /** A machine's install media fetched into the phone's Downloads (the page's Fetch, `media-file:NAME`). */
     val fetch: ((name: String) -> Unit)? = null,
+    /** A file of the control node (the network backup): saved where the owner says. */
+    val save: (path: String) -> Unit = {},
 )
 
 /**
@@ -102,6 +104,8 @@ internal fun PlaceScreen(
                     onTab != null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('?') -> onTab(act.to.substringBefore('#'))
                     else -> ways.open(act.to)
                 }
+                // a machine's install media are a GB: fetched from their own place, resumed and checked
+                is Act.Download -> if (installMediaPlace(act.path) != act.path) ways.open(act.path) else ways.save(act.path)
                 is Act.Copy -> clipboard.setText(AnnotatedString(act.text))
                 is Act.Send -> {
                     val go = {

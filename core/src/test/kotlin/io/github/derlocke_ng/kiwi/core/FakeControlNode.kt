@@ -119,8 +119,11 @@ class FakeControlNode(
     var devicesByName = true
     var groups = """["family", "guests"]"""
 
+    /** What `GET /backups/network.tar` answers: its content type and the bytes. */
+    var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
+
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -435,6 +438,15 @@ class FakeControlNode(
                             devices[name] = config
                             x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
                         }
+                    }
+                }
+                "GET /backups/network.tar" -> {
+                    if (tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")] == null) {
+                        x.send(401, "error" to "who?")
+                    } else {
+                        x.responseHeaders.add("Content-Type", networkBackup.first)
+                        x.sendResponseHeaders(200, networkBackup.second.size.toLong())
+                        x.responseBody.use { it.write(networkBackup.second) }
                     }
                 }
                 // as kiwi-server's: /run takes one host (of several the last one), /run-many several, for a few actions
@@ -1116,6 +1128,19 @@ class FakeControlNode(
                             if (running) job.state = "stopped"
                             x.sendText(200, """{"stopped": $running}""")
                         }
+                        // the job again as it was asked (kiwi-server 2.411)
+                        rest.endsWith("/again") -> {
+                            val what = job.retry?.let { Json.parseToJsonElement(it) as? JsonObject }
+                            val skip = (body["skip"] as? JsonPrimitive)?.content == "true"
+                            val on = (what?.get(if (skip) "skip" else "hosts") as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
+                            if (on.isEmpty()) {
+                                x.send(400, "error" to if (skip) "no machine is left to go on with" else "it went through")
+                            } else {
+                                val next = "20261220-1100%02d-a1b2c%d".format(jobs.size, jobs.size)
+                                jobs[next] = FakeJob(job.action, on, at = job.at, module = job.module)
+                                x.send(200, "job" to next)
+                            }
+                        }
                         rest.endsWith("/log") && (x.requestURI.query ?: "").contains("text=1") -> {
                             val show = (x.requestURI.query ?: "").substringAfter("show=", "all").substringBefore('&')
                             val raw = job.log.lines().filter { show != "errors" || "fatal" in it || "failed" in it }.joinToString("\n").toByteArray()
@@ -1141,7 +1166,8 @@ class FakeControlNode(
                                     "hosts" to kotlinx.serialization.json.JsonArray(job.hosts.map { JsonPrimitive(it) }),
                                     "user" to JsonPrimitive(who), "state" to JsonPrimitive(job.state),
                                     "restarts_control" to JsonPrimitive(job.restartsControl),
-                                ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()),
+                                ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
+                                    (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )
                     }
