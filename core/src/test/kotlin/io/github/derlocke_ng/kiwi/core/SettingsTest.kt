@@ -91,9 +91,6 @@ class SettingsTest {
                 apply = true,
             )
             assertEquals(Saved(3, "20261208-100000-abc123", null, emptyMap()), saved)
-            // an older control node says only how many
-            node.savedAsNumber = true
-            assertEquals(1, Settings.save(api, "papaya", mapOf("network.address" to Change.Text("10.0.0.9")), apply = false).saved)
             val body = node.settingsPosted.last()
             assertEquals(JsonPrimitive("papaya"), body["host"])
             assertEquals(
@@ -111,6 +108,9 @@ class SettingsTest {
             // every machine's, without applying
             assertNull(Settings.save(api, null, mapOf("network.dns" to Change.Text("")), apply = false).job)
             assertEquals(JsonNull, node.settingsPosted.last()["host"])
+            // an older control node says only how many
+            node.savedAsNumber = true
+            assertEquals(1, Settings.save(api, "papaya", mapOf("network.address" to Change.Text("10.0.0.9")), apply = false).saved)
         }
     }
 
