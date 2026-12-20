@@ -1790,8 +1790,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             try {
+                val job = followed?.takeIf { it.id == id }?.job
                 val next = io { Jobs.again(now.api, id, skip) }
                 startedHere(next)
+                if (job != null) askedDown(now, job.action, job.retry?.hosts.orEmpty())
                 if (stillIn(now)) then(next)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
@@ -2721,7 +2723,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (!stillIn(now)) return@launch
                 seen = read
                 seenAt = System.currentTimeMillis()
-                down = read.look?.down.orEmpty()
+                down = read.look?.down.orEmpty().withControl()
                 goingDown = io.github.derlocke_ng.kiwi.core.Down.ofControl(down, goingDown, System.currentTimeMillis() / 1000)
                 readTable(quiet = true)
                 readSteps(now)
@@ -2929,7 +2931,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     readPlace(here, quiet = true)
                 }
                 when {
-                    sent is io.github.derlocke_ng.kiwi.core.Sent.Job -> startedHere(sent.id)
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Job -> {
+                        startedHere(sent.id)
+                        // the page's own Reboot and Power off, at a machine's ⋮
+                        val sentOf = act.fields + typed
+                        askedDown(now, sentOf.firstOrNull { it.first == "action" }?.second.orEmpty(), sentOf.filter { it.first == "host" }.map { it.second })
+                    }
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Place && "saved=" in sent.to -> if ("saved=0" !in sent.to) notice = Notice(Notice.What.Saved)
                     // no words of the page's own came with it
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Place || sent is io.github.derlocke_ng.kiwi.core.Sent.Said && sent.text.isEmpty() && !sent.bad -> notice = Notice(Notice.What.Done)
@@ -3896,16 +3903,22 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun downNow(): List<io.github.derlocke_ng.kiwi.core.Down> =
         (down + listOfNotNull(goingDown?.takeIf { g -> down.none { it.name == g.name } })).filter { it.goesOn(System.currentTimeMillis() / 1000) }
 
+    /** Whether the control page itself runs on machine [name]: known from the network, whatever an announcement says of it. */
+    private fun isControl(name: String): Boolean = seen.network?.machines.orEmpty().any { it.name == name && "control" in it.modules }
+
+    private fun List<io.github.derlocke_ng.kiwi.core.Down>.withControl() = map { if (!it.control && isControl(it.name)) it.copy(control = true) else it }
+
     /** Kiwi itself asked for the control node's restart: known at once, whether or not its word still reaches the phone. */
     private fun askedDown(now: Session.In, action: String, hosts: List<String>) {
         if (action != "reboot" && action != "poweroff") return
-        val control = seen.network?.machines.orEmpty().firstOrNull { it.name in hosts && "control" in it.modules } ?: return
-        goingDown = io.github.derlocke_ng.kiwi.core.Down(control.name, action, now.membership.name, System.currentTimeMillis() / 1000, control = true, unlock = false)
+        val control = hosts.firstOrNull(::isControl) ?: return
+        goingDown = io.github.derlocke_ng.kiwi.core.Down(control, action, now.membership.name, System.currentTimeMillis() / 1000, control = true, unlock = false)
         silent(now, planned = true)
     }
 
-    private fun heardDown(now: Session.In, list: List<io.github.derlocke_ng.kiwi.core.Down>) {
+    private fun heardDown(now: Session.In, said: List<io.github.derlocke_ng.kiwi.core.Down>) {
         if (!stillIn(now)) return
+        val list = said.withControl()
         val went = list.any { it.control } && down.none { it.control }
         down = list
         list.firstOrNull { it.control }?.let { goingDown = it }
