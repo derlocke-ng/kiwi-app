@@ -308,6 +308,10 @@ class RegistryTest {
         val rogue = Registry("Kiwi", "com", null, emptyList(), emptyList(), "", "", "https://status.gate.home/")
         assertFalse(rogue.has("accounts.example.com"))
         assertFalse(rogue.names.contains("*.com"))
+        // networks are really called .kiwi, an ending of the Internet too: their own pages stay theirs
+        val kiwi = Registry("Kiwi", "kiwi", null, emptyList(), emptyList(), "", "", "")
+        assertTrue(kiwi.has("cloud.papaya.kiwi"))
+        assertEquals(listOf("*.kiwi"), kiwi.names)
         // the names it names itself stay its own; a private domain stays one
         assertTrue(rogue.has("status.gate.home"))
         assertTrue(Registry("Kiwi", "home", null, emptyList(), emptyList(), "", "", "").has("cloud.papaya.home"))
