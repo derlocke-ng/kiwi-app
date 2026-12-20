@@ -810,7 +810,7 @@ class PicturesTest {
                     emptyList(),
                 ),
             ),
-            false, {}, { _, _ -> },
+            false, {}, onRestoreAll = {}, onRestore = { _, _ -> },
         )
     }
 
