@@ -587,7 +587,7 @@
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
     <string name="notice_back">%1$s is running again.</string>
-    <string name="alert_emergency">Emergency</string>
+    <string name="alert_emergency">Incident</string>
     <string name="alert_odd">Something odd</string>
     <plurals name="odd_many">
         <item quantity="one">%1$d thing happened that nobody planned</item>
