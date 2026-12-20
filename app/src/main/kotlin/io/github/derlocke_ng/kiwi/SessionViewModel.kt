@@ -3697,6 +3697,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     // ---- the unlock kit (kiwi-server's docs/design/unlock-kit.md) ----
     private val kits by lazy { io.github.derlocke_ng.kiwi.unlock.KitStore(getApplication<Application>().filesDir) }
     private val bootPlaces by lazy { io.github.derlocke_ng.kiwi.unlock.BootPlaces(getApplication<Application>().filesDir) }
+    private val unlockLog by lazy { io.github.derlocke_ng.kiwi.core.UnlockLog(File(getApplication<Application>().filesDir, "unlocks.json")) }
     private val unlockPrefs by lazy { getApplication<Application>().getSharedPreferences("unlock", android.content.Context.MODE_PRIVATE) }
 
     /**
@@ -3706,6 +3707,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun lookAtKit() {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
+            // what this phone unlocked itself while the control node was away, for its audit log
+            runCatching { io { unlockLog.send(now.api) } }
             runCatching {
                 io {
                     val state = io.github.derlocke_ng.kiwi.core.UnlockKit.state(now.api) ?: return@io
@@ -3840,6 +3843,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         awayOpening = name
         awayEnded = null
         viewModelScope.launch {
+            var way = ""
             val ended = runCatching {
                 io {
                     val kept = kits.read()?.first ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
@@ -3851,10 +3855,21 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         runCatching { kits.kept() }.onFailure { if (n < 3) Thread.sleep(300) }.takeIf { it.isSuccess }
                     } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
                     val known = ssh.getOrNull() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.NotLetIn
-                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password)
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password) { sent ->
+                        way = machine.tunnels.firstOrNull { it.address == sent.address.hostAddress && it.port == sent.port }?.master ?: "lan"
+                    }
                 }
             }.getOrElse { io.github.derlocke_ng.kiwi.core.Unlocked.Refused(it.message.orEmpty().take(200)) }
             awayOpening = null
+            // written down before anything else: the control node could not, and gets it once it is back
+            when (ended) {
+                io.github.derlocke_ng.kiwi.core.Unlocked.Opened -> "opened"
+                is io.github.derlocke_ng.kiwi.core.Unlocked.Refused -> "refused".takeIf { way.isNotEmpty() }
+                io.github.derlocke_ng.kiwi.core.Unlocked.OtherKey -> "other-key"
+                else -> null
+            }?.let { how ->
+                runCatching { io { unlockLog.add(io.github.derlocke_ng.kiwi.core.UnlockDone(name, System.currentTimeMillis() / 1000, how, way)) } }
+            }
             if (session !is Session.Away) return@launch
             awayEnded = name to ended
             if (ended == io.github.derlocke_ng.kiwi.core.Unlocked.Opened) {
@@ -3999,7 +4014,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun forget() {
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
-            runCatching { io { kits.forget(); bootPlaces.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
+            runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
             runCatching { io { io.github.derlocke_ng.kiwi.unlock.Watcher.forget(getApplication()) } }
             watching = false
             goingDown = null

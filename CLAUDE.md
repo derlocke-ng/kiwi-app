@@ -80,6 +80,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   With Kiwi closed `Watcher` asks the boot systems itself then (`BootLook`, `BootPlaces`: no password in it).
   The control node's own restart is remembered over Kiwi's lock (`goingDown`), known at once where Kiwi asked for it,
   and the screen stays on while one waits (`KeepAwake`, ten minutes at most; the owner, 20 Dec 2026).
+- **An unlock from the phone is written down** (`UnlockLog`; the owner, 20 Dec 2026): the control node is away while it
+  happens, so Kiwi keeps machine, time, way and how it ended, and hands it over after the next login
+  (`POST /api/unlock/done`, not in kiwi-server yet: kept until it is).
 - **What rests sealed is never replaced because it could not be read** (a review, 18 Dec 2026): `Sealer` opens the
   VPN, the phone's SSH key for the boot systems and the watch token. `SealBroken`: never again, so a new one may take
   its place; anything else (`Problem.KeptUnread`): not now, left as it is and asked again. Opening makes no Keystore

@@ -76,13 +76,16 @@ object DiskUnlock {
 
     /**
      * Send [password] to [machine]'s boot system by the first of [ways] where it waits. One that shows another key
-     * gets nothing, and the next is tried.
+     * gets nothing, and the next is tried. [onSent]: the way the password went.
      */
-    fun unlock(machine: KitMachine, ways: List<Way>, key: SshKey, password: String, goneWithinMs: Long = GONE_MS): Unlocked {
+    fun unlock(machine: KitMachine, ways: List<Way>, key: SshKey, password: String, goneWithinMs: Long = GONE_MS, onSent: (Way) -> Unit = {}): Unlocked {
         val met = mutableListOf<Unlocked>()
         for (way in ways) {
             val ended = unlock(machine.copy(port = way.port), listOf(way.address), key, password, way.socket, goneWithinMs)
-            if (ended !in NOT_SENT) return ended
+            if (ended !in NOT_SENT) {
+                onSent(way)
+                return ended
+            }
             met += ended
         }
         return NOT_SENT.firstOrNull { it in met } ?: Unlocked.Silent

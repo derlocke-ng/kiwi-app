@@ -119,6 +119,9 @@ class FakeControlNode(
     var devicesByName = true
     var groups = """["family", "guests"]"""
 
+    /** The unlocks phones said they made (`POST /api/unlock/done`); null: an older control node, which has no such thing. */
+    var unlocksDone: MutableList<String>? = mutableListOf()
+
     /** What `GET /backups/network.tar` answers: its content type and the bytes. */
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
@@ -438,6 +441,15 @@ class FakeControlNode(
                             devices[name] = config
                             x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
                         }
+                    }
+                }
+                "POST /api/unlock/done" -> when {
+                    tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")] == null -> x.send(401, "error" to "who?")
+                    unlocksDone == null -> x.sendText(404, """{"detail": "Not Found"}""")
+                    else -> {
+                        val list = (body["unlocks"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { it.toString() }
+                        unlocksDone!! += list
+                        x.sendText(200, """{"taken": ${list.size}}""")
                     }
                 }
                 "GET /backups/network.tar" -> {
