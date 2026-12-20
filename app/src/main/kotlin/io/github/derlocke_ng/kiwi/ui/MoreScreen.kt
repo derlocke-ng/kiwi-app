@@ -153,7 +153,7 @@ fun MoreScreen(
         OutlinedButton(onClick = onLock, modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.lock_now))
         }
-        AreaGroup(R.string.notes)
+        AreaGroup(R.string.notifications)
         ListItem(
             headlineContent = { Text(stringResource(R.string.notes_more)) },
             supportingContent = { Text(stringResource(R.string.notes_more_what)) },
