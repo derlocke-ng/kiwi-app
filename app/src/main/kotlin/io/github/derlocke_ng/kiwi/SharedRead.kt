@@ -19,13 +19,14 @@ internal class SharedRead(private val most: Int, private val deadlineMs: Long = 
         val read = CompletableFuture<String?>()
         val from = java.util.concurrent.atomic.AtomicReference<InputStream?>()
         Thread({
-            try {
-                read.complete(open()?.also(from::set)?.use { whole(it) })
-            } catch (e: Exception) {
-                read.complete(null)
-            } finally {
-                busy.set(false)
+            val text = try {
+                open()?.also(from::set)?.use { whole(it) }
+            } catch (e: Throwable) {
+                null
             }
+            // free before it is said: whoever gets this one may come with the next at once
+            busy.set(false)
+            read.complete(text)
         }, "kiwi-shared").apply { isDaemon = true }.start()
         return try {
             read.get(deadlineMs, TimeUnit.MILLISECONDS)

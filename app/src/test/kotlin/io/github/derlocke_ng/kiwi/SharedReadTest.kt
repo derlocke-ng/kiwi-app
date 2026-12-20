@@ -43,6 +43,12 @@ class SharedReadTest {
     }
 
     @Test
+    fun oneRightAfterTheOtherIsReadToo() {
+        val shared = SharedRead(1024)
+        repeat(2_000) { i -> assertEquals("$i", shared.text { ByteArrayInputStream("$i".toByteArray()) }) }
+    }
+
+    @Test
     fun tooLongOrNoneAtAllIsNothing() {
         val shared = SharedRead(10)
         assertNull(shared.text { ByteArrayInputStream(ByteArray(11)) })
