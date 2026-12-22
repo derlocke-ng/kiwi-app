@@ -408,6 +408,9 @@
     <string name="vpn_sub_split">Only this network goes through it.</string>
     <string name="vpn_sub_off">This phone is not on the network.</string>
     <string name="vpn_sub_site">You are at a site of the network: not needed.</string>
+    <string name="vpn_sub_connecting">Looking for a master.</string>
+    <string name="vpn_tight">Nothing gets past the VPN</string>
+    <string name="vpn_tight_what">“Block connections without VPN” is on.</string>
     <string name="vpn_sub_silent">Kiwi keeps trying.</string>
     <string name="vpn_answers">Answers</string>
     <string name="vpn_silent_since">No answer since %1$s</string>

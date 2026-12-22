@@ -295,7 +295,15 @@ fun VpnScreen(
                 null -> ""
             }
             VpnHead(seen, where) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
-            if (seen.blocks) {
+            // on, and everything through it: what the owner set the phone to is as it should be, and no warning
+            if (seen.blocks && seen.on && seen.through == Through.Everything) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.vpn_tight)) },
+                    supportingContent = { Text(stringResource(R.string.vpn_tight_what)) },
+                    trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onPhoneSettings),
+                )
+            } else if (seen.blocks) {
                 val warn = State.Warn.tone()
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -442,6 +450,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
                         stands == Stands.Off -> stringResource(R.string.vpn_sub_off)
                         stands == Stands.Silent -> stringResource(R.string.vpn_sub_silent)
+                        stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
                         seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
                         else -> stringResource(R.string.vpn_sub_split)
                     },
@@ -449,8 +458,8 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                 )
                 if (where.isNotEmpty()) Text(where, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            // by itself, it is not switched by hand
-            Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy && !seen.auto)
+            // by itself, it is not switched by hand: a greyed switch that is on looked like one that is off
+            if (!seen.auto) Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy)
         }
     }
 }
