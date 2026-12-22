@@ -109,6 +109,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Kiwi's package, with the invite in `?f=` (`Invite`): another app cannot take it, as it can a plain `kiwi://` link.
 - **What the owner did has an end they see** (the owner, 19 Dec 2026): `Notice`, one line at the foot: Saved, Done, or
   a job started here and how it ended, its screen left or not.
+- **What a form did is the control node's one sentence** (kiwi-server 1067): the redirect's address carries `answer=TOKEN`,
+  the first read of it has `said`. `Places.send` takes it along at once (`Sent.Place.said`), the notice shows it, and no
+  address Kiwi keeps has the token. An older control node: Saved or Done.
 - **Files and Retry are the control node's word** (kiwi-server 2.411): a button's `type: download` (`Act.Download`; the
   network backup by its path from an older one) is saved where the owner says, fetched whole, looked at and read again
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and

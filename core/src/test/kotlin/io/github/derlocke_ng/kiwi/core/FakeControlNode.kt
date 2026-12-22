@@ -289,6 +289,10 @@ class FakeControlNode(
     @Volatile
     var sentToLogin = 0
 
+    /** Where `POST /machines/rename` leads (303), and the sentence said once at the address with `answer=TOKEN`. */
+    var renamedTo: String? = null
+    var answerOnce = ""
+
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
 
@@ -859,7 +863,15 @@ class FakeControlNode(
                         x.close()
                     } else {
                         if (x.requestMethod == "POST") formsSent += raw
-                        x.sendText(200, """{"place": {"title": "Machines", "parts": []}, "said": "", "here": "/machines", "acts": {}}""")
+                        val leads = renamedTo.takeIf { x.requestMethod == "POST" }
+                        if (leads != null) {
+                            x.responseHeaders.add("Location", leads)
+                            x.sendResponseHeaders(303, -1)
+                            x.close()
+                        } else {
+                            val said = if (x.requestURI.query.orEmpty().contains("answer=")) answerOnce.also { answerOnce = "" } else ""
+                            x.sendText(200, """{"place": {"title": "Machines", "parts": []}, "said": "$said", "here": "/machines", "acts": {}}""")
+                        }
                     }
                 }
                 "GET /devices" -> {

@@ -425,11 +425,12 @@ internal fun stepSettings(to: String): String? = Regex("^/hosts/([a-z0-9][a-z0-9
 
 /**
  * A machine's settings saved from its own page (Take SITE, kiwi-server 881: the settings form posted with one field),
- * whose answer leads to its settings (`/hosts/NAME/settings?saved=1`): Kiwi stays on [here] and reads it again.
+ * whose answer leads to its settings (`/hosts/NAME/settings?saved=1`, or with a sentence, [said]): Kiwi stays on [here]
+ * and reads it again.
  */
-internal fun savedFrom(to: String, here: String): Boolean {
+internal fun savedFrom(to: String, here: String, said: String = ""): Boolean {
     val name = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})$").find(here.substringBefore('?').substringBefore('#'))?.groupValues?.get(1) ?: return false
-    return to.substringBefore('#').substringBefore('?') == "/hosts/$name/settings" && Regex("[?&]saved=").containsMatchIn(to)
+    return to.substringBefore('#').substringBefore('?') == "/hosts/$name/settings" && (said.isNotEmpty() || Regex("[?&]saved=").containsMatchIn(to))
 }
 
 /** Whether Kiwi has its own screen for it (a chevron), or it is the page's (an arrow out). */

@@ -115,7 +115,7 @@ internal fun PlaceScreen(
                             ways.send(path, act, typed) { sent ->
                                 when (sent) {
                                     is Sent.Job -> ways.job(sent.id)
-                                    is Sent.Place -> if (sent.to.substringBefore('#') == path || savedFrom(sent.to, path)) onRead() else ways.replace(sent.to)
+                                    is Sent.Place -> if (sent.to.substringBefore('#') == path || savedFrom(sent.to, path, sent.said)) onRead() else ways.replace(sent.to)
                                     // a short word of what was done goes by at the foot (the view model's notice); the rest stands here
                                     is Sent.Said -> said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
                                     is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to false }

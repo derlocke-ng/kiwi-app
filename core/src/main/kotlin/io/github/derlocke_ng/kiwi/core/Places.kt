@@ -40,7 +40,9 @@ sealed interface Act {
 /** What sending a form led to: a job to follow, another place, or the page's words of what went wrong. */
 sealed interface Sent {
     data class Job(val id: String) : Sent
-    data class Place(val to: String) : Sent
+
+    /** The next place, [to], and the control node's one sentence of what was done ([said]; kiwi-server 1067, empty from an older one). */
+    data class Place(val to: String, val said: String = "") : Sent
     data class Said(val text: String, val bad: Boolean) : Sent {
         /** One short sentence of what was done: it goes by at the foot. What went wrong, or is longer, stays on the place. */
         val passing: Boolean get() = !bad && text.isNotEmpty() && text.length <= 120 && '\n' !in text
@@ -126,7 +128,7 @@ object Places {
                 val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(to.substringBefore('?'))?.groupValues?.get(1)
                 when {
                     job != null -> Sent.Job(job)
-                    pathOk(to) -> Sent.Place(to)
+                    pathOk(to) -> withoutAnswer(to).let { Sent.Place(it, if (it == to) "" else saidAt(api, to)) }
                     else -> Sent.Said("", false)
                 }
             }
@@ -135,6 +137,17 @@ object Places {
                 ?: Sent.Said(answer.text("said").orEmpty(), false)
             else -> Sent.Said(answer.text("error") ?: of(answer.json)?.said.orEmpty(), true)
         }
+    }
+
+    /** The address without the token of its one sentence (`answer=`): the same place, read again and again. */
+    fun withoutAnswer(to: String): String = Regex("([?&])answer=[^&#]*(&?)").replace(to) { if (it.groupValues[2].isEmpty()) "" else it.groupValues[1] }
+
+    /** What was done, in the control node's words: said to the first who reads the address with its token, a place or not. */
+    private fun saidAt(api: ControlApi, to: String): String = try {
+        api.call("GET", to.substringBefore('#')).text("said").orEmpty()
+    } catch (_: KiwiException) {
+        // the form is done: only its sentence got lost
+        ""
     }
 
     private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()

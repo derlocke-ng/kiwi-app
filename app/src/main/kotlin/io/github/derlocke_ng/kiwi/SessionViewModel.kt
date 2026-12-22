@@ -3189,6 +3189,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         val sentOf = act.fields + typed
                         askedDown(now, sentOf.firstOrNull { it.first == "action" }?.second.orEmpty(), sentOf.filter { it.first == "host" }.map { it.second })
                     }
+                    // the control node's own sentence; from an older one, what its address says
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Place && sent.said.isNotEmpty() -> notice = Notice(Notice.What.Said, id = sent.said)
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Place && "saved=" in sent.to -> if ("saved=0" !in sent.to) notice = Notice(Notice.What.Saved)
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Said && sent.passing -> notice = Notice(Notice.What.Said, id = sent.text)
                     // no words of the page's own came with it
