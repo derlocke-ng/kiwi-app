@@ -275,7 +275,7 @@ fun checkNow(api: ControlApi): Boolean {
 /**
  * Whether the control node's secret store is closed (`locked` in `GET /healthz`, which every
  * kiwi-server answers): after a reboot or an update it knows nothing of the network until the
- * control page's password opens it again, and answers a controller with an empty network.
+ * network password opens it again, and answers a controller with an empty network.
  * False where it says nothing.
  */
 fun storeClosed(api: ControlApi): Boolean {
@@ -285,7 +285,7 @@ fun storeClosed(api: ControlApi): Boolean {
 }
 
 /**
- * The closed secret store opened with the control page's password (`POST /api/store/open`,
+ * The closed secret store opened with the network password (`POST /api/store/open`,
  * kiwi-server 626), with the page login's checks. True when it is open; false where the control
  * node has no way for it (an older one: the page's own login opens it). A wrong password, or
  * five in ten minutes: [Problem.Refused] with the control node's words.

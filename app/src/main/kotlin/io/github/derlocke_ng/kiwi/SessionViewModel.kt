@@ -125,6 +125,7 @@ import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.ui.AccountOp
 import io.github.derlocke_ng.kiwi.ui.SourceOp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.net.InetAddress
 
@@ -3059,7 +3060,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     var servicesPage: ServicesPage? by mutableStateOf(null)
         private set
 
-    /** The control node's secret store is closed: it shows nothing until the control page's password opens it. */
+    /** The control node's secret store is closed: it shows nothing until the network password opens it. */
     var storeClosed by mutableStateOf(false)
         private set
 
@@ -3204,7 +3205,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    /** The control page's password asked to open the closed store; being sent; what went wrong. */
+    /** The network password asked to open the closed store; being sent; what went wrong. */
     var storeAsking by mutableStateOf(false)
         private set
     var storeOpening by mutableStateOf(false)
@@ -3218,7 +3219,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /**
-     * The closed secret store opened with the control page's password (`POST /api/store/open`);
+     * The closed secret store opened with the network password (`POST /api/store/open`);
      * then everything read again. A control node without it: [onOlder] (the page's own login).
      */
     fun openStore(password: String, onOlder: () -> Unit) {
@@ -3962,24 +3963,31 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun lookAtKit() {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
-            // what this phone unlocked itself while the control node was away, for its audit log
-            runCatching { io { unlockLog.send(now.api) } }
-            runCatching {
-                io {
-                    val state = io.github.derlocke_ng.kiwi.core.UnlockKit.state(now.api) ?: return@io
-                    // a key that cannot be read now stays the one the boot systems know; the kit is fetched all the same
-                    runCatching {
-                        val ssh = kits.sshKey()
-                        if (!state.key || unlockPrefs.getString("sent", null) != ssh.public) {
-                            io.github.derlocke_ng.kiwi.core.UnlockKit.setKey(now.api, ssh.public)
-                            unlockPrefs.edit().putString("sent", ssh.public).apply()
-                        }
+            // one after the other: asked at the login and by the screen at once, the kit was fetched twice
+            lookingAtKit.withLock { kitLookedAt(now) }
+        }
+    }
+
+    private val lookingAtKit = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun kitLookedAt(now: Session.In) {
+        // what this phone unlocked itself while the control node was away, for its audit log
+        runCatching { io { unlockLog.send(now.api) } }
+        runCatching {
+            io {
+                val state = io.github.derlocke_ng.kiwi.core.UnlockKit.state(now.api) ?: return@io
+                // a key that cannot be read now stays the one the boot systems know; the kit is fetched all the same
+                runCatching {
+                    val ssh = kits.sshKey()
+                    if (!state.key || unlockPrefs.getString("sent", null) != ssh.public) {
+                        io.github.derlocke_ng.kiwi.core.UnlockKit.setKey(now.api, ssh.public)
+                        unlockPrefs.edit().putString("sent", ssh.public).apply()
                     }
-                    val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
-                    val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
-                    // where the boot systems answer, without a password: for the look while Kiwi is locked
-                    if (kept == null || bootPlaces.read().isEmpty()) bootPlaces.write(io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).machines)
                 }
+                val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
+                val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
+                // where the boot systems answer, without a password: for the look while Kiwi is locked
+                if (kept == null || bootPlaces.read().isEmpty()) bootPlaces.write(io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).machines)
             }
         }
     }

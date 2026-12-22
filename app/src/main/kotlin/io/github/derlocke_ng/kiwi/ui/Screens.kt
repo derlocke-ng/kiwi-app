@@ -687,7 +687,7 @@ private fun PhoneVpnCard(phone: PhoneVpn, onVpn: () -> Unit) {
 
 /**
  * The control node's secret store is closed (after a reboot or an update): it knows nothing of the
- * network until the control page's password opens it, so everything here is empty. The page's
+ * network until the network password opens it, so everything here is empty. The page's
  * words, and its login opened inside Kiwi.
  */
 @Composable
@@ -707,7 +707,7 @@ private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.pa
 }
 
 /**
- * The control page's password, to open the closed secret store. Typed only, never kept, and the
+ * The network password, to open the closed secret store. Typed only, never kept, and the
  * screen kept out of screenshots while it is asked.
  */
 @Composable
@@ -727,7 +727,6 @@ fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.ki
 @Composable
 internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onDone: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.store_password_what))
         OutlinedTextField(
             value = password,
             onValueChange = onChange,

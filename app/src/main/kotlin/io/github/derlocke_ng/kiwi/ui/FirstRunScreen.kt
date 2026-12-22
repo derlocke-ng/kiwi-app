@@ -54,7 +54,7 @@ import io.github.derlocke_ng.kiwi.core.Starter
 import io.github.derlocke_ng.kiwi.core.controllerNameFrom
 import io.github.derlocke_ng.kiwi.core.isControllerName
 
-/** The control page's password: as long as kiwi-server asks for (control.MIN_PASSWORD). */
+/** The network password: as long as kiwi-server asks for (control.MIN_PASSWORD). */
 private const val PAGE_PASSWORD = 12
 
 /**
