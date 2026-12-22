@@ -91,6 +91,14 @@ internal fun noticeText(n: io.github.derlocke_ng.kiwi.Notice): String = when (n.
     io.github.derlocke_ng.kiwi.Notice.What.Allowed -> stringResource(R.string.notice_allowed, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Refused -> stringResource(R.string.notice_refused, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Done -> stringResource(R.string.notice_done)
+    io.github.derlocke_ng.kiwi.Notice.What.Removed -> stringResource(R.string.notice_removed, n.id)
+    io.github.derlocke_ng.kiwi.Notice.What.Withdrawn -> stringResource(R.string.notice_withdrawn)
+    io.github.derlocke_ng.kiwi.Notice.What.Deleted -> stringResource(R.string.notice_deleted)
+    io.github.derlocke_ng.kiwi.Notice.What.Muted -> stringResource(R.string.notice_muted, n.id)
+    io.github.derlocke_ng.kiwi.Notice.What.Published -> stringResource(R.string.notice_published)
+    io.github.derlocke_ng.kiwi.Notice.What.FullTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_everything))
+    io.github.derlocke_ng.kiwi.Notice.What.SplitTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_network))
+    io.github.derlocke_ng.kiwi.Notice.What.Said -> n.id
     io.github.derlocke_ng.kiwi.Notice.What.JobEnded -> stringResource(
         R.string.notice_job, n.job?.let { actionText(it.action, it.machines, it.module) } ?: n.id, stringResource(jobState(n.state).first),
     )

@@ -127,4 +127,13 @@ class PlacesTest {
             assertEquals(false, Backups.isTar("<html>".toByteArray()))
         }
     }
+
+    @Test
+    fun `one short sentence of what was done goes by, the rest stays`() {
+        assertEquals(true, Sent.Said("quince is muted.", false).passing)
+        assertEquals(false, Sent.Said("quince is off.", true).passing)
+        assertEquals(false, Sent.Said("", false).passing)
+        assertEquals(false, Sent.Said("a".repeat(121), false).passing)
+        assertEquals(false, Sent.Said("one\ntwo", false).passing)
+    }
 }

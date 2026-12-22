@@ -41,7 +41,10 @@ sealed interface Act {
 sealed interface Sent {
     data class Job(val id: String) : Sent
     data class Place(val to: String) : Sent
-    data class Said(val text: String, val bad: Boolean) : Sent
+    data class Said(val text: String, val bad: Boolean) : Sent {
+        /** One short sentence of what was done: it goes by at the foot. What went wrong, or is longer, stays on the place. */
+        val passing: Boolean get() = !bad && text.isNotEmpty() && text.length <= 120 && '\n' !in text
+    }
 
     /** The page stayed and shows something once (a new invite code): [once] for Kiwi's dialog. */
     class Shown(val once: List<OnceShown>, val said: String) : Sent

@@ -254,6 +254,12 @@ class Notice(val what: What, val job: Job? = null, val id: String = "", val stat
 
         /** The new controller [id] was allowed, or refused, from here. */
         Allowed, Refused,
+
+        /** What was done, about [id] where it names one. */
+        Removed, Withdrawn, Deleted, Muted, Published, FullTunnel, SplitTunnel,
+
+        /** The control node's own sentence, in [id]. */
+        Said,
     }
 }
 
@@ -691,7 +697,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         invites = invites.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             val read = try {
-                Shown(value = io { Add.withdraw(now.api, id) })
+                Shown(value = io { Add.withdraw(now.api, id) }).also { if (stillIn(now)) notice = Notice(Notice.What.Withdrawn) }
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else invites.copy(problem = e.told(), detail = e.detail)
             }
@@ -847,7 +853,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         desktopInstall = name to before.copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             val read = try {
-                Shown(value = io { DesktopInstalls.save(now.api, name, changes, network, dhcp, wifiSsid, wifiPassword, noWifi) })
+                Shown(value = io { DesktopInstalls.save(now.api, name, changes, network, dhcp, wifiSsid, wifiPassword, noWifi) }).also { if (stillIn(now)) notice = Notice(Notice.What.Saved) }
             } catch (e: FormRefused) {
                 desktopWrong = e.wrong
                 before.copy(loading = false, problem = Problem.Refused, detail = e.said)
@@ -1104,6 +1110,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             val read = try {
                 io { Store.deleteOld(now.api) }
                 deleted = true
+                if (stillIn(now)) notice = Notice(Notice.What.Deleted)
                 Shown(value = io { Store.read(now.api) })
             } catch (e: KiwiException) {
                 // deleted, but not read again: what was kept is gone all the same
@@ -2062,7 +2069,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun readDevice(name: String) = deviceAsk(name) { api -> Devices.get(api, name) }
 
     /** Change what goes through a device's VPN; its new config is shown. */
-    fun changeDevice(name: String, everything: Boolean) = deviceAsk(name) { api -> Devices.through(api, name, split = !everything) }
+    fun changeDevice(name: String, everything: Boolean) = deviceAsk(name, Notice(if (everything) Notice.What.FullTunnel else Notice.What.SplitTunnel, id = name)) { api -> Devices.through(api, name, split = !everything) }
 
     /** Take a device off the VPN: its key no longer works. [then] when it is done. */
     fun removeDevice(name: String, then: () -> Unit) {
@@ -2076,6 +2083,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (!stillIn(now)) return@launch
                 devices = devices.copy(loading = false, value = devices.value?.let { it.copy(devices = it.devices - name) })
                 if (deviceName == name) forgetDevice(name)
+                notice = Notice(Notice.What.Removed, id = name)
                 then()
             } catch (e: KiwiException) {
                 if (loggedOut(now, e) || !stillIn(now)) return@launch
@@ -2098,7 +2106,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The device whose screen is open: what comes back for another one is dropped. */
     private var deviceName: String? = null
 
-    private fun deviceAsk(name: String, ask: (ControlApi) -> DeviceInfo) {
+    private fun deviceAsk(name: String, done: Notice? = null, ask: (ControlApi) -> DeviceInfo) {
         val now = session as? Session.In ?: return
         if (device.loading && deviceName == name) return
         deviceRead?.cancel()
@@ -2106,7 +2114,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         device = Shown(loading = true, value = device.value?.takeIf { it.name == name })
         deviceRead = viewModelScope.launch {
             val got = try {
-                Shown(value = io { ask(now.api) })
+                Shown(value = io { ask(now.api) }).also { if (done != null && stillIn(now)) notice = done }
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else device.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -3181,6 +3189,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         askedDown(now, sentOf.firstOrNull { it.first == "action" }?.second.orEmpty(), sentOf.filter { it.first == "host" }.map { it.second })
                     }
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Place && "saved=" in sent.to -> if ("saved=0" !in sent.to) notice = Notice(Notice.What.Saved)
+                    sent is io.github.derlocke_ng.kiwi.core.Sent.Said && sent.passing -> notice = Notice(Notice.What.Said, id = sent.text)
                     // no words of the page's own came with it
                     sent is io.github.derlocke_ng.kiwi.core.Sent.Place || sent is io.github.derlocke_ng.kiwi.core.Sent.Said && sent.text.isEmpty() && !sent.bad -> notice = Notice(Notice.What.Done)
                 }
@@ -3279,6 +3288,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch {
             try {
                 io { io.github.derlocke_ng.kiwi.core.mute(now.api, machine, key) }
+                if (stillIn(now)) notice = Notice(Notice.What.Muted, id = machine)
                 refresh(quiet = true)
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)
@@ -3480,6 +3490,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch {
             try {
                 io { io.github.derlocke_ng.kiwi.core.publishRestored(now.api) }
+                if (stillIn(now)) notice = Notice(Notice.What.Published)
                 refresh()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) seen = seen.copy(problem = e.told(), detail = e.detail)

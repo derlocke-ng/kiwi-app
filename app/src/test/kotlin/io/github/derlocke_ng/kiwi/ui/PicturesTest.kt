@@ -1341,6 +1341,15 @@ class PicturesTest {
         )
     }
 
+    /** Off through a whole rotation of the CA: what to do, in words. */
+    @Test
+    fun lockedNewCa() = picture("locked-new-ca") {
+        LockedScreen(
+            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Password), problem = Problem.NotTrusted),
+            { _, _, _ -> }, {}, {},
+        )
+    }
+
     /** Locked by itself after a while out of sight: it says so. */
     @Test
     fun lockedIdle() = picture("locked-idle") {
