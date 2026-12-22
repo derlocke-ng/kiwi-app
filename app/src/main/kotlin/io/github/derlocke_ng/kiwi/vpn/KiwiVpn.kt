@@ -565,7 +565,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             val ahead = if (several && now.domain.isNotEmpty() && look == Answers.Look() && power?.isInteractive == true && leaving.due(awake)) {
                 val ask = wire.askable(current)
                 withContext(Dispatchers.IO) {
-                    leaving.look(awake, current, ask, { a -> runCatching { java.net.InetAddress.getByName(a.server).isReachable(1_000) }.getOrDefault(false) }) { a -> Leaving.says(a, now.domain) }
+                    leaving.look(awake, current, ask, { a -> runCatching { Ping.answers(a.server) }.getOrDefault(true) }) { a -> Leaving.says(a, now.domain) }
                 }
             } else {
                 null
