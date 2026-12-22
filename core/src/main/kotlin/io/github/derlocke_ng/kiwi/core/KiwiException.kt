@@ -97,6 +97,18 @@ enum class Problem {
     /** The control node knows no controller by this name: removed, or never joined. */
     UnknownController,
 
+    /** Joined, and waiting for a yes from a device that is in (kiwi-server 953). */
+    JoinWaits,
+
+    /** A device that is in refused this phone's join. */
+    JoinRefused,
+
+    /** Nobody allowed the join within its fifteen minutes. */
+    JoinGone,
+
+    /** The control node names another key for this phone than the one it sent. */
+    OtherKey,
+
     /** This key does not open the control node's challenge. */
     WrongKey,
 

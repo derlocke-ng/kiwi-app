@@ -15,7 +15,7 @@ data class Wait(val name: String, val since: Long) {
  * One look with the watch token: the machines waiting, and for this phone's VPN device the masters whose
  * WireGuard key is being rotated ([next]; null where the control node did not say: older, or no such device).
  */
-data class Watched(val waiting: List<Wait>, val next: List<NextKey>?, val down: List<Down> = emptyList(), val alerts: List<Alert>? = null)
+data class Watched(val waiting: List<Wait>, val next: List<NextKey>?, val down: List<Down> = emptyList(), val alerts: List<Alert>? = null, val joining: List<JoinWait>? = null)
 
 /**
  * The machines waiting for unlock, asked while Kiwi is locked (the owner, 18 Dec 2026). The controller key rests
@@ -59,6 +59,8 @@ object Watch {
                 },
                 Down.of(answer.json).orEmpty(),
                 Alert.of(answer.json),
+                // new controllers that wait for a yes (kiwi-server 953): left out by an older one
+                if ("joining" in answer.json) Joins.of(answer.json, "joining") else null,
             )
             401, 403, 404 -> null
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
