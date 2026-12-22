@@ -60,7 +60,7 @@ class JoinsTest {
     }
 
     @Test
-    fun `refused, or nobody answered: the phone is told so`() {
+    fun `refused, or nobody answered, the phone is told so`() {
         FakeControlNode().use { node ->
             val (first, firstKey) = Phone(File(folder.root, "first.json"), FakeVault()).join(node.newInvite(), "first")
             val admin = Controller.login(first, firstKey)

@@ -351,7 +351,7 @@ class FakeControlNode(
                 val name = x.requestURI.path.substringAfterLast('/')
                 when {
                     who == null -> x.send(401, "error" to "who?")
-                    name !in held -> x.send(404, "error" to "nobody waits as $name")
+                    !held.containsKey(name) -> x.send(404, "error" to "nobody waits as $name")
                     text("allow") == "true" -> { controllers[name] = held.remove(name)!!; x.send(200, "allowed" to name) }
                     else -> { held.remove(name); refusedJoins += name; x.send(200, "refused" to name) }
                 }
@@ -402,7 +402,7 @@ class FakeControlNode(
                         return@createContext
                     }
                     val key = controllers[text("name")]
-                    if (key == null && text("name") in held) {
+                    if (key == null && held.containsKey(text("name"))) {
                         x.send(403, "error" to "waits", "fingerprint" to Fingerprint.of(held.getValue(text("name"))))
                     } else if (key == null && text("name") in refusedJoins) {
                         x.send(403, "error" to "refused")

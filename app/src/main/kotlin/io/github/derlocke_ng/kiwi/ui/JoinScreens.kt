@@ -86,6 +86,10 @@ fun Problem.text(): Int = when (this) {
     Problem.WrongSum -> R.string.problem_wrong_sum
     Problem.NotAStarter -> R.string.problem_not_a_starter
     Problem.UnknownController -> R.string.problem_unknown_controller
+    Problem.JoinWaits -> R.string.problem_join_waits
+    Problem.JoinRefused -> R.string.problem_join_refused
+    Problem.JoinGone -> R.string.problem_join_gone
+    Problem.OtherKey -> R.string.problem_other_key
     Problem.WrongKey -> R.string.problem_wrong_key
     Problem.LoggedOut -> R.string.problem_logged_out
     Problem.VpnOnly -> R.string.problem_vpn_only
@@ -138,6 +142,7 @@ fun JoinScreen(
     model: String,
     offered: String? = null,
     onOffered: () -> Unit = {},
+    onCancel: () -> Unit = {},
     onJoin: (link: String, name: String, password: String?) -> Unit,
 ) {
     // the invite (its code, a one-time config with its key) is never put in saved state
@@ -183,6 +188,18 @@ fun JoinScreen(
         }
         return
     }
+    // joined, nothing read yet: only the key to compare, until a device that is in says yes (kiwi-server 953)
+    if (state.step == JoinStep.Waits && state.fingerprint != null) {
+        Page {
+            Text(stringResource(R.string.join_step_waits), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.join_waits), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.join_key), style = MaterialTheme.typography.labelLarge)
+            KeyPrint(state.fingerprint)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+        return
+    }
     Page {
         Text(stringResource(R.string.join_title), style = MaterialTheme.typography.headlineLarge)
         Text(stringResource(R.string.join_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -220,6 +237,11 @@ fun JoinScreen(
         )
         if (invite?.vpn != null) Text(stringResource(R.string.join_with_vpn), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PasswordFields(password, { password = it }, again, { again = it }, R.string.join_password, !state.busy)
+        // this phone's key, as the device that allows it shows it: from the join on, and after a refusal
+        state.fingerprint?.let { print ->
+            Text(stringResource(R.string.join_key), style = MaterialTheme.typography.labelLarge)
+            KeyPrint(print)
+        }
         Trouble(state.problem, state.detail)
         if (state.busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -229,6 +251,7 @@ fun JoinScreen(
                         when (step) {
                             JoinStep.Vpn -> R.string.join_step_vpn
                             JoinStep.Join -> R.string.join_step_join
+                            JoinStep.Waits -> R.string.join_step_waits
                             JoinStep.OwnPlace -> R.string.join_step_own
                         },
                     ),

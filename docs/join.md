@@ -32,6 +32,21 @@ On the new phone:
    screen lock opens Kiwi. You can change this later: [Kiwi's lock](lock.md).
 4. Press *Join as controller*.
 
+### A device that is in says yes
+
+With kiwi-server 2.413 or newer, the new phone reads nothing until a device that is
+in allows it. The new phone shows *This phone's key*, four groups of four letters.
+The device that showed the QR code, and Kiwi on every other controller, asks
+*NAME asks to join* with the same key.
+
+- The same key on both screens: press *Allow*. The new phone goes on by itself.
+- Another key, or a phone you do not know: press *Refuse*.
+- *Its code was tried a second time*: somebody else has the code too. Refuse both,
+  and make a new code.
+
+Nobody answers within 15 minutes: the request runs out. With Kiwi closed, a
+notification asks.
+
 The QR code brings a one-time VPN along, so this works from anywhere. Kiwi then
 puts the phone on the VPN with a key of its own.
 

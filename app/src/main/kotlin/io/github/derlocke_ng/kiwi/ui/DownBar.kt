@@ -58,8 +58,14 @@ internal fun NowBar(
     onUnlock: (String) -> Unit = {},
     onMachine: (String) -> Unit = {},
     onJob: (String) -> Unit = {},
+    /** New controllers that wait for a yes: each a line, its Look opens the question again. */
+    joining: List<String> = emptyList(),
+    onJoining: (String) -> Unit = {},
 ) {
     Column {
+        joining.forEach { name ->
+            NowRow(stringResource(R.string.join_asks, name), "", warn = true, busy = false, button = stringResource(R.string.join_look) to { onJoining(name) }) { onJoining(name) }
+        }
         waits.forEach { name ->
             // Unlock disk right here: whoever reads a log or fills in a form stays where they are (the owner, 20 Dec 2026)
             val under = opening == name || running.any { it.action == "unlock" && name in it.machines }

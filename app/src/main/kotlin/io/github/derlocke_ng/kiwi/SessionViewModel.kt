@@ -110,6 +110,10 @@ import io.github.derlocke_ng.kiwi.core.Sources
 import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.ShownOnce
+import io.github.derlocke_ng.kiwi.core.Hold
+import io.github.derlocke_ng.kiwi.core.JoinWait
+import io.github.derlocke_ng.kiwi.core.Joined
+import io.github.derlocke_ng.kiwi.core.Joins
 import io.github.derlocke_ng.kiwi.core.Registry
 import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.core.Visitor
@@ -129,7 +133,14 @@ sealed interface Session {
     data object Starting : Session
 
     /** In no fleet and using no network: the start, with both ways in. */
-    data class Out(val busy: Boolean = false, val problem: Problem? = null, val detail: String? = null, val step: JoinStep? = null) : Session
+    data class Out(
+        val busy: Boolean = false,
+        val problem: Problem? = null,
+        val detail: String? = null,
+        val step: JoinStep? = null,
+        /** This phone's key as a device that is in shows it (kiwi-server 953): from the join on, also when it was refused. */
+        val fingerprint: String? = null,
+    ) : Session
 
     /** Using a network without running it: no key, no control node. */
     data class Visiting(val visit: Visit) : Session
@@ -196,7 +207,13 @@ data class FirstRunState(
 data class MediaFetch(val name: String, val file: String, val done: Long, val total: Long, val state: String, val problem: Problem? = null)
 
 /** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
-enum class JoinStep { Vpn, Join, OwnPlace }
+enum class JoinStep {
+    Vpn, Join,
+
+    /** Joined, and waiting for a yes from a device that is in. */
+    Waits,
+    OwnPlace,
+}
 
 /** What was read from the control node since the last unlock. */
 data class Seen(
@@ -231,6 +248,9 @@ class Notice(val what: What, val job: Job? = null, val id: String = "", val stat
 
         /** The machine ([id]) that was waited for runs again: said with one vibration too. */
         Back,
+
+        /** The new controller [id] was allowed, or refused, from here. */
+        Allowed, Refused,
     }
 }
 
@@ -244,6 +264,9 @@ data class Shown<T>(
 
 class SessionViewModel(app: Application, private val restore: androidx.lifecycle.SavedStateHandle) : AndroidViewModel(app) {
     companion object {
+        /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
+        const val JOIN_WAITS_MS = 16 * 60 * 1000L
+        const val JOIN_ASK_EVERY_S = 3
         /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
         private const val SAVED_STARTER = "first-run-starter"
         private const val SAVED_HOSTER = "first-run-hoster"
@@ -579,6 +602,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (stillIn(now)) {
                     added = got
                     addedName = name
+                    if (got.link.isNotEmpty() || got.invite.isNotEmpty()) invited()
                 }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) addProblem = e.told() to e.detail
@@ -1580,6 +1604,84 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch { shownAsCode = false; shownOnce = shown }
     }
 
+    /** The new controllers that wait for a yes (kiwi-server 953); the one asked about now, over every screen. */
+    var joinAsks: List<JoinWait> by mutableStateOf(emptyList())
+        private set
+    var joinShown: JoinWait? by mutableStateOf(null)
+        private set
+    var joinBusy by mutableStateOf(false)
+        private set
+    var joinProblem: Pair<Problem, String?>? by mutableStateOf(null)
+        private set
+
+    /** Those put away with Later: not shown by themselves again, still in the line at the top. */
+    private val joinPutAway = mutableSetOf<String>()
+
+    /** When this Kiwi last made an invite: its fifteen minutes are watched for a request. */
+    private var invitedAt = 0L
+    private var joinWatch: kotlinx.coroutines.Job? = null
+
+    /** Read who waits; a new one is shown at once, over whatever screen is open. */
+    fun lookAtJoins() {
+        val now = session as? Session.In ?: return
+        viewModelScope.launch {
+            val asks = runCatching { io { Joins.waiting(now.api) } }.getOrNull() ?: return@launch
+            if (!stillIn(now)) return@launch
+            joinAsks = asks
+            joinShown = joinShown?.let { shown -> asks.firstOrNull { it.key == shown.key } } ?: asks.firstOrNull { it.key !in joinPutAway }
+        }
+    }
+
+    /** Watch for a request while an invite of this Kiwi is out: every few seconds, the invite's fifteen minutes. */
+    private fun invited() {
+        invitedAt = System.currentTimeMillis()
+        if (joinWatch?.isActive == true) return
+        joinWatch = viewModelScope.launch {
+            while (session is Session.In && System.currentTimeMillis() - invitedAt < JOIN_WAITS_MS) {
+                lookAtJoins()
+                delay(JOIN_ASK_EVERY_S * 1000L)
+            }
+        }
+    }
+
+    fun showJoin(name: String) {
+        joinProblem = null
+        joinShown = joinAsks.firstOrNull { it.name == name }
+    }
+
+    /** Later: the request stays in the line at the top, and runs out by itself. */
+    fun joinLater() {
+        joinShown?.let { joinPutAway += it.key }
+        joinShown = null
+        joinProblem = null
+    }
+
+    /** Allow, or refuse: one tap, the dialog was the question. Allowing one of two with the same code refuses the other. */
+    fun answerJoin(allow: Boolean) {
+        val now = session as? Session.In ?: return
+        val asked = joinShown ?: return
+        if (joinBusy) return
+        joinBusy = true
+        joinProblem = null
+        viewModelScope.launch {
+            try {
+                io { Joins.answer(now.api, asked.name, allow) }
+                if (!stillIn(now)) return@launch
+                joinShown = null
+                notice = Notice(if (allow) Notice.What.Allowed else Notice.What.Refused, id = asked.name)
+                // its code is used: the QR code that showed it goes
+                if (allow && shownAsCode) shownOnceSeen()
+                if (allow && added?.link?.isNotEmpty() == true) addedSeen()
+                lookAtJoins()
+            } catch (e: KiwiException) {
+                if (!loggedOut(now, e)) joinProblem = e.told() to e.detail
+                lookAtJoins()
+            } finally {
+                joinBusy = false
+            }
+        }
+    }
+
     /** An invite for another computer that manages the network: its link, with its QR code, shown once. */
     private var inviting = false
 
@@ -1592,6 +1694,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val link = io { Computers.invite(now.api) }
                 shownAsCode = true
                 shownOnce = ShownOnce(title, link, text, note)
+                invited()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             } finally {
@@ -2134,12 +2237,31 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 return@launch
             }
             session = Session.Out(busy = true, step = JoinStep.Join)
-            val (me, key) = try {
+            joinCancelled = false
+            val (joined, key) = try {
                 joinTrying(link, name, password, again = oneTime != null)
             } catch (e: KiwiException) {
                 if (oneTime != null) vpn.restore(before)
-                session = Session.Out(problem = e.told(), detail = e.detail)
+                // the key it would have joined with stays shown: a code someone else used first is told by it
+                session = Session.Out(problem = e.told(), detail = e.detail, fingerprint = (session as? Session.Out)?.fingerprint)
                 return@launch
+            }
+            val me = joined.membership
+            if (joined.waits) {
+                // nothing read until a device that is in allows it (kiwi-server 953): asked again every few seconds
+                session = Session.Out(busy = true, step = JoinStep.Waits, fingerprint = joined.fingerprint)
+                val end = waitForYes(me, joined.fingerprint)
+                if (end != Hold.Allowed) {
+                    io { phone.forget() }
+                    if (oneTime != null) vpn.restore(before)
+                    session = when (end) {
+                        null -> Session.Out()
+                        Hold.Refused -> Session.Out(problem = Problem.JoinRefused, fingerprint = joined.fingerprint)
+                        Hold.Other -> Session.Out(problem = Problem.OtherKey, fingerprint = joined.fingerprint)
+                        else -> Session.Out(problem = Problem.JoinGone, fingerprint = joined.fingerprint)
+                    }
+                    return@launch
+                }
             }
             val locks = runCatching { io { phone.locks() } }.getOrDefault(emptySet())
             val now = try {
@@ -2184,15 +2306,48 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    /** Set by Cancel while a join waits for a yes. */
+    @Volatile
+    private var joinCancelled = false
+
+    /** Stop waiting for a yes: the join is dropped here, and the control node lets it run out. */
+    fun cancelJoin() {
+        joinCancelled = true
+    }
+
+    /**
+     * Asked every few seconds until a device that is in answers, the invite's fifteen minutes (and a little) are over,
+     * or Cancel; null for Cancel. No answer from the control node is asked again.
+     */
+    private suspend fun waitForYes(me: Membership, fingerprint: String): Hold? {
+        val until = System.currentTimeMillis() + JOIN_WAITS_MS
+        while (System.currentTimeMillis() < until) {
+            if (joinCancelled) return null
+            val now = try {
+                io { io.github.derlocke_ng.kiwi.core.Controller.hold(me, fingerprint, lookup) }
+            } catch (e: KiwiException) {
+                Hold.Waits
+            }
+            if (now != Hold.Waits) return now
+            repeat(JOIN_ASK_EVERY_S) {
+                if (joinCancelled) return null
+                delay(1000)
+            }
+        }
+        return Hold.Gone
+    }
+
     /** Join; over a tunnel just up, the first answers may take a moment: tried again a few times, with one key. */
-    private suspend fun joinTrying(link: String, name: String, password: String?, again: Boolean): Pair<Membership, AgeKey> {
+    private suspend fun joinTrying(link: String, name: String, password: String?, again: Boolean): Pair<Joined, AgeKey> {
         var tries = 0
         // the key made once: a try whose answer was lost is then known by it (Phone.finishJoin)
         var joining: Phone.Joining? = null
         while (true) {
             try {
                 val j = joining ?: io { phone.prepareJoin(link, name, password) }.also { joining = it }
-                return io { phone.finishJoin(j) } to j.key
+                // shown before it is sent: the device that allows it shows the same
+                (session as? Session.Out)?.let { session = it.copy(fingerprint = j.fingerprint) }
+                return io { phone.finishAsked(j) } to j.key
             } catch (e: KiwiException) {
                 if (!again || ++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
                 delay(3000)
@@ -2756,6 +2911,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 lookAtKit()
                 lookAtLan(now)
                 lookAtWatch(now)
+                lookAtJoins()
                 watchChanges()
             } catch (e: KiwiException) {
                 // the first machine's page moved onto the VPN: the phone follows it there

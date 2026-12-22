@@ -155,7 +155,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         waiting?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
                         waiting = null
                     }
-                    JoinScreen(session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken) { link, name, password ->
+                    JoinScreen(session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken, onCancel = model::cancelJoin) { link, name, password ->
                         onLocalNetwork {
                             val question = vpn?.takeIf { runCatching { Invite.parse(link) }.getOrNull()?.vpn != null }?.consent()
                             if (question == null) {
@@ -373,6 +373,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     running = model.running.values.toList(),
                     onMachine = { name -> if (model.silentSince == null) model.openMachine(name) },
                     onJob = { navController.navigate("job/$it") },
+                    joining = model.joinAsks.map { it.name },
+                    onJoining = model::showJoin,
                 )
             }
         },
@@ -564,6 +566,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
             model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen, model.shownAsCode) }
+            // a new controller asks to join: over everything, the QR code that brought it too
+            model.joinShown?.let { ask ->
+                JoinAskDialog(ask, model.joinBusy, model.joinProblem, { model.answerJoin(true) }, { model.answerJoin(false) }, model::joinLater)
+            }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(

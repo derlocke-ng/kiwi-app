@@ -1,0 +1,28 @@
+name: Pictures
+
+# Kiwi's screens drawn with a made-up network (PicturesTest), for a pull request labelled "pictures":
+# no phone and no build on the development PC needed to look at a screen before it is merged.
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    if: contains(github.event.pull_request.labels.*.name, 'pictures')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:testDebugUnitTest -Ppictures --tests '*PicturesTest*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: app/build/pictures/
+          retention-days: 7
