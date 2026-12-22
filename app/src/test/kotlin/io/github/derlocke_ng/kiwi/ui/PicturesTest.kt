@@ -338,7 +338,7 @@ class PicturesTest {
     }
 
     @Test
-    fun storeHome() = inStore("1-home", "Home") { PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays) }
+    fun storeHome() = inStore("1-home", "Overview") { PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays) }
 
     @Test
     fun storeMachines() = inStore("2-machines", "Machines", dark = true) { PlaceScreen("/machines", io.github.derlocke_ng.kiwi.Shown(value = place("machines")), {}, noWays) }

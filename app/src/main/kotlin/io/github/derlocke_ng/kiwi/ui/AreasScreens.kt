@@ -91,13 +91,13 @@ private const val DOCS_AT = "https://github.com/${io.github.derlocke_ng.kiwi.Bui
 
 /** Kiwi Server's Help, in its order and words. */
 private val DOCS = listOf(
-    Triple(R.string.doc_start, R.string.doc_start_what, "docs/getting-started.md"),
+    Triple(R.string.doc_start, R.string.doc_start_what, "docs/first-network.md"),
     Triple(R.string.doc_using, R.string.doc_using_what, "docs/using.md"),
     Triple(R.string.doc_machines, R.string.doc_machines_what, "docs/machines.md"),
     Triple(R.string.doc_network, R.string.doc_network_what, "docs/network.md"),
     Triple(R.string.backups, R.string.doc_backups_what, "docs/backups.md"),
-    Triple(R.string.recovery, R.string.doc_recovery_what, "docs/recovery.md"),
+    Triple(R.string.area_safety, R.string.doc_recovery_what, "docs/recovery.md"),
     Triple(R.string.doc_security, R.string.doc_security_what, "docs/security.md"),
     Triple(R.string.doc_control, R.string.doc_control_what, "docs/control.md"),
-    Triple(R.string.doc_gui, null, "docs/gui.md"),
+    Triple(R.string.doc_gui, R.string.doc_gui_what, "docs/gui.md"),
 )
