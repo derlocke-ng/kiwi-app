@@ -979,9 +979,7 @@
     <string name="password_changed">The password is changed. Use the new one from now on.</string>
     <string name="sshca">SSH CA</string>
     <string name="sshca_what">An SSH key signed here opens every machine for the days you set.</string>
-    <string name="sshca_none">None yet</string>
-    <string name="sshca_create">Create…</string>
-    <string name="sshca_create_ask">Create the network\'s SSH CA? Each machine takes it at its next apply.</string>
+    <string name="sshca_none">Shown once the secret store is open.</string>
     <string name="sshca_fingerprint">Fingerprint %1$s</string>
     <string name="sshca_key">SSH public key (.pub)</string>
     <string name="sshca_days">Valid for (days)</string>

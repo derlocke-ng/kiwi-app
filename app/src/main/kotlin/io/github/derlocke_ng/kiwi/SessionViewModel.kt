@@ -3525,8 +3525,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         keys.copy(changed = true, passwordSaid = null)
     }
 
-    fun createSshCa() = keysDo({ keys.copy(caSaid = it) }) { api -> keys.copy(sshCa = ControlKeys.createSshCa(api), caSaid = null) }
-
     fun signSshKey(key: String, days: Int) = keysDo({ keys.copy(caSaid = it) }) { api -> keys.copy(certificate = ControlKeys.signSshKey(api, key, days), caSaid = null) }
 
     private fun keysDo(refused: (String) -> KeysShown, block: (ControlApi) -> KeysShown) {

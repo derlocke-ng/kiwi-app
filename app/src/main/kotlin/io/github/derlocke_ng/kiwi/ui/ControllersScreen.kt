@@ -63,12 +63,9 @@ fun ControllersScreen(
     onRekey: () -> Unit = {},
     keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
     onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
-    onCreateCa: () -> Unit = {},
     onSign: (key: String, days: Int) -> Unit = { _, _ -> },
     onRotateKeys: () -> Unit = {},
 ) {
-    var creatingCa by rememberSaveable { mutableStateOf(false) }
-    if (creatingCa) ConfirmAction(R.string.sshca_create_ask, onYes = { creatingCa = false; onCreateCa() }, onNo = { creatingCa = false })
     var deletingOld by rememberSaveable { mutableStateOf(false) }
     if (deletingOld) ConfirmAction(R.string.store_delete_old_ask, onYes = { deletingOld = false; onDeleteOldStore() }, onNo = { deletingOld = false })
     val rows = view
@@ -165,7 +162,7 @@ fun ControllersScreen(
                     )
                 }
             }
-            SshCaPart(keys, onCreate = { creatingCa = true }, onSign = onSign)
+            SshCaPart(keys, onSign = onSign)
         }
     }
 }
@@ -439,15 +436,13 @@ private fun PasswordForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onPassword:
  * signed for a number of days; the certificate shown once, to copy beside the key.
  */
 @Composable
-private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onCreate: () -> Unit, onSign: (key: String, days: Int) -> Unit) {
+private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: String, days: Int) -> Unit) {
     val ca = keys.sshCa ?: return
     Heading(R.string.sshca)
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Small(stringResource(R.string.sshca_what))
         if (!ca.made) {
             Text(stringResource(R.string.sshca_none))
-            OutlinedButton(onClick = onCreate, enabled = !keys.busy) { Text(stringResource(R.string.sshca_create)) }
-            keys.caSaid?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             return@Column
         }
         Text(stringResource(R.string.sshca_fingerprint, ca.fingerprint), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

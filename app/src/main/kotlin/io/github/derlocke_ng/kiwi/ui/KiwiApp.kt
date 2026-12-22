@@ -917,7 +917,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onDeleteOldStore = model::deleteOldStore,
                         onRekey = { navController.navigate("${Destination.More.route}/rekey") },
                         keys = model.keys,
-                        onCreateCa = model::createSshCa,
                         onSign = model::signSshKey,
                         onRotateKeys = { navController.navigate("${Destination.More.route}/controllers/lost") },
                     )

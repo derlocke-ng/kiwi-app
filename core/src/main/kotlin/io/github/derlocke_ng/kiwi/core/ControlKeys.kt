@@ -24,9 +24,6 @@ object ControlKeys {
 
     fun sshCa(api: ControlApi): SshCa = ca(answered(api.call("GET", "/api/sshca")))
 
-    /** Create the network's SSH CA: each machine takes it at its next apply. */
-    fun createSshCa(api: ControlApi): SshCa = ca(answered(api.call("POST", "/api/sshca", JsonObject(emptyMap()), readSeconds = WAITS)))
-
     /** Sign [publicKey] (one line of a .pub file) for [days] days, 1 to 365. */
     fun signSshKey(api: ControlApi, publicKey: String, days: Int): SshCertificate {
         if (days !in 1..365) throw KiwiException(Problem.Refused, said = "days: a whole number from 1 to 365")

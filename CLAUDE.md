@@ -193,7 +193,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (Announce, Switch now… or Cancel…, Finish now… or Back…, the devices to update): the `rotate-ca`
   and `rotate-wireguard` jobs, kiwi-server 591. Controllers shows "Rotate keys · Under way" only
   while a rotation waits or the CA or a master's key is under way; no group for a lost controller. And the SSH CA
-  (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
+  (`/api/sshca`: every network makes its own; sign a key for some days, the certificate shown to copy, not kept);
   the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
   A machine's page also has Power off, and Measure the MTU on a node, and in its ⋮ Reinstall over the
   network… (`/api/machines/{name}/netboot`, kiwi-server 594): asked in the page's words with "Restart

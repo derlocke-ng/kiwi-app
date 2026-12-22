@@ -1039,10 +1039,6 @@ class FakeControlNode(
                             else -> { controlPassword = text("new"); x.sendText(200, """{"changed": true}""") }
                         }
                         x.requestURI.path == "/api/sshca" && x.requestMethod == "GET" -> x.sendText(200, ca)
-                        x.requestURI.path == "/api/sshca" -> if (sshCaMade) x.send(409, "error" to "the network has an SSH CA already") else {
-                            sshCaMade = true
-                            x.sendText(200, """{"made": true, "fingerprint": "SHA256:abc"}""")
-                        }
                         x.requestURI.path == "/api/sshca/sign" -> when {
                             !sshCaMade -> x.send(409, "error" to "the network has no SSH CA yet: create it first")
                             !text("public_key").startsWith("ssh-ed25519 ") -> x.send(400, "error" to "not a public SSH key")
