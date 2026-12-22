@@ -117,6 +117,13 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A role's refusal is no ended login** (kiwi-server's roles): 403 `{"error": "role", "needs"}` is told apart once, in
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
+- **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
+  `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
+  sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
+  control node silent for 20 seconds, `Spare.look` asks the other name: it took over, or it can ("Use NAME…", with the
+  control page's password, `TakeOverDialog`). Only a person starts it.
+- **A word after every action** (kiwi-server's backlog 233): one short sentence goes by at the foot (`Notice`, the page's own
+  too, `Sent.Said.passing`); what went wrong stays on the page and is brought into sight.
 - **What is sent goes over a connection of its own** (`ControlApi.sender`, 22 Dec 2026): a kept one may be closed in that
   moment, or lead over a network the phone left, and nothing is sent twice. An exception's words stand behind Details
   (`Detail` in `JoinScreens`), the control node's own do not.

@@ -258,6 +258,9 @@ class Notice(val what: What, val job: Job? = null, val id: String = "", val stat
         /** What was done, about [id] where it names one. */
         Removed, Withdrawn, Deleted, Muted, Published, FullTunnel, SplitTunnel,
 
+        /** The spare [id] is the control node now. */
+        TookOver,
+
         /** The control node's own sentence, in [id]. */
         Said,
     }
@@ -300,6 +303,14 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** While the control node is silent: whether it answers again, asked this often; and the boot systems looked at. */
         private const val BACK_EVERY_MS = 4_000L
         private const val SILENT_EVERY_MS = 3_000L
+
+        /** Silent this long, the spare control node is looked for, and again every so often. */
+        private const val SPARE_AFTER_MS = 20_000L
+        private const val SPARE_EVERY_MS = 10_000L
+        private const val TAKE_EVERY_MS = 1_500L
+
+        /** A takeover that ended says nothing until the new control node is up: this many looks at most. */
+        private const val TAKE_LOOKS = 160
         private const val LOOK_EVERY_MS = 5_000L
 
         /** A machine just opened is not looked at again for this long: it boots on. */
@@ -319,7 +330,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private val SILENT = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)
 
         /** What a connection says for a moment: a job's log is asked for again after it. */
-        private val PASSING = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.BadAnswer)
+        private val PASSING = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.BadAnswer, Problem.NotInCharge)
 
         /** What of a job's log the screen keeps: the end of a long one. */
         private const val LOG_KEPT = 200_000
@@ -2815,11 +2826,31 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
      * on and stays while Kiwi is open, and the login goes over it. Blocks, never on the main thread.
      */
     private fun loginHere(me: Membership, key: AgeKey): ControlApi = try {
-        phone.login(me, key)
+        loginThere(me, key)
     } catch (e: KiwiException) {
         val vpn = getApplication<KiwiApplication>().vpn
         if (e.problem != Problem.VpnOnly || !kotlinx.coroutines.runBlocking { vpn.hold() }) throw e
-        phone.login(me, key)
+        loginThere(me, key)
+    }
+
+    /** Where the control node was found last, while it is not at the membership's own name ([io.github.derlocke_ng.kiwi.core.Spare]). */
+    @Volatile
+    private var foundAt: String? = null
+
+    private fun Membership.now(): Membership = foundAt?.takeIf { it == io.github.derlocke_ng.kiwi.core.Spare.other(url) }?.let { copy(url = it) } ?: this
+
+    private fun loginThere(me: Membership, key: AgeKey): ControlApi {
+        val at = me.now().url.takeIf { it != me.url }
+        val api = try {
+            phone.login(me, key, at)
+        } catch (e: KiwiException) {
+            // both names lead elsewhere again: its own one, as ever
+            if (at == null || e.problem !in SILENT) throw e
+            foundAt = null
+            phone.login(me, key)
+        }
+        foundAt = api.base.takeIf { it != me.url }
+        return api
     }
 
     /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
@@ -3665,6 +3696,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun forgetWhatWasRead() {
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
+        takeOver = null
         havingIt = emptySet()
         rekeyLeft = false
         openedWith = null
@@ -4021,6 +4053,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private var awayBack: kotlinx.coroutines.Job? = null
 
     private fun awayForget() {
+        spare = null
+        spareLooked = 0L
+        // a question that nobody has to answer any more
+        if (takeOver?.running == false && takeOver?.problem == null) takeOver = null
         awayLooking?.cancel()
         awayBack?.cancel()
         awayMachines = emptyList()
@@ -4174,7 +4210,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // still unlocking: that login goes on by itself
         if (now.busy) return
         val me = now.membership
-        if (!io { ControlApi(me.url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() }) return
+        if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) return
         try {
             val api = io { loginHere(me, now.key) }
             if (session !is Session.Away) return
@@ -4189,6 +4225,94 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         } catch (e: KiwiException) {
             val at = session as? Session.Away ?: return
             session = at.copy(problem = e.told(), detail = e.detail)
+        }
+    }
+
+    // ---- the spare control node (kiwi-server, docs/design/control-twice.md) ----
+
+    /** The spare that could take over, while the control node is silent; null: none, or it has nothing to take over with. */
+    var spare: io.github.derlocke_ng.kiwi.core.SpareSeen? by mutableStateOf(null)
+        private set
+    private var spareLooked = 0L
+
+    /** A takeover asked for here: its question, how it goes ([step], [running]), or why it did not ([problem]). */
+    data class TakeOver(
+        val spare: io.github.derlocke_ng.kiwi.core.SpareSeen,
+        val running: Boolean = false,
+        val step: String = "",
+        val problem: Pair<Problem, String?>? = null,
+        /** The control node answers after all and is busy: it may go on without its newest changes. */
+        val busy: Boolean = false,
+    )
+
+    var takeOver: TakeOver? by mutableStateOf(null)
+        private set
+
+    /** A look at the other name of the control node ([at]: where it was asked in vain): whether it is there now. */
+    private suspend fun lookAtSpare(at: Membership): Boolean {
+        if (System.currentTimeMillis() - spareLooked < SPARE_EVERY_MS) return false
+        spareLooked = System.currentTimeMillis()
+        val there = io { io.github.derlocke_ng.kiwi.core.Spare.look(at, lookup) }
+        spare = (there as? io.github.derlocke_ng.kiwi.core.OtherName.Waits)?.spare?.takeIf { it.copyAt != null }
+        if (there != io.github.derlocke_ng.kiwi.core.OtherName.Control) return false
+        foundThere(at)
+        return true
+    }
+
+    /** The control node is at the other name than [at]'s. */
+    private fun foundThere(at: Membership) {
+        val own = (session as? Session.In)?.membership?.url ?: (session as? Session.Away)?.membership?.url
+        foundAt = io.github.derlocke_ng.kiwi.core.Spare.other(at.url)?.takeIf { it != own }
+    }
+
+    fun askTakeOver() {
+        spare?.let { takeOver = TakeOver(it) }
+    }
+
+    /** The question closed; a takeover that runs goes on at the spare all the same. */
+    fun takeOverLater() {
+        takeOver = null
+    }
+
+    /** The spare becomes the control node, with the control page's [password]; [anyway]: without the newest changes of one that is busy. */
+    fun takeOver(password: String, anyway: Boolean) {
+        val asked = takeOver ?: return
+        if (asked.running) return
+        val mine = session
+        val at = when (mine) {
+            is Session.In -> mine.membership.copy(url = mine.api.base)
+            is Session.Away -> mine.membership.now()
+            else -> return
+        }
+        takeOver = TakeOver(asked.spare, running = true)
+        viewModelScope.launch {
+            // closed meanwhile: it goes on, and is not shown again
+            fun show(next: TakeOver) { if (takeOver != null) takeOver = next }
+            try {
+                val going = io { io.github.derlocke_ng.kiwi.core.Spare.take(at, password, anyway, lookup) }
+                var looks = 0
+                while (true) {
+                    delay(TAKE_EVERY_MS)
+                    val how = io { going.how() }
+                    if (how == null) {
+                        // the spare no longer: the control node, as soon as its page is up
+                        if (io { io.github.derlocke_ng.kiwi.core.Spare.look(at, lookup) } == io.github.derlocke_ng.kiwi.core.OtherName.Control) break
+                        if (++looks > TAKE_LOOKS) throw KiwiException(Problem.NoAnswer)
+                    } else if (how.error.isNotEmpty()) {
+                        show(TakeOver(asked.spare, problem = Problem.Refused to how.error, busy = how.busy))
+                        return@launch
+                    } else {
+                        show(TakeOver(asked.spare, running = true, step = how.step))
+                    }
+                }
+                takeOver = null
+                if (session is Session.Locked || session is Session.Out) return@launch
+                foundThere(at)
+                (session as? Session.In)?.let { it.api.at(foundAt ?: it.membership.url) }
+                notice = Notice(Notice.What.TookOver, id = asked.spare.name)
+            } catch (e: KiwiException) {
+                show(TakeOver(asked.spare, problem = e.told() to e.detail))
+            }
         }
     }
 
@@ -4275,6 +4399,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 } else {
                     gone = true
                     if (silentSince == null) silentSince = from
+                    // its spare took over meanwhile: Kiwi goes on there
+                    if (System.currentTimeMillis() - from > SPARE_AFTER_MS && lookAtSpare(now.membership.copy(url = now.api.base))) {
+                        foundAt?.let { now.api.at(it) } ?: now.api.at(now.membership.url)
+                        continue
+                    }
                     // one waits already: looked at less, as each look opens a connection to its boot system
                     val every = if (awayMachines.any { it.shows == Shows.Waits }) LOOK_WAITS_MS else 0L
                     if (awayOpening == null && System.currentTimeMillis() - looked >= every) {

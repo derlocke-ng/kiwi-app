@@ -109,6 +109,9 @@ enum class Problem {
     /** The control node names another key for this phone than the one it sent. */
     OtherKey,
 
+    /** The machine asked is the control node no longer, and the other one not yet: its spare takes over. */
+    NotInCharge,
+
     /** This phone's person may not do that: an admin may (roles, kiwi-server). Its login goes on. */
     AdminOnly,
 

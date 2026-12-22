@@ -47,7 +47,15 @@ class ControlApi(
     /** Sockets of one network (on Android: the Wi-Fi's, for a look around it past a VPN), else the phone's default. */
     sockets: javax.net.SocketFactory? = null,
 ) {
-    private val base = url.trimEnd('/')
+    /** Where the control node is asked: the other of the network's two names, once its spare took over ([Spare]). */
+    @Volatile
+    var base: String = url.trimEnd('/')
+        private set
+
+    /** Ask at [url] from now on: the control node was found there. */
+    fun at(url: String) {
+        base = url.trimEnd('/')
+    }
 
     /**
      * A new token, where this login can get one by itself (the controller key it was opened with, in memory):
@@ -72,6 +80,7 @@ class ControlApi(
             .dns(lookup)
             .sslSocketFactory(tls, trust)
             .authenticator { _, response -> again(response) }
+            .apply { if (pin == null && caPem != null) addInterceptor(::whereItIs) }
             // a pinned certificate is the very one its screen named, whatever name or address it is reached by
             .apply { if (caPem == null || pin != null) hostnameVerifier { _, _ -> true } }
             .build()
@@ -81,11 +90,30 @@ class ControlApi(
     }
 
     /**
+     * Every request, at the one place: a control node that was replaced by its spare refuses it (409 `not-in-charge`, and
+     * nothing was done) and says where the control node is. It is sent there once, and all that follows goes there too.
+     */
+    private fun whereItIs(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val request = chain.request()
+        val answer = chain.proceed(request)
+        if (answer.code != 409) return answer
+        // where this one was asked: another may have been sent on meanwhile
+        val asked = request.url.toString()
+        val from = asked.removeSuffix(request.url.encodedPath + request.url.encodedQuery?.let { "?$it" }.orEmpty())
+        val to = Spare.sentTo(from, answer.peekBody(DOOR_PAGE).string()) ?: return answer
+        answer.close()
+        at(to)
+        return chain.proceed(request.newBuilder().url(to + asked.removePrefix(from)).build())
+    }
+
+    /**
      * Throws where the web server before the control page refused by the address asked from: the page
      * kiwi-server 2.366 gives it (its `kiwi` mark), or nginx's own 403 page (older, and where names are open to the
      * Internet). Everything the control page itself answers is something else, JSON for what the app asks.
      */
     private fun pastTheDoor(response: okhttp3.Response) {
+        // both machines say so: neither can be asked now (the names change places in a moment)
+        if (response.code == 409 && Spare.refused(response.peekBody(DOOR_PAGE).string())) throw KiwiException(Problem.NotInCharge)
         if (response.code != 403) return
         val page = response.peekBody(DOOR_PAGE).string()
         // what this phone's role may not do is no ended login: told apart here, once, for every question Kiwi asks
@@ -100,7 +128,8 @@ class ControlApi(
      * 504 without the page's own words ([error]). It says nothing of this phone or its login.
      */
     private fun up(code: Int, error: String?) {
-        if (code in 502..504 && error == null) throw KiwiException(Problem.NoAnswer)
+        // ("starting": it asks first whether its spare took over meanwhile)
+        if (code in 502..504 && (error == null || error == "starting")) throw KiwiException(Problem.NoAnswer)
     }
 
     /** The time [response] was sent at, where its certificate was checked against the network's CA: the phone's clock is measured by it. */

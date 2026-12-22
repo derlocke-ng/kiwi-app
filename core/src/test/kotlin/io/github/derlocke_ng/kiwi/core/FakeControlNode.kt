@@ -99,6 +99,7 @@ class FakeControlNode(
     var shownCa: String? = ca.pem,
     val old: Boolean = false,
     tls: SSLContext = tlsFrom.serverContext("localhost"),
+    at: InetSocketAddress = InetSocketAddress("127.0.0.1", 0),
 ) : AutoCloseable {
     /** What `GET /api/machines` and `GET /api/status` answer: `list --porcelain` and the last `status --porcelain`. */
     var machines = "{}"
@@ -283,7 +284,7 @@ class FakeControlNode(
     /** The store's files from before a move to combined keys, still kept (`GET /api/store`). */
     val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
-    private val tokens = mutableMapOf<String, String>()
+    val tokens = mutableMapOf<String, String>()
 
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
@@ -311,13 +312,28 @@ class FakeControlNode(
     /** The controllers' SSH keys for the boot systems, as `POST /api/unlock/key` set them. */
     val unlockKeys = mutableMapOf<String, String>()
     private var invite: String? = null
-    private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private val server = HttpsServer.create(at, 0)
 
     // the server's TLS, which a rotation of the CA changes while it runs (the JDK's server takes one context, once)
     private val switching = Switching(tls)
     private val serving = object : SSLContext(switching, null, "TLS") {}
 
     val url: String get() = "https://localhost:${server.address.port}"
+    val port: Int get() = server.address.port
+
+    /** Not in charge (kiwi-server's control-twice.md): where it says the control node is; null: it is the control node itself. */
+    @Volatile
+    var chargeAt: String? = null
+
+    /** The spare's copy, as `copy_at` in JSON; its password; what `GET /api/spare` says to who began a takeover, one after the other, then it is the control node. */
+    var copyAt = "1766398320"
+    var sparePassword = "right"
+    val takeSteps = ArrayDeque<String>()
+    val takes = mutableListOf<String>()
+
+    /** Just started: it asks its spare first whether it was replaced. */
+    @Volatile
+    var asksFirst = false
 
     /** Asked from a network its web server does not let in: nginx's own page, before anything of the control page. */
     @Volatile
@@ -356,6 +372,31 @@ class FakeControlNode(
             }
             if (starting || helloStarting && x.requestURI.path == "/api/controller/hello") {
                 x.sendText(502, "<html><head><title>502 Bad Gateway</title></head><body><center>nginx</center></body></html>")
+                return@createContext
+            }
+            if (asksFirst) {
+                x.send(503, "error" to "starting")
+                return@createContext
+            }
+            val away = chargeAt
+            if (x.requestURI.path == "/api/charge") {
+                x.sendText(200, """{"role": "${if (away == null) "acting" else "spare"}", "number": 3, "name": "quince", "acts": false, "unsent": []}""")
+                return@createContext
+            }
+            if (away != null && x.requestURI.path == "/api/spare" && x.requestMethod == "GET") {
+                val asks = x.requestHeaders.getFirst("Authorization") == "Bearer the-ticket"
+                val more = if (!asks) "" else takeSteps.removeFirstOrNull()?.let { ", $it" } ?: run { chargeAt = null; "" }
+                if (chargeAt == null) x.send(401, "error" to "who?") else x.sendText(200, """{"spare": true, "name": "quince", "copy_at": $copyAt$more}""")
+                return@createContext
+            }
+            if (away != null && x.requestURI.path == "/api/spare/take") {
+                takes += raw
+                if (text("password") != sparePassword) x.send(403, "error" to "wrong password")
+                else x.sendText(202, """{"taking": true, "url": "x", "ticket": "the-ticket"}""")
+                return@createContext
+            }
+            if (away != null) {
+                x.send(409, "error" to "not-in-charge", "charge" to "quince", "url" to away)
                 return@createContext
             }
             if (x.requestURI.path == "/api/me") {

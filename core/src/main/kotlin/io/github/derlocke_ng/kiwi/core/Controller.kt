@@ -137,8 +137,9 @@ object Controller {
     private const val BUSY_TRIES = 3
 
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
-    fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup()): ControlApi {
+    fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup(), at: String? = null): ControlApi {
         val api = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
+        if (at != null) api.at(at)
         val challenge = challenge(api, membership.name)
         val blob = try {
             Base64.getDecoder().decode(challenge)
@@ -146,8 +147,8 @@ object Controller {
             throw KiwiException(Problem.BadAnswer, e)
         }
         api.token = key.open(blob).decodeToString().trim()
-        // a token that ends while the key is open: a new one the same way
-        api.renew = { login(membership, key, lookup).token }
+        // a token that ends while the key is open: a new one the same way, where the control node is now
+        api.renew = { login(membership, key, lookup, api.base).also { api.at(it.base) }.token }
         return api
     }
 }
