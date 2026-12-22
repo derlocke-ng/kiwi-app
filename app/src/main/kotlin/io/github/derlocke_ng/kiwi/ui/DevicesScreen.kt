@@ -271,7 +271,7 @@ fun DeviceScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        OutlinedButton(onClick = { removing = true }, enabled = !device.loading, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)) {
+        OutlinedButton(onClick = { removing = true }, enabled = !device.loading, modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             Text(stringResource(R.string.device_remove), color = MaterialTheme.colorScheme.error)
         }
     }

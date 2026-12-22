@@ -1082,7 +1082,7 @@ class PicturesTest {
 
     private val vpnOn = VpnSeen(
         has = true, name = "pixel", on = true, through = Through.Everything, addresses = listOf("10.8.0.5", "10.9.0.5"),
-        masters = listOf(MasterSeen("gate.example.org:51820", 1795000000000L), MasterSeen("gate-b.example.org:51820", 1795000012000L)), exit = 0,
+        masters = listOf(MasterSeen("gate.example.org:51820", System.currentTimeMillis() - 40_000), MasterSeen("gate-b.example.org:51820", System.currentTimeMillis() - 30_000)), exit = 0,
         auto = true, where = Where.Mobile,
     )
 

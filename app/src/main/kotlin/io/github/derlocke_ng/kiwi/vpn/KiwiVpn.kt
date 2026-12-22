@@ -60,6 +60,8 @@ data class VpnSeen(
      * Known once the tunnel was up (only a running VPN may ask), and remembered.
      */
     val blocks: Boolean = false,
+    /** What the phone sends into the tunnel stays unanswered now, by every master. */
+    val quiet: Boolean = false,
     val problem: Problem? = null,
     val detail: String? = null,
 )
@@ -102,9 +104,35 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     private var up = false
     private var watching: Job? = null
 
+    /** Android held the VPN on by itself (Always-on) when the phone was last asked. */
+    @Volatile
+    private var always = false
+
+    /**
+     * Its owner turned Always-on off in the phone's settings, and Android takes the tunnel away with it. That is no wish
+     * to be off (the switch here says that): it comes back, unless another app's VPN took over, which Always-on had
+     * kept from happening (tried on the emulator, 22 Dec 2026: it stayed away until Kiwi or the phone started again).
+     */
+    private fun backFromAlwaysOn() {
+        always = false
+        scope.launch {
+            delay(BACK_AFTER_MS)
+            oneAtATime.withLock { }
+            if (kept?.on == true && !up && !anotherVpn() && consent() == null) switch(true)
+        }
+    }
+
+    /** Whether a VPN is up on the phone; asked while Kiwi's own is not. */
+    private fun anotherVpn(): Boolean = runCatching {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true }
+    }.getOrDefault(true)
+
     private val engine by lazy {
         Engine(app) { now ->
             up = now
+            if (!now && always) backFromAlwaysOn()
             scope.launch {
                 // what is shown is the tunnel as it is (down when the phone took it away), not only the wish
                 show()
@@ -458,6 +486,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
 
     /** While the tunnel is up, the phone says whether it blocks everything without a VPN; kept for when it is down. */
     private suspend fun lookWhetherItBlocks() {
+        withContext(Dispatchers.IO) { runCatching { engine.alwaysOn() }.getOrNull() }?.let { always = it }
         val now = withContext(Dispatchers.IO) { runCatching { engine.blocks() }.getOrNull() } ?: return
         if (now != blocks) {
             blocks = now
@@ -527,14 +556,15 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         val answers = Answers()
         val leaving = Leaving()
         var asking = 0
+        var settled = android.os.SystemClock.uptimeMillis()
         val power = app.getSystemService(android.os.PowerManager::class.java)
         while (true) {
             delay(
                 when {
-                    !several -> WATCH_MS
                     // something is unanswered: at once again, and no more often than usual where nobody answers
                     asking in 1..ASK_FAST -> WATCH_ASKING_MS
                     asking == 0 && power?.isInteractive == true -> WATCH_USED_MS
+                    !several && power?.isInteractive != true -> WATCH_MS
                     else -> WATCH_SEVERAL_MS
                 },
             )
@@ -553,14 +583,14 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             val swaps = due.mapNotNull { (i, to) -> runCatching { Wire.parse(now.config).peers[i].publicKey to (wire.peers[i].publicKey to to) }.getOrNull() }
             val current = now.exit ?: wire.exit
             // what is sent stays unanswered: every master is asked, and one that answers takes over
-            val look = if (several) {
-                val ask = wire.askable(current)
-                answers.note(stats.map { it?.sent ?: 0L }, stats.map { it?.got ?: 0L }, current, wire.exit, awake, canAsk = ask.getOrNull(current) != null)
-                    .also { if (it.ask) withContext(Dispatchers.IO) { ask.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
-            } else {
-                Answers.Look()
-            }
+            // (a single master is asked too: there is none to move to, but the page says that it does not answer)
+            val asked = wire.askable(current)
+            val look = answers.note(stats.map { it?.sent ?: 0L }, stats.map { it?.got ?: 0L }, current, wire.exit, awake, canAsk = asked.getOrNull(current) != null)
+                .also { if (it.ask) withContext(Dispatchers.IO) { asked.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
             asking = if (look.ask) asking + 1 else 0
+            if (seen.quiet != asking >= QUIET) seen = seen.copy(quiet = asking >= QUIET)
+            // Always-on and the block may be changed in the phone's settings meanwhile
+            if (awake - settled >= SETTINGS_MS && power?.isInteractive == true) { settled = awake; lookWhetherItBlocks() }
             // the master says that it stops soon: through the other one before it does, while the phone is in use
             val ahead = if (several && now.domain.isNotEmpty() && look == Answers.Look() && power?.isInteractive == true && leaving.due(awake)) {
                 val ask = wire.askable(current)
@@ -606,6 +636,15 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         /** While a master owes an answer, for the first ten seconds. */
         const val WATCH_ASKING_MS = 500L
         const val ASK_FAST = 20
+
+        /** So many questions unanswered, about five seconds: the page says that no master answers. */
+        const val QUIET = 10
+
+        /** How often the phone is asked for its own VPN settings while it is used. */
+        const val SETTINGS_MS = 10_000L
+
+        /** Until Android has put an end to an always-on tunnel, and another app's VPN would be there. */
+        const val BACK_AFTER_MS = 1_500L
         const val SETTLES_MS = 1_500L
     }
 }

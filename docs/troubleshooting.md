@@ -32,10 +32,10 @@ offers *Date and time*.
 
 **It is on, but nothing opens.** Look at *Masters* on the VPN screen.
 
-- *No handshake yet*: the phone does not reach the network. Try mobile data instead
+- *No master answers*: the phone does not reach the network. Try mobile data instead
   of Wi-Fi, as some Wi-Fis block VPNs. If it fails everywhere, the phone may have
   been removed, or its config replaced: ask for a new QR code.
-- A recent *Latest handshake*: the VPN works, and the service or its machine does
+- *Connected*: the VPN works, and the service or its machine does
   not.
 
 **The phone has no Internet at all while the VPN is off.** Android's *Block

@@ -51,6 +51,18 @@ minutes. A master that stops on purpose, for an update say, tells so half a minu
 it stops, without a gap. Open connections, such as a call or a download, start again. With a full tunnel your Internet traffic moves too. *Masters* shows
 when each one last answered.
 
+## Split tunnel, and what goes where
+
+| With a split tunnel | The Internet | The network | Names |
+|---|---|---|---|
+| normally | directly from the phone | through the VPN | asked at the masters, of the Internet too |
+| no master answers | works by address | not reachable | not found, and not asked anywhere else |
+| the VPN is off | directly | not reachable | asked at the name server of the Wi-Fi |
+| Android's *Block connections without VPN* is on | **blocked** | through the VPN | asked at the masters |
+
+Android's block lets nothing out that is not in the VPN, and with a split tunnel the Internet is not in it. Use the
+block with a full tunnel, and turn it off for a split tunnel.
+
 ## Keep the phone from sending anything without the VPN
 
 Without this setting, traffic goes out beside the VPN while Kiwi does not run: an
