@@ -82,6 +82,11 @@ internal fun TakeOverAsk(ask: SessionViewModel.TakeOver, password: String, onPas
         modifier = Modifier.fillMaxWidth(),
     )
     // its own window, over the line that says the control node is silent: said here too
-    ask.problem?.let { (p, detail) -> CompositionLocalProvider(LocalSilent provides false) { Trouble(p, detail) } }
-    if (ask.busy) Text(stringResource(R.string.spare_anyway_what), color = MaterialTheme.colorScheme.error)
+    // busy: one sentence of what it means, and the control node's own words of what it does under it
+    if (ask.busy) {
+        Text(stringResource(R.string.spare_anyway_what), color = MaterialTheme.colorScheme.error)
+        ask.problem?.second?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    } else {
+        ask.problem?.let { (p, detail) -> CompositionLocalProvider(LocalSilent provides false) { Trouble(p, detail) } }
+    }
 }
