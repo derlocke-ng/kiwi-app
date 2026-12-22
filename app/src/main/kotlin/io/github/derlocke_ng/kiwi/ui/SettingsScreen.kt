@@ -236,13 +236,25 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
         f.type == "enum" -> {
             var choosing by remember { mutableStateOf(false) }
             val current = (change as? Change.Text)?.text ?: f.shown
+            val chosen = f.choices.firstOrNull { it.value == current }?.label ?: current.ifEmpty { "–" }
+            // the value at the end of the row with its arrow, as everywhere; a long one under the name. What it is for
+            // stands apart from it, small: "poweroff · poweroff: remove the media" was read by nobody
+            val below = chosen.length > 18
             ListItem(
                 headlineContent = { Text(f.label) },
-                supportingContent = {
-                    Text(
-                        listOfNotNull(f.choices.firstOrNull { it.value == current }?.label ?: current.ifEmpty { "–" }, wrong ?: f.help.takeIf { it.isNotEmpty() }).joinToString(" · "),
-                        color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                supportingContent = if (!below && wrong == null && supporting.isEmpty()) null else {
+                    {
+                        Column {
+                            if (below) Text(chosen, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                            if (supporting.isNotEmpty()) Text(supporting, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!below) Text(chosen, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 },
                 modifier = Modifier.clickable(enabled = enabled) { choosing = true },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),

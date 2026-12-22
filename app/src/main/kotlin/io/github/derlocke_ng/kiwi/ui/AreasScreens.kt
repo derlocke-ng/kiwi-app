@@ -87,7 +87,7 @@ fun HelpScreen(onOpen: (url: String) -> Unit) {
     }
 }
 
-private const val DOCS_AT = "https://github.com/derlocke-ng/kiwi-server/blob/main/"
+private const val DOCS_AT = "https://github.com/${io.github.derlocke_ng.kiwi.BuildConfig.KIWI_ORG}/kiwi-server/blob/main/"
 
 /** Kiwi Server's Help, in its order and words. */
 private val DOCS = listOf(

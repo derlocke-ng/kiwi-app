@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 
 /** Where the starter stick is published, and the app that writes it to a stick from a phone. */
-const val STARTER_URL = "https://github.com/derlocke-ng/kiwi-server/releases/latest/download/kiwi-starter.iso"
+const val STARTER_URL = "https://github.com/${io.github.derlocke_ng.kiwi.BuildConfig.KIWI_ORG}/kiwi-server/releases/latest/download/kiwi-starter.iso"
 const val ETCHDROID_URL = "https://f-droid.org/packages/eu.depau.etchdroid/"
 
 /**

@@ -30,7 +30,8 @@ jobs:
 
       - name: The version
         run: |
-          build=$(git rev-list --count HEAD)
+          base=$(sed -n 's/^kiwi\.build\.base=//p' gradle.properties)
+          build=$(($(git rev-list --count HEAD) + base))
           version=$(sed -n 's/^kiwi\.version=//p' gradle.properties)
           echo "KIWI_BUILD=$build" >> "$GITHUB_ENV"
           echo "TAG=v$version.$build" >> "$GITHUB_ENV"

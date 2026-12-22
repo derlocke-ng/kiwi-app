@@ -57,7 +57,7 @@ internal val Libraries = listOf(
 ).sortedBy { it.name.lowercase() }
 
 /** Kiwi's own source: the licence asks that whoever has the app finds it. */
-internal const val KIWI_SOURCE = "https://github.com/derlocke-ng/kiwi-app"
+internal const val KIWI_SOURCE = "https://github.com/${io.github.derlocke_ng.kiwi.BuildConfig.KIWI_ORG}/kiwi-app"
 
 /** What Kiwi connects to and keeps (PRIVACY.md): the stores ask that the app leads there. */
 internal const val KIWI_PRIVACY = "$KIWI_SOURCE/blob/main/PRIVACY.md"
