@@ -884,6 +884,7 @@
     <string name="app_find">Find an app</string>
     <string name="app_pick">Add</string>
     <string name="app_picked">Picked</string>
+    <string name="app_added">%1$s: added to %2$s</string>
     <string name="app_here">Here already</string>
     <plurals name="app_add_n">
         <item quantity="one">Add %1$d app</item>

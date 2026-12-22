@@ -734,6 +734,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             onRead = { model.readSettings(name) },
                             onSave = { changes -> model.saveSettings(name, changes, true, toJob) },
                             onSettings = toSettings,
+                            onMachine = { navController.popBackStack(); toMachine(name) },
                         )
                     }
                 }

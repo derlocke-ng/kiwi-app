@@ -59,6 +59,7 @@ fun AddAppScreen(
     onRead: () -> Unit,
     onSave: (Map<String, Change>) -> Unit,
     onSettings: () -> Unit,
+    onMachine: () -> Unit = {},
 ) {
     LaunchedEffect(host) { onRead() }
     val field = form.value?.takeIf { it.host == host }?.groups?.flatMap { it.fields }?.firstOrNull { it.type == "modules" }
@@ -66,6 +67,8 @@ fun AddAppScreen(
     var ticked by rememberSaveable(host) { mutableStateOf(listOf<String>()) }
     // one that was added meanwhile is here, not picked any more
     val picked = ticked.filter { it !in here }
+    // what the last tap added, said at the foot until something else is picked: the end of it, not silence
+    var sent by rememberSaveable(host) { mutableStateOf(listOf<String>()) }
     var query by rememberSaveable(host) { mutableStateOf("") }
     val q = query.trim()
     val groups = apps.groups.map { g -> g.category to g.apps.filter { q.isEmpty() || it.label.contains(q, true) || it.help.contains(q, true) || it.value.contains(q, true) } }
@@ -104,7 +107,7 @@ fun AddAppScreen(
                             when {
                                 a.value in here -> Text(stringResource(R.string.app_here), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                                 on -> Button(onClick = { ticked = ticked - a.value }, enabled = !busy) { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.app_picked)) }
-                                else -> FilledTonalButton(onClick = { ticked = ticked + a.value }, enabled = !busy) { Text(stringResource(R.string.app_pick)) }
+                                else -> FilledTonalButton(onClick = { ticked = ticked + a.value; sent = emptyList() }, enabled = !busy) { Text(stringResource(R.string.app_pick)) }
                             }
                         },
                     )
@@ -113,6 +116,15 @@ fun AddAppScreen(
             if (groups.isEmpty()) item { Text(stringResource(R.string.search_none), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         val refused = saved?.takeIf { it.error != null || it.wrong.isNotEmpty() }
+        val added = sent.takeIf { !busy && refused == null && picked.isEmpty() && it.isNotEmpty() && here.containsAll(it) }
+        if (added != null) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Filled.Check, contentDescription = null)
+                val names = apps.groups.flatMap { it.apps }.filter { it.value in added }.joinToString(", ") { it.label }
+                Text(stringResource(R.string.app_added, names, host), Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = onMachine) { Text(host) }
+            }
+        }
         if (picked.isNotEmpty() || refused != null) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -122,7 +134,7 @@ fun AddAppScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
-                        onClick = { field?.let { f -> onSave(mapOf(f.name to Change.Modules(here + picked))) } },
+                        onClick = { sent = picked; field?.let { f -> onSave(mapOf(f.name to Change.Modules(here + picked))) } },
                         enabled = !busy && field != null && picked.isNotEmpty(),
                     ) { Text(pluralStringResource(R.plurals.app_add_n, picked.size.coerceAtLeast(1), picked.size)) }
                     if (refused != null) OutlinedButton(onClick = onSettings, enabled = !busy) { Text(stringResource(R.string.settings)) }

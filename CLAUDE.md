@@ -114,6 +114,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and
   `POST /api/jobs/ID/again` runs the same job. Without the field `Jobs.unfinished` decides. The page's Restore… leads to
   Kiwi's own screen (`/backups/NAME` is HTML only).
+- **What is sent goes over a connection of its own** (`ControlApi.sender`, 22 Dec 2026): a kept one may be closed in that
+  moment, or lead over a network the phone left, and nothing is sent twice. An exception's words stand behind Details
+  (`Detail` in `JoinScreens`), the control node's own do not.
+- **No walls of text, no raw links** (the owner, 22 Dec 2026: "nobody will read that properly"; the bar is the best user
+  experience of any such tool). Look at a screen with real data on an emulator before it goes out.
 - **Screenshots**: `KeepOutOfScreenshots` where a secret is shown, and the owner's own switch for all of Kiwi (More).
   Never set or clear the window's flag elsewhere: one secret closing would open the window for another.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs

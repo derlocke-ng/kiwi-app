@@ -116,6 +116,6 @@ private fun EntryCard(entry: Entry) {
 }
 
 /** A task's name begins with its day and time: 20261118-054012-… */
-private fun whenOf(id: String): String =
+internal fun whenOf(id: String): String =
     Regex("""(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})\d{2}-.*""").matchEntire(id)?.destructured
         ?.let { (y, m, d, h, min) -> "$y-$m-$d $h:$min" }.orEmpty()
