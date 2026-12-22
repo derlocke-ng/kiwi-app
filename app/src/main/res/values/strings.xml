@@ -587,7 +587,7 @@
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
     <string name="notice_back">%1$s is running again.</string>
-    <string name="join_key">This phone's key</string>
+    <string name="join_key">This phone\'s key</string>
     <string name="join_step_waits">Waiting for a yes</string>
     <string name="join_waits">Allow it on a device that is in. It shows the same key.</string>
     <string name="problem_join_waits">Waits for a yes from a device that is in.</string>

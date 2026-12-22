@@ -34,7 +34,7 @@ On the new phone:
 
 ### A device that is in says yes
 
-With kiwi-server 2.413 or newer, the new phone reads nothing until a device that is
+Once kiwi-server asks for it, the new phone reads nothing until a device that is
 in allows it. The new phone shows *This phone's key*, four groups of four letters.
 The device that showed the QR code, and Kiwi on every other controller, asks
 *NAME asks to join* with the same key.
