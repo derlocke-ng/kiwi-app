@@ -259,7 +259,7 @@
     <string name="computer_ordered">%1$s\'s machine agent runs it with its next report, within a minute.</string>
     <string name="invite_controller">Add controller</string>
     <string name="invite_controller_short">A phone or computer with Kiwi or Kiwi Server</string>
-    <string name="invite_controller_text">In Kiwi on the new phone: Join as controller, then scan.</string>
+    <string name="invite_controller_text">In Kiwi on the new phone: Scan a QR code.</string>
     <string name="invite_controller_note">Works once, for 15 minutes. For your own devices only.</string>
     <string name="linked">Linked networks</string>
     <string name="linked_short">Other networks this one is linked to</string>

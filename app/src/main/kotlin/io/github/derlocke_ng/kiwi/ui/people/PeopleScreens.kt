@@ -120,7 +120,7 @@ private fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Mod
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(problem.textForPeople()), color = MaterialTheme.colorScheme.error)
         if (detail != null) {
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            io.github.derlocke_ng.kiwi.ui.Detail(problem, detail)
         }
         if (problem.mayBeTheClock()) PhoneClockNote()
     }
