@@ -846,9 +846,9 @@ class PicturesTest {
     fun inviteCode() = screen("invite-code") {
         ShownOnceDialog(
             io.github.derlocke_ng.kiwi.core.ShownOnce(
-                androidx.compose.ui.res.stringResource(R.string.invite_controller),
+                androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.invite_controller),
                 "https://control.papaya.home/#join=w4g3zvdmeeu35c2fjya7.4029c9df3467d46d43962419a407be6f",
-                androidx.compose.ui.res.stringResource(R.string.invite_controller_text), androidx.compose.ui.res.stringResource(R.string.invite_controller_note),
+                androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.invite_controller_text), androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.invite_controller_note),
             ),
             onClose = {}, asCode = true,
         )
