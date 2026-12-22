@@ -115,6 +115,9 @@ class FakeControlNode(
 
     /** What `GET /api/devices/<name>` says of masters whose WireGuard key is being rotated (`vpn_next`), as JSON. */
     var vpnNext = "[]"
+
+    /** What it says beside the config where a device has one address with every master (`vpn_subnet`, `masters`), as JSON. */
+    var vpnOne = "{}"
     var deviceRows = "[]"
     var devicesByName = true
     var groups = """["family", "guests"]"""
@@ -1280,7 +1283,7 @@ class FakeControlNode(
                                 "split" to JsonPrimitive(devices.getValue(name) == deviceConfig),
                                 "sum" to JsonPrimitive(sha256Hex(devices.getValue(name).toByteArray()).take(16)),
                                 "vpn_next" to Json.parseToJsonElement(vpnNext),
-                            ),
+                            ) + Json.parseToJsonElement(vpnOne).jsonObject,
                         ).toString(),
                     )
                     when {

@@ -18,6 +18,7 @@ import io.github.derlocke_ng.kiwi.core.VpnKept
 import io.github.derlocke_ng.kiwi.core.Where
 import io.github.derlocke_ng.kiwi.core.Wire
 import io.github.derlocke_ng.kiwi.core.NextKey
+import io.github.derlocke_ng.kiwi.core.OneAddress
 import io.github.derlocke_ng.kiwi.core.Silence
 import io.github.derlocke_ng.kiwi.core.WireKey
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -194,7 +195,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
      * [sum] the control node gave with it. What was there is replaced; a tunnel that was up
      * comes up again with the new config. Says whether it was a config.
      */
-    fun take(config: String, name: String, sum: String = "", next: List<NextKey>? = null, then: (taken: Boolean) -> Unit = {}) {
+    fun take(config: String, name: String, sum: String = "", next: List<NextKey>? = null, one: OneAddress? = null, then: (taken: Boolean) -> Unit = {}) {
         scope.launch {
             val taken = change {
                 // the control node keeps no private key of a phone that made its own: this phone fills it in
@@ -203,7 +204,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 // a new config keeps what the owner set: on or off, and on by itself; a master's key being rotated
                 // (as the control node says it now, else as known) and one followed, where it still is one
                 val rotating = next ?: it?.next.orEmpty()
-                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home, next = rotating, keys = Wire.keysFor(wire, rotating, it?.keys.orEmpty()), domain = it?.domain.orEmpty())
+                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home, next = rotating, keys = Wire.keysFor(wire, rotating, it?.keys.orEmpty()), one = one ?: it?.one, domain = it?.domain.orEmpty())
             }
             // the key it was made with is in the config now
             if (taken) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
@@ -248,13 +249,13 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
      * What the control node has for this device now. A config that changed there (what goes
      * through the VPN, a second master) is taken; one that did not leaves the tunnel alone.
      */
-    fun follow(config: String, sum: String, next: List<NextKey> = emptyList()) {
+    fun follow(config: String, sum: String, next: List<NextKey> = emptyList(), one: OneAddress? = null) {
         val now = kept ?: return
         val full = mine(config, now)
         // a master's key being rotated: both kept, ahead of its switch (the tunnel may be the only way to the
         // control node once it switched); a key followed stays only while that master is still rotated
         val keys = runCatching { Wire.keysFor(Wire.parse(full), next, now.keys) }.getOrDefault(emptyMap())
-        if (now.sum == sum && now.config == full && now.next == next && now.keys == keys) return
+        if (now.sum == sum && now.config == full && now.next == next && now.keys == keys && now.one == one) return
         if (now.config == full) {
             scope.launch {
                 // what is kept then, not now: a key changed by the watch meanwhile is not lost
@@ -262,13 +263,13 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 change(refit = false) { k ->
                     k ?: return@change null
                     val fresh = Wire.keysFor(Wire.parse(k.config), next, k.keys)
-                    refit = fresh != k.keys
-                    k.copy(sum = sum, next = next, keys = fresh)
+                    refit = fresh != k.keys || one != k.one
+                    k.copy(sum = sum, next = next, keys = fresh, one = one)
                 }
                 if (refit) change { it }
             }
         } else {
-            take(config, now.name, sum, next)
+            take(config, now.name, sum, next, one)
         }
     }
 
