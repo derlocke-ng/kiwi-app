@@ -202,13 +202,26 @@ fun JoinScreen(
     }
     Page {
         Text(stringResource(R.string.join_title), style = MaterialTheme.typography.headlineLarge)
-        Text(stringResource(R.string.join_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy) {
-            Text(stringResource(R.string.scan))
-        }
         // a phone's one code: its name, and a one-time VPN to join through
         val invite = remember(link) { runCatching { Invite.parse(link) }.getOrNull() }
-        OutlinedTextField(
+        // an invite that is read is the network it is for, not its link; Change scans or pastes another
+        if (invite != null) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val host = invite.url.removePrefix("https://").substringBefore('/').substringBefore(':')
+                    Letter(host.removePrefix("control."), State.Ok.tone(), 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(host, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(if (invite.vpn != null) R.string.join_with_vpn else R.string.join_link), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { link = "" }, enabled = !state.busy) { Text(stringResource(R.string.join_change)) }
+                }
+            }
+        } else {
+            Text(stringResource(R.string.join_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { camera.launch(Manifest.permission.CAMERA) }, enabled = !state.busy) { Text(stringResource(R.string.scan)) }
+        }
+        if (invite == null) OutlinedTextField(
             value = link,
             onValueChange = { now ->
                 link = now
@@ -235,7 +248,6 @@ fun JoinScreen(
                 autoCorrectEnabled = false,
             ),
         )
-        if (invite?.vpn != null) Text(stringResource(R.string.join_with_vpn), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PasswordFields(password, { password = it }, again, { again = it }, R.string.join_password, !state.busy)
         // this phone's key, as the device that allows it shows it: from the join on, and after a refusal
         state.fingerprint?.let { print ->

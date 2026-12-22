@@ -142,6 +142,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             var way by rememberSaveable { mutableStateOf("") }
             // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
             if (model.offeredLink != null && way != "run") way = "run"
+            // a join that still waited when Kiwi was opened again: its screen, not the start
+            if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
                 "use" -> FindScreen(

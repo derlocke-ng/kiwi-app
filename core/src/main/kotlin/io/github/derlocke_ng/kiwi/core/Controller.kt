@@ -85,7 +85,8 @@ object Controller {
      */
     fun hold(membership: Membership, ours: String, lookup: Lookup = Lookup()): Hold {
         val answer = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
-            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name))
+            // asked again in seconds anyway: one question whose connection broke is not waited for a minute
+            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
         val said = answer.text("error")
         return when {
             answer.status == 200 -> Hold.Allowed

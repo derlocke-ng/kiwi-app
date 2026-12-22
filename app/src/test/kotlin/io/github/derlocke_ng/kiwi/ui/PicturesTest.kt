@@ -841,6 +841,12 @@ class PicturesTest {
         JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
+    // an invite read by scanning or by its link: the network it is for, not the link
+    @Test
+    fun joinInvite() = picture("join-invite") {
+        JoinScreen(Session.Out(), "Pixel 9", offered = "https://control.papaya.home/#join=w4g3zvdmeeu35c2fjya7.4029c9df3467d46d43962419a407be6f") { _, _, _ -> }
+    }
+
     // a controller invite: its QR code and a short line, the link only behind Copy link
     @Test
     fun inviteCode() = screen("invite-code") {
