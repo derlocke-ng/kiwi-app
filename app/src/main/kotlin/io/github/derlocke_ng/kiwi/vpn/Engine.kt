@@ -45,7 +45,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     /** Android's interface of the tunnel up now, held here too: it is there until this is closed. */
     private var tun: ParcelFileDescriptor? = null
 
-    /** The tunnel up now has no keepalive with the master everything leaves through ([held]): whoever watches it asks that one now and then. */
+    /** The tunnel up now has no keepalives ([held]): whoever watches it asks each master now and then. */
     @Volatile
     var unasked = false
         private set
@@ -75,7 +75,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         val config = resolved(text, fresh = handle == NONE)
         val go = config.toWgUserspaceString()
         val seen = shape(config)
-        if (handle != NONE && tun != null && seen == told && running.getNow(null) === serving && again(go)) {
+        if (handle != NONE && tun != null && seen == told && running.getNow(null) === serving && again(go, config)) {
             now = text
             return
         }
@@ -117,21 +117,34 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
      * one cannot be started: the way with a new interface is left.
      *
      * wireguard-go shakes hands the moment it is up where a keepalive is set, before its socket is let past the VPN
-     * ([VpnService.protect]). With a full tunnel that first word runs into the tunnel itself, and the next comes five
-     * seconds later. So the master everything leaves through has no keepalive here ([held], [unasked]): its handshake
-     * comes with the first thing sent, and the old tunnel reads what is sent until the socket is let through.
+     * ([VpnService.protect]). With a full tunnel that first word runs into the tunnel itself, whichever master it is
+     * for, and the next comes five seconds later. So no master has a keepalive here ([held], [unasked]): a handshake
+     * comes with the first thing sent, and the old tunnel reads what is sent until the socket is let through. In the
+     * millisecond between, with much sent, it can still be lost: where no answer comes at once, once more ([SOON]).
      */
-    private fun again(go: String): Boolean {
+    private fun again(go: String, config: Config): Boolean {
+        val quiet = held(go)
+        if (quiet == go) return behind(go, false)
+        val out = config.peers.firstOrNull { p -> p.allowedIps.any { it.mask == 0 } }?.publicKey?.toBase64()
+        val asked = config.`interface`.dnsServers.firstOrNull()?.hostAddress
+        for (wait in SOON) {
+            if (!behind(quiet, true)) return false
+            if (asked == null || Ping.answers(asked, wait) || stats()[out]?.heard != null) return true
+        }
+        return behind(quiet, true)
+    }
+
+    /** One start of a tunnel behind the interface that is there, with the settings [go]. */
+    private fun behind(go: String, quiet: Boolean): Boolean {
         val service = serving ?: return false
         val end = tun?.dup() ?: return false
         val old = handle
-        val quiet = held(go)
-        val made = Native.turnOn(NAME, end.detachFd(), quiet)
+        val made = Native.turnOn(NAME, end.detachFd(), go)
         if (made < 0) return false
         service.protect(Native.socketV4(made))
         service.protect(Native.socketV6(made))
         handle = made
-        unasked = quiet != go
+        unasked = quiet
         Native.turnOff(old)
         onChange(true)
         return true
@@ -317,15 +330,15 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, config.peers.size == 1, routes).joinToString("|")
         }
 
-        /** wireguard-go's settings [go] without the keepalive of the master everything leaves through. */
+        /** wireguard-go's settings [go] without keepalives, where everything goes through one of the masters. */
         internal fun held(go: String): String {
-            val parts = go.split("public_key=")
-            return parts.joinToString("public_key=") { part ->
-                val lines = part.lines()
-                if (lines.none { it == "allowed_ip=0.0.0.0/0" || it == "allowed_ip=::/0" }) part
-                else lines.filterNot { it.startsWith("persistent_keepalive_interval=") }.joinToString("\n")
-            }
+            val lines = go.lines()
+            if (lines.none { it == "allowed_ip=0.0.0.0/0" || it == "allowed_ip=::/0" }) return go
+            return lines.filterNot { it.startsWith("persistent_keepalive_interval=") }.joinToString("\n")
         }
+
+        /** How long a new tunnel's first answer is waited for before it is started once more, in milliseconds. */
+        private val SOON = listOf(400, 800)
 
         /** The longest a handover is waited for, and a moment after it. */
         private const val HANDOVER_MS = 3_000L

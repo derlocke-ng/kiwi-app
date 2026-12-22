@@ -561,10 +561,10 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         var asking = 0
         var settled = android.os.SystemClock.uptimeMillis()
         val power = app.getSystemService(android.os.PowerManager::class.java)
-        // a tunnel without a keepalive with its master: asked at once, which has them shake hands, then as often
+        // a tunnel without keepalives: every master is asked at once, which has them shake hands, then as often
         var pinged = settled
         fun ping(out: Int) {
-            if (engine.unasked) wire.askable(out).getOrNull(out)?.let { a -> scope.launch(Dispatchers.IO) { runCatching { Ping.answers(a.server) } } }
+            if (engine.unasked) wire.askable(out).filterNotNull().forEach { a -> scope.launch(Dispatchers.IO) { runCatching { Ping.answers(a.server) } } }
         }
         ping(kept?.exit ?: wire.exit)
         while (true) {
