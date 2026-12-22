@@ -3060,7 +3060,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     var servicesPage: ServicesPage? by mutableStateOf(null)
         private set
 
-    /** The control node's secret store is closed: it shows nothing until the control page's password opens it. */
+    /** The control node's secret store is closed: it shows nothing until the network password opens it. */
     var storeClosed by mutableStateOf(false)
         private set
 
@@ -3205,7 +3205,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    /** The control page's password asked to open the closed store; being sent; what went wrong. */
+    /** The network password asked to open the closed store; being sent; what went wrong. */
     var storeAsking by mutableStateOf(false)
         private set
     var storeOpening by mutableStateOf(false)
@@ -3219,7 +3219,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /**
-     * The closed secret store opened with the control page's password (`POST /api/store/open`);
+     * The closed secret store opened with the network password (`POST /api/store/open`);
      * then everything read again. A control node without it: [onOlder] (the page's own login).
      */
     fun openStore(password: String, onOlder: () -> Unit) {

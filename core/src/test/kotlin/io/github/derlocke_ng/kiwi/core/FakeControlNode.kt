@@ -173,7 +173,7 @@ class FakeControlNode(
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
-    /** Whether `POST /api/store/open` is there (kiwi-server 626), and the control page's password it takes. */
+    /** Whether `POST /api/store/open` is there (kiwi-server 626), and the network password it takes. */
     var storeOpens = false
     var pagePassword = "page-pw"
 
@@ -240,7 +240,7 @@ class FakeControlNode(
     val netboot = mutableMapOf<String, String>()
     val netbootPosted = mutableListOf<String>()
 
-    /** The control page password; rekeys asked, by id (their state and who joins again); what the last one sent. */
+    /** The network password; rekeys asked, by id (their state and who joins again); what the last one sent. */
     var controlPassword = "the control password"
     val rekeys = mutableMapOf<String, Pair<String, List<String>>>()
     var rekeyAsked: JsonObject? = null

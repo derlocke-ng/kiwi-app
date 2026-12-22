@@ -464,7 +464,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 Unit
             }
-            // the secret store closed: the control page's password opens it, asked here (an older control
+            // the secret store closed: the network password opens it, asked here (an older control
             // node: its login page inside Kiwi, and read again when that closes)
             val openStore: (() -> Unit)? = if (model.storeClosed) ({ model.askStore(true) }) else null
             if (model.storeAsking) {

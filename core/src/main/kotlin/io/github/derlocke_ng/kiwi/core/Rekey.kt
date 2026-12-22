@@ -15,7 +15,7 @@ sealed class RekeyEnd {
 /**
  * The secret store rekeyed to hybrid keys from this phone (`POST /api/store/move`, as the
  * desktop app does it): the phone makes its new key and the new recovery key; the control node
- * gets the public halves, the control page password and the copy key, never the recovery key
+ * gets the public halves, the network password and the copy key, never the recovery key
  * itself (`/api/store/move`: kiwi-server 2.338 and later; 2.339's `/rekey` is the same). The request has an id the phone notes first: an answer that does not come is asked
  * for by it, and decided only on the control node's word.
  */

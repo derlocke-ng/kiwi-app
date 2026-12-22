@@ -34,7 +34,7 @@ import io.github.derlocke_ng.kiwi.core.Rekey
 
 /**
  * Rekey to hybrid, as the control page's: what happens, then the new recovery key (shown once,
- * kept out of screenshots), its last 8 characters and the control page password, then the rekey.
+ * kept out of screenshots), its last 8 characters and the network password, then the rekey.
  */
 @Composable
 fun RekeyScreen(
