@@ -140,6 +140,9 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
         is Session.Out -> {
             // the two ways in: "use" a network, or "run" one
             var way by rememberSaveable { mutableStateOf("") }
+            var scanning by rememberSaveable { mutableStateOf(false) }
+            // it names a certificate and no secret, so it may rest in the saved state
+            var firstCode by rememberSaveable { mutableStateOf("") }
             // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
             if (model.offeredLink != null && way != "run") way = "run"
             // a join that still waited when Kiwi was opened again: its screen, not the start
@@ -184,6 +187,13 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                         Unit
                     }
+                    // a first machine's code scanned on the start: read once a screen lock can guard the phone's key
+                    LaunchedEffect(firstCode, noLock) {
+                        if (firstCode.isNotEmpty()) {
+                            asking = true
+                            if (!noLock) { val code = firstCode; firstCode = ""; onLocalNetwork { model.firstRunAt(code) } }
+                        }
+                    }
                     if (asking || model.firstRun.starter != null || model.firstRun.made != null) {
                         BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; model.firstRunAgain() }
                         // its questions asked here; the hoster's sign-in opens in the browser
@@ -204,7 +214,20 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         StartNetworkScreen(onOpen = browse, onJoin = { way = "run" }, onFirstRun = { asking = true })
                     }
                 }
-                else -> StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true)
+                else -> if (scanning) {
+                    ScanAny({ scanning = false }) { code ->
+                        scanning = false
+                        when (code) {
+                            is io.github.derlocke_ng.kiwi.core.Scanned.Join -> model.offerLink(code.link)
+                            is io.github.derlocke_ng.kiwi.core.Scanned.Use -> { way = "use"; onLocalNetwork { model.find(code.code) } }
+                            is io.github.derlocke_ng.kiwi.core.Scanned.Vpn -> model.offerShared(code.config)
+                            is io.github.derlocke_ng.kiwi.core.Scanned.First -> { firstCode = code.code; way = "new" }
+                            is io.github.derlocke_ng.kiwi.core.Scanned.No -> Unit
+                        }
+                    }
+                } else {
+                    StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true, onScan = { scanning = true })
+                }
             }
         }
         is Session.Visiting -> {

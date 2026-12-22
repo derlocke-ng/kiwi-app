@@ -38,6 +38,8 @@ KIWI_BUILD_TARGET=jdk container/gradlew :core:test
 
 ## Pictures
 
+A pull request with the label `pictures` gets them drawn on GitHub, in dark mode (`-Pdark`), with a debug app beside them.
+
 The screens can be drawn with a made-up network and without a phone, into
 `app/build/pictures`:
 

@@ -187,7 +187,7 @@ class PicturesTest {
      * A picture with Compose's clock stopped: a spinner or a shimmer that animates for ever never
      * lets a picture settle otherwise. A second of frames is played first, for what fades in.
      */
-    private fun picture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun picture(name: String, dark: Boolean = System.getProperty("kiwi.dark") == "true", content: @Composable () -> Unit) {
         val compose = compose ?: return
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -206,7 +206,7 @@ class PicturesTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
-                KiwiTheme(darkTheme = false) { Surface { content() } }
+                KiwiTheme(darkTheme = System.getProperty("kiwi.dark") == "true") { Surface { content() } }
             }
         }
         compose.mainClock.advanceTimeBy(1_000)

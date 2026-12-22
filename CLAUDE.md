@@ -241,7 +241,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   control page itself in Kiwi. Who knows the page or Kiwi Server finds it here.
 - Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
   leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
-- Without a network Kiwi starts with three ways in: **Start a network** (the starter stick
+- Without a network Kiwi starts with **Scan a QR code**, one camera for every code of a Kiwi network (`Scanned` in core,
+  `ScanAny`): whoever was handed one need not know which way it belongs to. Under it the ways without a code: **Start a network** (the starter stick
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
   A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.

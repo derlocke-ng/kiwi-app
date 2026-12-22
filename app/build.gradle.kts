@@ -69,6 +69,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("kiwi.pictures", providers.gradleProperty("pictures").isPresent.toString())
+                // -Pdark: every picture in dark mode, as they are shown on a pull request
+                it.systemProperty("kiwi.dark", providers.gradleProperty("dark").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", "true")
                 val shipped = layout.buildDirectory.file("licences/shipped.txt")
                 it.dependsOn("shippedLibraries")

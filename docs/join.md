@@ -1,7 +1,10 @@
 # Put a phone on the network
 
-How a phone gets onto a network depends on what it is for. When Kiwi starts for
-the first time, it shows the ways in:
+Were you given a QR code? Press *Scan a QR code* when Kiwi starts for the first
+time. Kiwi knows what the code is for: joining as a controller, using a network, its
+VPN, or a first machine.
+
+Without a code, the ways in stand under it:
 
 ![Kiwi's first screen: Start a network, Join as controller, Use a network, VPN](images/start.png)
 
@@ -25,7 +28,7 @@ controller invite, which another controller makes:
 
 On the new phone:
 
-1. Press *Join as controller*, then *Scan the QR code*. Or paste the link into
+1. Press *Scan a QR code*. With a link instead: *Join as controller*, and paste it into
    *Controller invite*.
 2. Check *Name of this phone*.
 3. Type a password if Kiwi should have one of its own. Without one, the phone's
