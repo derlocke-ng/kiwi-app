@@ -229,6 +229,20 @@ class WireTest {
     }
 
     @Test
+    fun `with a name server every master answers at, only what leads where changes`() {
+        val any = said.replace("{\"vpn_subnet\"", "{\"vpn_dns\": \"10.8.0.53\", \"vpn_subnet\"")
+        val wire = Wire.parse(single).with(saidOne(any))
+        fun seen(out: Int) = wire.text(out).let { t -> t.lines().filter { it.startsWith("Address") || it.startsWith("DNS") } to allowed(t).flatten().toSet() }
+        assertEquals("DNS = 10.8.0.53", seen(0).first.last())
+        assertEquals(seen(0), seen(1))
+        // each master is still asked at its own address
+        assertEquals(listOf("10.8.0.1", "10.8.0.2"), wire.askable(1).map { it?.server })
+        assertEquals(VpnKept(single, one = saidOne(any)), VpnKept.parse(VpnKept(single, one = saidOne(any)).json()))
+        // one outside the subnet is not used
+        assertTrue(Wire.parse(single).with(saidOne(any.replace("10.8.0.53", "10.7.0.53"))).text(0).contains("DNS = 10.8.0.1, 10.8.0.2\n"))
+    }
+
+    @Test
     fun `what does not fit the config changes nothing`() {
         val plain = Wire.parse(single)
         listOf(

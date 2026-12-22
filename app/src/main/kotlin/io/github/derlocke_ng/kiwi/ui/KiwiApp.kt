@@ -320,8 +320,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
     }
     // logged in, and every half hour after: a config that changed on the control node since is taken, and a
-    // master's WireGuard key being rotated is learnt ahead of its switch
-    LaunchedEffect(session.api) {
+    // master's WireGuard key being rotated is learnt ahead of its switch. A phone just put on the VPN asks at once
+    LaunchedEffect(session.api, vpn?.seen?.name) {
         while (true) {
             val name = vpn?.seen?.name.orEmpty()
             if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)

@@ -47,8 +47,10 @@ data class NextKey(val address: String, val old: String, val new: String)
  * What the control node says beside a config with one address for the phone (kiwi-server 1066, `vpn_subnet` and `masters`
  * of `GET /api/devices/{name}`): every master takes the phone at that address and leads to all of [subnet]. So whichever
  * master answers can carry the network, and a connection outlives the move from one to another.
+ * [dns]: an address in the subnet where every master answers names (`vpn_dns`), or null: with it nothing Android sees of
+ * the VPN changes when the phone moves to another master, so its interface stays and its connections live on.
  */
-data class OneAddress(val subnet: String, val masters: List<MasterAt>)
+data class OneAddress(val subnet: String, val masters: List<MasterAt>, val dns: String? = null)
 
 /** A master by its WireGuard [key] in the config: its own [address] in the subnet, and where the config asks it for names. */
 data class MasterAt(val key: String, val address: String, val dns: String)
@@ -79,7 +81,7 @@ data class Wire(
         val inOrder = peers.map { p -> said.masters.firstOrNull { it.key == p.publicKey } ?: return null }
         val at = inOrder.map { m -> m.address.takeIf { '/' !in it }?.let { Range.parse(it) } ?: return null }
         if (!subnet.holds(own) || at.any { !subnet.holds(it) } || at.map { it.toString() }.toSet().size != at.size) return null
-        return OneAddress(subnet.network(), inOrder)
+        return OneAddress(subnet.network(), inOrder, said.dns?.takeIf { d -> '/' !in d && Range.parse(d)?.let { subnet.holds(it) } == true })
     }
 
     private val me: String get() = addresses.first().substringBefore('/')
@@ -170,6 +172,7 @@ data class Wire(
         fun inside(a: String) = Range.parse(a)?.let { r -> own.any { it.holds(r) } } == true
         val addresses = if (to == home) addresses else addresses.sortedBy { !inside(it) }
         val dns = when {
+            one?.dns != null -> listOf(one.dns)
             // each master at its own address in the subnet: a name then has the same address whichever is asked
             one != null -> dns.map { d -> one.masters.indexOfFirst { it.dns == d }.let { i -> i to if (i < 0) d else one.masters[i].address } }
                 .let { all -> if (to == home) all else all.filter { it.first == to }.ifEmpty { all } }.map { it.second }
@@ -290,7 +293,7 @@ data class Wire(
         }
 
         /** `vpn_subnet` and `masters` as the device API gives them; null where one of them is missing or no address. */
-        fun oneOf(subnet: String?, masters: List<Triple<String?, String?, String?>>): OneAddress? {
+        fun oneOf(subnet: String?, masters: List<Triple<String?, String?, String?>>, dns: String? = null): OneAddress? {
             if (subnet == null || Range.parse(subnet) == null || masters.isEmpty()) return null
             return OneAddress(
                 subnet,
@@ -298,6 +301,7 @@ data class Wire(
                     if (key == null || !isKey(key) || address == null || Range.parse(address) == null) return null
                     MasterAt(key, address, dns.orEmpty())
                 },
+                dns?.takeIf { it.isNotEmpty() },
             )
         }
 
@@ -401,6 +405,7 @@ data class VpnKept(
                 "one" to JsonObject(
                     mapOf(
                         "vpn_subnet" to JsonPrimitive(o.subnet),
+                        "vpn_dns" to JsonPrimitive(o.dns),
                         "masters" to kotlinx.serialization.json.JsonArray(
                             o.masters.map { m -> JsonObject(mapOf("public_key" to JsonPrimitive(m.key), "address" to JsonPrimitive(m.address), "dns" to JsonPrimitive(m.dns))) },
                         ),
@@ -417,6 +422,7 @@ data class VpnKept(
             said.text("vpn_subnet"),
             (said["masters"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
                 .map { Triple(it.text("public_key"), it.text("address"), it.text("dns")) },
+            said.text("vpn_dns"),
         )
 
         /** What was kept, or null when it cannot be read. */

@@ -24,4 +24,32 @@ class EngineTest {
             assertTrue(name, Modifier.isStatic(m.modifiers) && Modifier.isNative(m.modifiers))
         }
     }
+
+    @Test
+    fun `Android's interface stays where only what is behind it changes`() {
+        val key = "A".repeat(43) + "="
+        fun config(dns: String, first: String, second: String, port: Int = 51820) = com.wireguard.config.Config.parse(
+            """
+            [Interface]
+            PrivateKey = $key
+            Address = 10.8.5.4/16
+            DNS = $dns
+
+            [Peer]
+            PublicKey = $key
+            AllowedIPs = $first
+            Endpoint = 203.0.113.7:$port
+
+            [Peer]
+            PublicKey = ${"B".repeat(42)}A=
+            AllowedIPs = $second
+            Endpoint = 203.0.113.9:51820
+            """.trimIndent().byteInputStream(),
+        )
+        val home = Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32"))
+        assertEquals(home, Engine.shape(config("10.8.0.53", "10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16, 0.0.0.0/0", port = 51821)))
+        // another name server, or less led into it: Android has to be told
+        assertTrue(home != Engine.shape(config("10.8.0.2", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32")))
+        assertTrue(home != Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16", "10.8.0.2/32")))
+    }
 }

@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.OsConstants
 import com.wireguard.android.backend.BackendException
@@ -32,9 +33,20 @@ import java.util.concurrent.TimeoutException
  * library's way let out six in one; started twice in a row, its service could end on its way down and take the new
  * tunnel with it: the VPN stayed off). Having it make a second network instead (it does when the apps left out change) was far
  * worse. Only Android's "Block connections without VPN" holds those back.
+ *
+ * Where nothing changes that Android sees (its addresses, name servers and routes: the move to another master with one
+ * address for the phone, a master's new key), the interface stays and only the tunnel behind it is a new one ([again]).
+ * Android ends every connection of an interface it replaces, even where the new one has the same address (netd,
+ * "Destroyed 5 sockets", emulator, Android 16, 22 Dec 2026); so they live on, and nothing gets past.
  */
 class Engine(private val app: Context, private val onChange: (up: Boolean) -> Unit) {
     private var handle = NONE
+
+    /** Android's interface of the tunnel up now, held here too: it is there until this is closed. */
+    private var tun: ParcelFileDescriptor? = null
+
+    /** What Android was told of it ([shape]). */
+    private var told = ""
 
     /** The config up now, as it was asked for: asked for again, nothing happens. */
     private var now = ""
@@ -57,19 +69,30 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         val service = service()
         val config = resolved(text, fresh = handle == NONE)
         val go = config.toWgUserspaceString()
+        val seen = shape(config)
+        if (handle != NONE && tun != null && seen == told && running.getNow(null) === serving && again(go)) {
+            now = text
+            return
+        }
         val old = handle
+        val oldTun = tun
         val before = if (old == NONE) emptySet() else interfaces()
-        val tun = service.builder(config).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
-        val made = tun.use { Native.turnOn(NAME, it.detachFd(), go) }
+        val mine = service.builder(config).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
+        val made = Native.turnOn(NAME, mine.dup().detachFd(), go)
         if (made < 0) {
             // Android's side already is the new one, with nobody behind it: the old one cannot be had back
             if (old != NONE) Native.turnOff(old)
+            mine.close()
+            oldTun?.close()
+            tun = null
             handle = NONE
             serving = null
             onChange(false)
             throw BackendException(Reason.GO_ACTIVATION_ERROR_CODE, made)
         }
         handle = made
+        tun = mine
+        told = seen
         now = text
         serving = service
         service.owner = this
@@ -80,6 +103,26 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             handedOver(before)
             Native.turnOff(old)
         }
+        oldTun?.close()
+    }
+
+    /**
+     * Another tunnel behind the interface that is there: the old one lets go of it first, and what is sent meanwhile
+     * waits in it. False where the new one cannot be started: nobody is behind it then ([handle] says so), and the
+     * way with a new interface is left.
+     */
+    private fun again(go: String): Boolean {
+        val service = serving ?: return false
+        val end = tun?.dup() ?: return false
+        Native.turnOff(handle)
+        handle = NONE
+        val made = Native.turnOn(NAME, end.detachFd(), go)
+        if (made < 0) return false
+        handle = made
+        service.protect(Native.socketV4(made))
+        service.protect(Native.socketV6(made))
+        onChange(true)
+        return true
     }
 
     /** The VPN's interfaces as Android routes to them now. */
@@ -109,6 +152,8 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     fun down() {
         if (handle == NONE) return
         Native.turnOff(handle)
+        tun?.close()
+        tun = null
         handle = NONE
         // a tunnel started right after gets a service that stays, not this one on its way out
         serving?.let { leaves(it); it.stopSelf() }
@@ -131,6 +176,8 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     private fun ended(service: Service) {
         if (handle == NONE || serving !== service) return
         Native.turnOff(handle)
+        tun?.close()
+        tun = null
         handle = NONE
         serving = null
         onChange(false)
@@ -250,6 +297,13 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         private const val NONE = -1
         private const val NAME = "kiwi"
         private const val TRIES = 10
+
+        /** All that Android is told of a tunnel ([Service.builder]), whatever the order of the routes. */
+        internal fun shape(config: Config): String {
+            val own = config.`interface`
+            val routes = config.peers.flatMap { it.allowedIps }.map { it.toString() }.toSortedSet()
+            return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, config.peers.size == 1, routes).joinToString("|")
+        }
 
         /** The longest a handover is waited for, and a moment after it. */
         private const val HANDOVER_MS = 3_000L
