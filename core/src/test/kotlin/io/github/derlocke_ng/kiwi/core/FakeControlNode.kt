@@ -173,7 +173,7 @@ class FakeControlNode(
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
-    /** Whether `POST /api/store/open` is there (kiwi-server 626), and the control page's password it takes. */
+    /** Whether `POST /api/store/open` is there (kiwi-server 626), and the network password it takes. */
     var storeOpens = false
     var pagePassword = "page-pw"
 
@@ -240,7 +240,7 @@ class FakeControlNode(
     val netboot = mutableMapOf<String, String>()
     val netbootPosted = mutableListOf<String>()
 
-    /** The control page password; rekeys asked, by id (their state and who joins again); what the last one sent. */
+    /** The network password; rekeys asked, by id (their state and who joins again); what the last one sent. */
     var controlPassword = "the control password"
     val rekeys = mutableMapOf<String, Pair<String, List<String>>>()
     var rekeyAsked: JsonObject? = null
@@ -274,6 +274,9 @@ class FakeControlNode(
 
     /** The network's SSH CA made; the secret store closed by Close the secret store now. */
     var sshCaMade = false
+
+    /** Why no network backup is made, as `/run` says it with the place and 200; "": a job. */
+    var noBackup = ""
     var storeClosed = false
 
     /** Who joins again after a rekey, and why it cannot be made (`GET /api/store`, kiwi-server's plan). */
@@ -547,6 +550,8 @@ class FakeControlNode(
                     formsSent += raw
                     if (who == null) {
                         x.send(401, "error" to "who?")
+                    } else if (form.contains("action" to "backup") && noBackup.isNotEmpty()) {
+                        x.sendText(200, """{"place": {"title": "Backups", "parts": []}, "said": "", "here": "/backups", "acts": {}, "error": "$noBackup"}""")
                     } else {
                         val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                         val action = form.firstOrNull { it.first == "action" }?.second.orEmpty()

@@ -92,6 +92,8 @@ class PlacesTest {
             assertNull(Places.act(api, "nothing:here", "/devices"))
             assertEquals(Sent.Job("20261212-1"), Places.send(api, act.path, act.fields + ("why" to "lost & found")))
             assertEquals("name=laptop&why=lost+%26+found", node.formsSent.last())
+            node.noBackup = "No backup was made: no machine is set up yet."
+            assertEquals(Sent.Said("No backup was made: no machine is set up yet.", true), Places.send(api, "/run", listOf("action" to "backup")))
             assertEquals(Sent.Said("Uses: a number from 1 to 99.", true), Places.send(api, "/accounts/invite", listOf("uses" to "0")))
             api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Places.act(api, "device-remove:laptop", "/devices") }.problem)
