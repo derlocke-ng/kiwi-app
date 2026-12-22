@@ -248,6 +248,14 @@ class FakeControlNode(
     /** A join is made but its answer lost on the way (a gateway's 502). */
     var joinAnswerLost = false
 
+    /** What the asking phone's role is refused for (kiwi-server's roles): "admin" or "operator" needed; null: nothing is. */
+    @Volatile
+    var needs: String? = null
+
+    /** `GET /api/me`, as JSON; null: a control node without roles. */
+    @Volatile
+    var me: String? = null
+
     /** The port each request came from: one per connection. */
     val ports: MutableList<Int> = java.util.Collections.synchronizedList(mutableListOf())
 
@@ -348,6 +356,15 @@ class FakeControlNode(
             }
             if (starting || helloStarting && x.requestURI.path == "/api/controller/hello") {
                 x.sendText(502, "<html><head><title>502 Bad Gateway</title></head><body><center>nginx</center></body></html>")
+                return@createContext
+            }
+            if (x.requestURI.path == "/api/me") {
+                x.sendText(if (me == null) 404 else 200, me ?: """{"detail": "Not Found"}""")
+                return@createContext
+            }
+            val needed = needs
+            if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello")) {
+                x.send(403, "error" to "role", "needs" to needed)
                 return@createContext
             }
             if (x.requestMethod == "POST" && x.requestURI.path.startsWith("/api/controllers/waiting/")) {

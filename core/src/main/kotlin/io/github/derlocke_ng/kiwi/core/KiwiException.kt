@@ -109,6 +109,15 @@ enum class Problem {
     /** The control node names another key for this phone than the one it sent. */
     OtherKey,
 
+    /** This phone's person may not do that: an admin may (roles, kiwi-server). Its login goes on. */
+    AdminOnly,
+
+    /** The same, where an operator may as well. */
+    OperatorOnly,
+
+    /** No admin has said yet whose phone this is: until then it may do nothing. */
+    NoPerson,
+
     /** This key does not open the control node's challenge. */
     WrongKey,
 

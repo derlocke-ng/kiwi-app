@@ -114,6 +114,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and
   `POST /api/jobs/ID/again` runs the same job. Without the field `Jobs.unfinished` decides. The page's Restore… leads to
   Kiwi's own screen (`/backups/NAME` is HTML only).
+- **A role's refusal is no ended login** (kiwi-server's roles): 403 `{"error": "role", "needs"}` is told apart once, in
+  `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
+  `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
 - **What is sent goes over a connection of its own** (`ControlApi.sender`, 22 Dec 2026): a kept one may be closed in that
   moment, or lead over a network the phone left, and nothing is sent twice. An exception's words stand behind Details
   (`Detail` in `JoinScreens`), the control node's own do not.
@@ -410,7 +413,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   then: Kiwi asks before changing to it (the owner, 18 Dec 2026).
 - **Split tunnel, tried on an emulator** (22 Dec 2026, the owner asked): the Internet goes directly, the network and every
   name through the VPN; both masters gone, names fail and none is asked beside it; with Android's block no Internet at all.
-  Six restarts let out 3 of 800 DNS questions, in the milliseconds in which Android swaps the interfaces. Turning
+  Six restarts let out 22 of 2300 packets for the network and 2 of 1000 DNS questions, in the 8 to 30 ms (once 0.2 s, on a
+  busy PC) in which Android swaps the interfaces. Turning
   Always-on off in Android's settings ends the tunnel: `KiwiVpn.backFromAlwaysOn` brings it back.
 - **Not there yet**: AmneziaWG.
 
