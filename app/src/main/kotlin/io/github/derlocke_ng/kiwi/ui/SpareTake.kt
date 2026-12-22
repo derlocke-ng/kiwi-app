@@ -36,7 +36,7 @@ internal fun copyTime(spare: SpareSeen): String =
     spare.copyAt?.let { SimpleDateFormat("d MMM HH:mm", Locale.ENGLISH).format(Date(it * 1000)) }.orEmpty()
 
 /**
- * The control node is silent and its spare can go on in its place: asked with the control page's password, then each step
+ * The control node is silent and its spare can go on in its place: asked with the network password, then each step
  * in the spare's words. Nothing takes over by itself: a person looked first.
  */
 @Composable

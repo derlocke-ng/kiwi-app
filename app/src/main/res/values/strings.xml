@@ -657,7 +657,7 @@
     <string name="spare_ask">Make %1$s the control node?</string>
     <string name="spare_copy">Its copy of the network is from %1$s.</string>
     <string name="spare_old_one">The one before becomes the spare when it is back.</string>
-    <string name="spare_password">Control page password</string>
+    <string name="spare_password">Network password</string>
     <string name="spare_take">Take over</string>
     <string name="spare_takes">%1$s takes over</string>
     <string name="spare_waits_for_it">It starts as the control node…</string>
