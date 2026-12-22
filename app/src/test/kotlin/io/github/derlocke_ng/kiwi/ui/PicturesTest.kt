@@ -854,6 +854,10 @@ class PicturesTest {
         AddAppScreen("papaya", Shown(value = SettingsForm("papaya", listOf(Group("role", "Machine", "", false, listOf(runs))))), apps, false, null, {}, {}, {})
     }
 
+    // joined, and no admin has said yet whose phone it is (roles)
+    @Test
+    fun noPerson() = picture("no-person") { NoPersonScreen("pixel-b") {} }
+
     // the menu: every area in sight, two beside each other
     @Test
     fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }

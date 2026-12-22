@@ -287,7 +287,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
         is Session.In -> {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
-            kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
+            if (model.noPerson) NoPersonScreen(session.membership.name) { model.lock() } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
     }
 }

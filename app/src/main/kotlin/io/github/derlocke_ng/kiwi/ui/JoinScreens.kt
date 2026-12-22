@@ -90,6 +90,9 @@ fun Problem.text(): Int = when (this) {
     Problem.JoinRefused -> R.string.problem_join_refused
     Problem.JoinGone -> R.string.problem_join_gone
     Problem.OtherKey -> R.string.problem_other_key
+    Problem.AdminOnly -> R.string.problem_admin_only
+    Problem.OperatorOnly -> R.string.problem_operator_only
+    Problem.NoPerson -> R.string.problem_no_person
     Problem.WrongKey -> R.string.problem_wrong_key
     Problem.LoggedOut -> R.string.problem_logged_out
     Problem.VpnOnly -> R.string.problem_vpn_only

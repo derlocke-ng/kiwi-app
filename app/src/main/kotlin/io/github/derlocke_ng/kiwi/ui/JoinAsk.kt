@@ -84,3 +84,15 @@ fun JoinAskDialog(
         },
     )
 }
+
+/** Joined and allowed, and no admin has said yet whose phone this is: nothing else to see until then. */
+@Composable
+fun NoPersonScreen(name: String, onLock: () -> Unit) {
+    Page {
+        Text(stringResource(R.string.person_wait), style = MaterialTheme.typography.headlineLarge)
+        Text(stringResource(R.string.person_wait_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.this_phone_is, name))
+        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        OutlinedButton(onClick = onLock) { Text(stringResource(R.string.lock_now)) }
+    }
+}

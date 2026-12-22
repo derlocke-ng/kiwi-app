@@ -268,6 +268,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
         const val JOIN_WAITS_MS = 16 * 60 * 1000L
         const val JOIN_ASK_EVERY_S = 3
+        const val PERSON_ASK_MS = 5_000L
         /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
         private const val SAVED_STARTER = "first-run-starter"
         private const val SAVED_HOSTER = "first-run-hoster"
@@ -2961,6 +2962,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     return@launch
                 }
                 if (e.problem in SILENT) silent(now)
+                if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) forWhom(now)
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
@@ -2969,6 +2971,29 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     if (stillIn(now)) refresh(quiet = true) else refresh()
                 }
             }
+        }
+    }
+
+    /** No admin has said yet whose phone this is (kiwi-server's roles): it may do nothing, and asks until one has. */
+    var noPerson by mutableStateOf(false)
+        private set
+    private var personAsk: kotlinx.coroutines.Job? = null
+
+    /** Refused for its role as the network is read: whether that is for want of a person, asked every few seconds while it is. */
+    private fun forWhom(now: Session.In) {
+        if (personAsk?.isActive == true) return
+        personAsk = viewModelScope.launch {
+            while (stillIn(now)) {
+                val me = runCatching { io { io.github.derlocke_ng.kiwi.core.Me.read(now.api) } }.getOrNull()
+                if (!stillIn(now)) break
+                // no answer now says nothing either way
+                if (me != null) noPerson = me.role == null
+                if (me?.role != null || me == null && !noPerson) break
+                delay(PERSON_ASK_MS)
+            }
+            val was = noPerson
+            noPerson = false
+            if (was && stillIn(now)) refresh()
         }
     }
 

@@ -618,6 +618,11 @@
     <string name="problem_join_waits">Waits for a yes from a device that is in.</string>
     <string name="problem_join_refused">A device that is in refused it.</string>
     <string name="problem_join_gone">Nobody allowed it in 15 minutes. Ask for a new code.</string>
+    <string name="problem_admin_only">Only an admin may do this.</string>
+    <string name="problem_operator_only">Only an operator or an admin may do this.</string>
+    <string name="person_wait">You are in</string>
+    <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
+    <string name="problem_no_person">Waits for an admin to say whose phone this is.</string>
     <string name="problem_other_key">The control node names another key. Nothing joined.</string>
     <string name="join_asks">%1$s asks to join</string>
     <string name="join_asks_text">Allow it only if the new device shows this key:</string>
