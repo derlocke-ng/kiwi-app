@@ -552,6 +552,7 @@
     <string name="privacy_what">What Kiwi connects to, and what stays on the phone</string>
     <string name="licences">Open-source licences</string>
     <string name="version">Kiwi %1$s</string>
+    <string name="ca_new_perhaps">Its CA may be new by now. Join again with a new code from Add controller.</string>
     <string name="join_again">Join as controller again</string>
     <string name="forget_title">Forget this network?</string>
     <string name="forget_what">This phone\'s controller key is deleted. Remove %1$s under Controllers too.</string>
@@ -645,6 +646,12 @@
     <string name="notifications">Notifications</string>
     <string name="notes_more">More notifications</string>
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
+    <string name="notice_removed">%1$s was removed.</string>
+    <string name="notice_withdrawn">The invite is withdrawn.</string>
+    <string name="notice_deleted">Deleted.</string>
+    <string name="notice_muted">%1$s: muted.</string>
+    <string name="notice_published">The restored network is published.</string>
+    <string name="notice_tunnel">%1$s: %2$s.</string>
     <string name="notice_done">Done.</string>
     <string name="notice_job">%1$s: %2$s</string>
     <string name="notice_show">Show</string>
@@ -1121,6 +1128,8 @@
     <string name="job_stopped">Stopped</string>
     <string name="job_stop">Stop</string>
     <string name="job_stop_ask">Stop this job?</string>
+    <string name="job_waits">Waiting: %1$s</string>
+    <string name="job_stop_waiting">It has not begun: nothing was changed.</string>
     <string name="job_stop_what">What it has not reached yet is left as it is. Retry takes it up.</string>
     <string name="add_vpn_waiting">Waiting for %1$s on the VPN…</string>
     <string name="add_vpn_there">%1$s is on the VPN.</string>

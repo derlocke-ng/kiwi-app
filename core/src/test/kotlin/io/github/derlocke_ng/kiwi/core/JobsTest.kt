@@ -66,6 +66,27 @@ class JobsTest {
     }
 
     @Test
+    fun `a job in the queue says what it waits for, until it begins`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val id = Jobs.start(api, "apply", listOf("papaya"))
+            val job = node.jobs.getValue(id)
+            job.state = "waiting"
+            job.waits = "2 jobs before it"
+            assertEquals("2 jobs before it", Jobs.get(api, id).waits)
+            assertEquals(LogPiece("", 0, "waiting", "2 jobs before it"), Jobs.log(api, id))
+            // left over from before: a job that runs waits for nothing
+            job.state = "running"
+            assertEquals("", Jobs.get(api, id).waits)
+            assertEquals("", Jobs.log(api, id).waits)
+            // an older control node does not say
+            job.state = "waiting"
+            job.waits = null
+            assertEquals("", Jobs.log(api, id).waits)
+        }
+    }
+
+    @Test
     fun `a running job is stopped, and ends as stopped`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)

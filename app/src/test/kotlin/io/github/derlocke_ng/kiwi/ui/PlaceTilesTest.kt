@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -67,6 +68,25 @@ class PlaceTilesTest {
         assertEquals(listOf("org.inkscape.Inkscape"), sent.filter { it.first == "apps_more" }.map { it.second })
         assertEquals(listOf("1"), sent.filter { it.first == "apps_shown" }.map { it.second })
         assertEquals(listOf("ring.quince" to "yes"), sent.filter { it.first.startsWith("ring.") })
+    }
+
+    /** What went wrong stays on the place, brought into sight; a short word of what was done goes by at the foot instead. */
+    @Test
+    fun whatWentWrongIsBroughtIntoSight() {
+        val rows = (1..60).joinToString(",") { """{"title": "row $it"}""" }
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "x", "title": "X", "sub": "", "parts": [{"kind": "group", "title": "", "rows": [$rows]},
+               {"kind": "group", "title": "", "rows": [{"title": "last", "buttons": [{"label": "Try it", "do": "try"}]}]}]}}""",
+        ) as JsonObject
+        var answer: Sent = Sent.Said("quince is off.", true)
+        val ways = PlaceWays({ _, _, then -> then(Act.Send("/try", emptyList())) }, { _, _, _, then -> then(answer) }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/x", Shown(value = Places.of(json)), {}, ways) }
+        compose.onNodeWithText("Try it").performScrollTo().performClick()
+        compose.onNodeWithText("quince is off.").assertIsDisplayed()
+        answer = Sent.Said("quince is muted.", false)
+        compose.onNodeWithText("Try it").performScrollTo().performClick()
+        compose.onAllNodesWithText("quince is muted.").assertCountEquals(0)
+        compose.onAllNodesWithText("quince is off.").assertCountEquals(0)
     }
 
     /** What waits for a machine's window restarts only after the page's question. */

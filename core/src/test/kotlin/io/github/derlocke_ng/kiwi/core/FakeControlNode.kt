@@ -126,7 +126,7 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -1242,6 +1242,7 @@ class FakeControlNode(
                                     "text" to JsonPrimitive(job.log.substring(offset.coerceAtMost(job.log.length))),
                                     "offset" to JsonPrimitive(job.log.length),
                                     "state" to JsonPrimitive(job.state),
+                                    "waits" to JsonPrimitive(job.waits),
                                 ),
                             ).toString(),
                         )
@@ -1252,7 +1253,7 @@ class FakeControlNode(
                                     "id" to JsonPrimitive(rest), "action" to JsonPrimitive(job.action),
                                     "hosts" to kotlinx.serialization.json.JsonArray(job.hosts.map { JsonPrimitive(it) }),
                                     "user" to JsonPrimitive(who), "state" to JsonPrimitive(job.state),
-                                    "restarts_control" to JsonPrimitive(job.restartsControl),
+                                    "restarts_control" to JsonPrimitive(job.restartsControl), "waits" to JsonPrimitive(job.waits),
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
                                     (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),

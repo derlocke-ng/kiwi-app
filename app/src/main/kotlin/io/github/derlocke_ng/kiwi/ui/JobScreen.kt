@@ -91,6 +91,14 @@ internal fun noticeText(n: io.github.derlocke_ng.kiwi.Notice): String = when (n.
     io.github.derlocke_ng.kiwi.Notice.What.Allowed -> stringResource(R.string.notice_allowed, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Refused -> stringResource(R.string.notice_refused, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Done -> stringResource(R.string.notice_done)
+    io.github.derlocke_ng.kiwi.Notice.What.Removed -> stringResource(R.string.notice_removed, n.id)
+    io.github.derlocke_ng.kiwi.Notice.What.Withdrawn -> stringResource(R.string.notice_withdrawn)
+    io.github.derlocke_ng.kiwi.Notice.What.Deleted -> stringResource(R.string.notice_deleted)
+    io.github.derlocke_ng.kiwi.Notice.What.Muted -> stringResource(R.string.notice_muted, n.id)
+    io.github.derlocke_ng.kiwi.Notice.What.Published -> stringResource(R.string.notice_published)
+    io.github.derlocke_ng.kiwi.Notice.What.FullTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_everything))
+    io.github.derlocke_ng.kiwi.Notice.What.SplitTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_network))
+    io.github.derlocke_ng.kiwi.Notice.What.Said -> n.id
     io.github.derlocke_ng.kiwi.Notice.What.JobEnded -> stringResource(
         R.string.notice_job, n.job?.let { actionText(it.action, it.machines, it.module) } ?: n.id, stringResource(jobState(n.state).first),
     )
@@ -145,10 +153,14 @@ fun JobScreen(
         val job = followed?.takeIf { it.id == id }?.job
         Title(job?.let { actionText(it.action, it.machines, it.module) } ?: id)
         val (word, state) = jobState(followed?.state.orEmpty())
+        // in the queue: what it waits for, in the control node's words
+        val waiting = followed != null && followed.state == "waiting"
+        val waits = followed?.waits.orEmpty()
+        val how = if (waiting && waits.isNotEmpty()) stringResource(R.string.job_waits, waits) else stringResource(word)
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Dot(state)
             Text(
-                text = listOfNotNull(stringResource(word), job?.person?.takeIf { it.isNotEmpty() }, job?.user?.takeIf { it.isNotEmpty() }, whenOf(id).ifEmpty { id }).joinToString(" · "),
+                text = listOfNotNull(how, job?.person?.takeIf { it.isNotEmpty() }, job?.user?.takeIf { it.isNotEmpty() }, whenOf(id).ifEmpty { id }).joinToString(" · "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -163,7 +175,7 @@ fun JobScreen(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { stopping = false },
                 title = { Text(stringResource(R.string.job_stop_ask)) },
-                text = { Text(stringResource(R.string.job_stop_what)) },
+                text = { Text(stringResource(if (waiting) R.string.job_stop_waiting else R.string.job_stop_what)) },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = { stopping = false; onStop?.invoke(id) }) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.cancel)) } },
             )
@@ -222,6 +234,8 @@ fun JobScreen(
                 }
             }
         }
+        // it has not begun: no log to choose from
+        if (waiting && followed?.text.isNullOrEmpty()) return@Column
         // the log behind a choice: only its errors, its changes, or all of it (with a summary: none until asked)
         val shows = listOf("errors" to R.string.log_errors, "changes" to R.string.log_changes, "all" to R.string.log_all)
         var show by remember(id) { mutableStateOf(if (summary == null) "all" else "") }

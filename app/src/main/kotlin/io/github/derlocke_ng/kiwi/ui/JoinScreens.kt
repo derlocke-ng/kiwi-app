@@ -369,6 +369,9 @@ fun LockedScreen(
                 Trouble(state.problem, state.detail)
                 if (state.membership.pin != null && state.problem == Problem.NotTrusted) {
                     OutlinedButton(onClick = onRepinLook, enabled = !state.busy) { Text(stringResource(R.string.repin)) }
+                } else if (state.problem == Problem.NotTrusted) {
+                    // off through the whole overlap of a CA rotation: the way back, in words (the button is below)
+                    Text(stringResource(R.string.ca_new_perhaps))
                 }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (Lock.Password in state.locks) {

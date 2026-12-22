@@ -116,7 +116,8 @@ internal fun PlaceScreen(
                                 when (sent) {
                                     is Sent.Job -> ways.job(sent.id)
                                     is Sent.Place -> if (sent.to.substringBefore('#') == path || savedFrom(sent.to, path)) onRead() else ways.replace(sent.to)
-                                    is Sent.Said -> said = sent.text.takeIf { it.isNotEmpty() }?.let { it to sent.bad }
+                                    // a short word of what was done goes by at the foot (the view model's notice); the rest stands here
+                                    is Sent.Said -> said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
                                     is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to false }
                                 }
                             }
@@ -162,7 +163,10 @@ internal fun PlaceScreen(
         AdwMenu(listOf(checkNow) + place?.objs("menu").orEmpty(), hands.copy(doIt = { doing, typed, ask -> if (doing == "kiwi:check") (onCheckNow ?: onRead)() else hands.doIt(doing, typed, ask) }, has = { it == "kiwi:check" || hands.has(it) }), stringResource(R.string.more))
     }
     PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onCheckNow ?: onRead, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        val scroll = rememberScrollState()
+        // what is said after a button stands at the top: brought into sight from further down
+        LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp)) {
             above()
             Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             (said ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
