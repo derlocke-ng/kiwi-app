@@ -203,8 +203,6 @@ class WireTest {
 
     private fun saidOne(text: String = said) = VpnKept.oneOf(kotlinx.serialization.json.Json.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject)
 
-    private fun allowed(text: String) = Wire.parse(text).peers.map { it.allowed }
-
     @Test
     fun `with one address the master in use carries the whole network, and each is asked at its own address`() {
         val wire = Wire.parse(single).with(saidOne())
@@ -249,7 +247,9 @@ class WireTest {
     @Test
     fun `what the control node says of the masters is read with the device and rests with the config`() {
         FakeControlNode().use { node ->
-            val api = loggedIn(node)
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
             node.vpnOne = said
             Devices.add(api, "pixel")
             val info = Devices.get(api, "pixel")
