@@ -1,0 +1,74 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.JoinWait
+import io.github.derlocke_ng.kiwi.core.Problem
+
+/** A key's fingerprint, large enough to compare at arm's length between two screens. */
+@Composable
+fun KeyPrint(fingerprint: String, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+        Text(
+            fingerprint,
+            Modifier.padding(vertical = 14.dp, horizontal = 12.dp),
+            style = MaterialTheme.typography.headlineSmall,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * A new controller asks to join (kiwi-server 953): over every screen, the QR code that brought it included. Allow is
+ * one tap, as the owner wanted joining short; the fingerprint is what makes it safe, so it stands in the middle.
+ */
+@Composable
+fun JoinAskDialog(
+    ask: JoinWait,
+    busy: Boolean,
+    problem: Pair<Problem, String?>?,
+    onAllow: () -> Unit,
+    onRefuse: () -> Unit,
+    onLater: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onLater,
+        title = { Text(stringResource(R.string.join_asks, ask.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.join_asks_text))
+                KeyPrint(ask.fingerprint)
+                if (ask.from.isNotEmpty()) Text(stringResource(R.string.join_from, ask.from), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // the one clear sign that somebody else has the code
+                if (ask.again) Text(stringResource(R.string.join_tried_again), color = MaterialTheme.colorScheme.error)
+                problem?.let { (p, detail) -> Trouble(p, detail) }
+            }
+        },
+        confirmButton = { Button(onClick = onAllow, enabled = !busy) { Text(stringResource(R.string.join_allow)) } },
+        dismissButton = {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.join_later)) }
+                OutlinedButton(onClick = onRefuse, enabled = !busy) { Text(stringResource(R.string.join_refuse)) }
+            }
+        },
+    )
+}

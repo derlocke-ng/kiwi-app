@@ -830,6 +830,29 @@ class PicturesTest {
     @Test
     fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}, onRun = {}, onService = { _, _ -> }, firstTab = 1) }
 
+    // a new phone that waits for a yes from a device that is in (kiwi-server 953), and one that was refused
+    @Test
+    fun joinWaits() = picture("join-waits") {
+        JoinScreen(Session.Out(busy = true, step = JoinStep.Waits, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
+    }
+
+    @Test
+    fun joinRefused() = picture("join-refused") {
+        JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
+    }
+
+    // the device that is in: the question over the screen, its line at the top; this code was tried twice
+    @Test
+    fun joinAsk() = screen("join-ask") {
+        Column {
+            NowBar(joining = listOf("pixel-b"))
+            JoinAskDialog(
+                io.github.derlocke_ng.kiwi.core.JoinWait("pixel-b", "Z57F-NARR-GFIG-QW7R", "inv1", 1766400000L, "10.10.0.9", again = true),
+                busy = false, problem = null, onAllow = {}, onRefuse = {}, onLater = {},
+            )
+        }
+    }
+
     // joining with a phone's one code: its own place on the VPN being made
     @Test
     fun joinOneCode() = picture("join-one-code") {

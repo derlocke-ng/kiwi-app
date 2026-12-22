@@ -248,6 +248,16 @@ class FakeControlNode(
     /** A join is made but its answer lost on the way (a gateway's 502). */
     var joinAnswerLost = false
 
+    /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
+    @Volatile
+    var holdJoins = false
+    val held = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val refusedJoins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** A control node that names another fingerprint than the key's. */
+    @Volatile
+    var otherFingerprint = false
+
     /** The rekey is made but its answer lost on the way (a gateway's 502). */
     var rekeyAnswerLost = false
 
@@ -336,6 +346,17 @@ class FakeControlNode(
                 x.sendText(502, "<html><head><title>502 Bad Gateway</title></head><body><center>nginx</center></body></html>")
                 return@createContext
             }
+            if (x.requestMethod == "POST" && x.requestURI.path.startsWith("/api/controllers/waiting/")) {
+                val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                val name = x.requestURI.path.substringAfterLast('/')
+                when {
+                    who == null -> x.send(401, "error" to "who?")
+                    !held.containsKey(name) -> x.send(404, "error" to "nobody waits as $name")
+                    text("allow") == "true" -> { controllers[name] = held.remove(name)!!; x.send(200, "allowed" to name) }
+                    else -> { held.remove(name); refusedJoins += name; x.send(200, "refused" to name) }
+                }
+                return@createContext
+            }
             when ("${x.requestMethod} ${x.requestURI.path}") {
                 "GET /api/ca" ->
                     if (shownCa == null) {
@@ -359,8 +380,18 @@ class FakeControlNode(
                         var n = 2
                         while (name in controllers) name = "$base-${n++}"
                         invite = null
-                        controllers[name] = text("key")
-                        if (joinAnswerLost) x.send(502, "error" to "bad gateway") else x.send(200, "name" to name)
+                        if (holdJoins) {
+                            held[name] = text("key")
+                            val print = if (otherFingerprint) "AAAA-AAAA-AAAA-AAAA" else Fingerprint.of(text("key"))
+                            if (joinAnswerLost) {
+                                x.send(502, "error" to "bad gateway")
+                            } else {
+                                x.sendText(200, buildJsonObject { put("name", name); put("waits", true); put("fingerprint", print) }.toString())
+                            }
+                        } else {
+                            controllers[name] = text("key")
+                            if (joinAnswerLost) x.send(502, "error" to "bad gateway") else x.send(200, "name" to name)
+                        }
                     }
                 }
                 "POST /api/controller/hello" -> {
@@ -371,7 +402,11 @@ class FakeControlNode(
                         return@createContext
                     }
                     val key = controllers[text("name")]
-                    if (key == null) {
+                    if (key == null && held.containsKey(text("name"))) {
+                        x.send(403, "error" to "waits", "fingerprint" to Fingerprint.of(held.getValue(text("name"))))
+                    } else if (key == null && text("name") in refusedJoins) {
+                        x.send(403, "error" to "refused")
+                    } else if (key == null) {
                         x.send(404, "error" to "unknown")
                     } else {
                         val token = "token-${tokens.size}-${System.nanoTime()}"
@@ -392,6 +427,25 @@ class FakeControlNode(
                             watchTokens[token] = who
                             x.send(200, "token" to token)
                         }
+                    }
+                }
+                "GET /api/controllers/waiting" -> {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (old) {
+                        x.sendText(404, """{"detail": "Not Found"}""")
+                    } else if (who == null) {
+                        x.send(401, "error" to "who?")
+                    } else {
+                        x.sendText(200, buildJsonObject {
+                            put("waiting", kotlinx.serialization.json.buildJsonArray {
+                                held.forEach { (n, k) ->
+                                    add(buildJsonObject {
+                                        put("name", n); put("fingerprint", Fingerprint.of(k)); put("invite", "inv1")
+                                        put("since", 1766400000); put("from", "10.10.0.9"); put("again", false)
+                                    })
+                                }
+                            })
+                        }.toString())
                     }
                 }
                 "GET /api/watch" -> {

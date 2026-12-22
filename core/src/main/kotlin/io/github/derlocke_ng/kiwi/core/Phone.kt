@@ -141,6 +141,9 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         internal val lock: Lock,
         internal val wrapped: ByteArray,
     ) {
+        /** What a device that is in shows for this key: shown before the join is sent, and while it waits. */
+        val fingerprint: String = Fingerprint.of(key.public)
+
         override fun toString(): String = "Joining($name)"
     }
 
@@ -160,19 +163,31 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
      * knows this key: its challenge opens with it, under the name asked or the one it gave instead.
      */
     // one change of the kept file at a time (WRITING): each reads it, then writes it whole
-    fun finishJoin(j: Joining): Membership {
+    fun finishJoin(j: Joining): Membership = finishAsked(j).membership
+
+    /**
+     * As [finishJoin], and whether the new controller waits for a yes (kiwi-server 953). It is kept at once: the key
+     * then outlives Kiwi stopping while it waits, and [forget] drops it where the join is refused.
+     */
+    fun finishAsked(j: Joining): Joined {
         return synchronized(WRITING) {
-            val me = try {
-                Controller.join(j.invite, j.fleet, j.name, j.key, lookup)
+            val mine = j.fingerprint
+            val joined = try {
+                Controller.ask(j.invite, j.fleet, j.name, j.key, lookup)
             } catch (e: KiwiException) {
                 if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
                 (listOf(j.name) + (2..5).map { "${j.name}-$it" }).firstNotNullOfOrNull { n ->
                     val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
-                    maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }
+                    // one that waits with this very key is this phone's, as one this key logs in as
+                    when (runCatching { Controller.hold(maybe, mine, lookup) }.getOrNull()) {
+                        Hold.Waits -> Joined(maybe, true, mine)
+                        Hold.Allowed -> maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }?.let { Joined(it, false, mine) }
+                        else -> null
+                    }
                 } ?: throw e
             }
-            write(Kept(me, mapOf(j.lock to j.wrapped)))
-            return me
+            write(Kept(joined.membership, mapOf(j.lock to j.wrapped)))
+            return joined
         }
     }
 

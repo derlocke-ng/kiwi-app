@@ -31,6 +31,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   page password, keeps both of its keys until the control node says how it ended, and asks by the
   rekey's id when the answer got lost. The new key goes under every lock that is set (Kiwi's own
   password asked for where Kiwi was opened another way), and no lock changes while a rekey waits.
+  A join waits for a yes from a device that is in (kiwi-server 953, `docs/design/controllers.md`: `waits` in
+  `/api/join`, hello's 403 `waits` asked every 3 seconds, `Fingerprint` in core): the phone shows its key's fingerprint,
+  the device that is in Allow or Refuse (`Joins`, `JoinAskDialog`, a line at the top, `joining` in `/api/watch`).
   The owner chooses Kiwi's lock: a password, fingerprint or
   face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.

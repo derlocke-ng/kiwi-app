@@ -26,6 +26,9 @@ data class Membership(
     val pinBytes: ByteArray? get() = pin?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
 }
 
+/** A join sent: the [membership], whether it [waits] for a yes, and this phone's key's [fingerprint] to compare. */
+data class Joined(val membership: Membership, val waits: Boolean, val fingerprint: String)
+
 object Controller {
     /**
      * The first half of joining: fetch the fleet's CA and check it against the invite. Nothing
@@ -49,7 +52,14 @@ object Controller {
      * against the fleet's CA. Returns the membership, with the name the control node gave
      * (a taken name gets a number).
      */
-    fun join(invite: Invite, fleet: Fleet, name: String, key: AgeKey, lookup: Lookup = Lookup()): Membership {
+    fun join(invite: Invite, fleet: Fleet, name: String, key: AgeKey, lookup: Lookup = Lookup()): Membership = ask(invite, fleet, name, key, lookup).membership
+
+    /**
+     * Join, and say whether the new controller [Joined.waits] for a yes from a device that is in (kiwi-server 953):
+     * then it reads nothing until it is allowed ([hold]). A control node that names another key than this one is not
+     * taken at its word.
+     */
+    fun ask(invite: Invite, fleet: Fleet, name: String, key: AgeKey, lookup: Lookup = Lookup()): Joined {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val answer = ControlApi(fleet.url, fleet.caPem, lookup = lookup)
             // "kiwi-app": Controllers on the page says what each controller is (kiwi-server 576); older ones ignore it
@@ -60,7 +70,31 @@ object Controller {
         if (answer.status != 200 || got.isNullOrEmpty()) {
             throw KiwiException(Problem.InviteRefused, said = answer.text("error")?.takeIf { it != "refused" })
         }
-        return Membership(fleet.url, got, fleet.store, fleet.caPem)
+        val me = Membership(fleet.url, got, fleet.store, fleet.caPem)
+        val mine = Fingerprint.of(key.public)
+        if (answer.json.flag("waits")) {
+            if (answer.text("fingerprint") != mine) throw KiwiException(Problem.OtherKey)
+            return Joined(me, true, mine)
+        }
+        return Joined(me, false, mine)
+    }
+
+    /**
+     * Where the join of [membership] stands, asked as a login is ([challenge]'s question): [ours] is this phone's
+     * fingerprint, so a request of the same name with another key is [Hold.Other]. Busy (429): it waits still.
+     */
+    fun hold(membership: Membership, ours: String, lookup: Lookup = Lookup()): Hold {
+        val answer = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
+            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name))
+        val said = answer.text("error")
+        return when {
+            answer.status == 200 -> Hold.Allowed
+            answer.status == 403 && said == "waits" -> if (answer.text("fingerprint") == ours) Hold.Waits else Hold.Other
+            answer.status == 403 && said == "refused" -> Hold.Refused
+            answer.status == 404 && said == "unknown" -> Hold.Gone
+            answer.status == 429 -> Hold.Waits
+            else -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
+        }
     }
 
     /**
@@ -88,6 +122,8 @@ object Controller {
             when {
                 answer.status == 200 -> return answer.text("challenge") ?: throw KiwiException(Problem.BadAnswer)
                 answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
+                // joined, and no device that is in has said yes yet (kiwi-server 953): its fingerprint said with it
+                answer.status == 403 && said == "waits" -> throw KiwiException(Problem.JoinWaits, said = answer.text("fingerprint")?.takeIf { Fingerprint.looks(it) })
                 answer.status != 429 -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
                 ++tries > BUSY_TRIES -> throw KiwiException(Problem.Refused, said = said)
             }

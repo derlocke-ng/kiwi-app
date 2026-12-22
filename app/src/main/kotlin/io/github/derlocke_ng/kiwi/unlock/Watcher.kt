@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.KiwiApplication
 import io.github.derlocke_ng.kiwi.core.Alert
 import io.github.derlocke_ng.kiwi.core.AlertNews
 import io.github.derlocke_ng.kiwi.core.CaBundle
+import io.github.derlocke_ng.kiwi.core.JoinWait
 import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lookup
@@ -115,7 +116,7 @@ object Watcher {
             cancel(SOON)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.filter { it.tag?.let { t -> t.startsWith(TAG) || t.startsWith("e ") || t.startsWith("o") } == true }
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.filter { it.tag?.let { t -> t.startsWith(TAG) || t.startsWith("e ") || t.startsWith("o") || t.startsWith(JOIN) } == true }
             ?.forEach { context.getSystemService(NotificationManager::class.java)?.cancel(it.tag, it.id) }
     }
 
@@ -182,6 +183,7 @@ object Watcher {
         // kept before the look ends: the phone may stop Kiwi right after, and the control node counts it as told
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
         looked?.alerts?.let { tellAlerts(context, it) }
+        looked?.joining?.let { tellJoining(context, it) }
         val waiting = looked?.waiting
         if (waiting == null) {
             // withdrawn (the controller removed or the store rekeyed): the next login asks for a new one
@@ -246,6 +248,35 @@ object Watcher {
         news.change.filter { it.id in there }.forEach { show(context, notes, it.id, it.text, it.emergency) }
     }
 
+    /**
+     * New controllers that wait for a yes (kiwi-server 953): a person is needed within fifteen minutes, so each is a note
+     * of its own; one answered or run out takes its note with it. The tap opens Kiwi, which asks once it is open.
+     */
+    private fun tellJoining(context: Context, now: List<JoinWait>) {
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        val keys = now.map { JOIN + it.key }.toSet()
+        notes.activeNotifications.filter { it.tag?.startsWith(JOIN) == true && it.tag !in keys }.forEach { notes.cancel(it.tag, it.id) }
+        val there = notes.activeNotifications.mapNotNull { it.tag }.toSet()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val told = prefs.getStringSet("joining", emptySet()).orEmpty()
+        prefs.edit().putStringSet("joining", keys).apply()
+        now.filter { JOIN + it.key !in told && JOIN + it.key !in there }.forEach { ask ->
+            val title = context.getString(R.string.join_asks, ask.name)
+            notes.createNotificationChannel(NotificationChannel(CHANNEL_JOIN, context.getString(R.string.join_channel), NotificationManager.IMPORTANCE_HIGH))
+            val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val tap = PendingIntent.getActivity(context, 3, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val note = Notification.Builder(context, CHANNEL_JOIN)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(title)
+                .setContentText(context.getString(R.string.join_note_text))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .build()
+            runCatching { notes.notify(JOIN + ask.key, 1, note) }
+        }
+    }
+
     private fun show(context: Context, notes: NotificationManager, tag: String, text: String, emergency: Boolean) {
         val channel = if (emergency) CHANNEL_EMERGENCY else CHANNEL_ODD
         val title = context.getString(if (emergency) R.string.alert_emergency else R.string.alert_odd)
@@ -298,6 +329,8 @@ object Watcher {
     private const val CHANNEL_MORE = "more"
     private const val CHANNEL_EMERGENCY = "emergencies"
     private const val CHANNEL_ODD = "odd"
+    private const val CHANNEL_JOIN = "joining"
+    private const val JOIN = "j "
     private const val ODD_AT_ONCE = 3
     private const val NOTES = "notifications"
     private const val BACK = "back"
