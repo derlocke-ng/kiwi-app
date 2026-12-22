@@ -126,7 +126,12 @@ data class Job(
     val retry: Retry? = null,
     /** Whether the control node says it at all (kiwi-server 2.411): an older one leaves it to [Jobs.unfinished]. */
     val retrySaid: Boolean = false,
-)
+    /** Whom the controller that started it ([user]) belongs to (kiwi-server 970); "" where nobody is set, or an older one. */
+    val person: String = "",
+) {
+    /** Who started it, as a person reads it: the person where one is known, else the controller. */
+    val who: String get() = person.ifEmpty { user }
+}
 
 /** A job run again: on [hosts], or, skipping what failed, on [skip] (empty: no Skip); [ask]: the question before it, or "". */
 data class Retry(val hosts: List<String>, val skip: List<String>, val ask: String)
@@ -234,7 +239,7 @@ object Reading {
         val json = ask(api, "/api/activity")
         return Activity(
             json.objects("jobs").map { j ->
-                Job(j.text("id").orEmpty(), j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"))
+                Job(j.text("id").orEmpty(), j.text("action").orEmpty(), j.texts("hosts"), j.text("user").orEmpty(), j.text("state").orEmpty(), j.text("module"), person = j.text("person").orEmpty())
             },
             json.objects("entries").map { e ->
                 Entry(e.text("time").orEmpty(), e.text("user").orEmpty(), e.text("what").orEmpty(), e.texts("hosts") + listOfNotNull(e.text("host")))

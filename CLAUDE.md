@@ -32,7 +32,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   rekey's id when the answer got lost. The new key goes under every lock that is set (Kiwi's own
   password asked for where Kiwi was opened another way), and no lock changes while a rekey waits.
   A join waits for a yes from a device that is in (kiwi-server 953, `docs/design/controllers.md`: `waits` in
-  `/api/join`, hello's 403 `waits` asked every 3 seconds, `Fingerprint` in core): the phone shows its key's fingerprint,
+  `/api/join`, hello's 403 `waits` asked every 3 seconds, also when Kiwi was closed meanwhile (`joinHeldBefore`), `Fingerprint` in core): the phone shows its key's fingerprint,
   the device that is in Allow or Refuse (`Joins`, `JoinAskDialog`, a line at the top, `joining` in `/api/watch`).
   The owner chooses Kiwi's lock: a password, fingerprint or
   face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
@@ -356,6 +356,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   master asked at its name server, twice a second; 2 seconds of silence while another answers, and that one takes
   over: about 4 seconds in use, else the handshake's 3 minutes. What each is asked leaves from the phone's address in
   its range (`Wire.askable`): Android sends from the first address, and a master drops another range's.
+  A master that stops on purpose is left before it does (`Leaving`; kiwi-stack 0.9.85): with the screen on it is pinged
+  every ten seconds, and only where no ping comes back is its name server asked `_kiwi-leaving.DOMAIN` (Pi-hole keeps
+  each question for 91 days). The domain comes with a login and rests beside the config.
   `Engine` (Kiwi's own in place of the library's `GoBackend`, whose native functions it calls) starts the new tunnel
   before the old one goes: Android leaves a few milliseconds open, where it was 0.2 s. An update of Kiwi ends the
   tunnel: traffic goes past the VPN meanwhile unless Android blocks it, which the VPN's screen says.

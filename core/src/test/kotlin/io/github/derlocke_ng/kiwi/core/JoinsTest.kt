@@ -70,6 +70,8 @@ class JoinsTest {
             val joined = phone.finishAsked(j)
             Joins.answer(admin, "pixel", allow = false)
             assertEquals(Hold.Refused, Controller.hold(joined.membership, j.fingerprint))
+            // Kiwi closed meanwhile: its next login says the same, not only "refused"
+            assertEquals(Problem.JoinRefused, problem { Controller.login(joined.membership, j.key) })
             // fifteen minutes over: the control node knows no such name
             assertEquals(Hold.Gone, Controller.hold(joined.membership.copy(name = "nobody"), j.fingerprint))
             // what is answered once is not there to answer again

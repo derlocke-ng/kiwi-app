@@ -289,6 +289,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     LaunchedEffect(networkDomain) {
         val domain = networkDomain
         val home = vpn?.home
+        vpn?.domainIs(domain)
         if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
     }
     // logged in, and every half hour after: a config that changed on the control node since is taken, and a

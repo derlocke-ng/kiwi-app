@@ -87,7 +87,7 @@ private fun JobCard(job: Job, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(actionText(job.action, job.machines, job.module), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = listOf(job.user, whenOf(job.id)).filter { it.isNotEmpty() }.joinToString(" · "),
+                    text = listOf(job.who, whenOf(job.id)).filter { it.isNotEmpty() }.joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )

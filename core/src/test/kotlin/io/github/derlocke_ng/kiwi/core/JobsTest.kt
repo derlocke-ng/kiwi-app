@@ -144,6 +144,13 @@ class JobsTest {
         }
     }
 
+    @Test
+    fun `a job is its person's where one is known, else its controller's`() {
+        val job = Job("20261222-100000-a1", "apply", listOf("papaya"), "pixel", "ok")
+        assertEquals("pixel", job.who)
+        assertEquals("anna", job.copy(person = "anna").who)
+    }
+
     private fun ended(action: String, vararg steps: Pair<String, String>, left: List<String> = emptyList(), module: String? = null) =
         Job("20261220-100000-a1", action, steps.map { it.first }, "pixel", "failed", module, JobSummary(steps.map { JobStep(it.first, it.second, "", "") }, "", left))
 

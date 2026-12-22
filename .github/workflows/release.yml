@@ -35,6 +35,17 @@ jobs:
           echo "KIWI_BUILD=$build" >> "$GITHUB_ENV"
           echo "TAG=v$version.$build" >> "$GITHUB_ENV"
 
+      # What people have installed under a version stays what that version is: a second run changes nothing
+      # (the outside review of 20 Dec 2026, R1). A release that broke off while it was published has no version yet.
+      - name: Not published yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)" = false ]; then
+            echo "::error::$TAG is published already, and a published version is never replaced: a new commit makes a new one."
+            exit 1
+          fi
+
       - name: The release key
         env:
           KEYSTORE: ${{ secrets.KIWI_KEYSTORE }}
@@ -59,11 +70,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" kiwi-app.apk --clobber
-          else
-            gh release create "$TAG" kiwi-app.apk --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
-          fi
+          # a draft until the APK is there, so nobody sees a version without it; GitHub answering 500 (v0.1.374) is asked again
+          for try in 1 2 3 4; do
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+              gh release delete "$TAG" --yes
+            fi
+            if gh release create "$TAG" kiwi-app.apk --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest; then exit 0; fi
+            # published all the same, and only the answer got lost
+            if [ "$(gh release view "$TAG" --json isDraft,assets --jq '(.isDraft | not) and (.assets | length == 1)' 2> /dev/null)" = true ]; then exit 0; fi
+            sleep $((try * 15))
+          done
+          exit 1
 
       - if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
