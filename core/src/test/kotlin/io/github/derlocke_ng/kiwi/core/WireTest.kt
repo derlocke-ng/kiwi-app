@@ -250,6 +250,7 @@ class WireTest {
             val invite = Invite.parse(node.newInvite())
             val key = AgeKey.new()
             val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            node.deviceConfig = single
             node.vpnOne = said
             Devices.add(api, "pixel")
             val info = Devices.get(api, "pixel")
