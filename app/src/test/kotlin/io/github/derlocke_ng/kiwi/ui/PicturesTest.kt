@@ -841,6 +841,19 @@ class PicturesTest {
         JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
+    // a controller invite: its QR code and a short line, the link only behind Copy link
+    @Test
+    fun inviteCode() = screen("invite-code") {
+        ShownOnceDialog(
+            io.github.derlocke_ng.kiwi.core.ShownOnce(
+                androidx.compose.ui.res.stringResource(R.string.invite_controller),
+                "https://control.papaya.home/#join=w4g3zvdmeeu35c2fjya7.4029c9df3467d46d43962419a407be6f",
+                androidx.compose.ui.res.stringResource(R.string.invite_controller_text), androidx.compose.ui.res.stringResource(R.string.invite_controller_note),
+            ),
+            onClose = {}, asCode = true,
+        )
+    }
+
     // the device that is in: the question over the screen, its line at the top; this code was tried twice
     @Test
     fun joinAsk() = screen("join-ask") {

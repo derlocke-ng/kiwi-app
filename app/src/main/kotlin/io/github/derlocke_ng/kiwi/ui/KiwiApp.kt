@@ -481,11 +481,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 if (to != null && saving.isNotEmpty()) model.saveFile(saving, to)
                 saving = ""
             }
+            val inviteTitle = stringResource(R.string.invite_controller)
+            val inviteText = stringResource(R.string.invite_controller_text)
+            val inviteNote = stringResource(R.string.invite_controller_note)
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
                     val add = doing.takeIf { it.startsWith("add:") }?.let { kiwiRoute(it) }
-                    if (add != null) navController.navigate(add) else model.placeAct(here, doing, then)
+                    when {
+                        add != null -> navController.navigate(add)
+                        // Kiwi's own window with the QR code: the page's answer is a card of its own with a long text
+                        doing == "add-controller" -> model.inviteController(inviteTitle, inviteText, inviteNote)
+                        else -> model.placeAct(here, doing, then)
+                    }
                 },
                 send = { here, act, typed, then -> model.placeSend(here, act, typed, then) },
                 open = openPlace,
@@ -563,9 +571,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     else -> inApp.openUri(session.membership.url)
                 }
             }
-            val inviteTitle = stringResource(R.string.invite_controller)
-            val inviteText = stringResource(R.string.invite_controller_text)
-            val inviteNote = stringResource(R.string.invite_controller_note)
             model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen, model.shownAsCode) }
             // a new controller asks to join: over everything, the QR code that brought it too
             model.joinShown?.let { ask ->

@@ -12,6 +12,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.JoinWait
 import io.github.derlocke_ng.kiwi.core.Problem
+import kotlinx.coroutines.delay
 
 /** A key's fingerprint, large enough to compare at arm's length between two screens. */
 @Composable
@@ -50,6 +56,12 @@ fun JoinAskDialog(
     onRefuse: () -> Unit,
     onLater: () -> Unit,
 ) {
+    // a moment before the buttons answer: a second tap on the one before, or one meant for the screen below, is no yes
+    var ready by remember(ask.key) { mutableStateOf(false) }
+    LaunchedEffect(ask.key) {
+        delay(700)
+        ready = true
+    }
     AlertDialog(
         onDismissRequest = onLater,
         title = { Text(stringResource(R.string.join_asks, ask.name)) },
@@ -63,11 +75,11 @@ fun JoinAskDialog(
                 problem?.let { (p, detail) -> Trouble(p, detail) }
             }
         },
-        confirmButton = { Button(onClick = onAllow, enabled = !busy) { Text(stringResource(R.string.join_allow)) } },
+        confirmButton = { Button(onClick = onAllow, enabled = ready && !busy) { Text(stringResource(R.string.join_allow)) } },
         dismissButton = {
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.join_later)) }
-                OutlinedButton(onClick = onRefuse, enabled = !busy) { Text(stringResource(R.string.join_refuse)) }
+                OutlinedButton(onClick = onRefuse, enabled = ready && !busy) { Text(stringResource(R.string.join_refuse)) }
             }
         },
     )

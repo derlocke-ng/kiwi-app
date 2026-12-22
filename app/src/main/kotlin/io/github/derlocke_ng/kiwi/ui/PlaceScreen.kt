@@ -169,7 +169,9 @@ internal fun PlaceScreen(
                 Text(
                     text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+                    // a word of what happened stands out; a paragraph all in bold is not read (the owner, 22 Dec 2026)
+                    fontWeight = if (text.length <= 120) FontWeight.SemiBold else null,
+                    style = if (text.length <= 120) androidx.compose.material3.LocalTextStyle.current else MaterialTheme.typography.bodyMedium,
                 )
             }
             if (place == null) {

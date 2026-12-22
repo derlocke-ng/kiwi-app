@@ -1,7 +1,7 @@
 name: Pictures
 
 # Kiwi's screens drawn with a made-up network (PicturesTest), for a pull request labelled "pictures":
-# no phone and no build on the development PC needed to look at a screen before it is merged.
+# no phone and no build on the development PC needed to look at a screen, and to try the app on an emulator, before it is merged.
 on:
   pull_request:
     types: [labeled, synchronize]
@@ -20,7 +20,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:testDebugUnitTest -Ppictures --tests '*PicturesTest*'
+      - run: ./gradlew assembleDebug :app:testDebugUnitTest -Ppictures --tests '*PicturesTest*'
+      # the app as it would be, for an emulator: tried before it is merged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiwi-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: pictures

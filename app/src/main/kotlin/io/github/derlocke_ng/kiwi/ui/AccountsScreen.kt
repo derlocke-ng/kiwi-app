@@ -250,7 +250,8 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = fal
                         )
                     }
                 }
-                SelectionContainer { Text(shown.value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge) }
+                // a link beside its QR code is for Copy, not for reading
+                if (!asCode || qrOf(shown.value) == null) SelectionContainer { Text(shown.value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge) }
                 if (shown.note.isNotEmpty()) Text(shown.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -262,7 +263,7 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = fal
                 }
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
             }) {
-                Text(stringResource(R.string.copy))
+                Text(stringResource(if (asCode) R.string.copy_link else R.string.copy))
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },

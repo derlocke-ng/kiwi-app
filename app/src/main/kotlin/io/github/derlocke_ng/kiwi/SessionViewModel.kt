@@ -1673,6 +1673,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 // its code is used: the QR code that showed it goes
                 if (allow && shownAsCode) shownOnceSeen()
                 if (allow && added?.link?.isNotEmpty() == true) addedSeen()
+                // the list it stands in now, where that is what is open
+                if (placeShown.containsKey("/controllers")) readPlace("/controllers", quiet = true)
                 lookAtJoins()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) joinProblem = e.told() to e.detail
