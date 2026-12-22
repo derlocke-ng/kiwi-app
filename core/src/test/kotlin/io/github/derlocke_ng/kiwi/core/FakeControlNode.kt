@@ -274,6 +274,9 @@ class FakeControlNode(
 
     /** The network's SSH CA made; the secret store closed by Close the secret store now. */
     var sshCaMade = false
+
+    /** Why no network backup is made, as `/run` says it with the place and 200; "": a job. */
+    var noBackup = ""
     var storeClosed = false
 
     /** Who joins again after a rekey, and why it cannot be made (`GET /api/store`, kiwi-server's plan). */
@@ -547,6 +550,8 @@ class FakeControlNode(
                     formsSent += raw
                     if (who == null) {
                         x.send(401, "error" to "who?")
+                    } else if (form.contains("action" to "backup") && noBackup.isNotEmpty()) {
+                        x.sendText(200, """{"place": {"title": "Backups", "parts": []}, "said": "", "here": "/backups", "acts": {}, "error": "$noBackup"}""")
                     } else {
                         val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                         val action = form.firstOrNull { it.first == "action" }?.second.orEmpty()
