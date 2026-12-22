@@ -41,8 +41,8 @@ answer the questions again.
 
 The phone is now the network's first controller.
 
-## Finish on Home
+## Finish on Overview
 
-*Setup steps* on *Home* lists what is left, one button each. Before the first
-machine is set up, Home also asks you to put the phone on the VPN. Do that first:
+*Setup steps* on *Overview* lists what is left, one button each. Before the first
+machine is set up, Overview also asks you to put the phone on the VPN. Do that first:
 afterwards the control page opens on the VPN only.

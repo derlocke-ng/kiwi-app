@@ -4,11 +4,11 @@ On a controller's phone, Kiwi shows the same places as the control page, with th
 same words. The work runs on the control node: you can close Kiwi while something
 runs, and look at how it ended later.
 
-![Home with the state of the machines and the problems](images/home.png)
+![Overview with the state of the machines and the problems](images/home.png)
 
 ## Find your way
 
-- *Home*, *Machines* and *Services* are in the bottom bar.
+- *Overview*, *Machines* and *Services* are in the bottom bar.
 - *More*, or the kiwi at the top left, opens the menu with everything else. What
   belongs to the phone itself is at its end, under *This phone*.
 - The magnifying glass finds machines, apps and services. **+** adds something.
@@ -18,7 +18,7 @@ What each place is for is described with
 
 ## See what needs attention
 
-*Home* lists services that are down and *Problems*, each with a hint and often the
+*Overview* lists services that are down and *Problems*, each with a hint and often the
 button that fixes it. A machine has one of these states:
 
 | State | Meaning |
@@ -43,7 +43,7 @@ Only what needs you, also while Kiwi is closed. It looks every 15 minutes.
 | Kiwi says | When |
 |---|---|
 | *NAME waits for unlock* | a machine needs its password, see [Unlock](unlock.md) |
-| *Incident* | a machine or a service your network depends on is gone; *Acknowledge* on Home ends it |
+| *Incident* | a machine or a service your network depends on is gone; *Acknowledge* on Overview ends it |
 | *Something odd* | a new controller joined, the control page's password was changed or typed wrong too often, a machine restarted though nobody asked for it |
 
 Nothing that was planned is in it. *More notifications*, under *Lock and notifications*, adds
@@ -52,7 +52,7 @@ when a restart you waited for is done. Incidents and what is odd need kiwi-serve
 
 ## Add an app
 
-1. On *Home*, press **+**, then *App*. With several machines, choose the one it runs on.
+1. On *Overview*, press **+**, then *App*. With several machines, choose the one it runs on.
 2. Press *Add* beside each app you want. *Find an app* searches them by name and purpose.
 3. Press *Add 2 apps* at the bottom. Kiwi saves it, and the machine installs them.
 
@@ -61,22 +61,22 @@ An app that needs something from you first says what. *Settings* leads there.
 ## Change a setting
 
 1. Open the machine, then *Settings*. What all machines share is in the menu under
-   *Defaults*.
+   *Network settings*.
 2. Change it. *Find a setting* helps in a long list.
 3. *Save* keeps the change for later. *Save and apply* brings it to the machine.
 
-Until it is applied, a change shows on *Home* with *Apply*. *Preview* on the
+Until it is applied, a change shows on *Overview* with *Apply*. *Preview* on the
 machine's page shows what an apply would change, and changes nothing.
 
 ## Follow a job
 
 Every action runs as a job on the control node, and Kiwi shows how far it is. If
 one stops with an error, it says why and offers *Retry*. *Stop* ends a running job
-and leaves what it has not reached as it was. Earlier jobs are in the *Audit log*.
+and leaves what it has not reached as it was. Earlier jobs are in the *Activity*.
 
 ## Update
 
-*Update network*, on *Machines* and on *Home*, brings every machine to the newest
+*Update network*, on *Machines* and on *Overview*, brings every machine to the newest
 versions, one after the other. This takes a while, and some services restart.
 
 ## Unlock, restart, switch off

@@ -41,7 +41,7 @@ class SettingsTest {
             {"name": "admin.password", "type": "secret", "label": "Password", "help": "", "options": [], "placeholder": "",
              "value": null, "inherited": null, "secret": true, "set": true, "more": false}]},
           {"id": "module:vault", "title": "Vaultwarden", "help": "", "kind": "module", "advanced": true, "module": "vault", "off": true, "fields": [
-            {"name": "vault.signups", "type": "bool", "label": "Sign-ups", "help": "", "options": [], "placeholder": "",
+            {"name": "vault.signups", "type": "bool", "label": "Sign-ups", "group": "People", "help": "", "options": [], "placeholder": "",
              "value": null, "inherited": false, "secret": false, "set": false, "more": false}]},
           {"id": "base:Empty", "title": "Empty", "help": "", "kind": "base", "advanced": true, "fields": []}]}
     """
@@ -57,6 +57,8 @@ class SettingsTest {
             // a module's group says which, and that it is off
             assertEquals("vault" to true, read.groups[2].let { it.module to it.off })
             assertEquals("" to false, read.groups[1].let { it.module to it.off })
+            // a heading within a group is said before the label
+            assertEquals("People: Sign-ups", read.groups[2].fields.single().label)
             val modules = read.groups[0].fields[0]
             assertEquals(listOf("cloud"), modules.modules)
             assertEquals(listOf("cloud", "vault"), modules.inheritedModules)

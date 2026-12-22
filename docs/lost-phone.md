@@ -8,7 +8,7 @@ Do this from another controller, or from a browser that can open the control pag
    connection stops working at once.
 2. **If it was a controller, remove it there too.** Under *Controllers*, its ⋮,
    *Remove…*. It can no longer open the network's secrets.
-3. **Rotate the keys it knew.** Open *Recovery*, then *Rotate keys*. Rotate the SSH
+3. **Rotate the keys it knew.** Open *Recovery plan*, then *Rotate keys*. Rotate the SSH
    keys, the service secrets and, where there are any, the Tang keys. Change the
    control page's password if it was stored on the phone.
 
@@ -35,7 +35,7 @@ The new phone joins like any other. While you still have the old one:
 2. On the old one: **+**, *Smartphone or PC*, *Smartphone*. Give the new phone a
    name of its own and turn *Controller* on.
 3. On the new one: *Join as controller*, and scan the QR code.
-4. Check on the new phone that *Home* opens.
+4. Check on the new phone that *Overview* opens.
 5. On the new phone, remove the old one under *Devices* and under *Controllers*.
 6. Uninstall Kiwi on the old phone, or reset it.
 
