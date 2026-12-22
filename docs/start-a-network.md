@@ -33,7 +33,7 @@ comes afterwards is in kiwi-server's guide
 3. Type the *Setup code*. Five wrong tries lock it for ten minutes.
 4. Answer the questions. If *Next* stays grey, the line under it says what is still
    missing.
-5. Choose the password of the control page and press *Make the network*.
+5. Choose the network password, which opens the control page, and press *Make the network*.
 6. **Write the recovery key down.** It is shown once. Keep it away from the phone.
 
 Stay in Kiwi until the network is made. If Android closes Kiwi on the way, you

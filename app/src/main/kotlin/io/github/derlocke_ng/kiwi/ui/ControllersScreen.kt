@@ -173,7 +173,7 @@ fun ControllersScreen(
 /**
  * Rotate keys, for a controller that was lost or stolen (the page's /controllers/lost): its SSH keys,
  * the service secrets and the Tang keys rotated one after the other, how far each has come with
- * "Skip X", and the control page password.
+ * "Skip X", and the network password.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -253,7 +253,7 @@ fun RotateKeysScreen(
                             }
                         }
                     }
-                    // the page's last step: the control page password, changed here
+                    // the page's last step: the network password, changed here
                     Text(stringResource(R.string.password_title, if (rot?.rings.isNullOrEmpty()) 3 else 4), fontWeight = FontWeight.SemiBold)
                     PasswordForm(keys, onPassword)
                 }
@@ -400,7 +400,7 @@ private fun LeaveOut(pending: List<String>?, busy: Boolean, onLeave: (String) ->
     }
 }
 
-/** The control page password: the current one, the new one twice. Neither is kept. */
+/** The network password: the current one, the new one twice. Neither is kept. */
 @Composable
 private fun PasswordForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onPassword: (old: String, new: String, again: String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }

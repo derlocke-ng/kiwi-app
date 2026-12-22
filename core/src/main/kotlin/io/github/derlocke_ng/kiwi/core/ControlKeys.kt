@@ -12,11 +12,11 @@ class SshCertificate(val certificate: String, val days: Int) {
 }
 
 /**
- * Controllers' forms as JSON (kiwi-server 585): the control page password, the SSH CA, and Close
+ * Controllers' forms as JSON (kiwi-server 585): the network password, the SSH CA, and Close
  * the secret store now. The control node checks every value and says what is wrong in its words.
  */
 object ControlKeys {
-    /** The control page's password: [old], then the [new] one (12 characters or more, checked there). Neither is kept. */
+    /** The network password: [old], then the [new] one (12 characters or more, checked there). Neither is kept. */
     fun changePassword(api: ControlApi, old: String, new: String, again: String) {
         // the control node changes it after the running job: an apply may take a while
         answered(api.call("POST", "/api/control/password", jsonOf("old" to old, "new" to new, "again" to again), readSeconds = WAITS))

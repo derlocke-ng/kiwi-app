@@ -10,7 +10,7 @@ Do this from another controller, or from a browser that can open the control pag
    *Remove…*. It can no longer open the network's secrets.
 3. **Rotate the keys it knew.** Open *Recovery plan*, then *Rotate keys*. Rotate the SSH
    keys, the service secrets and, where there are any, the Tang keys. Change the
-   control page's password if it was stored on the phone.
+   network password if it was stored on the phone.
 
 *Lost or stolen…* in a controller's ⋮ opens *Rotate keys* too. It does not remove
 the phone: that is step 2.
@@ -49,6 +49,6 @@ the VPN in a group that may open it. From there, add the new phone as a controll
 and remove the old one.
 
 If no such device is left, you need the recovery key that was shown when the
-network was made, and the control page's password. kiwi-server's
+network was made, and the network password. kiwi-server's
 [Recovery](https://kiwi-network.eu/docs/server/kiwi-server/recovery/#the-controller-or-control-node-with-the-network-data-is-lost)
 says how to get the network back with them.

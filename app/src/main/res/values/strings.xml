@@ -42,10 +42,9 @@
     <string name="restored_text">Machines keep what they run until you publish it. Check for newer changes first.</string>
     <string name="restored_publish">Publish network</string>
     <string name="store_closed_title">The secret store is closed.</string>
-    <string name="store_closed_text">Normal after a reboot. The control page\'s password opens it.</string>
+    <string name="store_closed_text">Normal after a reboot. The network password opens it.</string>
     <string name="store_closed_open">Open the secret store</string>
-    <string name="store_password_what">The control page\'s password.</string>
-    <string name="store_password">Password</string>
+    <string name="store_password">Network password</string>
     <string name="store_open">Open</string>
     <string name="restored_confirm">Publish the restored network? Every machine then follows it, as after a change.</string>
     <string name="not_applied">Changes not applied yet: apply all</string>
@@ -605,7 +604,7 @@
     <string name="vpn_is_off">The VPN is off.</string>
     <!-- why Kiwi asks to be unlocked -->
     <string name="kiwi_password">Kiwi\'s password</string>
-    <string name="kiwi_password_what">Set in this app. Not the control page\'s password.</string>
+    <string name="kiwi_password_what">Set in this app. Not the network password.</string>
     <string name="why_started">Kiwi was closed. Its key is never kept open.</string>
     <string name="why_idle">Locked: Kiwi was out of sight for over 5 minutes.</string>
     <!-- how what the owner did ended, once, at the foot of the screen -->
@@ -818,7 +817,7 @@
     <string name="first_code">Setup code</string>
     <string name="first_code_what">On its screen.</string>
     <string name="first_last">This phone and the password</string>
-    <string name="first_password">Password of the control page</string>
+    <string name="first_password">Network password</string>
     <string name="first_password_what">At least %1$d characters. It opens the network on the control page.</string>
     <string name="first_password_again">The password again</string>
     <string name="first_make">Make the network</string>
@@ -966,13 +965,13 @@
     <string name="rekey_others">Every other controller joins again with a controller invite.</string>
     <string name="rekey_nobody">No controller has to join again.</string>
     <string name="rekey_these">These join again with a controller invite: %1$s.</string>
-    <string name="rekey_same_password">The control page password stays the same.</string>
+    <string name="rekey_same_password">The network password stays the same.</string>
     <string name="rekey_old_stays">The secret store as it is stays beside the new one until you delete it.</string>
     <string name="rekey_show_key">Show the new recovery key</string>
     <string name="rekey_write_down">Your new recovery key. Write it down now, on paper or in a password manager.</string>
     <string name="rekey_nothing_yet">Nothing changes until you press Rekey to hybrid.</string>
     <string name="rekey_last8">Its last 8 characters</string>
-    <string name="rekey_password">Control page password</string>
+    <string name="rekey_password">Network password</string>
     <string name="rekey_do">Rekey to hybrid</string>
     <string name="rekey_refused">The control node refused: nothing changed.</string>
     <string name="rekey_done">The keys are hybrid now: classical and post-quantum combined.</string>
@@ -984,7 +983,7 @@
     <string name="audit_log_of">Audit log of %1$s</string>
     <string name="audit_log_what">What was done to %1$s and what it did</string>
     <string name="audit_log_own_missing">%1$s did not answer: what it remembers itself is not here.</string>
-    <string name="password_title">%1$d. Control page password</string>
+    <string name="password_title">%1$d. Network password</string>
     <string name="password_change">Change password</string>
     <string name="password_old">Current password</string>
     <string name="password_new">New password (12 characters or more)</string>

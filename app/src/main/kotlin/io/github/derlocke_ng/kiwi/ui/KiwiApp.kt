@@ -469,7 +469,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 Unit
             }
-            // the secret store closed: the control page's password opens it, asked here (an older control
+            // the secret store closed: the network password opens it, asked here (an older control
             // node: its login page inside Kiwi, and read again when that closes)
             val openStore: (() -> Unit)? = if (model.storeClosed) ({ model.askStore(true) }) else null
             if (model.storeAsking) {
@@ -1392,7 +1392,7 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
     val list = everyArea(areas)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
         Surface(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).heightIn(max = 560.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).heightIn(max = 680.dp)
                 .clickable(interactionSource = null, indication = null) {},
             shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,

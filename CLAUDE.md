@@ -169,7 +169,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
   Publish the restored network, asked first (`POST /api/restored/publish`).
   A closed secret store (after a reboot or an update; `locked` in `GET /healthz`) is said on Home,
-  Machines and Services, with Open the secret store: the control page's password asked in Kiwi
+  Machines and Services, with Open the secret store: the network password asked in Kiwi
   (`POST /api/store/open`, kiwi-server 626; older: the page's login inside Kiwi). Opening it with the
   phone's own key, nothing typed, waits for kiwi-server's design.
 
@@ -192,7 +192,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   manage the network, each but this phone with Lost or stolen… and Remove… in its ⋮; Lost or stolen…
   opens Rotate keys, a screen of its own as the page's `/controllers/lost` (the `rotate`, `rotate-seed`
   and `rotate-ring` jobs: SSH keys, service secrets, Tang keys, with how far each has come and "Skip
-  X", then the control page password, `/api/control/password`), then the CA certificate (Rotate…,
+  X", then the network password, `/api/control/password`), then the CA certificate (Rotate…,
   another kind in its ⋮, Finish now… or what it waits for, Undo…) and the masters' WireGuard keys
   (Announce, Switch now… or Cancel…, Finish now… or Back…, the devices to update): the `rotate-ca`
   and `rotate-wireguard` jobs, kiwi-server 591. Controllers shows "Rotate keys · Under way" only

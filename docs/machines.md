@@ -44,7 +44,7 @@ Only what needs you, also while Kiwi is closed. It looks every 15 minutes.
 |---|---|
 | *NAME waits for unlock* | a machine needs its password, see [Unlock](unlock.md) |
 | *Incident* | a machine or a service your network depends on is gone; *Acknowledge* on Overview ends it |
-| *Something odd* | a new controller joined, the control page's password was changed or typed wrong too often, a machine restarted though nobody asked for it |
+| *Something odd* | a new controller joined, the network password was changed or typed wrong too often, a machine restarted though nobody asked for it |
 
 Nothing that was planned is in it. *More notifications*, under *Lock and notifications*, adds
 when a restart you waited for is done. Incidents and what is odd need kiwi-server
@@ -114,4 +114,4 @@ to the phone and checks the file. Write it with
 
 The secret store holds the network's keys and passwords, encrypted. After the
 control node restarts it can be closed, and Kiwi then says *The secret store is
-closed*. Press *Open the secret store* and type the control page's password.
+closed*. Press *Open the secret store* and type the network password.
