@@ -356,6 +356,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   `vpn_dns` (asked of kiwi-server, 22 Dec 2026) is one address where every master answers names: then nothing Android sees
   changes with the master, and `Engine.again` puts the new tunnel behind the interface that is there. Android ends every
   connection of an interface it replaces, the same address or not. Without `vpn_dns` the name servers change: as before.
+  Tried on an emulator (22 Dec 2026): a master killed under a connection, 3.5 s until it goes on, nothing lost; the way
+  back under a download, 0.4 s. A keepalive set makes wireguard-go shake hands before its socket is let past the VPN, and
+  that is lost for 5 s: so `again` sets none and Kiwi asks the masters itself.
   The config's second range is for the plain WireGuard app. Where it does not fit the config: as below, by the ranges.
   In the unlock kit `boot` (one address through every master) takes the place of `tunnels`; both are read.
 - **The control node makes the config; the app does not change it.** What goes through the

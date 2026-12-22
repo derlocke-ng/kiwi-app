@@ -54,12 +54,18 @@ class EngineTest {
     }
 
     @Test
-    fun `no master has a keepalive where everything goes through one of them`() {
-        val a = "public_key=aa\nallowed_ip=10.8.0.1/32\nendpoint=203.0.113.7:51820\npersistent_keepalive_interval=25\n"
-        val b = "public_key=bb\nallowed_ip=10.8.0.2/32\nallowed_ip=0.0.0.0/0\nendpoint=203.0.113.9:51820\npersistent_keepalive_interval=25\n"
-        val head = "private_key=cc\nreplace_peers=true\n"
-        assertEquals((head + a + b).replace("persistent_keepalive_interval=25\n", ""), Engine.held(head + a + b))
-        // a split tunnel: its masters are reached beside it, so nothing is held
-        assertEquals(head + a, Engine.held(head + a))
+    fun `a tunnel behind the same interface starts without keepalives, and is asked where it leads`() {
+        val go = "private_key=cc\npublic_key=aa\nallowed_ip=10.8.0.1/32\npersistent_keepalive_interval=25\npublic_key=bb\npersistent_keepalive_interval=25\n"
+        assertEquals("private_key=cc\npublic_key=aa\nallowed_ip=10.8.0.1/32\npublic_key=bb\n", Engine.held(go))
+
+        val a = "A".repeat(43) + "="
+        val b = "B".repeat(42) + "A="
+        fun config(first: String, second: String) = com.wireguard.config.Config.parse(
+            "[Interface]\nPrivateKey = $a\nAddress = 10.8.5.4/16\n[Peer]\nPublicKey = $a\nAllowedIPs = $first\n[Peer]\nPublicKey = $b\nAllowedIPs = $second\n".byteInputStream(),
+        )
+        val dns = java.net.InetAddress.getByName("10.8.0.53")
+        assertEquals(b, Engine.leads(config("10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16"), dns))
+        assertEquals(a, Engine.leads(config("10.8.0.0/26", "10.8.0.0/16, 0.0.0.0/0"), dns))
+        assertEquals(null, Engine.leads(config("10.8.0.1/32", "10.9.0.0/16"), dns))
     }
 }

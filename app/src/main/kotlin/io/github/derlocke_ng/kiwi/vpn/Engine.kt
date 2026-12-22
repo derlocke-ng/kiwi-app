@@ -117,25 +117,25 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
      * one cannot be started: the way with a new interface is left.
      *
      * wireguard-go shakes hands the moment it is up where a keepalive is set, before its socket is let past the VPN
-     * ([VpnService.protect]). With a full tunnel that first word runs into the tunnel itself, whichever master it is
-     * for, and the next comes five seconds later. So no master has a keepalive here ([held], [unasked]): a handshake
-     * comes with the first thing sent, and the old tunnel reads what is sent until the socket is let through. In the
-     * millisecond between, with much sent, it can still be lost: where no answer comes at once, once more ([SOON]).
+     * ([VpnService.protect]). That first word is lost, with a full tunnel (it runs into the tunnel itself, whichever
+     * master it is for) and with a split one, and the next comes five seconds later (emulator, 22 Dec 2026). So no
+     * master has a keepalive here ([held], [unasked]): a handshake comes with the first thing sent, and the old tunnel
+     * reads what is sent until the socket is let through. In the millisecond between, with much sent, it can still be
+     * lost: where no answer comes at once, once more ([SOON]).
      */
     private fun again(go: String, config: Config): Boolean {
         val quiet = held(go)
-        if (quiet == go) return behind(go, false)
-        val out = config.peers.firstOrNull { p -> p.allowedIps.any { it.mask == 0 } }?.publicKey?.toBase64()
-        val asked = config.`interface`.dnsServers.firstOrNull()?.hostAddress
+        val asked = config.`interface`.dnsServers.firstOrNull()
+        val out = asked?.let { leads(config, it) }
         for (wait in SOON) {
-            if (!behind(quiet, true)) return false
-            if (asked == null || Ping.answers(asked, wait) || stats()[out]?.heard != null) return true
+            if (!behind(quiet)) return false
+            if (asked == null || Ping.answers(asked.hostAddress!!, wait) || stats()[out]?.heard != null) return true
         }
-        return behind(quiet, true)
+        return behind(quiet)
     }
 
     /** One start of a tunnel behind the interface that is there, with the settings [go]. */
-    private fun behind(go: String, quiet: Boolean): Boolean {
+    private fun behind(go: String): Boolean {
         val service = serving ?: return false
         val end = tun?.dup() ?: return false
         val old = handle
@@ -144,7 +144,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         service.protect(Native.socketV4(made))
         service.protect(Native.socketV6(made))
         handle = made
-        unasked = quiet
+        unasked = true
         Native.turnOff(old)
         onChange(true)
         return true
@@ -330,11 +330,18 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, config.peers.size == 1, routes).joinToString("|")
         }
 
-        /** wireguard-go's settings [go] without keepalives, where everything goes through one of the masters. */
-        internal fun held(go: String): String {
-            val lines = go.lines()
-            if (lines.none { it == "allowed_ip=0.0.0.0/0" || it == "allowed_ip=::/0" }) return go
-            return lines.filterNot { it.startsWith("persistent_keepalive_interval=") }.joinToString("\n")
+        /** wireguard-go's settings [go] without keepalives. */
+        internal fun held(go: String): String =
+            go.lines().filterNot { it.startsWith("persistent_keepalive_interval=") }.joinToString("\n")
+
+        /** The public key of the master [address] is reached through: the narrowest range that holds it. */
+        internal fun leads(config: Config, address: java.net.InetAddress): String? {
+            val a = address.address
+            fun holds(range: com.wireguard.config.InetNetwork): Boolean {
+                val b = range.address.address
+                return a.size == b.size && (0 until range.mask).all { n -> (a[n / 8].toInt() xor b[n / 8].toInt()) shr (7 - n % 8) and 1 == 0 }
+            }
+            return config.peers.flatMap { p -> p.allowedIps.filter(::holds).map { it.mask to p.publicKey.toBase64() } }.maxByOrNull { it.first }?.second
         }
 
         /** How long a new tunnel's first answer is waited for before it is started once more, in milliseconds. */
