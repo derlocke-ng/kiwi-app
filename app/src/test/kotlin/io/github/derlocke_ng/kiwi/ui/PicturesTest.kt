@@ -1374,15 +1374,15 @@ class PicturesTest {
     fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }
 
     @Test
-    fun spareAsk() = picture("spare-ask") { TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare), { _, _ -> }, {}) }
+    fun spareAsk() = screen("spare-ask") { TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare), { _, _ -> }, {}) }
 
     @Test
-    fun spareTakes() = picture("spare-takes") {
+    fun spareTakes() = screen("spare-takes") {
         TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, running = true, step = "Taking its newest network data"), { _, _ -> }, {})
     }
 
     @Test
-    fun spareBusy() = picture("spare-busy") {
+    fun spareBusy() = screen("spare-busy") {
         TakeOverDialog(
             io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, problem = Problem.Refused to "damson answers and does not hand over: an apply runs", busy = true),
             { _, _ -> }, {},

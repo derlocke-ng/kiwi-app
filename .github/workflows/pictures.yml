@@ -23,11 +23,13 @@ jobs:
       - run: ./gradlew assembleDebug :app:testDebugUnitTest -Ppictures -Pdark --tests '*PicturesTest*'
       # the app as it would be, for an emulator: tried before it is merged
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}   # one picture that fails keeps neither the app nor the others back
         with:
           name: kiwi-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: pictures
           path: app/build/pictures/
