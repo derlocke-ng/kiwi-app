@@ -108,6 +108,8 @@ fun SearchScreen(
     onSite: (String) -> Unit,
     sitesOf: (Machine) -> String = { it.site },
     startText: String = "",
+    areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry> = emptyList(),
+    onArea: (String) -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf(startText) }
     // what is searched: the text a moment after the last key, or at once on the keyboard's search key
@@ -126,6 +128,8 @@ fun SearchScreen(
         }
     }
     val found = remember(seen, query) { find(seen, query, sitesOf) }
+    // the menu's own words lead there too: who looks for "backups" finds the page
+    val places = remember(areas, query) { if (query.length < 2) emptyList() else areas.filter { it.title.contains(query, true) } }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
@@ -153,13 +157,24 @@ fun SearchScreen(
         HorizontalDivider()
         when {
             query.length < 2 -> Recent(recent, onClearRecent) { text = it; query = it; keyboard?.hide() }
-            found.empty -> Text(
+            found.empty && places.isEmpty() -> Text(
                 stringResource(R.string.search_none),
                 Modifier.fillMaxWidth().padding(32.dp),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> LazyColumn(Modifier.fillMaxSize()) {
+                itemsIndexed(places, key = { i, a -> "a $i ${a.to}" }) { _, a ->
+                    ListItem(
+                        headlineContent = { Text(a.title) },
+                        leadingContent = {
+                            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(AreaIcons[a.icon], contentDescription = null, Modifier.size(20.dp))
+                            }
+                        },
+                        modifier = Modifier.animateItem().clickable { onArea(a.to) },
+                    )
+                }
                 if (found.sites.isNotEmpty()) {
                     item {
                         FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

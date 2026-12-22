@@ -92,7 +92,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Title(host ?: stringResource(R.string.settings_every))
+                Title(host ?: stringResource(R.string.settings_every), if (host != null) stringResource(R.string.settings) else "")
                 Text(
                     stringResource(if (host == null) R.string.settings_every_what else R.string.settings_what),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

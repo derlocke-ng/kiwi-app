@@ -23,12 +23,16 @@ class BarState {
     /** The screen shown now, and the title one of Kiwi's own screens gave with [Title], by the screen it is on. */
     var screen: String? by mutableStateOf(null)
     internal var own: Pair<String?, String>? by mutableStateOf(null)
+    internal var ownSub: String by mutableStateOf("")
 
     /** Whether there is a header bar on the screen: without one a title stands on the page itself, large. */
     var there = false
 
     /** What the header bar says: a place's title, else the shown screen's own. */
     val shown: String? get() = title?.takeIf { it.isNotEmpty() } ?: own?.takeIf { it.first == screen }?.second
+
+    /** The line under it. */
+    val shownSub: String get() = if (!title.isNullOrEmpty()) sub else if (own?.first == screen) ownSub else ""
 }
 
 val LocalBar = staticCompositionLocalOf { BarState() }

@@ -841,6 +841,10 @@ class PicturesTest {
         JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
+    // the menu: every area in sight, two beside each other
+    @Test
+    fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }
+
     // an invite read by scanning or by its link: the network it is for, not the link
     @Test
     fun joinInvite() = picture("join-invite") {
