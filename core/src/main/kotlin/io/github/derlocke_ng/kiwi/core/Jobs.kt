@@ -54,6 +54,7 @@ object Jobs {
             summary, (j["restarts_control"] as? JsonPrimitive)?.content == "true",
             (j["retry"] as? JsonObject)?.let { r -> Retry(r.texts("hosts"), r.texts("skip"), r.text("ask").orEmpty()) }?.takeIf { it.hosts.isNotEmpty() },
             "retry" in j,
+            person = j.text("person").orEmpty(),
         )
     }
 

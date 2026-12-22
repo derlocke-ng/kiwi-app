@@ -11,6 +11,7 @@
     <string name="crash_title">Kiwi stopped last time</string>
     <string name="crash_what">This is what it said. It stays on the phone unless you copy it.</string>
     <string name="copy">Copy</string>
+    <string name="copy_link">Copy link</string>
     <string name="close">Close</string>
 
     <string name="emergency">Incident</string>
@@ -257,8 +258,8 @@
     <string name="computer_ordered">%1$s\'s machine agent runs it with its next report, within a minute.</string>
     <string name="invite_controller">Add controller</string>
     <string name="invite_controller_short">A phone or computer with Kiwi or Kiwi Server</string>
-    <string name="invite_controller_text">On that phone, in Kiwi: Join as controller, then scan this. Or paste the link.</string>
-    <string name="invite_controller_note">It works once, for fifteen minutes. Whoever has it can manage the network.</string>
+    <string name="invite_controller_text">In Kiwi on the new phone: Join as controller, then scan.</string>
+    <string name="invite_controller_note">Works once, for 15 minutes. For your own devices only.</string>
     <string name="linked">Linked networks</string>
     <string name="linked_short">Other networks this one is linked to</string>
     <string name="linked_what">Each reaches only what is shared with it. Link one on the control page.</string>
@@ -587,6 +588,7 @@
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
     <string name="notice_back">%1$s is running again.</string>
+    <string name="join_change">Change</string>
     <string name="join_key">This phone\'s key</string>
     <string name="join_step_waits">Waiting for a yes</string>
     <string name="join_waits">Allow it on a device that is in. It shows the same key.</string>

@@ -47,7 +47,8 @@ whoever runs the network, under *Devices*; the phone then scans its new QR code.
 With two masters (the machines that carry the VPN), the phone changes to the second
 one by itself when the first stops answering, and goes back when it answers again.
 While you use the phone this takes a few seconds; an idle phone notices after a few
-minutes. Open connections, such as a call or a download, start again. With a full tunnel your Internet traffic moves too. *Masters* shows
+minutes. A master that stops on purpose, for an update say, tells so half a minute before: a phone in use changes over before
+it stops, without a gap. Open connections, such as a call or a download, start again. With a full tunnel your Internet traffic moves too. *Masters* shows
 when each one last answered.
 
 ## Keep the phone from sending anything without the VPN

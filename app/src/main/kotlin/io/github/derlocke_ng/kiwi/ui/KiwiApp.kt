@@ -142,6 +142,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             var way by rememberSaveable { mutableStateOf("") }
             // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
             if (model.offeredLink != null && way != "run") way = "run"
+            // a join that still waited when Kiwi was opened again: its screen, not the start
+            if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
             when (way) {
                 "use" -> FindScreen(
@@ -286,9 +288,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
 
     // "On by itself" set before the network's domain was known: the domain added, so a site without the control node counts
     val networkDomain = model.seen.network?.domain.orEmpty()
-    LaunchedEffect(networkDomain) {
+    // (a VPN taken while Kiwi is open knows it too: whether there is one, and which)
+    LaunchedEffect(networkDomain, vpn?.seen?.has, vpn?.seen?.name) {
         val domain = networkDomain
         val home = vpn?.home
+        vpn?.domainIs(domain)
         if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
     }
     // logged in, and every half hour after: a config that changed on the control node since is taken, and a
@@ -319,7 +323,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     // the page's menu: every area, opened by More and by the kiwi at the top left, as on the page (the owner, 13 Dec 2026)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // the one header bar's title, line and buttons, as the screen shown sets them
-    val bar = remember { BarState() }
+    val bar = remember { BarState().apply { there = true } }
+    bar.screen = navController.currentBackStackEntryAsState().value?.id
     // an area chosen in the sidebar: opened by the screens' own ways, below
     var goArea by remember { mutableStateOf<String?>(null) }
     val herePath = when {
@@ -480,11 +485,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 if (to != null && saving.isNotEmpty()) model.saveFile(saving, to)
                 saving = ""
             }
+            val inviteTitle = stringResource(R.string.invite_controller)
+            val inviteText = stringResource(R.string.invite_controller_text)
+            val inviteNote = stringResource(R.string.invite_controller_note)
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
                     val add = doing.takeIf { it.startsWith("add:") }?.let { kiwiRoute(it) }
-                    if (add != null) navController.navigate(add) else model.placeAct(here, doing, then)
+                    when {
+                        add != null -> navController.navigate(add)
+                        // Kiwi's own window with the QR code: the page's answer is a card of its own with a long text
+                        doing == "add-controller" -> model.inviteController(inviteTitle, inviteText, inviteNote)
+                        else -> model.placeAct(here, doing, then)
+                    }
                 },
                 send = { here, act, typed, then -> model.placeSend(here, act, typed, then) },
                 open = openPlace,
@@ -562,9 +575,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     else -> inApp.openUri(session.membership.url)
                 }
             }
-            val inviteTitle = stringResource(R.string.invite_controller)
-            val inviteText = stringResource(R.string.invite_controller_text)
-            val inviteNote = stringResource(R.string.invite_controller_note)
             model.shownOnce?.let { ShownOnceDialog(it, model::shownOnceSeen, model.shownAsCode) }
             // a new controller asks to join: over everything, the QR code that brought it too
             model.joinShown?.let { ask ->
@@ -1287,8 +1297,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
             }
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    // a screen of Kiwi's own says its title itself, big: nothing here then but back
-                    bar.title?.takeIf { it.isNotEmpty() } ?: if (back) "" else stringResource(R.string.app_name),
+                    bar.shown ?: if (back) "" else stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )

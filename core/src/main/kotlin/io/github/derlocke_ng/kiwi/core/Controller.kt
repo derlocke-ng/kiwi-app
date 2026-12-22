@@ -85,7 +85,8 @@ object Controller {
      */
     fun hold(membership: Membership, ours: String, lookup: Lookup = Lookup()): Hold {
         val answer = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
-            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name))
+            // asked again in seconds anyway: one question whose connection broke is not waited for a minute
+            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
         val said = answer.text("error")
         return when {
             answer.status == 200 -> Hold.Allowed
@@ -124,6 +125,8 @@ object Controller {
                 answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
                 // joined, and no device that is in has said yes yet (kiwi-server 953): its fingerprint said with it
                 answer.status == 403 && said == "waits" -> throw KiwiException(Problem.JoinWaits, said = answer.text("fingerprint")?.takeIf { Fingerprint.looks(it) })
+                // a device that is in refused the join, or nobody answered it (kiwi-server's join_state)
+                answer.status == 403 && said == "refused" -> throw KiwiException(Problem.JoinRefused)
                 answer.status != 429 -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
                 ++tries > BUSY_TRIES -> throw KiwiException(Problem.Refused, said = said)
             }

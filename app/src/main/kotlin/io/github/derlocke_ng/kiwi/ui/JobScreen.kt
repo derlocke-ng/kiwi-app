@@ -148,7 +148,7 @@ fun JobScreen(
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Dot(state)
             Text(
-                text = listOfNotNull(stringResource(word), job?.user?.takeIf { it.isNotEmpty() }, id).joinToString(" · "),
+                text = listOfNotNull(stringResource(word), job?.person?.takeIf { it.isNotEmpty() }, job?.user?.takeIf { it.isNotEmpty() }, id).joinToString(" · "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )

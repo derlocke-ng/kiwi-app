@@ -84,6 +84,24 @@ installs over the one before. The first two parts of the version are
 Git gives the build number to every build, so a build of your own has the version
 of the commit it is made from.
 
+## Moving the repository
+
+Kiwi's own links take the owner from `kiwi.org` in `gradle.properties`. The documentation names it in the text:
+`tools/move-org.sh NEW` changes both, and shows what it changed.
+
+What an installed Kiwi needs to go on being updated:
+
+| | Why |
+|---|---|
+| The package name `io.github.derlocke_ng.kiwi` stays | Another name is another app: the phone's key, its VPN and its settings stay in the old one. The control page's link for Android names it too. |
+| The same release key | Android installs an update only with the signature it knows. Copy the four secrets below to the new repository before its first release. |
+| A higher build number | It is the number of commits. A repository with a new history starts at 1, and phones refuse that: set `kiwi.build.base` to the last build released before. |
+| A place that is looked at | Kiwi does not look for updates itself. Obtainium looks at the repository's address. A moved (transferred) repository redirects; a new one does not. |
+
+With a new repository, the old one stays, and gets one last release whose text names the new address. People with
+Obtainium add that address once; Kiwi itself is not installed again. F-Droid's recipe needs the new address in
+`SourceCode`, `Repo` and `Binaries`.
+
 ## The release key
 
 The release workflow needs the release key in the repository's secrets, once:

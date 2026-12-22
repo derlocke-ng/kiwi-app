@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.wireguard.android.backend.BackendException
 import io.github.derlocke_ng.kiwi.core.Answers
+import io.github.derlocke_ng.kiwi.core.Leaving
 import io.github.derlocke_ng.kiwi.core.ByItself
 import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.core.KiwiException
@@ -174,7 +175,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 // a new config keeps what the owner set: on or off, and on by itself; a master's key being rotated
                 // (as the control node says it now, else as known) and one followed, where it still is one
                 val rotating = next ?: it?.next.orEmpty()
-                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home, next = rotating, keys = Wire.keysFor(wire, rotating, it?.keys.orEmpty()))
+                VpnKept(full, name = name, sum = sum, on = it?.on == true, home = it?.home, next = rotating, keys = Wire.keysFor(wire, rotating, it?.keys.orEmpty()), domain = it?.domain.orEmpty())
             }
             // the key it was made with is in the config now
             if (taken) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
@@ -323,6 +324,13 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         val now = kept?.home ?: return
         if (now.name != name || now.caPem == caPem) return
         scope.launch { change(refit = false) { k -> k?.home?.takeIf { it.name == name }?.let { k.copy(home = it.copy(caPem = caPem)) } } }
+    }
+
+    /** The network's [domain], as a login said it: kept beside the config, the tunnel left alone. */
+    fun domainIs(domain: String) {
+        val now = kept ?: return
+        if (domain.isEmpty() || now.domain == domain) return
+        scope.launch { change(refit = false) { it?.copy(domain = domain) } }
     }
 
     /** On at a site too, against what Auto-connect says there: only while something open needs it, never kept. */
@@ -517,6 +525,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         val started = System.currentTimeMillis()
         val several = wire.peers.size >= 2
         val answers = Answers()
+        val leaving = Leaving()
         var asking = 0
         val power = app.getSystemService(android.os.PowerManager::class.java)
         while (true) {
@@ -552,8 +561,17 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 Answers.Look()
             }
             asking = if (look.ask) asking + 1 else 0
+            // the master says that it stops soon: through the other one before it does, while the phone is in use
+            val ahead = if (several && now.domain.isNotEmpty() && look == Answers.Look() && power?.isInteractive == true && leaving.due(awake)) {
+                val ask = wire.askable(current)
+                withContext(Dispatchers.IO) {
+                    leaving.look(awake, current, ask, { a -> runCatching { Ping.answers(a.server) }.getOrDefault(true) }) { a -> Leaving.says(a, now.domain) }
+                }
+            } else {
+                null
+            }
             // its master gone by the handshakes, or back: through another (not in the first minutes of a start)
-            val exit = look.to ?: if (several && System.currentTimeMillis() - started >= Wire.STALE_MS) {
+            val exit = look.to ?: ahead ?: if (several && System.currentTimeMillis() - started >= Wire.STALE_MS) {
                 Wire.exitFor(current, wire.exit, heard, System.currentTimeMillis())
             } else {
                 current

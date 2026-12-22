@@ -312,6 +312,8 @@ data class VpnKept(
     val next: List<NextKey> = emptyList(),
     /** A master's key taken in place of the config's while it is rotated: the config's key to the one used. */
     val keys: Map<String, String> = emptyMap(),
+    /** The network's domain, once a login said it: a master is asked in it whether it stops ([Leaving]). */
+    val domain: String = "",
 ) {
     override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on, by itself ${home != null}, ${keys.size} key(s) followed)"
 
@@ -328,6 +330,7 @@ data class VpnKept(
             home?.let { "home" to JsonPrimitive(it.name) },
             home?.let { "home_ca" to JsonPrimitive(it.caPem) },
             home?.takeIf { it.domain.isNotEmpty() }?.let { "home_domain" to JsonPrimitive(it.domain) },
+            domain.takeIf { it.isNotEmpty() }?.let { "domain" to JsonPrimitive(it) },
             next.takeIf { it.isNotEmpty() }?.let { n ->
                 "next" to kotlinx.serialization.json.JsonArray(n.map { e -> JsonObject(mapOf("address" to JsonPrimitive(e.address), "old" to JsonPrimitive(e.old), "new" to JsonPrimitive(e.new))) })
             },
@@ -351,6 +354,7 @@ data class VpnKept(
                         .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
                 ),
                 keys = (kept["keys"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap(),
+                domain = kept.text("domain").orEmpty(),
             ).let { it.copy(keys = Wire.keysFor(Wire.parse(it.config), it.next, it.keys)) }.also { it.wire() }
         } catch (e: Exception) {
             null

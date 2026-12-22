@@ -110,6 +110,7 @@ import io.github.derlocke_ng.kiwi.core.Sources
 import io.github.derlocke_ng.kiwi.core.SourcesView
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.ShownOnce
+import io.github.derlocke_ng.kiwi.core.Fingerprint
 import io.github.derlocke_ng.kiwi.core.Hold
 import io.github.derlocke_ng.kiwi.core.JoinWait
 import io.github.derlocke_ng.kiwi.core.Joined
@@ -1672,6 +1673,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 // its code is used: the QR code that showed it goes
                 if (allow && shownAsCode) shownOnceSeen()
                 if (allow && added?.link?.isNotEmpty() == true) addedSeen()
+                // the list it stands in now, where that is what is open
+                if (placeShown.containsKey("/controllers")) readPlace("/controllers", quiet = true)
                 lookAtJoins()
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) joinProblem = e.told() to e.detail
@@ -2237,7 +2240,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 return@launch
             }
             session = Session.Out(busy = true, step = JoinStep.Join)
-            joinCancelled = false
             val (joined, key) = try {
                 joinTrying(link, name, password, again = oneTime != null)
             } catch (e: KiwiException) {
@@ -2249,17 +2251,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             val me = joined.membership
             if (joined.waits) {
                 // nothing read until a device that is in allows it (kiwi-server 953): asked again every few seconds
-                session = Session.Out(busy = true, step = JoinStep.Waits, fingerprint = joined.fingerprint)
-                val end = waitForYes(me, joined.fingerprint)
-                if (end != Hold.Allowed) {
-                    io { phone.forget() }
+                heldJoin(me, joined.fingerprint)?.let { out ->
                     if (oneTime != null) vpn.restore(before)
-                    session = when (end) {
-                        null -> Session.Out()
-                        Hold.Refused -> Session.Out(problem = Problem.JoinRefused, fingerprint = joined.fingerprint)
-                        Hold.Other -> Session.Out(problem = Problem.OtherKey, fingerprint = joined.fingerprint)
-                        else -> Session.Out(problem = Problem.JoinGone, fingerprint = joined.fingerprint)
-                    }
+                    session = out
                     return@launch
                 }
             }
@@ -2304,6 +2298,24 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 delay(3000)
             }
         }
+    }
+
+    /**
+     * Shows this phone's key and waits for the yes: null once a device that is in allowed it, else where the phone
+     * stands then, its membership gone with it.
+     */
+    private suspend fun heldJoin(me: Membership, fingerprint: String): Session.Out? {
+        joinCancelled = false
+        session = Session.Out(busy = true, step = JoinStep.Waits, fingerprint = fingerprint)
+        val problem = when (waitForYes(me, fingerprint)) {
+            Hold.Allowed -> return null
+            null -> null
+            Hold.Refused -> Problem.JoinRefused
+            Hold.Other -> Problem.OtherKey
+            else -> Problem.JoinGone
+        }
+        io { phone.forget() }
+        return Session.Out(problem = problem, fingerprint = fingerprint.takeIf { problem != null })
     }
 
     /** Set by Cancel while a join waits for a yes. */
@@ -2688,9 +2700,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         viewModelScope.launch {
             val turn = ++unlocking
             var silent: kotlinx.coroutines.Job? = null
-            val got = try {
+            var opened: AgeKey? = null
+            val got: Session = try {
                 io {
                     val key = phone.open(lock, password)
+                    opened = key
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
                     silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(now, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
@@ -2710,7 +2724,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     inside
                 }
             } catch (e: KiwiException) {
-                if (e.problem == Problem.Locked && !afterAsking) {
+                val key = opened
+                if (e.problem == Problem.JoinWaits && key != null) {
+                    // Kiwi was closed while its join waited: waited on, and in with the yes
+                    silent?.cancel()
+                    joinHeldBefore(now, key)
+                } else if (e.problem == Problem.Locked && !afterAsking) {
                     now.copy(busy = false, ask = lock, problem = null, detail = null)
                 } else {
                     now.copy(busy = false, ask = null, problem = e.told(), detail = e.detail)
@@ -2746,6 +2765,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 rekey = RekeyShown(step = "unknown")
                 rekeyAskAgain()
             }
+        }
+    }
+
+    /** A join that waited when Kiwi was closed: [heldJoin] again; the one-time VPN goes where it ends without a yes. */
+    private suspend fun joinHeldBefore(now: Session.Locked, key: AgeKey): Session {
+        heldJoin(now.membership, io { Fingerprint.of(key.public) })?.let { out ->
+            val vpn = getApplication<KiwiApplication>().vpn
+            if (vpn.seen.name.endsWith("-join")) vpn.forget()
+            return out
+        }
+        return try {
+            Session.In(now.membership, io { loginHere(now.membership, key) }, key, now.locks)
+        } catch (e: KiwiException) {
+            now.copy(busy = false, ask = null, problem = e.told(), detail = e.detail)
         }
     }
 
