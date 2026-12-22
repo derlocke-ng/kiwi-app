@@ -238,6 +238,8 @@ data class Followed(
     val passing: Boolean = false,
     /** Since when (elapsed ms) the control node has not answered: it restarts, a count is shown. */
     val awaySince: Long = 0,
+    /** What it waits for in the control node's queue, in its words; "" once it began. */
+    val waits: String = "",
 ) {
     val ended: Boolean get() = state in Jobs.ENDED || (problem != null && !passing)
 }
@@ -1855,7 +1857,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         continue
                     }
                     wait = FOLLOW_MS
-                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state, problem = null, detail = null, passing = false, awaySince = 0)
+                    followed = at.copy(text = (at.text + piece.text).takeLast(LOG_KEPT), offset = piece.offset, state = piece.state, waits = piece.waits, problem = null, detail = null, passing = false, awaySince = 0)
                     // each machine's part, every few pieces and at the end (kiwi-server 648)
                     if (++rounds % 3 == 0 || piece.state in Jobs.ENDED) {
                         runCatching { io { Jobs.get(now.api, id) } }.getOrNull()?.let { job -> followed = followed?.copy(job = job) }

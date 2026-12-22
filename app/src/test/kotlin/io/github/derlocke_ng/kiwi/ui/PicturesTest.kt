@@ -815,6 +815,18 @@ class PicturesTest {
     }
 
     @Test
+    fun jobWaits() = picture("job-waits", dark = true) {
+        JobScreen(
+            Followed(
+                id = "20261208-090012-a1b2c3",
+                job = Job("20261208-090012-a1b2c3", "apply", listOf("papaya"), "pixel", "waiting", waits = "2 jobs before it"),
+                state = "waiting", waits = "2 jobs before it",
+            ),
+            "20261208-090012-a1b2c3", {}, {}, onStop = {},
+        )
+    }
+
+    @Test
     fun job() = picture("job", dark = true) {
         JobScreen(
             Followed(

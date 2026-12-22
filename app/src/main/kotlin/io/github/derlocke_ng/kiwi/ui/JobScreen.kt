@@ -154,6 +154,12 @@ fun JobScreen(
             )
         }
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
+        // in the queue: what it waits for, in the control node's words
+        val waiting = followed != null && followed.state == "waiting"
+        val waits = followed?.waits.orEmpty()
+        if (waiting && waits.isNotEmpty()) {
+            Text(stringResource(R.string.job_waits, waits), Modifier.padding(top = 12.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        }
         // a job that hangs holds up every other: stopped from here, asked first
         var stopping by remember(id) { mutableStateOf(false) }
         if (onStop != null && followed != null && followed.state in setOf("running", "waiting")) {
@@ -163,7 +169,7 @@ fun JobScreen(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { stopping = false },
                 title = { Text(stringResource(R.string.job_stop_ask)) },
-                text = { Text(stringResource(R.string.job_stop_what)) },
+                text = { Text(stringResource(if (waiting) R.string.job_stop_waiting else R.string.job_stop_what)) },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = { stopping = false; onStop?.invoke(id) }) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.cancel)) } },
             )
@@ -222,6 +228,8 @@ fun JobScreen(
                 }
             }
         }
+        // it has not begun: no log to choose from
+        if (waiting && followed?.text.isNullOrEmpty()) return@Column
         // the log behind a choice: only its errors, its changes, or all of it (with a summary: none until asked)
         val shows = listOf("errors" to R.string.log_errors, "changes" to R.string.log_changes, "all" to R.string.log_all)
         var show by remember(id) { mutableStateOf(if (summary == null) "all" else "") }

@@ -5,8 +5,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** A piece of a job's log from [Jobs.log]: the text from where the last piece ended, where this one ends, and how the job is. */
-data class LogPiece(val text: String, val offset: Long, val state: String)
+/**
+ * A piece of a job's log from [Jobs.log]: the text from where the last piece ended, where this one ends, and how the job
+ * is; while it waits in the control node's queue, for what ([waits], its words; "" where it does not say).
+ */
+data class LogPiece(val text: String, val offset: Long, val state: String, val waits: String = "")
 
 /**
  * Actions as jobs (`POST /api/jobs`): the same actions as the control page's buttons, run on
@@ -55,6 +58,7 @@ object Jobs {
             (j["retry"] as? JsonObject)?.let { r -> Retry(r.texts("hosts"), r.texts("skip"), r.text("ask").orEmpty()) }?.takeIf { it.hosts.isNotEmpty() },
             "retry" in j,
             person = j.text("person").orEmpty(),
+            waits = waitsOf(j),
         )
     }
 
@@ -128,8 +132,11 @@ object Jobs {
     fun log(api: ControlApi, id: String, offset: Long = 0): LogPiece {
         if (!isJobId(id)) throw KiwiException(Problem.BadAnswer)
         val j = answered(api.call("GET", "/api/jobs/$id/log?offset=${offset.coerceAtLeast(0)}"))
-        return LogPiece(j.text("text").orEmpty(), (j["offset"] as? JsonPrimitive)?.longOrNull ?: offset, j.text("state").orEmpty())
+        return LogPiece(j.text("text").orEmpty(), (j["offset"] as? JsonPrimitive)?.longOrNull ?: offset, j.text("state").orEmpty(), waitsOf(j))
     }
+
+    /** What a waiting job waits for, in the control node's words ("2 jobs before it"): only while it does. */
+    private fun waitsOf(j: JsonObject): String = j.text("waits").orEmpty().trim().trimEnd('.').takeIf { j.text("state") == "waiting" }.orEmpty()
 
     /** A job's whole log, as text: to keep or to pass on. */
     fun wholeLog(api: ControlApi, id: String): String {

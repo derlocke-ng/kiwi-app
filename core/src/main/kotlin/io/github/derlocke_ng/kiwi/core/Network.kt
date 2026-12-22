@@ -128,6 +128,8 @@ data class Job(
     val retrySaid: Boolean = false,
     /** Whom the controller that started it ([user]) belongs to (kiwi-server 970); "" where nobody is set, or an older one. */
     val person: String = "",
+    /** What it waits for in the control node's queue, in its words; "" where it does not wait or an older one does not say. */
+    val waits: String = "",
 ) {
     /** Who started it, as a person reads it: the person where one is known, else the controller. */
     val who: String get() = person.ifEmpty { user }

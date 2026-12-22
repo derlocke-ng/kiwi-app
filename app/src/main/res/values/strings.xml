@@ -1121,6 +1121,8 @@
     <string name="job_stopped">Stopped</string>
     <string name="job_stop">Stop</string>
     <string name="job_stop_ask">Stop this job?</string>
+    <string name="job_waits">Waiting: %1$s</string>
+    <string name="job_stop_waiting">It has not begun: nothing was changed.</string>
     <string name="job_stop_what">What it has not reached yet is left as it is. Retry takes it up.</string>
     <string name="add_vpn_waiting">Waiting for %1$s on the VPN…</string>
     <string name="add_vpn_there">%1$s is on the VPN.</string>

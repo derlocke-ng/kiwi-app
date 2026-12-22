@@ -104,7 +104,7 @@ internal fun NowBar(
             )
         }
         running.forEach { j ->
-            NowRow(actionText(j.action, j.machines, j.module), stringResource(jobState(j.state).first), icon = Icons.AutoMirrored.Filled.KeyboardArrowRight) { onJob(j.id) }
+            NowRow(actionText(j.action, j.machines, j.module), if (j.waits.isEmpty()) stringResource(jobState(j.state).first) else stringResource(R.string.job_waits, j.waits), icon = Icons.AutoMirrored.Filled.KeyboardArrowRight) { onJob(j.id) }
         }
     }
 }
