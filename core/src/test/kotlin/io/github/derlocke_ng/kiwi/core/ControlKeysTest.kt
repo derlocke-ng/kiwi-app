@@ -17,7 +17,7 @@ class ControlKeysTest {
     private fun refused(block: () -> Unit) = assertThrows(KiwiException::class.java) { block() }.let { it.problem to it.detail }
 
     @Test
-    fun `the control page password is changed, and a wrong one said in the control node's words`() {
+    fun `the network password is changed, and a wrong one said in the control node's words`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
             assertEquals(Problem.Refused to "the current password is not right", refused { ControlKeys.changePassword(api, "no", "a new long password", "a new long password") })

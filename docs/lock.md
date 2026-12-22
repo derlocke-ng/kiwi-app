@@ -15,7 +15,7 @@ any one of them then opens Kiwi. One has to stay on.
 | *Fingerprint or face* | only these, not the phone's PIN; needs Android 11 or later |
 | *Screen lock* | whatever unlocks the phone: PIN, pattern, password, fingerprint or face |
 
-Kiwi's password and the control page's password are two different ones. Kiwi's never
+Kiwi's password and the network password are two different ones. Kiwi's never
 leaves the phone, so it opens Kiwi while the control node is down too.
 
 With *Screen lock*, anyone who knows the phone's PIN can open Kiwi. Choose one of

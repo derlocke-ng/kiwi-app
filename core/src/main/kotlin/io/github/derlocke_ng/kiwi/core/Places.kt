@@ -133,6 +133,8 @@ object Places {
                 }
             }
             answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
+            // the place again with why nothing was done (Back up now without a machine): no "Done"
+            answer.status in 200..299 && !answer.text("error").isNullOrEmpty() -> Sent.Said(answer.text("error").orEmpty(), true)
             answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false) }
                 ?: Sent.Said(answer.text("said").orEmpty(), false)
             else -> Sent.Said(answer.text("error") ?: of(answer.json)?.said.orEmpty(), true)
