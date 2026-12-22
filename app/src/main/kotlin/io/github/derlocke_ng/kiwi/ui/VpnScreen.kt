@@ -361,6 +361,7 @@ fun VpnScreen(
                 val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
                 val heard = when {
                     !seen.on -> stringResource(R.string.vpn_off)
+                    seen.quiet -> stringResource(R.string.vpn_does_not_answer)
                     fresh -> stringResource(R.string.vpn_answers)
                     master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
                     else -> stringResource(R.string.vpn_not_heard)

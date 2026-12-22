@@ -414,6 +414,7 @@
     <string name="vpn_sub_silent_split">Names are not found until one does.</string>
     <string name="vpn_sub_silent">Kiwi keeps trying.</string>
     <string name="vpn_answers">Answers</string>
+    <string name="vpn_does_not_answer">Does not answer</string>
     <string name="vpn_silent_since">No answer since %1$s</string>
     <string name="vpn_not_heard">No answer yet</string>
     <string name="vpn_exit">your Internet leaves here</string>
