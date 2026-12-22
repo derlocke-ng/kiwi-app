@@ -149,7 +149,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   network under More; the job's screen follows its log, from the audit log too.
 
   Settings (`/api/settings`): a machine's, from its page, and every machine's, from More; the
-  form as the control page lays it out; every machine's is named Defaults, as the fleet file's `defaults:` (the everyday groups open, the others folded to their
+  form as the control page lays it out; every machine's is named Network settings, the fleet file's `defaults:` (the everyday groups open, the others folded to their
   title, "Advanced" per group, an app's group only while the app is on, "Only what X
   sets itself", a search where there is much), Save or Save and apply (the job then followed). The control
   node checks every value; the app sends only what was changed.
@@ -238,10 +238,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - Kotlin, Jetpack Compose, Material 3, edge to edge, dynamic color with the kiwi green as the
   fallback, dark mode.
 - **Where things are is kiwi-server's `lib/kiwiserver/areas.py`**, which the control page and
-  Kiwi Server read too: the bar is its first three, **Home**, **Machines**, **Services**, then
-  **More** with the rest under their groups and words (Access: Devices, Accounts, Access rules,
-  Linked networks; Safety: Backups, Recovery, NBDE, Controllers; More: Audit log, Settings,
-  Module sources, Help), each with its line drawing (`AreaIcons`, made from its `ICONS`), and
+  Kiwi Server read too: the bar is its first three, **Overview** (Home until kiwi-server 2.416; the code
+  still says home), **Machines**, **Services**, then **More** with Activity, then the rest under their groups and words
+  (Network: Devices, Accounts, Access rules, Linked networks; Recovery: Backups, Recovery plan, Disk unlock;
+  Administration: Controllers, Network settings, Module sources, Compliance, Help), each with its line drawing (`AreaIcons`, made from its `ICONS`), and
   this phone's own after (its VPN, the service directory, Kiwi's lock). The + menu is its
   `ADD`, a machine's ⋮ its `MACHINE_MENU`. An area without JSON yet (Recovery) opens the
   control page itself in Kiwi. Who knows the page or Kiwi Server finds it here.

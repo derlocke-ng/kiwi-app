@@ -36,7 +36,7 @@ network stand, for example your home. There you are on the network already.
 
 ## Choose what goes through it
 
-| *Traffic through the VPN* | What it means |
+| *VPN traffic* | What it means |
 |---|---|
 | *Split tunnel* | only your network goes through the VPN; the Internet goes as before |
 | *Full tunnel* | everything goes through the VPN, and the Internet is reached from the network |
