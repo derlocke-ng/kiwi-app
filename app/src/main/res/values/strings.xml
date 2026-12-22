@@ -411,6 +411,7 @@
     <string name="vpn_sub_connecting">Looking for a master.</string>
     <string name="vpn_tight">Nothing gets past the VPN</string>
     <string name="vpn_tight_what">“Block connections without VPN” is on.</string>
+    <string name="vpn_sub_silent_split">Names are not found until one does.</string>
     <string name="vpn_sub_silent">Kiwi keeps trying.</string>
     <string name="vpn_answers">Answers</string>
     <string name="vpn_silent_since">No answer since %1$s</string>

@@ -403,6 +403,7 @@ internal enum class Stands { Off, Connecting, Silent, Connected }
 /** [waited]: how long it has been on, as this screen saw it. A master that shook hands lately is an answer. */
 internal fun stands(seen: VpnSeen, now: Long, waited: Long): Stands = when {
     !seen.on -> Stands.Off
+    seen.quiet -> Stands.Silent
     seen.masters.any { m -> m.heard?.let { now - it < Wire.STALE_MS } == true } -> Stands.Connected
     seen.busy || waited < CONNECTS_MS -> Stands.Connecting
     else -> Stands.Silent
@@ -449,7 +450,8 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     when {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
                         stands == Stands.Off -> stringResource(R.string.vpn_sub_off)
-                        stands == Stands.Silent -> stringResource(R.string.vpn_sub_silent)
+                        // tried on the emulator: the Internet by address goes on beside a split tunnel, its names are the masters'
+                        stands == Stands.Silent -> stringResource(if (seen.through == Through.Network) R.string.vpn_sub_silent_split else R.string.vpn_sub_silent)
                         stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
                         seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
                         else -> stringResource(R.string.vpn_sub_split)
