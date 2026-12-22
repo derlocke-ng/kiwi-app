@@ -127,6 +127,26 @@ private fun Problem.silence(): Int? = when (this) {
     else -> null
 }
 
+/** The problems whose detail is an exception's words, not the control node's. */
+private val TECHNICAL = setOf(
+    Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
+    Problem.BadAnswer, Problem.VpnFailed, Problem.Unexpected,
+)
+
+/**
+ * What stands under a problem: the control node's own words as they are; an exception's, which are for whoever is
+ * asked for help, behind Details (the owner, 19 Dec 2026, over raw exception text on Home).
+ */
+@Composable
+internal fun Detail(problem: Problem, detail: String, align: androidx.compose.ui.text.style.TextAlign? = null) {
+    var open by rememberSaveable(detail) { mutableStateOf(problem !in TECHNICAL) }
+    if (open) {
+        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = align)
+    } else {
+        TextButton(onClick = { open = true }) { Text(stringResource(R.string.details)) }
+    }
+}
+
 /** What a lock is called. */
 @StringRes
 fun Lock.label(): Int = when (this) {
@@ -470,9 +490,7 @@ fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
             Text(stringResource(problem.text()), color = if (problem == Problem.Locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
         // a wrong password is said in full above: what the cipher threw says nothing more
-        if (detail != null && silent == null && problem != Problem.WrongPassword) {
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
+        if (detail != null && silent == null && problem != Problem.WrongPassword) Detail(problem, detail)
         if (problem.mayBeTheClock()) PhoneClockNote()
     }
 }
