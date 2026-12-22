@@ -41,8 +41,8 @@ fun Scanner(onText: (String) -> Unit, modifier: Modifier = Modifier) {
             val preview = Preview.Builder().build().apply { setSurfaceProvider(view.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                // a phone's one code and a device's VPN config are dense: at the usual 640 × 480 a square of theirs is two
-                // pixels wide, and they are not read (seen in the emulator, 22 Dec 2026)
+                // a phone's one code is dense: held so that it fills a third of the picture, the reader finds it at 960 pixels
+                // and more, not at the usual 640 (tried with ZXing alone, 22 Dec 2026)
                 .setResolutionSelector(
                     androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
                         .setResolutionStrategy(

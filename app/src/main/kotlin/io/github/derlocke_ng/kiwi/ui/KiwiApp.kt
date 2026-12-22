@@ -128,7 +128,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem, model.offered.value?.domain.orEmpty())
             else -> null
         }
-        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, onOffered = model::sharedConfigTaken) } }
+        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, scanned = model.sharedScanned, onOffered = model::sharedConfigTaken) } }
         return
     }
     // where the owner was (a job followed, a machine's page) outlives Kiwi locking itself: unlocked, it is
@@ -221,7 +221,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         when (code) {
                             is io.github.derlocke_ng.kiwi.core.Scanned.Join -> model.offerLink(code.link)
                             is io.github.derlocke_ng.kiwi.core.Scanned.Use -> { way = "use"; onLocalNetwork { model.find(code.code) } }
-                            is io.github.derlocke_ng.kiwi.core.Scanned.Vpn -> model.offerShared(code.config)
+                            is io.github.derlocke_ng.kiwi.core.Scanned.Vpn -> model.offerShared(code.config, scanned = true)
                             is io.github.derlocke_ng.kiwi.core.Scanned.First -> { firstCode = code.code; way = "new" }
                             is io.github.derlocke_ng.kiwi.core.Scanned.No -> Unit
                         }
@@ -1190,6 +1190,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         VpnPane(
                             vpn = vpn,
                             offered = model.sharedConfig,
+                            scanned = model.sharedScanned,
                             onOffered = model::sharedConfigTaken,
                             adding = Adding(
                                 name = session.membership.name,
