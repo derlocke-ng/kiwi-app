@@ -559,6 +559,12 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         var asking = 0
         var settled = android.os.SystemClock.uptimeMillis()
         val power = app.getSystemService(android.os.PowerManager::class.java)
+        // a tunnel without a keepalive with its master: asked at once, which has them shake hands, then as often
+        var pinged = settled
+        fun ping(out: Int) {
+            if (engine.unasked) wire.askable(out).getOrNull(out)?.let { a -> scope.launch(Dispatchers.IO) { runCatching { Ping.answers(a.server) } } }
+        }
+        ping(kept?.exit ?: wire.exit)
         while (true) {
             delay(
                 when {
@@ -590,6 +596,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 .also { if (it.ask) withContext(Dispatchers.IO) { asked.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
             asking = if (look.ask) asking + 1 else 0
             if (seen.quiet != asking >= QUIET) seen = seen.copy(quiet = asking >= QUIET)
+            if (awake - pinged >= KEEP_MS) { pinged = awake; ping(current) }
             // Always-on and the block may be changed in the phone's settings meanwhile
             if (awake - settled >= SETTINGS_MS && power?.isInteractive == true) { settled = awake; lookWhetherItBlocks() }
             // the master says that it stops soon: through the other one before it does, while the phone is in use
@@ -624,6 +631,9 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
 
     private companion object {
         const val WATCH_MS = 20_000L
+
+        /** WireGuard's usual keepalive: a router on the way remembers the phone that long. */
+        const val KEEP_MS = 25_000L
 
         /** When a VPN kept that could not be read is read again. */
         val LOAD_AGAIN_MS = listOf(500L, 2_000L, 5_000L, 15_000L, 60_000L, 120_000L)

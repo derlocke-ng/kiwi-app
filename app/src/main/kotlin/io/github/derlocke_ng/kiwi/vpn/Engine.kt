@@ -45,6 +45,11 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     /** Android's interface of the tunnel up now, held here too: it is there until this is closed. */
     private var tun: ParcelFileDescriptor? = null
 
+    /** The tunnel up now has no keepalive with the master everything leaves through ([held]): whoever watches it asks that one now and then. */
+    @Volatile
+    var unasked = false
+        private set
+
     /** What Android was told of it ([shape]). */
     private var told = ""
 
@@ -92,6 +97,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         }
         handle = made
         tun = mine
+        unasked = false
         told = seen
         now = text
         serving = service
@@ -107,20 +113,26 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     }
 
     /**
-     * Another tunnel behind the interface that is there: the old one lets go of it first, and what is sent meanwhile
-     * waits in it. False where the new one cannot be started: nobody is behind it then ([handle] says so), and the
-     * way with a new interface is left.
+     * Another tunnel behind the interface that is there; for some milliseconds both read from it. False where the new
+     * one cannot be started: the way with a new interface is left.
+     *
+     * wireguard-go shakes hands the moment it is up where a keepalive is set, before its socket is let past the VPN
+     * ([VpnService.protect]). With a full tunnel that first word runs into the tunnel itself, and the next comes five
+     * seconds later. So the master everything leaves through has no keepalive here ([held], [unasked]): its handshake
+     * comes with the first thing sent, and the old tunnel reads what is sent until the socket is let through.
      */
     private fun again(go: String): Boolean {
         val service = serving ?: return false
         val end = tun?.dup() ?: return false
-        Native.turnOff(handle)
-        handle = NONE
-        val made = Native.turnOn(NAME, end.detachFd(), go)
+        val old = handle
+        val quiet = held(go)
+        val made = Native.turnOn(NAME, end.detachFd(), quiet)
         if (made < 0) return false
-        handle = made
         service.protect(Native.socketV4(made))
         service.protect(Native.socketV6(made))
+        handle = made
+        unasked = quiet != go
+        Native.turnOff(old)
         onChange(true)
         return true
     }
@@ -303,6 +315,16 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             val own = config.`interface`
             val routes = config.peers.flatMap { it.allowedIps }.map { it.toString() }.toSortedSet()
             return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, config.peers.size == 1, routes).joinToString("|")
+        }
+
+        /** wireguard-go's settings [go] without the keepalive of the master everything leaves through. */
+        internal fun held(go: String): String {
+            val parts = go.split("public_key=")
+            return parts.joinToString("public_key=") { part ->
+                val lines = part.lines()
+                if (lines.none { it == "allowed_ip=0.0.0.0/0" || it == "allowed_ip=::/0" }) part
+                else lines.filterNot { it.startsWith("persistent_keepalive_interval=") }.joinToString("\n")
+            }
         }
 
         /** The longest a handover is waited for, and a moment after it. */
