@@ -17,6 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -289,14 +294,7 @@ fun VpnScreen(
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
                 null -> ""
             }
-            ListItem(
-                headlineContent = { Text(stringResource(if (seen.on) R.string.vpn_on else R.string.vpn_off)) },
-                supportingContent = { Text((listOf(where, seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · ")) },
-                // by itself, it is not switched by hand
-                trailingContent = {
-                    Switch(checked = seen.on, onCheckedChange = { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }, enabled = !seen.busy && !seen.auto)
-                },
-            )
+            VpnHead(seen, where) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
             if (seen.blocks) {
                 val warn = State.Warn.tone()
                 Card(
@@ -352,8 +350,13 @@ fun VpnScreen(
             val answered = seen.masters.any { m -> m.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true }
             if (seen.on && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             seen.masters.forEachIndexed { i, master ->
-                val heard = master.heard?.let { stringResource(R.string.vpn_heard, DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it))) }
-                    ?: stringResource(if (seen.on) R.string.vpn_not_heard else R.string.vpn_off)
+                val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
+                val heard = when {
+                    !seen.on -> stringResource(R.string.vpn_off)
+                    fresh -> stringResource(R.string.vpn_answers)
+                    master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
+                    else -> stringResource(R.string.vpn_not_heard)
+                }
                 val exit = seen.through == Through.Everything && i == seen.exit
                 ListItem(
                     headlineContent = { Text(master.endpoint.substringBeforeLast(':')) },
@@ -361,6 +364,10 @@ fun VpnScreen(
                 )
             }
             Heading(R.string.vpn_phone)
+            Text(
+                (listOf(seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_phone_settings)) },
                 supportingContent = { Text(stringResource(R.string.vpn_phone_what)) },
@@ -379,6 +386,72 @@ fun VpnScreen(
             confirmButton = { TextButton(onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.remove)) } },
             dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** How the phone's VPN stands, in one word. */
+internal enum class Stands { Off, Connecting, Silent, Connected }
+
+/** [waited]: how long it has been on, as this screen saw it. A master that shook hands lately is an answer. */
+internal fun stands(seen: VpnSeen, now: Long, waited: Long): Stands = when {
+    !seen.on -> Stands.Off
+    seen.masters.any { m -> m.heard?.let { now - it < Wire.STALE_MS } == true } -> Stands.Connected
+    seen.busy || waited < CONNECTS_MS -> Stands.Connecting
+    else -> Stands.Silent
+}
+
+/** So long a tunnel may take to its first answer before nobody is said to answer. */
+private const val CONNECTS_MS = 20_000L
+
+/**
+ * What whoever opens this page wants to know, at a glance: connected or not, and what goes through it. It began as a
+ * list of settings with a handshake's time in it.
+ */
+@Composable
+private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
+    // looked at again by itself: an answer grows old without anything else changing
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val began = remember(seen.on) { System.currentTimeMillis() }
+    LaunchedEffect(seen.on) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(2_000) } }
+    val stands = stands(seen, now, now - began)
+    val tone = when (stands) {
+        Stands.Connected -> State.Ok.tone()
+        Stands.Silent -> State.Warn.tone()
+        else -> State.Unknown.tone()
+    }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tone.container), contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null, tint = tone.onContainer)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(
+                        when (stands) {
+                            Stands.Off -> R.string.vpn_disconnected
+                            Stands.Connecting -> R.string.vpn_connecting
+                            Stands.Silent -> R.string.vpn_silent
+                            Stands.Connected -> R.string.vpn_connected
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                )
+                val master = seen.masters.getOrNull(seen.exit)?.endpoint?.substringBeforeLast(':').orEmpty()
+                Text(
+                    when {
+                        stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
+                        stands == Stands.Off -> stringResource(R.string.vpn_sub_off)
+                        stands == Stands.Silent -> stringResource(R.string.vpn_sub_silent)
+                        seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
+                        else -> stringResource(R.string.vpn_sub_split)
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (where.isNotEmpty()) Text(where, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            // by itself, it is not switched by hand
+            Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy && !seen.auto)
+        }
     }
 }
 
