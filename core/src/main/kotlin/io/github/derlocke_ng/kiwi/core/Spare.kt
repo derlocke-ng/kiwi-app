@@ -38,12 +38,13 @@ object Spare {
 
     /**
      * Where a replaced control node, asked at [base], sends a controller ([body] of its 409 `not-in-charge`): only ever to
-     * the other of the network's two names, whatever it says. Null: that is not what it said.
+     * the other of the network's two names, whatever it says. One that was off while its spare took over may know no address
+     * (`url` empty): the other name all the same. Null: that is not what it said.
      */
     internal fun sentTo(base: String, body: String): String? {
         if (!refused(body)) return null
         val url = runCatching { Json.parseToJsonElement(body).jsonObject.text("url") }.getOrNull()?.trimEnd('/')
-        return other(base)?.takeIf { it == url }
+        return other(base)?.takeIf { url.isNullOrEmpty() || it == url }
     }
 
     internal fun refused(body: String): Boolean =

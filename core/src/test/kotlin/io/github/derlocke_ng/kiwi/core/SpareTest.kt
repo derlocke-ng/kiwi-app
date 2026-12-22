@@ -37,11 +37,14 @@ class SpareTest {
         assertNull(Spare.other("http://control.kiwi.test"))
         fun said(url: String) = """{"error": "not-in-charge", "charge": "quince", "url": "$url"}"""
         assertEquals("https://control-spare.kiwi.test", Spare.sentTo("https://control.kiwi.test", said("https://control-spare.kiwi.test/")))
-        listOf("https://evil.example", "https://control-spare.kiwi.test.evil.example", "http://control-spare.kiwi.test", "https://control.kiwi.test", "https://control-spare.kiwi.test@evil.example", "").forEach {
+        listOf("https://evil.example", "https://control-spare.kiwi.test.evil.example", "http://control-spare.kiwi.test", "https://control.kiwi.test", "https://control-spare.kiwi.test@evil.example").forEach {
             assertNull(it, Spare.sentTo("https://control.kiwi.test", said(it)))
         }
         assertNull(Spare.sentTo("https://control.kiwi.test", """{"error": "taking-over", "url": "https://control-spare.kiwi.test"}"""))
         assertNull(Spare.sentTo("https://control.kiwi.test", "<html>"))
+        // it was off while the other took over, and knows no address: the other name
+        assertEquals("https://control-spare.kiwi.test", Spare.sentTo("https://control.kiwi.test", said("")))
+        assertNull(Spare.sentTo("https://10.0.0.7:8743", said("")))
     }
 
     @Test
