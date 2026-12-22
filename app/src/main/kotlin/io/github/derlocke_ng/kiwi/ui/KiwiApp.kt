@@ -288,7 +288,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
 
     // "On by itself" set before the network's domain was known: the domain added, so a site without the control node counts
     val networkDomain = model.seen.network?.domain.orEmpty()
-    LaunchedEffect(networkDomain) {
+    // (a VPN taken while Kiwi is open knows it too: whether there is one, and which)
+    LaunchedEffect(networkDomain, vpn?.seen?.has, vpn?.seen?.name) {
         val domain = networkDomain
         val home = vpn?.home
         vpn?.domainIs(domain)
