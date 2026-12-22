@@ -351,8 +351,8 @@
     <string name="after_restart_empty_none">Starts empty after a restart; nothing sets it up again by itself</string>
     <string name="disk_needs">Needs: %1$s</string>
     <string name="ring_window">Unlock window: %1$d min</string>
-    <string name="ring_on">Network unlock on</string>
-    <string name="ring_off">Network unlock off</string>
+    <string name="ring_on">Turn on network unlock</string>
+    <string name="ring_off">Turn off network unlock</string>
     <string name="open_for_a_while">Unlock window: %1$d min</string>
     <string name="job_window">Unlock window</string>
     <string name="devices">Devices</string>
