@@ -24,9 +24,10 @@ android {
                     commandLine("git", "rev-list", "--count", "HEAD")
                     isIgnoreExitValue = true
                 }.standardOutput.asText.get().trim().toIntOrNull()
-            }.getOrNull()
+            }.getOrNull()?.plus(providers.gradleProperty("kiwi.build.base").get().toInt())
             ?: 1
         versionCode = build
+        buildConfigField("String", "KIWI_ORG", "\"${providers.gradleProperty("kiwi.org").get()}\"")
         versionName = "${providers.gradleProperty("kiwi.version").get()}.$build"
     }
 
@@ -58,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Pictures of the screens, drawn on the JVM: `container/gradlew :app:testDebugUnitTest -Ppictures`
