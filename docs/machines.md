@@ -46,7 +46,7 @@ Only what needs you, also while Kiwi is closed. It looks every 15 minutes.
 | *Incident* | a machine or a service your network depends on is gone; *Acknowledge* on Home ends it |
 | *Something odd* | a new controller joined, the control page's password was changed or typed wrong too often, a machine restarted though nobody asked for it |
 
-Nothing that was planned is in it. *More notifications*, under *This phone*, adds
+Nothing that was planned is in it. *More notifications*, under *Lock and notifications*, adds
 when a restart you waited for is done. Incidents and what is odd need kiwi-server
 2.412.0 or newer. Each kind can be turned off in Android's settings for Kiwi.
 

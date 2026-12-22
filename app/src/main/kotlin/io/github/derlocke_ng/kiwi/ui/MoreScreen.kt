@@ -74,19 +74,12 @@ fun MoreScreen(
     // a lock may go while another stays
     val spare = state.locks.size > 1
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(
-            text = stringResource(R.string.this_phone),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-            style = MaterialTheme.typography.headlineLarge,
-        )
-        ListItem(
-            headlineContent = { Text(state.membership.name) },
-            supportingContent = { Text(state.membership.url.removePrefix("https://")) },
-            overlineContent = { Text(stringResource(R.string.this_phone)) },
-        )
+        // which phone it is and of which network stands in the header bar, once
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Title(stringResource(R.string.this_phone), state.membership.name + " · " + state.membership.url.removePrefix("https://"))
+        }
         // the network's areas are the page's menu (More in the bottom bar, the kiwi at the top left): one menu, not here too
         // this phone's own: what Kiwi Server keeps under its preferences
-        AreaGroup(R.string.this_phone)
         ListItem(
             headlineContent = { Text(stringResource(R.string.vpn)) },
             supportingContent = { Text(stringResource(if (!vpn.has) R.string.vpn_none else if (vpn.on) R.string.vpn_on else R.string.vpn_off)) },

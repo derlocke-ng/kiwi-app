@@ -285,7 +285,7 @@ fun NetworkScreen(
     Surface(Modifier.fillMaxSize()) {
         PullRefresh(loading = offered.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { Column(Modifier.padding(horizontal = Gutter)) { Title(registry?.network ?: at.removePrefix("https://")) } }
+                item { Column(Modifier.padding(horizontal = Gutter)) { Title(if (io.github.derlocke_ng.kiwi.ui.LocalBar.current.there) stringResource(R.string.people) else registry?.network ?: at.removePrefix("https://")) } }
                 item { Trouble(offered.problem, offered.detail, Modifier.padding(horizontal = Gutter, vertical = 8.dp)) }
                 if (registry != null) {
                     item { Summary(registry) }

@@ -898,18 +898,16 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
 @Composable
 internal fun PlaceHero(h: JsonObject) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // its name stands in the header bar right above: here its state and what else is said of it in a word
+        val chips = h.a("chips").mapNotNull { c -> (c as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }
+        val pill = (h["pill"] as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             AdwDot(h.s("dot"), big = true)
-            Spacer(Modifier.width(12.dp))
-            Text(h.s("title"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(12.dp))
-            (h["pill"] as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()) }
+            (listOfNotNull(pill) + chips).forEach { (t, k) -> AdwPill(t, k) }
         }
         if (h.s("line").isNotEmpty()) Text(h.s("line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (h.s("story").isNotEmpty()) Text(h.s("story"), style = MaterialTheme.typography.bodyMedium)
         if (h.s("pending").isNotEmpty()) Text(h.s("pending"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = State.Warn.tone().color)
-        val chips = h.a("chips").mapNotNull { c -> (c as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }
-        if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { chips.forEach { (t, k) -> AdwPill(t, k) } }
     }
 }
 

@@ -359,7 +359,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val sub = current != null && Destination.entries.none { it.route == current.route }
             val previous = navController.previousBackStackEntry?.destination?.route
             val tab = Destination.entries.firstOrNull { it.route == previous }
-            Column {
+            // the search is its own bar
+            if (current?.route != "search") Column {
                 TopBar(
                     domain.ifEmpty { session.membership.url.removePrefix("https://") },
                     back = sub,
@@ -714,7 +715,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("add/app") {
                     // an app runs on a machine: which one first, then its settings, where its apps are ticked
-                    PickMachine(model.seen) { name -> navController.popBackStack(); navController.navigate("${Destination.Machines.route}/$name/settings") }
+                    val pick = { name: String -> navController.popBackStack(); navController.navigate("${Destination.Machines.route}/$name/settings") }
+                    // only one it could be: no question
+                    val only = model.seen.network?.machines.orEmpty().filter { !it.isMaster }.singleOrNull()?.name
+                    if (only != null) LaunchedEffect(only) { pick(only) } else PickMachine(model.seen, pick)
                 }
                 composable("add/machine") {
                     var fresh by rememberSaveable { mutableStateOf(true) }
@@ -749,6 +753,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onService = { s -> inApp.openUri("https://" + s.address) },
                         onSite = { site -> model.query("site:" + slugOf(site)); toTab(Destination.Machines) },
                         sitesOf = { m -> placed[m.name] ?: m.site },
+                        areas = everyArea(model.menuAreas),
+                        onArea = { to -> navController.popBackStack(); openPlace(to) },
                     )
                 }
                 composable(Destination.Services.route) {
@@ -1301,7 +1307,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
                     style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                val line = if (bar.title != null) bar.sub else if (!back) network else ""
+                val line = if (bar.shown != null) bar.shownSub else if (!back) network else ""
                 if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             bar.actions?.invoke(this)
@@ -1309,14 +1315,10 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
     }
 }
 
-/**
- * The page's menu on a phone (its More): over the screen, above the bottom bar, every area but the
- * bar's three under its group in small capitals, from the control node's own menu where it gives it
- * (else Kiwi's copy), then this phone's own. [here] is marked; a tap beside it closes it.
- */
+/** Every area but the bar's three, from the control node's own menu where it gives it, else Kiwi's copy. */
 @Composable
-internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, onGo: (String) -> Unit) {
-    val list = (areas ?: listOf(
+internal fun everyArea(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?): List<io.github.derlocke_ng.kiwi.core.AreaEntry> =
+    (areas ?: listOf(
         io.github.derlocke_ng.kiwi.core.AreaEntry("/devices", stringResource(R.string.devices), "phone", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/accounts", stringResource(R.string.accounts), "people", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/access", stringResource(R.string.access), "shield", stringResource(R.string.area_access)),
@@ -1330,6 +1332,15 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
         io.github.derlocke_ng.kiwi.core.AreaEntry("/modules", stringResource(R.string.sources), "stack", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/help", stringResource(R.string.help), "help", stringResource(R.string.area_more)),
     )).filter { it.to !in setOf("/", "/machines", "/services") }
+
+/**
+ * The page's menu on a phone (its More): over the screen, above the bottom bar, every area but the
+ * bar's three under its group in small capitals, from the control node's own menu where it gives it
+ * (else Kiwi's copy), then this phone's own. [here] is marked; a tap beside it closes it.
+ */
+@Composable
+internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, onGo: (String) -> Unit) {
+    val list = everyArea(areas)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
         Surface(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).heightIn(max = 560.dp)
@@ -1339,19 +1350,21 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
             shadowElevation = 8.dp,
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
-                var group: String? = null
-                list.forEach { a ->
-                    if (a.group != group) {
-                        group = a.group
-                        if (a.group.isNotEmpty()) MenuHeading(a.group)
-                    }
-                    MenuRow(a.title, a.icon, here == a.to || here.startsWith(a.to + "?") || here.startsWith(a.to + "/")) { onGo(a.to) }
+                // two beside each other: every area in sight at once, none below an edge nobody scrolls to
+                val groups = list.map { it.group }.distinct()
+                groups.forEach { group ->
+                    if (group.isNotEmpty()) MenuHeading(group)
+                    MenuPairs(list.filter { it.group == group }.map { a -> MenuEntry(a.title, a.icon, here == a.to || here.startsWith(a.to + "?") || here.startsWith(a.to + "/")) { onGo(a.to) } })
                 }
                 MenuHeading(stringResource(R.string.this_phone))
-                MenuRow(stringResource(R.string.vpn), "phone", false) { onGo("kiwi:${Destination.More.route}/vpn") }
-                MenuRow(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") }
-                MenuRow(stringResource(R.string.app_lock), "lock", false) { onGo("kiwi:${Destination.More.route}") }
-                MenuRow(stringResource(R.string.about), "help", false) { onGo("kiwi:${Destination.More.route}/about") }
+                MenuPairs(
+                    listOf(
+                        MenuEntry(stringResource(R.string.vpn), "phone", false) { onGo("kiwi:${Destination.More.route}/vpn") },
+                        MenuEntry(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") },
+                        MenuEntry(stringResource(R.string.lock_and_notes), "lock", false) { onGo("kiwi:${Destination.More.route}") },
+                        MenuEntry(stringResource(R.string.about), "help", false) { onGo("kiwi:${Destination.More.route}/about") },
+                    ),
+                )
             }
         }
     }
@@ -1367,19 +1380,31 @@ private fun MenuHeading(title: String) {
     )
 }
 
-/** A row of the page's menu: 38 dp, its line drawing and its word, the one shown marked. */
+private class MenuEntry(val title: String, val icon: String, val on: Boolean, val go: () -> Unit)
+
 @Composable
-private fun MenuRow(title: String, icon: String, on: Boolean, onClick: () -> Unit) {
+private fun MenuPairs(entries: List<MenuEntry>) {
+    entries.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth()) {
+            pair.forEach { MenuRow(it.title, it.icon, it.on, Modifier.weight(1f), it.go) }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** An entry of the page's menu: its line drawing and its word, the one shown marked. */
+@Composable
+private fun MenuRow(title: String, icon: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(38.dp)
+        modifier.padding(horizontal = 4.dp).height(46.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
             .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(AreaIcons[icon], contentDescription = null, Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+        Spacer(Modifier.width(12.dp))
+        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
     }
 }
 

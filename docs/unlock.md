@@ -20,7 +20,7 @@ minutes, also while it is locked or closed.
   *quince is restarting*, and who started it.
 - When it is back, Kiwi says *quince is running again.* and vibrates once if it is
   open. If it is closed, a notification comes only with *More notifications* on,
-  under *This phone*.
+  under *Lock and notifications*.
 - While you wait for the control node with Kiwi open, the phone's screen stays on,
   for ten minutes at most.
 
