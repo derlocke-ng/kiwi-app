@@ -20,7 +20,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleDebug :app:testDebugUnitTest -Ppictures --tests '*PicturesTest*'
+      - run: ./gradlew assembleDebug :app:testDebugUnitTest -Ppictures -Pdark --tests '*PicturesTest*'
       # the app as it would be, for an emulator: tried before it is merged
       - uses: actions/upload-artifact@v4
         with:

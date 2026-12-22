@@ -259,7 +259,7 @@
     <string name="computer_ordered">%1$s\'s machine agent runs it with its next report, within a minute.</string>
     <string name="invite_controller">Add controller</string>
     <string name="invite_controller_short">A phone or computer with Kiwi or Kiwi Server</string>
-    <string name="invite_controller_text">In Kiwi on the new phone: Join as controller, then scan.</string>
+    <string name="invite_controller_text">In Kiwi on the new phone: Scan a QR code.</string>
     <string name="invite_controller_note">Works once, for 15 minutes. For your own devices only.</string>
     <string name="linked">Linked networks</string>
     <string name="linked_short">Other networks this one is linked to</string>
@@ -426,10 +426,16 @@
     <string name="modules">Apps</string>
     <string name="admin">admin</string>
 
+    <string name="start_tagline">Your own network, from this phone.</string>
+    <string name="start_scan">Scan a QR code</string>
+    <string name="start_scan_what">To join, to use a network, or for its VPN: Kiwi knows which.</string>
+    <string name="start_or">Without a code</string>
+    <string name="scan_any_how">Point the camera at the QR code.</string>
+    <string name="scan_unknown">That is no code of a Kiwi network.</string>
     <string name="start_use">Use a network</string>
     <string name="start_use_what">Its services, on this phone.</string>
     <string name="start_run">Join as controller</string>
-    <string name="start_run_what">Scan the code from Add controller.</string>
+    <string name="start_run_what">With a link from another controller.</string>
 
     <string name="find_scan_what">Scan the code from whoever runs it.</string>
     <string name="find_scan_how">Point the camera at the network\'s QR code.</string>
@@ -985,6 +991,7 @@
     <string name="computer_away_short">Not seen lately</string>
     <string name="try_again">Try again</string>
     <string name="vpn_shared_title">Use this VPN config?</string>
+    <string name="vpn_scanned_what">Its masters: %1$s.</string>
     <string name="vpn_shared_what">Shared into Kiwi by another app. Its masters: %1$s.</string>
     <string name="vpn_shared_replaces">It replaces this phone\'s VPN, and the phone\'s own key in it.</string>
     <string name="vpn_shared_use">Use it</string>

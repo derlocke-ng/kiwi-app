@@ -41,6 +41,16 @@ fun Scanner(onText: (String) -> Unit, modifier: Modifier = Modifier) {
             val preview = Preview.Builder().build().apply { setSurfaceProvider(view.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                // a phone's one code is dense: held so that it fills a third of the picture, the reader finds it at 960 pixels
+                // and more, not at the usual 640 (tried with ZXing alone, 22 Dec 2026)
+                .setResolutionSelector(
+                    androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            androidx.camera.core.resolutionselector.ResolutionStrategy(
+                                android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                            ),
+                        ).build(),
+                )
                 .build()
                 .apply { setAnalyzer(reading, QrReader { text -> main.execute { found(text) } }) }
             try {

@@ -130,7 +130,7 @@ private fun Problem.silence(): Int? = when (this) {
 /** The problems whose detail is an exception's words, not the control node's. */
 private val TECHNICAL = setOf(
     Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
-    Problem.BadAnswer, Problem.VpnFailed, Problem.Unexpected,
+    Problem.BadAnswer, Problem.VpnFailed, Problem.Unexpected, Problem.NotANetwork,
 )
 
 /**

@@ -2626,6 +2626,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private set
     var sharedConfig: String? by mutableStateOf(null)
         private set
+    /** Whether [sharedConfig] was read by Kiwi's own camera. */
+    var sharedScanned by mutableStateOf(false)
+        private set
     var sharedLinkFile: String? by mutableStateOf(null)
         private set
 
@@ -2658,8 +2661,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /** Something shared into Kiwi: an invite goes to joining, a VPN config to the VPN, a link file to Link a network. */
-    fun offerShared(text: String) {
+    fun offerShared(text: String, scanned: Boolean = false) {
         val t = text.trim()
+        sharedScanned = scanned
         when {
             runCatching { Invite.parse(t) }.isSuccess -> offerLink(t)
             Linked.isLinkFile(t) -> sharedLinkFile = t

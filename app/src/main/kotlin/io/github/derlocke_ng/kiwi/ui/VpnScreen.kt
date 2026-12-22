@@ -100,6 +100,8 @@ fun VpnPane(
     change: (name: String, everything: Boolean, then: (config: String, sum: String) -> Unit) -> Unit = { _, _, _ -> },
     home: Home? = null,
     offered: String? = null,
+    /** Read by Kiwi's own camera a moment ago, not handed over by another app. */
+    scanned: Boolean = false,
     onOffered: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -140,7 +142,7 @@ fun VpnPane(
             title = { Text(stringResource(R.string.vpn_shared_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.vpn_shared_what, wire.peers.joinToString(", ") { it.endpoint }))
+                    Text(stringResource(if (scanned) R.string.vpn_scanned_what else R.string.vpn_shared_what, wire.peers.joinToString(", ") { it.endpoint }))
                     Text(stringResource(if (wire.through == Through.Everything) R.string.vpn_everything else R.string.vpn_network))
                     if (vpn.seen.has) Text(stringResource(R.string.vpn_shared_replaces), color = MaterialTheme.colorScheme.error)
                 }

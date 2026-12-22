@@ -20,7 +20,13 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import io.github.derlocke_ng.kiwi.core.UseCode
 import io.github.derlocke_ng.kiwi.core.Visit
@@ -114,35 +120,87 @@ private fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Mod
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(problem.textForPeople()), color = MaterialTheme.colorScheme.error)
         if (detail != null) {
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            io.github.derlocke_ng.kiwi.ui.Detail(problem, detail)
         }
         if (problem.mayBeTheClock()) PhoneClockNote()
     }
 }
 
-/** Neither in a fleet nor using a network: the two ways in. */
+/**
+ * Neither in a network nor using one. Whoever was handed a QR code scans it, and Kiwi knows what it is for ([ScanAny]);
+ * the ways without one stand under it.
+ */
 @Composable
-fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}, onStart: () -> Unit = {}, vpnOn: Boolean = false) {
+fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}, onStart: () -> Unit = {}, vpnOn: Boolean = false, onScan: () -> Unit = {}) {
     Page {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-        // the three ways in: make a network, manage one, use one
-        Way(Icons.Filled.Add, R.string.start_new, R.string.start_new_what, onStart)
-        Way(Icons.Filled.Build, R.string.start_run, R.string.start_run_what, onRun)
-        Way(Icons.Filled.Home, R.string.start_use, R.string.start_use_what, onUse)
-        // away from home the network is reached only over its VPN: before anything else
-        VpnCard(onVpn, vpnOn)
+        Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(88.dp).clip(CircleShape).background(androidx.compose.ui.res.colorResource(R.color.icon_rim)), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.size(128.dp))
+            }
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.start_tagline), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        Button(onClick = onScan, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_scan), contentDescription = null)
+            Text(stringResource(R.string.start_scan), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(stringResource(R.string.start_scan_what), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(stringResource(R.string.start_or), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Way(Icons.Filled.Add, R.string.start_new, R.string.start_new_what, onStart)
+            androidx.compose.material3.HorizontalDivider()
+            Way(Icons.Filled.Build, R.string.start_run, R.string.start_run_what, onRun)
+            androidx.compose.material3.HorizontalDivider()
+            Way(Icons.Filled.Home, R.string.start_use, R.string.start_use_what, onUse)
+            androidx.compose.material3.HorizontalDivider()
+            // away from home the network is reached only over its VPN
+            Way(Icons.Filled.Lock, R.string.vpn, if (vpnOn) R.string.vpn_on else R.string.start_vpn_what, onVpn)
+        }
     }
 }
 
 @Composable
 private fun Way(icon: ImageVector, @StringRes title: Int, @StringRes what: Int, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(what), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The camera for any code of a Kiwi network; one that is none, or an invite too old, is said and the next looked for. */
+@Composable
+fun ScanAny(onCancel: () -> Unit, onFound: (io.github.derlocke_ng.kiwi.core.Scanned) -> Unit) {
+    var allowed by remember { mutableStateOf(false) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes -> if (yes) allowed = true else onCancel() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { camera.launch(Manifest.permission.CAMERA) }
+    BackHandler(onBack = onCancel)
+    if (!allowed) return
+    var said by remember { mutableStateOf<Int?>(null) }
+    var done by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        Scanner(
+            onText = { text ->
+                if (!done) when (val s = io.github.derlocke_ng.kiwi.core.Scanned.of(text)) {
+                    null -> said = R.string.scan_unknown
+                    is io.github.derlocke_ng.kiwi.core.Scanned.No -> said = s.problem.text()
+                    else -> { done = true; onFound(s) }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).safeDrawingPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(said ?: R.string.scan_any_how), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Button(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
