@@ -466,7 +466,8 @@ fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Modifier) {
         if (vpn != null && silent != null) {
             Text(stringResource(silent) + " " + stringResource(if (vpn.on) R.string.vpn_is_on else R.string.vpn_is_off), color = MaterialTheme.colorScheme.error)
         } else {
-            Text(stringResource(problem.text()), color = MaterialTheme.colorScheme.error)
+            // the lock put away by its owner is nothing that went wrong
+            Text(stringResource(problem.text()), color = if (problem == Problem.Locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
         // a wrong password is said in full above: what the cipher threw says nothing more
         if (detail != null && silent == null && problem != Problem.WrongPassword) {
