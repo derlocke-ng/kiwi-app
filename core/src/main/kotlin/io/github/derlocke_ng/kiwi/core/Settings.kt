@@ -133,7 +133,8 @@ object Settings {
         return Field(
             name = name,
             type = type,
-            label = f.text("label").orEmpty().ifEmpty { name },
+            // `group`: a heading of its own within the section, said before the label as the page does ("Secret store: Tang servers")
+            label = listOfNotNull(f.text("group")?.takeIf { it.isNotEmpty() }, f.text("label").orEmpty().ifEmpty { name }).joinToString(": "),
             help = f.text("help").orEmpty(),
             placeholder = f.text("placeholder").orEmpty(),
             choices = f.objects("options").mapNotNull { o -> o.text("value")?.let { Choice(it, o.text("label").orEmpty().ifEmpty { it }, o.text("help").orEmpty()) } },

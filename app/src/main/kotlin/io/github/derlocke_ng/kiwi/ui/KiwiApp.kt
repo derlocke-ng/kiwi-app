@@ -1362,6 +1362,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
 @Composable
 internal fun everyArea(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?): List<io.github.derlocke_ng.kiwi.core.AreaEntry> =
     (areas ?: listOf(
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/activity", stringResource(R.string.activity), "pulse", ""),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/devices", stringResource(R.string.devices), "phone", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/accounts", stringResource(R.string.accounts), "people", stringResource(R.string.area_access)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/access", stringResource(R.string.access), "shield", stringResource(R.string.area_access)),
@@ -1369,8 +1370,7 @@ internal fun everyArea(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?):
         io.github.derlocke_ng.kiwi.core.AreaEntry("/backups", stringResource(R.string.backups), "box", stringResource(R.string.area_safety)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/recovery", stringResource(R.string.recovery), "buoy", stringResource(R.string.area_safety)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/unlock", stringResource(R.string.unlock_picture), "lock", stringResource(R.string.area_safety)),
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/controllers", stringResource(R.string.controllers), "screen", stringResource(R.string.area_safety)),
-        io.github.derlocke_ng.kiwi.core.AreaEntry("/activity", stringResource(R.string.activity), "pulse", stringResource(R.string.area_more)),
+        io.github.derlocke_ng.kiwi.core.AreaEntry("/controllers", stringResource(R.string.controllers), "screen", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/settings", stringResource(R.string.defaults), "sliders", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/modules", stringResource(R.string.sources), "stack", stringResource(R.string.area_more)),
         io.github.derlocke_ng.kiwi.core.AreaEntry("/help", stringResource(R.string.help), "help", stringResource(R.string.area_more)),
