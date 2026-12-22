@@ -715,10 +715,27 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("add/app") {
                     // an app runs on a machine: which one first, then its settings, where its apps are ticked
-                    val pick = { name: String -> navController.popBackStack(); navController.navigate("${Destination.Machines.route}/$name/settings") }
+                    val pick = { name: String -> navController.popBackStack(); navController.navigate("add/app/$name") }
                     // only one it could be: no question
                     val only = model.seen.network?.machines.orEmpty().filter { !it.isMaster }.singleOrNull()?.name
                     if (only != null) LaunchedEffect(only) { pick(only) } else PickMachine(model.seen, pick)
+                }
+                composable("add/app/{name}") { entry ->
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    val toSettings = { navController.popBackStack(); navController.navigate("${Destination.Machines.route}/$name/settings") }
+                    // the catalogue comes with the form for a new machine; a control node without one: the machine's settings
+                    LaunchedEffect(Unit) { if (model.machineForm.value == null) model.readMachineForm() }
+                    val apps = model.machineForm.value?.apps
+                    if (apps != null && apps.groups.isEmpty() || apps == null && model.machineForm.problem != null) {
+                        LaunchedEffect(Unit) { toSettings() }
+                    } else {
+                        AddAppScreen(
+                            name, model.settings, apps ?: io.github.derlocke_ng.kiwi.core.AppCatalogue(), model.settingsBusy, model.saved,
+                            onRead = { model.readSettings(name) },
+                            onSave = { changes -> model.saveSettings(name, changes, true, toJob) },
+                            onSettings = toSettings,
+                        )
+                    }
                 }
                 composable("add/machine") {
                     var fresh by rememberSaveable { mutableStateOf(true) }
