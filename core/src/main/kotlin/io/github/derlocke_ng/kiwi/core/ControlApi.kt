@@ -80,13 +80,33 @@ class ControlApi(
             .dns(lookup)
             .sslSocketFactory(tls, trust)
             .authenticator { _, response -> again(response) }
+            .addInterceptor(::asItWas)
             .apply { if (pin == null && caPem != null) addInterceptor(::whereItIs) }
+            .addNetworkInterceptor(::tokenRefused)
             // a pinned certificate is the very one its screen named, whatever name or address it is reached by
             .apply { if (caPem == null || pin != null) hostnameVerifier { _, _ -> true } }
             .build()
     } catch (e: Exception) {
         // what was shown as the CA is no certificate
         throw KiwiException(Problem.NotAControlNode, e)
+    }
+
+    /**
+     * A page's path asked with a token that has ended (ten minutes, a restart of the control node) is sent to the login page,
+     * where an `/api/` one is told 401. The same thing for Kiwi: a new token is got and it is asked again ([again]).
+     */
+    private fun tokenRefused(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val answer = chain.proceed(chain.request())
+        if (renew == null || answer.code !in 300..399 || chain.request().header("Authorization") == null) return answer
+        if (answer.header("Location")?.substringBefore('?') != "/login") return answer
+        return answer.newBuilder().code(401).header(TO_LOGIN, answer.code.toString()).build()
+    }
+
+    /** Sent to the login page with a new token too: a control node whose pages take no token at all, so its answer as it was. */
+    private fun asItWas(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val answer = chain.proceed(chain.request())
+        val was = answer.header(TO_LOGIN)?.toIntOrNull() ?: return answer
+        return if (answer.code == 401 && answer.priorResponse != null) answer.newBuilder().code(was).build() else answer
     }
 
     /**
@@ -470,6 +490,9 @@ class ControlApi(
 
         /** How much of a refusal is looked at: nginx's own page is some 150 bytes, kiwi-server's has its style in it. */
         const val DOOR_PAGE = 64 * 1024L
+
+        /** Kiwi's own mark on an answer that led to the login page: the code it came with. */
+        private const val TO_LOGIN = "X-Kiwi-To-Login"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

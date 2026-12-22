@@ -1373,29 +1373,23 @@ class PicturesTest {
     @Test
     fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }
 
-    /** A dialog gives its first field the focus where no finger touches, and its cursor then never lets a picture settle. */
-    private fun touched() = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    // (the question without its window: a field in a dialog never lets a picture settle)
+    @Composable
+    private fun Asked(ask: io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver) = androidx.compose.foundation.layout.Column(
+        Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+    ) { TakeOverAsk(ask, "", {}, {}) }
 
     @Test
-    fun spareAsk() {
-        touched()
-        screen("spare-ask") { TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare), { _, _ -> }, {}) }
-    }
+    fun spareAsk() = picture("spare-ask") { Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare)) }
 
     @Test
-    fun spareTakes() = screen("spare-takes") {
+    fun spareTakes() = picture("spare-takes") {
         TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, running = true, step = "Taking its newest network data"), { _, _ -> }, {})
     }
 
     @Test
-    fun spareBusy() {
-        touched()
-        screen("spare-busy") {
-            TakeOverDialog(
-                io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, problem = Problem.Refused to "damson answers and does not hand over: an apply runs", busy = true),
-                { _, _ -> }, {},
-            )
-        }
+    fun spareBusy() = picture("spare-busy") {
+        Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, problem = Problem.Refused to "damson answers and does not hand over: an apply runs", busy = true))
     }
 
     /** Unlocking while the control node says nothing: the machines that wait, with the login still going on. */

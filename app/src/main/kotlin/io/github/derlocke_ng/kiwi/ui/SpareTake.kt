@@ -53,21 +53,7 @@ internal fun TakeOverDialog(ask: SessionViewModel.TakeOver, onTake: (password: S
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(ask.step.ifEmpty { stringResource(R.string.spare_waits_for_it) })
                 } else {
-                    Text(stringResource(R.string.spare_copy, copyTime(ask.spare)))
-                    Text(stringResource(R.string.spare_old_one), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.spare_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                        keyboardActions = KeyboardActions(onDone = { go() }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    // its own window, over the line that says the control node is silent: said here too
-                    ask.problem?.let { (p, detail) -> CompositionLocalProvider(LocalSilent provides false) { Trouble(p, detail) } }
-                    if (ask.busy) Text(stringResource(R.string.spare_anyway_what), color = MaterialTheme.colorScheme.error)
+                    TakeOverAsk(ask, password, { password = it }, go)
                 }
             }
         },
@@ -78,4 +64,24 @@ internal fun TakeOverDialog(ask: SessionViewModel.TakeOver, onTake: (password: S
         },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(if (ask.running) R.string.close else R.string.cancel)) } },
     )
+}
+
+/** What is asked before a takeover, without its window: pictures cannot be drawn of a field in one. */
+@Composable
+internal fun TakeOverAsk(ask: SessionViewModel.TakeOver, password: String, onPassword: (String) -> Unit, go: () -> Unit) {
+    Text(stringResource(R.string.spare_copy, copyTime(ask.spare)))
+    Text(stringResource(R.string.spare_old_one), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(
+        value = password,
+        onValueChange = onPassword,
+        label = { Text(stringResource(R.string.spare_password)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onDone = { go() }),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    // its own window, over the line that says the control node is silent: said here too
+    ask.problem?.let { (p, detail) -> CompositionLocalProvider(LocalSilent provides false) { Trouble(p, detail) } }
+    if (ask.busy) Text(stringResource(R.string.spare_anyway_what), color = MaterialTheme.colorScheme.error)
 }

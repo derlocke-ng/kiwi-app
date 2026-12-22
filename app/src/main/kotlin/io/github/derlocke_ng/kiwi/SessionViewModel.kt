@@ -2968,7 +2968,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         reading = true
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
-        if (placesFor(now.membership.url) != false) readPlace("/", quiet = true)
+        // (a control node found without places the last time is asked again after each login: it may be newer by now)
+        if (places != false) readPlace("/", quiet = true)
         viewModelScope.launch {
             try {
                 val read = io {
