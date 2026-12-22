@@ -154,21 +154,19 @@ fun JobScreen(
         val job = followed?.takeIf { it.id == id }?.job
         Title(job?.let { actionText(it.action, it.machines, it.module) } ?: id)
         val (word, state) = jobState(followed?.state.orEmpty())
+        // in the queue: what it waits for, in the control node's words
+        val waiting = followed != null && followed.state == "waiting"
+        val waits = followed?.waits.orEmpty()
+        val how = if (waiting && waits.isNotEmpty()) stringResource(R.string.job_waits, waits) else stringResource(word)
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Dot(state)
             Text(
-                text = listOfNotNull(stringResource(word), job?.person?.takeIf { it.isNotEmpty() }, job?.user?.takeIf { it.isNotEmpty() }, whenOf(id).ifEmpty { id }).joinToString(" · "),
+                text = listOfNotNull(how, job?.person?.takeIf { it.isNotEmpty() }, job?.user?.takeIf { it.isNotEmpty() }, whenOf(id).ifEmpty { id }).joinToString(" · "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
-        // in the queue: what it waits for, in the control node's words
-        val waiting = followed != null && followed.state == "waiting"
-        val waits = followed?.waits.orEmpty()
-        if (waiting && waits.isNotEmpty()) {
-            Text(stringResource(R.string.job_waits, waits), Modifier.padding(top = 12.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        }
         // a job that hangs holds up every other: stopped from here, asked first
         var stopping by remember(id) { mutableStateOf(false) }
         if (onStop != null && followed != null && followed.state in setOf("running", "waiting")) {
