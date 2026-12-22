@@ -290,10 +290,6 @@ class FakeControlNode(
     @Volatile
     var sentToLogin = 0
 
-    /** How often a page's path led to the login page. */
-    @Volatile
-    var sentToLogin = 0
-
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
 
