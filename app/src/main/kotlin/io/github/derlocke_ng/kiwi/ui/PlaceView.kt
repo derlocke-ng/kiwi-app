@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,6 +134,9 @@ internal fun PlaceParts(parts: List<JsonObject>, hands: PlaceHands) {
     }
 }
 
+/** The longest label that still leaves a row's own words room beside it on a phone. */
+private const val SHORT_BUTTON = 12
+
 // ---- the colours and the small pieces ----
 private fun levelOf(level: String): State = when (level) {
     "ok" -> State.Ok
@@ -194,9 +199,9 @@ internal fun askOf(o: JsonObject): List<String>? = (o["ask"] as? JsonArray)?.tak
 
 /** ⓘ: its text in a dialog, as Kiwi Server's popover. */
 @Composable
-private fun InfoMark(text: String) {
+private fun InfoMark(text: String, open: MutableState<Boolean> = remember { mutableStateOf(false) }) {
     if (text.isEmpty()) return
-    var open by remember { mutableStateOf(false) }
+    var open by open
     IconButton(onClick = { open = true }, Modifier.size(36.dp)) {
         Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.more_about), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
     }
@@ -238,7 +243,11 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     val title = p.s("title")
     val desc = p.s("desc")
     val buttons = p.objs("buttons")
-    if (title.isEmpty() && desc.isEmpty() && p.s("info").isEmpty() && buttons.isEmpty() && folded == null) return
+    if (title.isEmpty() && desc.isEmpty() && p.s("info").isEmpty() && buttons.isEmpty() && folded == null) {
+        // two lists without a word between them are still two
+        Spacer(Modifier.height(12.dp))
+        return
+    }
     Row(
         Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier)
             // a button that has a colour of its own ends where the list under it ends; one that is only text has its own air
@@ -312,13 +321,20 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     }
     val expand = r.objs("expand")
     var open by rememberSaveable(title, r.a("mark").joinToString()) { mutableStateOf(false) }
+    // a row that leads nowhere tells its ⓘ wherever it is tapped
+    val telling = remember { mutableStateOf(false) }
     val onRow: (() -> Unit)? = when {
         expand.isNotEmpty() -> { { open = !open } }
         go != null -> { { hands.doIt(go, emptyList(), askOf(r)) } }
+        r.s("info").isNotEmpty() -> { { telling.value = true } }
         else -> null
     }
     val buttons = r.objs("buttons").filter { it.s("do").isNotEmpty() && hands.has(it.s("do")) }
-    Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 50.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
+    // one short button stands at the row's end; more, or a long one, or a row full already, get a line of their own
+    val beside = buttons.singleOrNull()?.takeIf {
+        it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
+    }
+    Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
             (r["icon"] as? JsonArray)?.let { icon ->
@@ -354,7 +370,8 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
                 val doing = sw.s("do")
                 if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), null) }, enabled = !hands.busy)
             }
-            InfoMark(r.s("info"))
+            InfoMark(r.s("info"), telling)
+            beside?.let { AdwButton(it, hands, small = true); Spacer(Modifier.width(8.dp)) }
             AdwMenu(r.objs("menu"), hands, title)
             when {
                 expand.isNotEmpty() -> Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -363,7 +380,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             }
         }
         // its buttons under its words, at the end, as the page on a phone
-        if (buttons.isNotEmpty()) {
+        if (buttons.isNotEmpty() && beside == null) {
             FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 buttons.forEach { AdwButton(it, hands, small = true) }
             }
@@ -734,7 +751,10 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             q, { q = it }, Modifier.weight(1f), singleLine = true,
-            placeholder = { Text(filter?.s("placeholder").orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            // the page's whole hint is cut off in the middle on a phone: its first word
+            placeholder = { Text(filter?.s("placeholder").orEmpty().substringBefore(':'), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            shape = RoundedCornerShape(50),
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { hands.doIt("/machines" + if (q.isBlank()) "" else "?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"), emptyList(), null) }),
         )
@@ -767,7 +787,7 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                 }
             }
         }
-    } else if (bar != null && bar.s("hint").isNotEmpty()) {
+    } else if (bar != null && bar.s("hint").isNotEmpty() && p.objs("groups").any { g -> g.objs("rows").any { it.b("tick") } }) {
         Text(bar.s("hint"), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     p.objs("groups").forEach { g ->

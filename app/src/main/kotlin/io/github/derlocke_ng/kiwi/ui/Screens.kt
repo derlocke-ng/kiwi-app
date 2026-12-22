@@ -1890,6 +1890,15 @@ internal fun Heading(@StringRes title: Int, onAll: (() -> Unit)? = null) {
 
 @Composable
 internal fun Title(text: String) {
+    // one header bar for every screen: Kiwi's own ones had an empty bar, and their title large under it
+    val bar = LocalBar.current
+    if (bar.there) {
+        // which screen says it, not only that one does: a title in a list goes on being true when it is scrolled away
+        val screen = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.id
+        androidx.compose.runtime.SideEffect { bar.own = screen to text }
+        Spacer(Modifier.height(12.dp))
+        return
+    }
     Text(
         text = text,
         modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),

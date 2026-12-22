@@ -320,7 +320,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     // the page's menu: every area, opened by More and by the kiwi at the top left, as on the page (the owner, 13 Dec 2026)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // the one header bar's title, line and buttons, as the screen shown sets them
-    val bar = remember { BarState() }
+    val bar = remember { BarState().apply { there = true } }
+    bar.screen = navController.currentBackStackEntryAsState().value?.id
     // an area chosen in the sidebar: opened by the screens' own ways, below
     var goArea by remember { mutableStateOf<String?>(null) }
     val herePath = when {
@@ -1293,8 +1294,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
             }
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    // a screen of Kiwi's own says its title itself, big: nothing here then but back
-                    bar.title?.takeIf { it.isNotEmpty() } ?: if (back) "" else stringResource(R.string.app_name),
+                    bar.shown ?: if (back) "" else stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
