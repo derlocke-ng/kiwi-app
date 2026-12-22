@@ -554,7 +554,9 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     private suspend fun watch(wire: Wire) {
         val started = System.currentTimeMillis()
         val several = wire.peers.size >= 2
-        val answers = Answers()
+        // a move that ends no connection (a name server that is the same with every master): decided sooner
+        val light = wire.one?.dns != null
+        val answers = if (light) Answers(wait = Answers.SOON_MS) else Answers()
         val leaving = Leaving()
         var asking = 0
         var settled = android.os.SystemClock.uptimeMillis()
@@ -570,7 +572,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 when {
                     // something is unanswered: at once again, and no more often than usual where nobody answers
                     asking in 1..ASK_FAST -> WATCH_ASKING_MS
-                    asking == 0 && power?.isInteractive == true -> WATCH_USED_MS
+                    asking == 0 && power?.isInteractive == true -> if (light) WATCH_ASKING_MS else WATCH_USED_MS
                     !several && power?.isInteractive != true -> WATCH_MS
                     else -> WATCH_SEVERAL_MS
                 },
