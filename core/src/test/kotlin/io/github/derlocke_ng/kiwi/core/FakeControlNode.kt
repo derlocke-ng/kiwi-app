@@ -285,6 +285,10 @@ class FakeControlNode(
     val requests = mutableListOf<String>()
     private val tokens = mutableMapOf<String, String>()
 
+    /** How often a page's path led to the login page. */
+    @Volatile
+    var sentToLogin = 0
+
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
 
@@ -843,6 +847,19 @@ class FakeControlNode(
                             if (text("key") !in list) list += text("key")
                             x.sendText(200, """{"quiet": [${list.joinToString(",") { "\"$it\"" }}]}""")
                         }
+                    }
+                }
+                "GET /machines", "POST /machines/rename" -> {
+                    // a page's path, as the real one's: without a login it leads to the login page; [old]: with a token too
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    if (who == null || old) {
+                        sentToLogin++
+                        x.responseHeaders.add("Location", "/login")
+                        x.sendResponseHeaders(303, -1)
+                        x.close()
+                    } else {
+                        if (x.requestMethod == "POST") formsSent += raw
+                        x.sendText(200, """{"place": {"title": "Machines", "parts": []}, "said": "", "here": "/machines", "acts": {}}""")
                     }
                 }
                 "GET /devices" -> {

@@ -45,6 +45,33 @@ class PlacesTest {
     }
 
     @Test
+    fun `a page that leads to the login has a new token got, once, and nothing is said`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.forgetTokens()
+            assertEquals("Machines", Places.read(api, "/machines")!!.place!!.text("title"))
+            assertEquals(1, node.sentToLogin)
+            // a form of the page's: the login page did nothing with it, so it is sent again and done once
+            node.forgetTokens()
+            Places.send(api, "/machines/rename", listOf("name" to "quince"))
+            assertEquals(listOf("name=quince"), node.formsSent)
+            assertEquals(2, node.sentToLogin)
+        }
+    }
+
+    @Test
+    fun `a control node whose pages take no token is an older one, no ended login`() {
+        FakeControlNode(old = true).use { node ->
+            val api = loggedIn(node)
+            assertEquals(Problem.OldControlNode, problem { Places.read(api, "/machines") }.problem)
+            assertEquals(2, node.sentToLogin)
+            // and where no new token is to be had, as before
+            api.renew = null
+            assertEquals(Problem.OldControlNode, problem { Places.read(api, "/machines") }.problem)
+        }
+    }
+
+    @Test
     fun `only paths of the control node itself are asked or sent to`() {
         assertTrue(Places.pathOk("/hosts/quince?tab=services"))
         listOf("https://elsewhere/x", "//elsewhere/x", "devices", "/a\\b", "/a\nb").forEach { assertTrue(it, !Places.pathOk(it)) }
