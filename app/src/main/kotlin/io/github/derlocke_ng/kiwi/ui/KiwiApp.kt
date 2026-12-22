@@ -1361,7 +1361,7 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
                     listOf(
                         MenuEntry(stringResource(R.string.vpn), "phone", false) { onGo("kiwi:${Destination.More.route}/vpn") },
                         MenuEntry(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") },
-                        MenuEntry(stringResource(R.string.app_lock), "lock", false) { onGo("kiwi:${Destination.More.route}") },
+                        MenuEntry(stringResource(R.string.lock_and_notes), "lock", false) { onGo("kiwi:${Destination.More.route}") },
                         MenuEntry(stringResource(R.string.about), "help", false) { onGo("kiwi:${Destination.More.route}/about") },
                     ),
                 )

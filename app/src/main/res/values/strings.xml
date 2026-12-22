@@ -518,6 +518,7 @@
     <string name="this_phone">This phone</string>
     <string name="this_phone_is">This phone is %1$s.</string>
     <string name="app_lock">Kiwi lock</string>
+    <string name="lock_and_notes">Lock and notifications</string>
     <string name="unlock">Unlock Kiwi</string>
     <string name="unlock_title">Unlock Kiwi</string>
     <string name="unlock_what">This phone\'s controller key</string>
