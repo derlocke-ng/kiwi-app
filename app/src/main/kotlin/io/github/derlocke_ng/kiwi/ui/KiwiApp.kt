@@ -94,6 +94,7 @@ import io.github.derlocke_ng.kiwi.core.Access
 import io.github.derlocke_ng.kiwi.core.Home
 import io.github.derlocke_ng.kiwi.ui.people.FindScreen
 import io.github.derlocke_ng.kiwi.ui.people.NetworkScreen
+import io.github.derlocke_ng.kiwi.ui.people.ScanAny
 import io.github.derlocke_ng.kiwi.ui.people.StartScreen
 import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
 import io.github.derlocke_ng.kiwi.vpn.VpnSeen
