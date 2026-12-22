@@ -248,6 +248,9 @@ class FakeControlNode(
     /** A join is made but its answer lost on the way (a gateway's 502). */
     var joinAnswerLost = false
 
+    /** The port each request came from: one per connection. */
+    val ports: MutableList<Int> = java.util.Collections.synchronizedList(mutableListOf())
+
     /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
     @Volatile
     var holdJoins = false
@@ -331,6 +334,7 @@ class FakeControlNode(
         server.httpsConfigurator = HttpsConfigurator(serving)
         server.createContext("/") { x ->
             requests += "${x.requestMethod} ${x.requestURI.path}"
+            ports += x.remoteAddress.port
             val raw = x.requestBody.readBytes().decodeToString()
             val body = try {
                 Json.parseToJsonElement(raw).jsonObject

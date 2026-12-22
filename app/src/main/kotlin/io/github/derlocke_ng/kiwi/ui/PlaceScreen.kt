@@ -132,7 +132,7 @@ internal fun PlaceScreen(
         }
     }
     asking?.let { (q, go) ->
-        val verb = q.getOrNull(2).orEmpty().ifEmpty { stringResource(R.string.yes) }
+        val verb = q.getOrNull(2).orEmpty().ifEmpty { verbOf(q[0]) ?: stringResource(R.string.yes) }
         // the page's red verbs (uihtml.DESTRUCTIVE): what cannot be taken back
         val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw")
         AlertDialog(
@@ -192,3 +192,18 @@ private val MEDIA = Regex("media-file:([a-z0-9][a-z0-9-]{0,62})")
 
 /** The ⋮ entry of a machine's LUKS password, and the machine it is for. */
 private val LUKS = Regex("machine:luks:([a-z0-9][a-z0-9-]{0,62})")
+
+/**
+ * What the button of a question says: what it does ("Apply to crumble now?": Apply), not Yes. The page's own verb comes
+ * first; this is for a question that brings none. Null where it does not begin with one.
+ */
+internal fun verbOf(question: String): String? {
+    if (!question.trimEnd().endsWith('?')) return null
+    val words = question.trim().trimEnd('?').split(' ')
+    val first = words[0]
+    if (first.length !in 3..12 || !first[0].isUpperCase() || !first.drop(1).all { it.isLowerCase() } || first in NO_VERBS) return null
+    return if (words.getOrNull(1) in setOf("off", "on", "over", "back", "up", "out")) first + " " + words[1] else first
+}
+
+/** How a question begins that asks something else than whether to do it. */
+private val NO_VERBS = setOf("Are", "Can", "Did", "Does", "Has", "Have", "How", "Its", "May", "The", "This", "Was", "What", "When", "Where", "Which", "Who", "Why", "Will", "You", "Your")

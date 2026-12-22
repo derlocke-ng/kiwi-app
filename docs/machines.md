@@ -50,6 +50,14 @@ Nothing that was planned is in it. *More notifications*, under *Lock and notific
 when a restart you waited for is done. Incidents and what is odd need kiwi-server
 2.412.0 or newer. Each kind can be turned off in Android's settings for Kiwi.
 
+## Add an app
+
+1. On *Home*, press **+**, then *App*. With several machines, choose the one it runs on.
+2. Press *Add* beside each app you want. *Find an app* searches them by name and purpose.
+3. Press *Add 2 apps* at the bottom. Kiwi saves it, and the machine installs them.
+
+An app that needs something from you first says what. *Settings* leads there.
+
 ## Change a setting
 
 1. Open the machine, then *Settings*. What all machines share is in the menu under

@@ -11,6 +11,7 @@
     <string name="crash_title">Kiwi stopped last time</string>
     <string name="crash_what">This is what it said. It stays on the phone unless you copy it.</string>
     <string name="copy">Copy</string>
+    <string name="details">Details</string>
     <string name="copy_link">Copy link</string>
     <string name="close">Close</string>
 
@@ -880,7 +881,16 @@
     <string name="desktop_install_next">Its next install media are made with this.</string>
     <string name="desktop_open">Install media and installation…</string>
     <string name="add_app">Add an app</string>
-    <string name="add_app_what">On which machine? Its settings then show its apps to tick.</string>
+    <string name="app_find">Find an app</string>
+    <string name="app_pick">Add</string>
+    <string name="app_picked">Picked</string>
+    <string name="app_added">%1$s: added to %2$s</string>
+    <string name="app_here">Here already</string>
+    <plurals name="app_add_n">
+        <item quantity="one">Add %1$d app</item>
+        <item quantity="other">Add %1$d apps</item>
+    </plurals>
+    <string name="add_app_what">On which machine?</string>
     <string name="media_unknown">Its install media could not be read here.</string>
     <string name="desktop_disk_all">Wipe every disk; the system goes on the first</string>
     <string name="desktop_disk_one">Only this disk</string>

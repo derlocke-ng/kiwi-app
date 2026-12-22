@@ -117,6 +117,15 @@ class ControlApi(
         false
     }
 
+    /**
+     * For what is sent once and never a second time: a connection of its own. One kept from before may be closed by the
+     * other side in that very moment, or lead over a network the phone has left, and then what was sent is neither
+     * done nor known to be ("unexpected end of stream" where a setting was saved, 22 Dec 2026).
+     */
+    private val sender: OkHttpClient by lazy {
+        client.newBuilder().retryOnConnectionFailure(false).connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.MILLISECONDS)).build()
+    }
+
     /** New connections from now on: the ones open still go the way the phone went before its VPN came up. */
     fun afresh() = client.connectionPool.evictAll()
 
@@ -201,7 +210,7 @@ class ControlApi(
         }
         try {
             // [once]: never sent a second time by the client on a broken connection (the control node would take it twice)
-            (if (readSeconds != null || once) client.newBuilder().apply { readSeconds?.let { readTimeout(it, TimeUnit.SECONDS) } }.retryOnConnectionFailure(!once).build() else client)
+            (if (once) sender else client).let { c -> readSeconds?.let { c.newBuilder().readTimeout(it, TimeUnit.SECONDS).build() } ?: c }
                 .newCall(request).execute().use { response ->
                 clock(response)
                 pastTheDoor(response)
@@ -241,7 +250,7 @@ class ControlApi(
             throw KiwiException(Problem.NoAnswer, e)
         }
         try {
-            client.newBuilder().retryOnConnectionFailure(false).build().newCall(request).execute().use { response ->
+            sender.newCall(request).execute().use { response ->
                 clock(response)
                 pastTheDoor(response)
                 val source = response.body.source()

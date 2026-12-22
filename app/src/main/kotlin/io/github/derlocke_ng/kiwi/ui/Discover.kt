@@ -205,12 +205,7 @@ internal fun CannotReach(problem: io.github.derlocke_ng.kiwi.core.Problem, detai
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         if (!detail.isNullOrEmpty()) {
-            Text(
-                detail,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Detail(problem, detail, androidx.compose.ui.text.style.TextAlign.Center)
         }
         if (problem.mayBeTheClock()) PhoneClockNote(align = Alignment.CenterHorizontally)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

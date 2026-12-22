@@ -841,6 +841,19 @@ class PicturesTest {
         JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
+    // + → App: what a machine can run, an Add beside each
+    @Test
+    fun addApp() = picture("add-app") {
+        val apps = io.github.derlocke_ng.kiwi.core.AppCatalogue(
+            listOf(
+                io.github.derlocke_ng.kiwi.core.AppGroup("Files and photos", listOf(io.github.derlocke_ng.kiwi.core.Choice("cloud", "Nextcloud", "Files, calendar and contacts"), io.github.derlocke_ng.kiwi.core.Choice("photos", "Immich", "Photos and videos from your phones"))),
+                io.github.derlocke_ng.kiwi.core.AppGroup("Home", listOf(io.github.derlocke_ng.kiwi.core.Choice("home-assistant", "Home Assistant", "Lights, heating and sensors"))),
+            ),
+        )
+        val runs = Field("node.modules", "modules", "Apps", "", "", emptyList(), null, null, false, true, false, listOf("cloud"), null)
+        AddAppScreen("papaya", Shown(value = SettingsForm("papaya", listOf(Group("role", "Machine", "", false, listOf(runs))))), apps, false, null, {}, {}, {})
+    }
+
     // the menu: every area in sight, two beside each other
     @Test
     fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }
