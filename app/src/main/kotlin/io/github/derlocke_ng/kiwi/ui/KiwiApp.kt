@@ -606,7 +606,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             )
             val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
                 when (name) {
-                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it, toPage) }
+                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it) { to -> if (to.startsWith("/")) openPlace(to) else toPage(to) } }
                     "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
                         ?.let { MachineDetails(it) }
