@@ -870,6 +870,10 @@ class PicturesTest {
     @Test
     fun noPerson() = picture("no-person") { NoPersonScreen("pixel-b") {} }
 
+    // updated to roles with its store closed: the network password first
+    @Test
+    fun noRoleYet() = picture("no-role-store-closed") { NoPersonScreen("pixel-b", {}) {} }
+
     // the menu: every area in sight, two beside each other
     @Test
     fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }
@@ -1098,7 +1102,7 @@ class PicturesTest {
 
     private val vpnOn = VpnSeen(
         has = true, name = "pixel", on = true, through = Through.Everything, addresses = listOf("10.8.0.5", "10.9.0.5"),
-        masters = listOf(MasterSeen("gate.example.org:51820", System.currentTimeMillis() - 40_000), MasterSeen("gate-b.example.org:51820", System.currentTimeMillis() - 30_000)), exit = 0,
+        masters = listOf(MasterSeen("gate.example.org:51820", System.currentTimeMillis() - 40_000, "gate"), MasterSeen("gate-b.example.org:51820", System.currentTimeMillis() - 30_000, "gate-b")), exit = 0,
         auto = true, where = Where.Mobile,
     )
 

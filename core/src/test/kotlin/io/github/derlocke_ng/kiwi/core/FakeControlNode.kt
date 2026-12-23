@@ -418,7 +418,13 @@ class FakeControlNode(
                 return@createContext
             }
             val needed = needs
-            if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello")) {
+            if (x.requestMethod == "POST" && x.requestURI.path == "/login") {
+                // the page's own login: it opens the store, and only then the control node knows the roles
+                if (raw == "password=$pagePassword") { storeLocked = false; needs = null; x.responseHeaders.add("Location", "/"); x.sendText(303, "") }
+                else x.sendText(200, "<html>Wrong password.</html>")
+                return@createContext
+            }
+            if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello", "/healthz")) {
                 x.send(403, "error" to "role", "needs" to needed)
                 return@createContext
             }

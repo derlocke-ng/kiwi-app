@@ -85,9 +85,20 @@ fun JoinAskDialog(
     )
 }
 
-/** Joined and allowed, and no admin has said yet whose phone this is: nothing else to see until then. */
+/**
+ * Joined and allowed, and no admin has said yet whose phone this is: nothing else to see until then. [onOpenStore]: the
+ * secret store is closed, so the control node cannot know whose it is; the network password opens it.
+ */
 @Composable
-fun NoPersonScreen(name: String, onLock: () -> Unit) {
+fun NoPersonScreen(name: String, onOpenStore: (() -> Unit)? = null, onLock: () -> Unit) {
+    if (onOpenStore != null) {
+        return Page {
+            Text(stringResource(R.string.store_closed_title), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.store_closed_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onOpenStore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.store_closed_open)) }
+            OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) }
+        }
+    }
     Page {
         Text(stringResource(R.string.person_wait), style = MaterialTheme.typography.headlineLarge)
         Text(stringResource(R.string.person_wait_what), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -290,7 +290,12 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
         is Session.In -> {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
-            if (model.noPerson) NoPersonScreen(session.membership.name) { model.lock() } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
+            if (model.noPerson) {
+                NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null) { model.lock() }
+                if (model.storeAsking) {
+                    StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) })
+                }
+            } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
     }
 }

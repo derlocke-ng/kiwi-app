@@ -368,7 +368,7 @@ fun VpnScreen(
                 }
                 val exit = seen.through == Through.Everything && i == seen.exit
                 ListItem(
-                    headlineContent = { Text(master.endpoint.substringBeforeLast(':')) },
+                    headlineContent = { Text(master.called) },
                     supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
                 )
             }
@@ -446,7 +446,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     ),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                 )
-                val master = seen.masters.getOrNull(seen.exit)?.endpoint?.substringBeforeLast(':').orEmpty()
+                val master = seen.masters.getOrNull(seen.exit)?.called.orEmpty()
                 Text(
                     when {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)

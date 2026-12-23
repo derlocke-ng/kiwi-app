@@ -3029,6 +3029,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             while (stillIn(now)) {
                 val me = runCatching { io { io.github.derlocke_ng.kiwi.core.Me.read(now.api) } }.getOrNull()
                 if (!stillIn(now)) break
+                // a closed store after an update to roles: the control node knows nobody's role yet, and no admin is waited for
+                if (me != null && me.role == null) readStore(now)
+                if (!stillIn(now)) break
                 // no answer now says nothing either way
                 if (me != null) noPerson = me.role == null
                 if (me?.role != null || me == null && !noPerson) break

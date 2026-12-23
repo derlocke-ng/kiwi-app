@@ -52,8 +52,8 @@ data class NextKey(val address: String, val old: String, val new: String)
  */
 data class OneAddress(val subnet: String, val masters: List<MasterAt>, val dns: String? = null)
 
-/** A master by its WireGuard [key] in the config: its own [address] in the subnet, and where the config asks it for names. */
-data class MasterAt(val key: String, val address: String, val dns: String)
+/** A master by its WireGuard [key] in the config: its own [address] in the subnet, where the config asks it for names, and its machine's [name] ("" where nothing says it). */
+data class MasterAt(val key: String, val address: String, val dns: String, val name: String = "")
 
 /** A WireGuard config: the phone's key, its addresses and name servers, and the masters. */
 data class Wire(
@@ -293,13 +293,13 @@ data class Wire(
         }
 
         /** `vpn_subnet` and `masters` as the device API gives them; null where one of them is missing or no address. */
-        fun oneOf(subnet: String?, masters: List<Triple<String?, String?, String?>>, dns: String? = null): OneAddress? {
+        fun oneOf(subnet: String?, masters: List<Triple<String?, String?, String?>>, dns: String? = null, names: List<String?> = emptyList()): OneAddress? {
             if (subnet == null || Range.parse(subnet) == null || masters.isEmpty()) return null
             return OneAddress(
                 subnet,
-                masters.map { (key, address, dns) ->
+                masters.mapIndexed { i, (key, address, dns) ->
                     if (key == null || !isKey(key) || address == null || Range.parse(address) == null) return null
-                    MasterAt(key, address, dns.orEmpty())
+                    MasterAt(key, address, dns.orEmpty(), names.getOrNull(i).orEmpty())
                 },
                 dns?.takeIf { it.isNotEmpty() },
             )
@@ -407,7 +407,7 @@ data class VpnKept(
                         "vpn_subnet" to JsonPrimitive(o.subnet),
                         "vpn_dns" to JsonPrimitive(o.dns),
                         "masters" to kotlinx.serialization.json.JsonArray(
-                            o.masters.map { m -> JsonObject(mapOf("public_key" to JsonPrimitive(m.key), "address" to JsonPrimitive(m.address), "dns" to JsonPrimitive(m.dns))) },
+                            o.masters.map { m -> JsonObject(mapOf("public_key" to JsonPrimitive(m.key), "address" to JsonPrimitive(m.address), "dns" to JsonPrimitive(m.dns), "name" to JsonPrimitive(m.name))) },
                         ),
                     ),
                 )
@@ -418,12 +418,15 @@ data class VpnKept(
 
     companion object {
         /** The masters where the phone has one address with all of them, as `GET /api/devices/{name}` says them; null from an older control node. */
-        fun oneOf(said: JsonObject): OneAddress? = Wire.oneOf(
-            said.text("vpn_subnet"),
-            (said["masters"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-                .map { Triple(it.text("public_key"), it.text("address"), it.text("dns")) },
-            said.text("vpn_dns"),
-        )
+        fun oneOf(said: JsonObject): OneAddress? {
+            val masters = (said["masters"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            return Wire.oneOf(
+                said.text("vpn_subnet"),
+                masters.map { Triple(it.text("public_key"), it.text("address"), it.text("dns")) },
+                said.text("vpn_dns"),
+                masters.map { it.text("name") },
+            )
+        }
 
         /** What was kept, or null when it cannot be read. */
         fun parse(json: String): VpnKept? = try {

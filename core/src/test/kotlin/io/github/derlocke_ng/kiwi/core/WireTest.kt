@@ -238,6 +238,7 @@ class WireTest {
         // each master is still asked at its own address
         assertEquals(listOf("10.8.0.1", "10.8.0.2"), wire.askable(1).map { it?.server })
         assertEquals(VpnKept(single, one = saidOne(any)), VpnKept.parse(VpnKept(single, one = saidOne(any)).json()))
+        assertEquals(listOf("gate", "gate-b"), wire.one?.masters?.map { it.name })
         // one outside the subnet is not used
         assertTrue(Wire.parse(single).with(saidOne(any.replace("10.8.0.53", "10.7.0.53"))).text(0).contains("DNS = 10.8.0.1, 10.8.0.2\n"))
     }

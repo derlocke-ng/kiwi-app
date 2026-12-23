@@ -120,6 +120,8 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A role's refusal is no ended login** (kiwi-server's roles): 403 `{"error": "role", "needs"}` is told apart once, in
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
+  Updated to roles with its store closed, a control node knows nobody's role (kiwi-server 2.420): no role and `locked` in
+  `/healthz` show Open the secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
 - **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
   `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The

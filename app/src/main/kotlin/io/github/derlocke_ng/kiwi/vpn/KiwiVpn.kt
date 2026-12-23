@@ -34,7 +34,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A master as the VPN's screen shows it: where it is, and when it was last heard of (ms since 1970). */
-data class MasterSeen(val endpoint: String, val heard: Long? = null)
+data class MasterSeen(val endpoint: String, val heard: Long? = null, val name: String = "") {
+    /** Its machine's name where the control node says it, else the address the phone dials. */
+    val called: String get() = name.ifEmpty { endpoint.substringBeforeLast(':') }
+}
 
 /** What the screens show of the phone's VPN. */
 data class VpnSeen(
@@ -514,7 +517,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 on = now.on && up,
                 through = wire.through,
                 addresses = wire.addresses.map { it.substringBefore('/') },
-                masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }) },
+                masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }, wire.one?.masters?.getOrNull(i)?.name.orEmpty()) },
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 auto = now.home != null,
                 where = seen.where,

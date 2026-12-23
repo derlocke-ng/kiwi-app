@@ -202,4 +202,18 @@ class PagesTest {
             assertEquals(Problem.LoggedOut, problem { openStore(api, "page-pw") }.problem)
         }
     }
+
+    @Test
+    fun `a control node that knows no role yet opens its store by the page's login`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.storeLocked = true
+            node.storeOpens = true
+            node.needs = "admin"
+            assertEquals(Problem.WrongPassword, problem { openStore(api, "nope") }.problem)
+            assertTrue(storeClosed(api))
+            assertTrue(openStore(api, "page-pw"))
+            assertEquals(false, storeClosed(api))
+        }
+    }
 }
