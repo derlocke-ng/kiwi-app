@@ -421,7 +421,8 @@ private const val CONNECTS_MS = 20_000L
 private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
     // looked at again by itself: an answer grows old without anything else changing
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    val began = remember(seen.on) { System.currentTimeMillis() }
+    // a new tunnel (split or full chosen) has heard of nobody yet: it connects anew, and nobody has failed to answer
+    val began = remember(seen.on, seen.through, seen.masters.none { it.heard != null }) { System.currentTimeMillis() }
     LaunchedEffect(seen.on) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(2_000) } }
     val stands = stands(seen, now, now - began)
     val tone = when (stands) {
