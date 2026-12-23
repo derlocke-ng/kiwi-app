@@ -1,0 +1,95 @@
+#!/bin/bash
+# trial.sh APK: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
+# updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
+# Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
+. "$(dirname "$0")/net.sh"
+export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
+U() { python3 "$HERE/ui.py" "$@"; }
+say() { echo "$*" | tee -a "$W/report.txt"; }
+check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
+until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+menu() { U tap More; sleep 2; U tap "$1" -1; sleep 4; }
+
+join() {
+  adb install "$1" >/dev/null || return 1
+  local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
+  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
+  until_seen "Name of this phone" 40 || return 1
+  U edit 1 "$LOCK"; adb shell input keyevent 4; sleep 1; U edit 2 "$LOCK"; adb shell input keyevent 4; sleep 1
+  U tap "Join as controller" 1; sleep 6; U tap ALLOW 2>/dev/null
+  until_seen "Setup steps" 40
+}
+
+store_after_update() {
+  until_seen "Open the secret store" 60 || return 1
+  U shot store-closed; U tap "Open the secret store"; sleep 2; U edit 0 "$PW"; U shot store-password; U tap Open
+  gone_from "The secret store is closed" 40 && until_seen "Setup steps" 30
+}
+
+vpn_on() {
+  menu VPN; U tap "Add this phone"; sleep 5; let_in; U tap OK; sleep 8; U shot vpn
+  adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss" && U has "Your Internet goes through cobbler."
+}
+name_server() { adb shell dumpsys connectivity | grep -oE 'InterfaceName: tun[^}]*DnsAddresses: \[[^]]*\]' | head -1 | tee -a "$W/report.txt" | grep -q 'DnsAddresses: \[ /10.162.254.53 \]'; }
+
+# lines NAME PORT COUNT down|back MOST: a line every 0.2 s from the phone to the machine behind both masters. The first
+# master dies after 6 s (down), or is just there again (back). Every line has to arrive, and no pause may last longer than MOST.
+lines() {
+  local port=$2 t m
+  $P exec -d kiwi-far sh -c "sleep 600 | nc -l -p $port > /got$port"
+  for m in a b; do $P exec -d kiwi-$m sh -c "timeout $((60 + $3 / 5)) tcpdump -i wg0 -n -tt -l tcp port $port > /cap$port 2>/dev/null"; done; sleep 1
+  timeout $(($3 / 5 + 60)) adb shell "(i=0; while [ \$i -lt $3 ]; do echo \$i; i=\$((i+1)); sleep 0.2; done) | nc 10.162.0.9 $port" & local w=$!
+  sleep 6; [ "$4" = down ] && $P exec kiwi-a ip link set wg0 down; t=$(date +%s.%N); wait $w; sleep 1
+  $P exec kiwi-far cat /got$port > "$W/$1.got"; for m in a b; do $P exec kiwi-$m cat /cap$port > "$W/$1.$m"; done
+  python3 - "$W/$1" "$t" "$port" "$3" "$5" "$4" <<'PY' | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"
+import re, sys
+name, t, port, want, most, how = sys.argv[1], float(sys.argv[2]), sys.argv[3], int(sys.argv[4]), float(sys.argv[5]), sys.argv[6]
+got, rows, seen = len(open(name + ".got").read().split()), [], {}
+for m in "ab":
+    x = [(float(l.split()[0]) - t, m) for l in open(name + "." + m) if re.search(r"> 10\.162\.0\.9\.%s:.*length [1-9]" % port, l)]
+    seen[m] = len(x)
+    rows += x
+    print("      through", m, len(x), "packets", "from %.1f to %.1f s" % (x[0][0], x[-1][0]) if x else "")
+rows.sort()
+pause = max((b[0] - a[0] for a, b in zip(rows, rows[1:])), default=999)
+print("      %d of %d lines, longest pause %.2f s" % (got, want, pause))
+sys.exit(not (got == want and pause <= most and seen["a"] and seen["b"]))
+PY
+}
+master_back() { $P exec kiwi-a ip link set wg0 up; }
+
+split() { U tap "Split tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; U shot split; U has "Your Internet goes through" && return 1; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
+
+takeover() {
+  spare && $P stop -t 1 kiwi-node >/dev/null; local b=$SECONDS
+  until_seen "Use quince" 90 || return 1
+  say "      offered after $((SECONDS - b)) s"; U shot spare-offered; U tap "Use quince"; sleep 2; U edit 0 "$PW"; U shot spare-password; adb shell input keyevent 66; b=$SECONDS
+  gone_from "quince" 90; until_seen Overview 60 || return 1
+  say "      on the new control node after $((SECONDS - b)) s"; sleep 5; U shot spare-taken
+  $P exec kiwi-spare python3 -c "import ssl,urllib.request as u; print(u.urlopen('https://127.0.0.1/api/charge',context=ssl._create_unverified_context()).read().decode())" | tee -a "$W/report.txt" | grep -q '"acting"'
+}
+
+# every area of the menu once, as it looks and as it reads
+walk() {
+  local area at
+  for area in Activity Devices Accounts "Access rules" "Linked networks" Backups "Recovery plan" "Disk unlock" Controllers "Network settings" "Module sources" Compliance; do
+    menu "$area"; at=$(echo "$area" | tr 'A-Z ' 'a-z-'); U shot "area-$at"; { echo "== $area"; U ls; } >> "$W/areas.txt"
+  done
+}
+
+adb shell cmd uimode night yes >/dev/null
+lan_names || exit 1
+check "the phone joins $OLD" join "$1"
+node $NEW; check "updated to $NEW: Kiwi opens the closed store" store_after_update
+masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
+check "the phone on the VPN of both masters" vpn_on
+check "one name server on every master" name_server
+check "full tunnel, the first master dies" lines full 7101 100 down 5
+master_back; sleep 130
+check "the way back to the first master" lines back 7102 600 back 2
+check "changed to split tunnel" split
+check "split tunnel, the first master dies" lines split 7103 100 down 5
+master_back; walk
+check "the spare control node takes over" takeover
+exit $bad
