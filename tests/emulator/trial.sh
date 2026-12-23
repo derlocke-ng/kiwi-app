@@ -1,6 +1,7 @@
 #!/bin/bash
-# trial.sh APK: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
+# trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
+# With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -109,7 +110,35 @@ forgotten_password() {
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 
+# a phone with a screen lock, just opened with it, and Kiwi's way to the lost network: a wrong recovery key first
+restore() {
+  local key wrong new code; key=$(cat "$W/io/recovery.key"); new=$(openssl rand -hex 7); code=$(setup_code)
+  wrong=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(False)[0])"); echo "::add-mask::$key"; echo "::add-mask::$new"
+  adb install "$1" >/dev/null && adb push -q "$W/io/network.tar" /sdcard/Download/fleet-papaya.tar || return 1
+  adb shell "locksettings set-pin 1234; input keyevent 223; sleep 1; input keyevent 224; input keyevent 82; sleep 2; input text 1234; input keyevent 66" >/dev/null; sleep 3
+  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Start a network" 40 || return 1
+  reach "Start a network"; sleep 2; U shot restore-start; reach "Restore a network"; sleep 2
+  U edit 0 ""; adb shell "input keyevent 123; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do input keyevent 67; done"; adb shell input text "$N:8743"; adb shell input keyevent 4; sleep 1
+  U tap Connect; until_seen "Is it this machine?" 30 || return 1
+  U tap Same; until_seen "Network backup" 30 || return 1
+  U tap "Choose…"; sleep 4; U shot restore-choose; U tap fleet-papaya.tar; until_seen "Setup code" 20 && U has fleet-papaya.tar || return 1
+  U edit 0 "$code"; adb shell input keyevent 4; sleep 1; U edit 1 "$wrong"; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1; reach "Restore network"
+  until_seen "does not open this network backup" 40 || return 1
+  say "      a wrong recovery key: said beside its field"
+  U edit 1 ""; adb shell "input keyevent 123; for i in \$(seq 80); do input keyevent 67; done"; for ((i = 0; i < ${#key}; i += 5)); do adb shell input text "${key:i:5}"; done; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  reach "Restore network"; until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
+  U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
+}
+restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U shot restore-publish; U tap Publish -1; gone_from "Restored from a network backup" 40 && U shot restore-published; }
+
 adb shell cmd uimode night yes >/dev/null
+if [ "$2" = restore ]; then
+  lan_names && lost || exit 1
+  check "a lost network comes back from its backup" restore "$1"
+  check "the restored network is published" restored_publish
+  exit $bad
+fi
 lan_names || exit 1
 check "the phone joins $OLD" join "$1"
 node $NEW; check "updated to $NEW: Kiwi opens the closed store" store_after_update

@@ -464,6 +464,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
 - **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
+  beside it a lost network restored from the phone (`trial.sh APK restore`);
   every area in `areas.txt` and as a picture. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

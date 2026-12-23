@@ -1,4 +1,4 @@
-"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | ways  -- beside the throwaway control node, in its container.
+"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | ways | backup  -- beside the throwaway control node, in its container.
 
 The network lives for one run. Its password comes in PW, its first controller's key (laptop-2) rests in /io."""
 import base64, http.cookiejar, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -71,6 +71,13 @@ def second(a, b):
     written(change)
 
 
+def backup():
+    """The network backup as a controller saves it."""
+    r = urllib.request.Request(B + "/backups/network.tar", headers={"Authorization": "Bearer " + token()})
+    with urllib.request.urlopen(r, context=X, timeout=200) as a:
+        open("/io/network.tar", "wb").write(a.read())
+
+
 def spare():
     """The spare's copy of the network, laid where kiwi-server puts it: its own functions, only SSH is left out."""
     from kiwiserver import charge, spare as mod
@@ -140,4 +147,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "ways": ways}[what](*more)
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "ways": ways, "backup": backup}[what](*more)
