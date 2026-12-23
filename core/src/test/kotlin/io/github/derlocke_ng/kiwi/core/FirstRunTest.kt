@@ -162,4 +162,57 @@ class FirstRunTest {
             assertEquals(200, Controller.login(me, key).call("GET", "/api/fleet/revision").status)
         }
     }
+
+    @Test
+    fun `a network comes back from its backup, this phone a controller of it`() {
+        FakeControlNode().use { node ->
+            val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
+            val backup = NetworkBackup("fleet-20261223.tar", "a tar".toByteArray())
+            assertFalse(backup.older)
+            node.controllers["pixel"] = "age1thephonebefore"
+            fun refused(code: String = "abcd-1234", opens: String = "AGE-SECRET-KEY-1RIGHT", name: String = "pixel-b", key: AgeKey = AgeKey.new()) =
+                assertThrows(RestoreRefused::class.java) { FirstRun.restore(api, code, backup, opens, "a long password", name, key) }
+            assertEquals("code", refused(code = "0000-0000").reason)
+            // five wrong codes: told as at the first run
+            assertEquals("code", refused(code = "5555-5555").reason)
+            assertEquals("copy-key-wrong", refused(opens = "AGE-SECRET-KEY-1WRONG").reason)
+            assertEquals("The network has a controller named pixel already: take another name.", refused(name = "pixel").said)
+            node.restoreHybrid = true
+            assertEquals("controller-key", refused().reason)
+            node.restoreSigned = false
+            assertEquals("unsigned-copy", refused().reason)
+
+            // typed with spaces and in small letters, as from paper
+            val key = AgeKey.new(true)
+            val made = FirstRun.restore(api, " abcd-1234 ", backup, "age-secret-key-1 right\n", "a long password", "pixel-b", key, unsigned = true)
+            assertEquals("", made.recoveryKey)
+            assertTrue(made.restored)
+            assertEquals("pixel-b", made.controller)
+            assertEquals("https://control.kiwi.home", made.controlUrl)
+            assertEquals(key.public, node.controllers["pixel-b"])
+            assertEquals("a tar", node.restores.last()["copy"])
+            assertEquals("a long password", node.restores.last()["again"])
+            assertEquals(Problem.SetUpAlready, assertThrows(KiwiException::class.java) { FirstRun.restore(api, "abcd-1234", backup, "x", "a long password", "pixel-c", key) }.problem)
+        }
+    }
+
+    @Test
+    fun `an older backup opens with its passphrase as it was typed, and has a new recovery key made`() {
+        FakeControlNode().use { node ->
+            node.restoreMakes = "AGE-SECRET-KEY-1MADENOW"
+            val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
+            val backup = NetworkBackup("fleet-old.tar.enc", "Salted__12345678and more".toByteArray())
+            assertTrue(backup.older)
+            assertEquals("AGE-SECRET-KEY-1MADENOW", FirstRun.restore(api, "abcd-1234", backup, "an old passphrase", "a long password", "pixel", AgeKey.new()).recoveryKey)
+        }
+    }
+
+    @Test
+    fun `an older starter cannot restore from a phone`() {
+        FakeControlNode(old = true).use { node ->
+            val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
+            val e = assertThrows(KiwiException::class.java) { FirstRun.restore(api, "abcd-1234", NetworkBackup("a.tar", ByteArray(9)), "AGE-SECRET-KEY-1", "a long password", "pixel", AgeKey.new()) }
+            assertEquals(Problem.OldControlNode, e.problem)
+        }
+    }
 }

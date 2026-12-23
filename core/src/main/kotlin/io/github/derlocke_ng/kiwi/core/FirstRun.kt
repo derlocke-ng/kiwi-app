@@ -80,8 +80,21 @@ data class SetupForm(
     val fromPhone: List<String> = emptyList(),
 )
 
-/** What the first run made: the recovery key (shown once), a token for this phone, the network; or what went wrong after. */
-class Made(val recoveryKey: String, val token: String?, val domain: String?, val controlUrl: String?, val ca: String?, val error: String) {
+/**
+ * What the first run made, or a restore brought back: the recovery key (shown once; empty where a restored network keeps
+ * its own), a token for this phone, the network; or what went wrong after. [controller]: the name this phone has there,
+ * where the machine says it.
+ */
+class Made(
+    val recoveryKey: String,
+    val token: String?,
+    val domain: String?,
+    val controlUrl: String?,
+    val ca: String?,
+    val error: String,
+    val restored: Boolean = false,
+    val controller: String? = null,
+) {
     override fun toString(): String = "Made($domain)"
 }
 
@@ -182,6 +195,10 @@ object FirstRun {
         if (answer.status == 400) throw SetupRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())
         val j = answered(answer)
         val recovery = j.text("recovery_key")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+        return madeOf(j, recovery)
+    }
+
+    private fun madeOf(j: JsonObject, recovery: String, restored: Boolean = false): Made {
         val network = j["network"] as? JsonObject
         return Made(
             recoveryKey = recovery,
@@ -190,7 +207,39 @@ object FirstRun {
             controlUrl = network?.text("control_url"),
             ca = network?.text("ca"),
             error = j.text("error").orEmpty(),
+            restored = restored,
+            controller = j.text("controller")?.takeIf { it.isNotEmpty() },
         )
+    }
+
+    /**
+     * The network back from its [backup] on this first machine (`POST /api/setup/restore`), opened with [opens]: the
+     * recovery key, or an older one's backup passphrase. This phone becomes a controller of it under [name] with [key],
+     * which has to be of the kind the network's keys are. [unsigned]: opened without a signature, once the owner said so.
+     * Refused ([RestoreRefused]): nothing was brought back.
+     */
+    fun restore(api: ControlApi, code: String, backup: NetworkBackup, opens: String, password: String, name: String, key: AgeKey, unsigned: Boolean = false): Made {
+        if (!isControllerName(name)) throw KiwiException(Problem.BadName)
+        val answer = api.upload(
+            "/api/setup/restore",
+            listOf(
+                "code" to code.trim(),
+                "recovery" to if (backup.older) opens.trim() else Recovery.tidy(opens),
+                "password" to password,
+                "again" to password,
+                "unsigned" to if (unsigned) "1" else "",
+                "controller_name" to name,
+                "controller_key" to key.public,
+            ),
+            "copy", backup.name, backup.bytes,
+        )
+        if (answer.status in setOf(400, 408, 413, 429)) {
+            // (five wrong setup codes are told as at the first run: by what is wrong, not by a reason)
+            val reason = answer.text("reason") ?: if ((answer.json["wrong"] as? JsonObject)?.containsKey("code") == true) "code" else ""
+            throw RestoreRefused(answer.text("error").orEmpty(), reason)
+        }
+        val j = answered(answer)
+        return madeOf(j, (j["recovery_key"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty(), restored = true)
     }
 
     /** Sign in at the hoster for the master: where to sign in and the code to type there. */
@@ -225,6 +274,22 @@ object FirstRun {
 data class HosterSignIn(val handle: String, val state: String, val url: String, val userCode: String, val error: String, val servers: List<HosterServer>)
 
 data class HosterServer(val id: String, val name: String, val address: String)
+
+/** A network backup chosen on this phone: its file name and what is in it. */
+class NetworkBackup(val name: String, val bytes: ByteArray) {
+    /** Of the older kind: its backup passphrase opens it, no recovery key (openssl's own mark at its start). */
+    val older: Boolean get() = bytes.size > 8 && bytes.copyOf(8).decodeToString() == "Salted__"
+
+    override fun toString(): String = "NetworkBackup($name, ${bytes.size})"
+
+    companion object {
+        /** The most kiwi-server takes: a real one is a few hundred KB. */
+        const val MOST = 64 * 1024 * 1024
+    }
+}
+
+/** The network was not brought back: kiwi-server's own [reason] (`code`, `unsigned-copy`, `controller-name`...), empty for any other. */
+class RestoreRefused(said: String, val reason: String) : TurnedDown(said)
 
 /** The answers were refused: what is wrong with each, by question id (`code` for the setup code). */
 class SetupRefused(said: String, val wrong: Map<String, String>) : TurnedDown(said)

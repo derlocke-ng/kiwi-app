@@ -42,7 +42,7 @@ const val ETCHDROID_URL = "https://f-droid.org/packages/eu.depau.etchdroid/"
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit, onFirstRun: () -> Unit = {}) {
+fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit, onRestore: () -> Unit = {}, onFirstRun: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -60,7 +60,10 @@ fun StartNetworkScreen(onOpen: (url: String) -> Unit, onJoin: () -> Unit, onFirs
             OutlinedButton(onClick = { onOpen("https://kiwi.local/") }) { Text(stringResource(R.string.new_open)) }
         }
         Step(R.string.new_join, R.string.new_join_what) {
-            Button(onClick = onJoin) { Text(stringResource(R.string.start_run)) }
+            OutlinedButton(onClick = onJoin) { Text(stringResource(R.string.start_run)) }
+        }
+        Step(R.string.new_lost, R.string.new_lost_what) {
+            OutlinedButton(onClick = onRestore) { Text(stringResource(R.string.restore_title)) }
         }
     }
 }

@@ -34,12 +34,33 @@ comes afterwards is in kiwi-server's guide
 4. Answer the questions. If *Next* stays grey, the line under it says what is still
    missing.
 5. Choose the network password, which opens the control page, and press *Make the network*.
-6. **Write the recovery key down.** It is shown once. Keep it away from the phone.
+6. **Write the recovery key down.** It is shown once. Type its last 8 characters to
+   go on. Keep it away from the phone.
 
 Stay in Kiwi until the network is made. If Android closes Kiwi on the way, you
 answer the questions again.
 
 The phone is now the network's first controller.
+
+## Restore a network
+
+If a network's control node is lost, you can bring the network back on a first
+machine. You need its network backup (a file named `fleet-….tar`) on the phone, and
+its recovery key. The starter stick must carry a kiwi-server newer than 2.421.0;
+an older one restores on its own page only.
+
+1. Do steps 1 to 3 of [Make the first machine](#make-the-first-machine).
+2. In Kiwi, press *Restore a network*, then scan the QR code on the machine's screen.
+3. Type the setup code, choose the network backup, and type the recovery key. An older
+   backup (`.tar.enc`) opens with its backup passphrase instead.
+4. Choose a new network password and press *Restore network*.
+
+The phone becomes a controller of the network. If the network has a controller with
+the same name, for example this phone from before, choose another name.
+
+A restored network changes no machine until you press *Publish the restored network*
+on Overview. If the network has accounts, Kiwi first asks you to say on the control
+page whose phone this is; the network password opens that page.
 
 ## Finish on Overview
 

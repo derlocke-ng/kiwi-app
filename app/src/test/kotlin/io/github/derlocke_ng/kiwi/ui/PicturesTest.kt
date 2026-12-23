@@ -1002,6 +1002,47 @@ class PicturesTest {
         ),
     )
 
+    private fun restoring(page: Int, change: (io.github.derlocke_ng.kiwi.FirstRunState) -> io.github.derlocke_ng.kiwi.FirstRunState): @Composable () -> Unit = {
+        RestoreNetwork(
+            change(io.github.derlocke_ng.kiwi.FirstRunState(starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)))),
+            "Pixel 9", {}, { _, _ -> }, { _, _, _, _, _ -> }, {}, {}, {}, startAt = page,
+        )
+    }
+
+    private val chosen = io.github.derlocke_ng.kiwi.core.NetworkBackup("fleet-20261221-0300.tar", ByteArray(9))
+
+    @Test
+    fun restoreNetwork() = picture("restore-network", content = restoring(0) { it })
+
+    @Test
+    fun restoreNetworkWrongKey() = picture(
+        "restore-network-wrong-key",
+        content = restoring(0) { it.copy(backup = chosen, wrong = mapOf("copy-key-wrong" to "That recovery key does not open this network backup.")) },
+    )
+
+    @Test
+    fun restoreNetworkOlder() = picture(
+        "restore-network-older",
+        content = restoring(0) { it.copy(backup = io.github.derlocke_ng.kiwi.core.NetworkBackup("fleet-old.tar.enc", "Salted__12345678".toByteArray())) },
+    )
+
+    @Test
+    fun restoreNetworkPhone() = picture(
+        "restore-network-phone",
+        content = restoring(1) { it.copy(backup = chosen, wrong = mapOf("controller-name" to "The network has a controller named pixel-9 already: take another name.")) },
+    )
+
+    @Test
+    fun restoreNetworkNoAnswer() = picture("restore-network-no-answer", content = restoring(1) { it.copy(backup = chosen, problem = Problem.NoAnswer) })
+
+    @Test
+    fun firstRunRecoveryKey() = picture(
+        "first-run-recovery-key",
+        content = firstRun(
+            io.github.derlocke_ng.kiwi.FirstRunState(made = io.github.derlocke_ng.kiwi.core.Made("AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ8XNZWT", "t", "home", null, null, "", restored = true)),
+        ),
+    )
+
     /** One step of kiwi-server 2.364's first run, as its /api/setup gives it (test/resources/setup). */
     private fun setupStep(id: String): io.github.derlocke_ng.kiwi.FirstRunState {
         val json = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/setup/steps.json")!!.readText()) as kotlinx.serialization.json.JsonObject

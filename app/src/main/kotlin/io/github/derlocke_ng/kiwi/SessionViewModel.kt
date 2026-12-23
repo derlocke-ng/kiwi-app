@@ -76,12 +76,14 @@ import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.core.FromPhone
 import io.github.derlocke_ng.kiwi.core.knowing
 import io.github.derlocke_ng.kiwi.core.Add
+import io.github.derlocke_ng.kiwi.core.RestoreRefused
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
 import io.github.derlocke_ng.kiwi.core.HosterSignIn
 import io.github.derlocke_ng.kiwi.core.Made
 import io.github.derlocke_ng.kiwi.core.SetupForm
 import io.github.derlocke_ng.kiwi.core.Starter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -126,6 +128,7 @@ import io.github.derlocke_ng.kiwi.ui.AccountOp
 import io.github.derlocke_ng.kiwi.ui.SourceOp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.InetAddress
 
@@ -203,6 +206,9 @@ data class FirstRunState(
     val hoster: HosterSignIn? = null,
     /** The phone keeps its membership of the network made already (kept as soon as it was made). */
     val kept: Boolean = false,
+    /** The network backup chosen to restore a network from; [unread]: the file chosen could not be read. */
+    val backup: io.github.derlocke_ng.kiwi.core.NetworkBackup? = null,
+    val unread: Boolean = false,
 )
 
 /** A download of install media to the phone: how far, and how it ended. */
@@ -2581,6 +2587,57 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             } catch (e: KiwiException) {
                 firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
             }
+        }
+    }
+
+    /** A network backup chosen on this phone, read at once: the file may be gone from where it is later. */
+    fun firstRunBackup(uri: android.net.Uri) {
+        if (firstRun.busy) return
+        firstRun = firstRun.copy(busy = true, backup = null, unread = false, problem = null, detail = null, wrong = emptyMap())
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) { runCatching { BackupFile.read(getApplication<Application>().contentResolver, uri) }.getOrNull() }
+            firstRun = firstRun.copy(busy = false, backup = read, unread = read == null)
+        }
+    }
+
+    /** The network back from the backup chosen, on the first machine; this phone one of its controllers under [name]. */
+    fun firstRunRestore(code: String, opens: String, password: String, name: String, unsigned: Boolean) {
+        val api = starterApi() ?: return
+        val starter = firstRun.starter ?: return
+        val backup = firstRun.backup ?: return
+        if (firstRun.busy) return
+        // as at the first run: the key must have a place to rest before the network takes it
+        if (!vault.can(Lock.ScreenLock)) {
+            firstRun = firstRun.copy(problem = Problem.NoScreenLock, detail = null)
+            return
+        }
+        firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
+        viewModelScope.launch {
+            var key = AgeKey.new()
+            fun once() = FirstRun.restore(api, code, backup, opens, password, name, key, unsigned)
+            firstRun = try {
+                val made = io {
+                    try {
+                        once()
+                    } catch (e: RestoreRefused) {
+                        // the network's keys are of the other kind, which only its backup knows: this phone's key made so
+                        if (e.reason != "controller-key") throw e
+                        key = AgeKey.new(true)
+                        once()
+                    }
+                }
+                madeKey = key
+                madePassword = null
+                madeName = made.controller ?: name
+                val kept = runCatching { io { phone.keep(membershipOf(starter, made, madeName), key, null) } }.isSuccess
+                firstRun.copy(busy = false, made = made, kept = kept, backup = null).also { firstRunForget() }
+            } catch (e: RestoreRefused) {
+                firstRun.copy(busy = false, wrong = mapOf(e.reason to e.said))
+            } catch (e: KiwiException) {
+                firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
+            }
+            // it keeps the recovery key it had: nothing to write down
+            if (firstRun.made?.recoveryKey?.isEmpty() == true) firstRunDone()
         }
     }
 
