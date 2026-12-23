@@ -199,7 +199,7 @@ internal fun askOf(o: JsonObject): List<String>? = (o["ask"] as? JsonArray)?.tak
 
 /** ⓘ: its text in a dialog, as Kiwi Server's popover. */
 @Composable
-private fun InfoMark(text: String, open: MutableState<Boolean> = remember { mutableStateOf(false) }) {
+internal fun InfoMark(text: String, open: MutableState<Boolean> = remember { mutableStateOf(false) }) {
     if (text.isEmpty()) return
     var open by open
     IconButton(onClick = { open = true }, Modifier.size(36.dp)) {
@@ -788,7 +788,7 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
             }
         }
     } else if (bar != null && bar.s("hint").isNotEmpty() && p.objs("groups").any { g -> g.objs("rows").any { it.b("tick") } }) {
-        Text(bar.s("hint"), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(bar.s("hint").trimEnd(':'), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     p.objs("groups").forEach { g ->
         var folded by rememberSaveable(g.s("title")) { mutableStateOf(false) }
@@ -825,10 +825,10 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                 Row(Modifier.fillMaxWidth().then(if (go != null) Modifier.clickable { hands.doIt(go, emptyList(), null) } else Modifier).heightIn(min = 50.dp).padding(start = if (tick) 0.dp else 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (tick) Checkbox(checked = name in ticked, onCheckedChange = { on -> if (on) ticked[name] = r.b("desk") else ticked.remove(name) })
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(r.s("name"), fontWeight = FontWeight.Bold)
+                        Row {
+                            Text(r.s("name"), Modifier.alignByBaseline(), fontWeight = FontWeight.Bold)
                             val tags = r.a("tags").map { it.str() }.filter { it.isNotEmpty() }
-                            if (tags.isNotEmpty()) Text("  " + tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (tags.isNotEmpty()) Text("  " + tags.joinToString(" · "), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         (r["backup"] as? JsonArray)?.let { bk ->
@@ -870,12 +870,13 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
                                 val c = cells?.o(key) ?: return@forEach
                                 val text = c.s("text")
                                 val pill = (c["pill"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-                                if (text.isEmpty()) return@forEach
+                                // (a dash fills a column of the page's table; without columns it says nothing)
+                                if (text.isEmpty() || text == "–") return@forEach
                                 if (pill != null) {
                                     AdwPill(text, pill)
                                 } else {
                                     Text(
-                                        (if (head.isNotEmpty() && key !in setOf("name", "state")) "$head: " else "") + text,
+                                        (if (head.isNotEmpty() && key !in setOf("name", "state")) headWord(head) + ": " else "") + text,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (c.b("dim")) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                         fontFamily = if (c.b("mono")) FontFamily.Monospace else null,
@@ -892,6 +893,13 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
     }
     if (p.s("empty").isNotEmpty() && p.objs("groups").all { it.objs("rows").isEmpty() }) Text(p.s("empty"), Modifier.padding(horizontal = Side, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
+
+/** A column's head as a word of a sentence: "VPN ADDRESS" stands over a column, "VPN address" before its value. */
+internal fun headWord(head: String): String =
+    if (head.any { it.isLowerCase() }) head
+    else head.split(' ').mapIndexed { i, w -> if (w in SHORT_FORMS) w else if (i == 0) w.lowercase().replaceFirstChar { it.uppercase() } else w.lowercase() }.joinToString(" ")
+
+private val SHORT_FORMS = setOf("VPN", "VM", "OS", "IP", "DNS", "MAC", "CPU", "RAM", "ID", "CA", "SSH", "LAN")
 
 // ---- a machine's or a desktop's head: its dot, name and state, its line, story and chips; its tabs ----
 @OptIn(ExperimentalLayoutApi::class)

@@ -18,6 +18,10 @@ jobs:
     if: contains(github.event.pull_request.labels.*.name, 'emulator')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [network, restore]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -47,15 +51,15 @@ jobs:
       - name: The network, its first run
         run: |
           pw=$(openssl rand -hex 6); echo "::add-mask::$pw"; echo "PW=$pw" >> "$GITHUB_ENV"
-          export PW=$pw; . tests/emulator/net.sh; first
+          export PW=$pw; . tests/emulator/net.sh; [ "${{ matrix.part }}" = restore ] && OLD=$NEW; first
       - name: Kiwi is tried
-        run: tests/emulator/trial.sh app/build/outputs/apk/debug/app-debug.apk
+        run: tests/emulator/trial.sh app/build/outputs/apk/debug/app-debug.apk ${{ matrix.part }}
       - if: ${{ !cancelled() }}
         run: cat /tmp/kiwi-trial/report.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true; adb logcat -d -t 3000 > /tmp/kiwi-trial/logcat.txt; docker logs kiwi-node > /tmp/kiwi-trial/node.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: emulator
+          name: emulator${{ matrix.part == 'restore' && '-restore' || '' }}
           # never what the network itself is made of (its keys and passwords)
           path: |
             /tmp/kiwi-trial/shots

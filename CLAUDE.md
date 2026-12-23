@@ -267,6 +267,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
   `docs/design/starter.md`), **Join as controller** and **Use a network**, and the VPN.
   A `kiwi://` link (the control page's "Open in Kiwi app") goes straight into Join as controller.
+- **A lost network comes back from the phone** (`RestoreNetwork`, `FirstRun.restore`; `POST /api/setup/restore`, after kiwi-server
+  2.421.0): on a first machine, from its network backup and recovery key. What is refused is known by `reason` (`RestoreRefused`); the
+  phone's key is made anew where the network's keys are of the other kind. No role after it: the network password says whose phone it is.
 - **Every area is the control page's place** (kiwi-server 632): a place path asked with
   `Accept: application/json` answers ui.py's place ({key, title, sub, back, hero, tabs, menu, parts}) with
   `acts` (what each `do` and `go` is on the page: {href}, {post, fields, confirm}, {copy}, {get}, or null:
@@ -461,6 +464,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
 - **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
+  beside it a lost network restored from the phone (`trial.sh APK restore`);
   every area in `areas.txt` and as a picture. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

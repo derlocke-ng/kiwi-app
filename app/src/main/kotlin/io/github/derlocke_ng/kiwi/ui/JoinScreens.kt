@@ -66,6 +66,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NotAnInvite -> R.string.problem_not_an_invite
     Problem.BadName -> R.string.problem_bad_name
     Problem.NoName -> R.string.problem_no_name
+    Problem.CodeVpnSilent -> R.string.problem_code_vpn
     Problem.BlankAddress -> R.string.problem_blank_address
     Problem.NoLocalNetwork -> R.string.problem_no_local_network
     Problem.NoAnswer -> R.string.problem_no_answer
@@ -103,6 +104,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NoBiometric -> R.string.problem_no_biometric
     Problem.WeakPassword -> R.string.problem_weak_password
     Problem.WrongPassword -> R.string.problem_wrong_password
+    Problem.StoreStaysClosed -> R.string.problem_store_stays_closed
     Problem.WrongRecoveryKey -> R.string.problem_wrong_recovery_key
     Problem.Locked -> R.string.problem_locked
     Problem.LastLock -> R.string.problem_last_lock
@@ -134,7 +136,7 @@ private fun Problem.silence(): Int? = when (this) {
 
 /** The problems whose detail is an exception's words, not the control node's. */
 private val TECHNICAL = setOf(
-    Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
+    Problem.NoAnswer, Problem.CodeVpnSilent, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
     Problem.BadAnswer, Problem.VpnFailed, Problem.Unexpected, Problem.NotANetwork,
 )
 
@@ -387,7 +389,10 @@ fun LockedScreen(
                         enabled = !state.busy,
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                            if (!state.busy && password.isNotEmpty()) { onUnlock(Lock.Password, password, false); password = "" }
+                        }),
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

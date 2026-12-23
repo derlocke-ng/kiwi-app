@@ -361,7 +361,7 @@ fun NetworkScreen(
                         itemsIndexed(registry.services, key = { i, o -> "offer $i ${o.url}" }) { _, offer ->
                             // the service's own app where it is on the phone, else its page
                             val app = rememberApp(offer.android)
-                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) {
+                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp), registry.services.count { it.label == offer.label } > 1) {
                                 if (app == null || !app()) onOpen(offer.url, offer.label)
                             }
                         }
@@ -379,7 +379,7 @@ fun NetworkScreen(
                         }
                         itemsIndexed(l.services, key = { i, o -> "linked $li $i ${o.url}" }) { _, offer ->
                             val app = rememberApp(offer.android)
-                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp)) {
+                            OfferCard(offer, app != null, Modifier.padding(horizontal = Gutter, vertical = 4.dp), l.services.count { it.label == offer.label } > 1) {
                                 if (app == null || !app()) onOpen(offer.url, offer.label)
                             }
                         }
@@ -458,8 +458,9 @@ private fun Summary(registry: Registry) {
     }
 }
 
+/** [twice]: another service here has the same name (a Pastebin on two machines), so its address tells them apart. */
 @Composable
-private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifier, twice: Boolean = false, onClick: () -> Unit) {
     val state = if (!offer.checked) State.Unknown else if (offer.ok) State.Ok else State.Bad
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -473,6 +474,7 @@ private fun OfferCard(offer: Offer, hasApp: Boolean, modifier: Modifier = Modifi
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (twice && offer.about.isNotEmpty()) Text(offer.host, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                 if (hasApp) Text(stringResource(R.string.in_its_app), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

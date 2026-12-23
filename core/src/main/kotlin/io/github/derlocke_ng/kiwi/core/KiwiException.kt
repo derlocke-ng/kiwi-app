@@ -31,6 +31,9 @@ enum class Problem {
     /** The phone finds no address for the control node's name. */
     NoName,
 
+    /** Joining through the VPN that a phone's code brings along: it is on, and the control node does not answer through it. */
+    CodeVpnSilent,
+
     /**
      * The phone's DNS answered with a blank address (0.0.0.0), as DNS blockers do: it is not the
      * network's DNS that was asked.
@@ -150,6 +153,9 @@ enum class Problem {
 
     /** The password does not open the key. */
     WrongPassword,
+
+    /** The network password did not open the secret store: a wrong one, or five wrong ones in ten minutes. */
+    StoreStaysClosed,
 
     /** A recovery key that is not this network's (or five wrong ones in ten minutes). */
     WrongRecoveryKey,

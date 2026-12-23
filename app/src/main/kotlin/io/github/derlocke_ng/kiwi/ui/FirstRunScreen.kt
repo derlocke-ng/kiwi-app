@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.FirstRunState
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.Question
+import io.github.derlocke_ng.kiwi.core.Rekey
 import io.github.derlocke_ng.kiwi.core.SetupForm
 import io.github.derlocke_ng.kiwi.core.Starter
 import io.github.derlocke_ng.kiwi.core.controllerNameFrom
@@ -77,18 +78,25 @@ fun FirstRunScreen(
     /** The phone has no screen lock: its controller key would have no place to rest. Said first, not at the end. */
     noLock: Boolean = false,
     onSetLock: () -> Unit = {},
+    /** Come to bring a network back from its backup ([RestoreNetwork]), not to make a new one. */
+    restore: Boolean = false,
+    onBackup: (android.net.Uri) -> Unit = {},
+    onRestore: (code: String, opens: String, password: String, name: String, unsigned: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onOpenPage: () -> Unit = {},
 ) {
+    var restoring by rememberSaveable { mutableStateOf(restore) }
     when {
         state.made != null -> Recovery(state, onDone)
         state.compare != null -> Compare(state.compare, onSame)
         state.form == null -> Find(state, onAt, noLock, onSetLock)
-        else -> Questions(state, model, onMake, onHoster, onAgain, onCode, onSetLock)
+        restoring -> RestoreNetwork(state, model, onBackup, onCode, onRestore, { restoring = false }, onOpenPage, onSetLock)
+        else -> Questions(state, model, onMake, onHoster, onAgain, onCode, onSetLock) { restoring = true }
     }
 }
 
 /** A screen lock first: what it is for, and the way to the phone's settings. */
 @Composable
-private fun LockFirst(onSetLock: () -> Unit) {
+internal fun LockFirst(onSetLock: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.first_lock), fontWeight = FontWeight.SemiBold)
@@ -100,7 +108,7 @@ private fun LockFirst(onSetLock: () -> Unit) {
 
 /** The setup code from the machine's screen: typed first, and again where it was wrong. */
 @Composable
-private fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
+internal fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
     OutlinedTextField(
         value = code,
         onValueChange = { onCode(it.trim()) },
@@ -182,6 +190,7 @@ private fun Questions(
     onAgain: () -> Unit,
     onCode: (code: String, then: () -> Unit) -> Unit,
     onSetLock: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val form = state.form ?: return
     val all = form.steps.flatMap { it.questions }
@@ -233,36 +242,13 @@ private fun Questions(
                 ) { Text(stringResource(R.string.next)) }
             }
             if (missing.isNotEmpty()) Text(stringResource(R.string.first_missing, missing.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (page == 0 && !state.busy) RestoreCard(onRestore)
         } else {
             Text(stringResource(R.string.first_last), style = MaterialTheme.typography.headlineMedium)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.join_name)) },
-                isError = !isControllerName(name),
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.first_password)) },
-                supportingText = { Text(state.wrong["password"] ?: stringResource(R.string.first_password_what, PAGE_PASSWORD)) },
-                isError = state.wrong.containsKey("password"),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-            )
-            OutlinedTextField(
-                value = again,
-                onValueChange = { again = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.first_password_again)) },
-                isError = again.isNotEmpty() && again != password,
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            PhoneAndPassword(
+                name, null, { name = it },
+                password, state.wrong["password"], { password = it },
+                again, { again = it }, !state.busy,
             )
             // what the control node found wrong, by question: said here, and the way back to it
             state.wrong.filterKeys { it !in setOf("password", "code") }.forEach { (id, why) ->
@@ -289,6 +275,55 @@ private fun Questions(
             }
         }
     }
+}
+
+/** This phone's name as a controller, and the network password twice: the last page of a first run and of a restore. */
+@Composable
+internal fun PhoneAndPassword(
+    name: String,
+    nameWrong: String?,
+    onName: (String) -> Unit,
+    password: String,
+    passwordWrong: String?,
+    onPassword: (String) -> Unit,
+    again: String,
+    onAgain: (String) -> Unit,
+    enabled: Boolean,
+    label: Int = R.string.first_password,
+) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onName,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.join_name)) },
+        supportingText = nameWrong?.let { { Text(it) } },
+        isError = nameWrong != null || !isControllerName(name),
+        enabled = enabled,
+        singleLine = true,
+    )
+    OutlinedTextField(
+        value = password,
+        onValueChange = onPassword,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(label)) },
+        supportingText = { Text(passwordWrong ?: stringResource(R.string.first_password_what, PAGE_PASSWORD)) },
+        isError = passwordWrong != null,
+        enabled = enabled,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+    )
+    OutlinedTextField(
+        value = again,
+        onValueChange = onAgain,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.first_password_again)) },
+        isError = again.isNotEmpty() && again != password,
+        enabled = enabled,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+    )
 }
 
 /** One question, by its kind. */
@@ -357,20 +392,19 @@ private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRu
 private fun Question.lookupOf(): String = "master_where"
 
 
-/** The recovery key, once: kept out of screenshots, and written down before anything else. */
+/** The recovery key, once: kept out of screenshots, and on only with its last characters typed back. */
 @Composable
 private fun Recovery(state: FirstRunState, onDone: () -> Unit) {
     val made = state.made ?: return
     KeepOutOfScreenshots()
+    var typed by remember { mutableStateOf("") }
     Page {
-        Text(stringResource(R.string.first_made), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.first_recovery_what))
-        Card(Modifier.fillMaxWidth()) {
-            Text(made.recoveryKey, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge)
-        }
+        Text(stringResource(if (made.restored) R.string.restore_done else R.string.first_made), style = MaterialTheme.typography.headlineMedium)
+        // a restored network that keeps its own recovery key has none to show: Kiwi goes on by itself
+        if (made.recoveryKey.isNotEmpty()) KeyWrittenDown(made.recoveryKey, stringResource(R.string.first_recovery_apart), typed) { typed = it }
         if (made.error.isNotEmpty()) Text(made.error, color = MaterialTheme.colorScheme.error)
         Trouble(state.problem, state.detail)
-        Button(onClick = onDone) { Text(stringResource(R.string.first_written)) }
+        Button(onClick = onDone, enabled = !state.busy && (made.recoveryKey.isEmpty() || Rekey.typedRight(made.recoveryKey, typed))) { Text(stringResource(R.string.next)) }
     }
 }
 

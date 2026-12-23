@@ -177,6 +177,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     val context = LocalContext.current
                     val browse = { url: String -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
                     var asking by rememberSaveable { mutableStateOf(false) }
+                    var restoring by rememberSaveable { mutableStateOf(false) }
                     // looked at again when the owner comes back from the phone's settings
                     var noLock by remember { mutableStateOf(!model.can(Lock.ScreenLock)) }
                     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -196,7 +197,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         }
                     }
                     if (asking || model.firstRun.starter != null || model.firstRun.made != null) {
-                        BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; model.firstRunAgain() }
+                        BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; restoring = false; model.firstRunAgain() }
                         // its questions asked here; the hoster's sign-in opens in the browser
                         FirstRunScreen(
                             model.firstRun, Build.MODEL,
@@ -205,14 +206,18 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             onMake = { code, answers, password, name, apps -> model.firstRunMake(code, answers, password, name, null, apps) },
                             onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
                             onDone = model::firstRunDone,
-                            onAgain = { asking = false; model.firstRunAgain() },
+                            onAgain = { asking = false; restoring = false; model.firstRunAgain() },
                             onCode = model::firstRunCode,
                             noLock = noLock,
                             onSetLock = setLock,
+                            restore = restoring,
+                            onBackup = model::firstRunBackup,
+                            onRestore = model::firstRunRestore,
+                            onOpenPage = { model.firstRun.starter?.let { browse(it.url) } },
                         )
                     } else {
                         // the starter, EtchDroid and the first machine's page open in the phone's browser
-                        StartNetworkScreen(onOpen = browse, onJoin = { way = "run" }, onFirstRun = { asking = true })
+                        StartNetworkScreen(onOpen = browse, onJoin = { way = "run" }, onRestore = { restoring = true; asking = true }, onFirstRun = { asking = true })
                     }
                 }
                 else -> if (scanning) {
@@ -291,11 +296,24 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
             if (model.noPerson) {
-                NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null) { model.lock() }
+                val context = LocalContext.current
+                // whoever has the network password says it on the control page: in Kiwi, or before the page moved in the browser
+                var page by remember { mutableStateOf<String?>(null) }
+                val controllers = session.membership.url + "/controllers"
+                val setIt = {
+                    if (session.membership.pin == null) page = controllers
+                    else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(controllers)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Unit
+                }
+                NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null, setIt) { model.lock() }
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
                 }
                 if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
+                page?.let { url ->
+                    val host = Uri.parse(url).host.orEmpty().lowercase()
+                    Web(url, host.substringBefore('.'), session.membership.caPem, listOf(host), { it.lowercase() == host }, model.lookup) { page = null }
+                }
             } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
     }
@@ -588,7 +606,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             )
             val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
                 when (name) {
-                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it, toPage) }
+                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it) { to -> if (to.startsWith("/")) openPlace(to) else toPage(to) } }
                     "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
                         ?.let { MachineDetails(it) }
@@ -721,8 +739,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             },
                             above = {
                                 KiwiOwnTop(
-                                    model.seen, openStore, model::publishRestored, model.publishing, model::haveIt, model.steps,
+                                    model.seen, openStore, { without -> model.publishRestored(without) }, model.publishing, model::haveIt, model.steps,
                                     { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) }, openStep,
+                                    me = session.membership.name,
                                     phoneVpn = vpn?.seen?.let { v -> phoneVpnBefore(model.steps, model.seen.network?.machines.orEmpty().any { it.role == "master" }, v.has, v.on, v.auto) },
                                     onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                                 )
@@ -741,7 +760,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openPage,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
-                        onPublishRestored = model::publishRestored,
+                        onPublishRestored = { without -> model.publishRestored(without) },
+                        me = session.membership.name,
                         publishing = model.publishing,
                         page = model.homePage,
                         onTo = toPage,

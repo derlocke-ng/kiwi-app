@@ -7,6 +7,7 @@ import kage.Age
 import kage.crypto.mlkem.MlKem768X25519Recipient
 import kage.crypto.x25519.X25519Recipient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -206,6 +207,9 @@ class FakeControlNode(
     /** Who published the restored network (`POST /api/restored/publish`): [machines] then says `"restored": null`. */
     val published = mutableListOf<String>()
 
+    /** The controllers left out as it was published. */
+    val leftOut = mutableListOf<String>()
+
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
     var lead: String? = null
@@ -318,6 +322,13 @@ class FakeControlNode(
 
     /** What `GET /api/setup` was asked with: what this Kiwi draws. */
     var setupAsked = ""
+
+    /** A restore on the first machine (`POST /api/setup/restore`): the form's fields as they came, whether the network's keys are
+     *  hybrid, whether its backup is signed, the recovery key it makes (an older backup), and the role this phone then has. */
+    val restores = mutableListOf<Map<String, String>>()
+    var restoreHybrid = false
+    var restoreSigned = true
+    var restoreMakes: String? = null
 
     /** Whether the setup code can be asked by itself (`POST /api/setup/code`); an older starter cannot. */
     var setupCodeAsked = true
@@ -763,6 +774,39 @@ class FakeControlNode(
                     text("code") != "abcd-1234" -> x.sendText(400, """{"error": "Not this machine's setup code.", "wrong": {"code": "Not this machine's setup code."}}""")
                     else -> x.sendText(200, """{"ok": true}""")
                 }
+                "POST /api/setup/restore" -> {
+                    // the form, a part at a time: its name, and what is in it
+                    val line = "--" + x.requestHeaders.getFirst("Content-Type").orEmpty().substringAfter("boundary=", "none").trim('"')
+                    val form = raw.split(line).mapNotNull { part ->
+                        Regex("name=\"([^\"]+)\"").find(part)?.let { it.groupValues[1] to part.substringAfter("\r\n\r\n").removeSuffix("\r\n") }
+                    }.toMap()
+                    fun no(reason: String, why: String, status: Int = 400) = x.send(status, "error" to why, "reason" to reason)
+                    restores += form
+                    val name = form["controller_name"].orEmpty()
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        !setupOpen -> x.send(409, "error" to "This machine has its network already.")
+                        form["code"] == "5555-5555" -> x.sendText(429, """{"error": "Five wrong setup codes.", "locked_until": 5, "wrong": {"code": "Five wrong setup codes."}}""")
+                        form["code"] != "abcd-1234" -> no("code", "That is not the setup code.")
+                        !restoreSigned && form["unsigned"] != "1" -> no("unsigned-copy", "This network backup has no signature.")
+                        form["recovery"] != "AGE-SECRET-KEY-1RIGHT" && form["recovery"] != "an old passphrase" -> no("copy-key-wrong", "That recovery key does not open this network backup.")
+                        name in controllers -> no("controller-name", "The network has a controller named $name already: take another name.")
+                        (form["controller_key"].orEmpty().length > 100) != restoreHybrid -> no("controller-key", "The network's keys are of the other kind.")
+                        else -> {
+                            setupOpen = false
+                            controllers[name] = form["controller_key"].orEmpty()
+                            tokens["token-restored"] = name
+                            x.sendText(200, buildJsonObject {
+                                put("recovery_key", restoreMakes)
+                                put("token", "token-restored")
+                                put("network", buildJsonObject { put("domain", "home"); put("control_url", "https://control.kiwi.home"); put("ca", ca.pem) })
+                                put("controller", name)
+                                put("role", "")
+                                put("error", "")
+                            }.toString())
+                        }
+                    }
+                }
                 "GET /api/setup", "POST /api/setup" -> when {
                     old -> x.sendText(404, """{"detail": "Not Found"}""")
                     !setupOpen -> x.send(409, "error" to "This machine has its network already.")
@@ -863,6 +907,7 @@ class FakeControlNode(
                             val waited = Regex("\"restored\":\\s*\\{").containsMatchIn(machines)
                             if (waited) {
                                 published += who
+                                (body["remove"] as? JsonArray)?.forEach { leftOut += (it as JsonPrimitive).content }
                                 machines = machines.replace(Regex("\"restored\":\\s*\\{[^}]*\\}"), "\"restored\": null")
                             }
                             x.sendText(200, """{"published": $waited}""")

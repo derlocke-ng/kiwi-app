@@ -90,7 +90,7 @@ fun JoinAskDialog(
  * secret store is closed, so the control node cannot know whose it is; the network password opens it.
  */
 @Composable
-fun NoPersonScreen(name: String, onOpenStore: (() -> Unit)? = null, onLock: () -> Unit) {
+fun NoPersonScreen(name: String, onOpenStore: (() -> Unit)? = null, onSetIt: () -> Unit = {}, onLock: () -> Unit) {
     if (onOpenStore != null) {
         return Page {
             Text(stringResource(R.string.store_closed_title), style = MaterialTheme.typography.headlineLarge)
@@ -104,6 +104,9 @@ fun NoPersonScreen(name: String, onOpenStore: (() -> Unit)? = null, onLock: () -
         Text(stringResource(R.string.person_wait_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.this_phone_is, name))
         androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedButton(onClick = onLock) { Text(stringResource(R.string.lock_now)) }
+        // a network just restored has no other admin at hand: its network password is one
+        Text(stringResource(R.string.person_wait_self), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onSetIt, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.person_wait_page)) }
+        OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) }
     }
 }

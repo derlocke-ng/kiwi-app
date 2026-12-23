@@ -316,6 +316,36 @@ class ControlApi(
         }
     }
 
+    /**
+     * A form with one [file] in it, named [fileName] in the field [fileField] (`multipart/form-data`), as the page's own
+     * sends one. Never sent twice on a broken connection; what is done with it may take minutes.
+     */
+    fun upload(path: String, fields: List<Pair<String, String>>, fileField: String, fileName: String, file: ByteArray): Answer {
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .apply { fields.forEach { (k, v) -> addFormDataPart(k, v) } }
+            .addFormDataPart(fileField, fileName, file.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+        val request = Request.Builder()
+            .url(base + path)
+            .header("Accept", "application/json")
+            .header(OWN, OWN_SCREENS)
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .post(body)
+            .build()
+        try {
+            sender.newBuilder().writeTimeout(60, TimeUnit.SECONDS).readTimeout(300, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                clock(response)
+                pastTheDoor(response)
+                val source = response.body.source()
+                if (source.request(MOST_READ + 1)) throw KiwiException(Problem.BadAnswer)
+                val json = runCatching { Json.parseToJsonElement(source.buffer.readUtf8()).jsonObject }.getOrElse { JsonObject(emptyMap()) }
+                return Answer(response.code, json, response.header("Location"), response.header("Retry-After")?.toLongOrNull()).also { up(it.status, it.text("error")) }
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
     /** A GET whose answer is text, not JSON (a job's whole log): the status and the text. */
     fun text(path: String): Pair<Int, String> {
         val request = Request.Builder()

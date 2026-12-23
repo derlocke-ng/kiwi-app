@@ -1,4 +1,4 @@
-"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | ways  -- beside the throwaway control node, in its container.
+"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | ways | backup | all_admins  -- beside the throwaway control node, in its container.
 
 The network lives for one run. Its password comes in PW, its first controller's key (laptop-2) rests in /io."""
 import base64, http.cookiejar, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -35,11 +35,23 @@ def setup(code):
     open("/io/recovery.key", "w").write(said["recovery_key"])
 
 
-def login():
-    """The secret store opened as the page's own login does it."""
+def page():
+    """The control page, logged in with the network password."""
     o = urllib.request.build_opener(urllib.request.HTTPSHandler(context=X), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     fields = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', o.open(B + "/login").read().decode()), password=os.environ["PW"])
-    print(o.open(urllib.request.Request(B + "/login", data=urllib.parse.urlencode(fields).encode(), headers={"Origin": B})).url)
+    return o, o.open(urllib.request.Request(B + "/login", data=urllib.parse.urlencode(fields).encode(), headers={"Origin": B})).url
+
+
+def login():
+    """The secret store opened as the page's own login does it."""
+    print(page()[1])
+
+
+def all_admins():
+    """Controllers' roles off, on the page: what a person may do after a restore from a backup that names nobody's controllers."""
+    o, _ = page()
+    csrf = re.search(r'name="csrf" value="([^"]+)"', o.open(B + "/controllers").read().decode()).group(1)
+    print(o.open(urllib.request.Request(B + "/controllers/roles", data=urllib.parse.urlencode({"csrf": csrf, "on": ""}).encode(), headers={"Origin": B})).url)
 
 
 def front():
@@ -69,6 +81,13 @@ def second(a, b):
         fleet["hosts"]["cobbler-b"] = {"role": "master", "target": "debian", "disk": "auto", "master": {
             "vpn-client": {"vpn_provider": "riseup"}, "mesh_subnet": "10.163.0.0/16", "vpn-server": {"wg_host": b}}}
     written(change)
+
+
+def backup():
+    """The network backup as a controller saves it."""
+    r = urllib.request.Request(B + "/backups/network.tar", headers={"Authorization": "Bearer " + token()})
+    with urllib.request.urlopen(r, context=X, timeout=200) as a:
+        open("/io/network.tar", "wb").write(a.read())
 
 
 def spare():
@@ -140,4 +159,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "ways": ways}[what](*more)
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "ways": ways, "backup": backup, "all_admins": all_admins}[what](*more)

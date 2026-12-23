@@ -211,13 +211,30 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * What a setting is for, as it stands under it: one line. A longer help is its first sentence where that is
+ * short enough, and all of it behind the ⓘ (second), as the control page does with a long one.
+ */
+internal fun shortHelp(help: String): Pair<String, String> {
+    if (help.length <= ONE_LINE) return help to ""
+    val first = help.split(SENTENCE_END, limit = 2).first().trim().trimEnd('.')
+    return (if (first.length <= ONE_LINE) first else "") to help
+}
+
+private const val ONE_LINE = 52
+
+// a sentence ends at its full stop, at a semicolon or a dash, not at "e.g."
+private val SENTENCE_END = Regex("""(?<!e\.g|i\.e)\.\s+|;\s+|\s+[—–]\s+""")
+
 /** One setting, by its kind; [change] is what the owner made of it here, or null. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, enabled: Boolean, onChange: (Change?) -> Unit) {
     // what the field says when nothing is set here: what every machine has
     val inherited = f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_inherited, it) }
-    val supporting = wrong ?: listOfNotNull(f.help.takeIf { it.isNotEmpty() }, inherited.takeIf { f.value == null && ofOne }).joinToString(" ")
+    val (line, all) = shortHelp(f.help)
+    val info: (@Composable () -> Unit)? = if (all.isEmpty()) null else ({ InfoMark(all) })
+    val supporting = wrong ?: inherited?.takeIf { f.value == null && ofOne }.let { from -> listOfNotNull((if (from != null) line.trimEnd('.') else line).takeIf { it.isNotEmpty() }, from) }.joinToString(" · ")
     when {
         f.type == "bool" -> {
             val on = (change as? Change.Yes)?.on ?: (f.shown == "yes" || f.shown == "true")
@@ -226,10 +243,13 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                 supportingContent = supporting.takeIf { it.isNotEmpty() }?.let { { Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) } },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 trailingContent = {
-                    Switch(checked = on, enabled = enabled, onCheckedChange = { now ->
-                        val was = f.shown == "yes" || f.shown == "true"
-                        onChange(if (now == was) null else Change.Yes(now))
-                    })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        info?.invoke()
+                        Switch(checked = on, enabled = enabled, onCheckedChange = { now ->
+                            val was = f.shown == "yes" || f.shown == "true"
+                            onChange(if (now == was) null else Change.Yes(now))
+                        })
+                    }
                 },
             )
         }
@@ -252,6 +272,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                 },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        info?.invoke()
                         if (!below) Text(chosen, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -287,7 +308,10 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
         f.type == "modules" -> {
             val chosen = (change as? Change.Modules)?.names ?: f.modules ?: f.inheritedModules.orEmpty()
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(f.label, style = MaterialTheme.typography.bodyLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    info?.invoke()
+                }
                 if (supporting.isNotEmpty()) Text(supporting, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     f.choices.forEach { c ->
@@ -318,10 +342,11 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                             wrong ?: when {
                                 change == Change.Clear -> stringResource(R.string.settings_cleared)
                                 f.set -> stringResource(R.string.settings_secret_set)
-                                else -> f.help
+                                else -> line
                             },
                         )
                     },
+                    trailingIcon = info,
                     isError = wrong != null,
                     enabled = enabled && change != Change.Clear,
                     singleLine = true,
@@ -346,6 +371,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
                 supportingText = supporting.takeIf { it.isNotEmpty() || !f.editable }?.let {
                     { Text(if (!f.editable) stringResource(R.string.settings_on_the_page) else it) }
                 },
+                trailingIcon = info,
                 isError = wrong != null,
                 enabled = enabled && f.editable,
                 singleLine = !f.multiline,

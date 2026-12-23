@@ -290,6 +290,9 @@ class PicturesTest {
         HomeScreen(fine.copy(network = network.copy(restored = io.github.derlocke_ng.kiwi.core.Restored(1765300000L))), "control.gate.home", {}, {}, {}, onPublishRestored = {})
     }
 
+    @Test
+    fun restoredPublish() = picture("restored-publish") { PublishDialog(listOf("laptop", "old-phone", "desk-pc"), {}, {}) }
+
     // Home, Machines and Services as the control page shows them on a phone, from what kiwi-server's page preview answers
     private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
 
@@ -999,6 +1002,47 @@ class PicturesTest {
                 ),
                 wrong = mapOf("code" to "That is not the setup code. After five wrong tries, wait ten minutes."),
             ),
+        ),
+    )
+
+    private fun restoring(page: Int, change: (io.github.derlocke_ng.kiwi.FirstRunState) -> io.github.derlocke_ng.kiwi.FirstRunState): @Composable () -> Unit = {
+        RestoreNetwork(
+            change(io.github.derlocke_ng.kiwi.FirstRunState(starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)))),
+            "Pixel 9", {}, { _, _ -> }, { _, _, _, _, _ -> }, {}, {}, {}, startAt = page,
+        )
+    }
+
+    private val chosen = io.github.derlocke_ng.kiwi.core.NetworkBackup("fleet-20261221-0300.tar", ByteArray(9))
+
+    @Test
+    fun restoreNetwork() = picture("restore-network", content = restoring(0) { it })
+
+    @Test
+    fun restoreNetworkWrongKey() = picture(
+        "restore-network-wrong-key",
+        content = restoring(0) { it.copy(backup = chosen, wrong = mapOf("copy-key-wrong" to "That recovery key does not open this network backup.")) },
+    )
+
+    @Test
+    fun restoreNetworkOlder() = picture(
+        "restore-network-older",
+        content = restoring(0) { it.copy(backup = io.github.derlocke_ng.kiwi.core.NetworkBackup("fleet-old.tar.enc", "Salted__12345678".toByteArray())) },
+    )
+
+    @Test
+    fun restoreNetworkPhone() = picture(
+        "restore-network-phone",
+        content = restoring(1) { it.copy(backup = chosen, wrong = mapOf("controller-name" to "The network has a controller named pixel-9 already: take another name.")) },
+    )
+
+    @Test
+    fun restoreNetworkNoAnswer() = picture("restore-network-no-answer", content = restoring(1) { it.copy(backup = chosen, problem = Problem.NoAnswer) })
+
+    @Test
+    fun firstRunRecoveryKey() = picture(
+        "first-run-recovery-key",
+        content = firstRun(
+            io.github.derlocke_ng.kiwi.FirstRunState(made = io.github.derlocke_ng.kiwi.core.Made("AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ8XNZWT", "t", "home", null, null, "", restored = true)),
         ),
     )
 

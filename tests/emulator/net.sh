@@ -1,7 +1,7 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.420.1}
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.422.0}
 IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
 N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -24,7 +24,7 @@ first() {
   mkdir -p "$W"/{fleet,fleet2,io}; cp "$HERE"/node/*.py "$W/io/"
   $P network create --subnet 10.89.1.0/24 kiwi-trial >/dev/null
   node $OLD first || return 1
-  net setup "$($P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1)" && net front && node $OLD && net login
+  net setup "$(setup_code)" && net front && node $OLD && net login
 }
 
 # two masters, each at its own address and both at the one that answers names (10.162.254.53), and a machine behind both
@@ -64,4 +64,7 @@ spare() {
     $IMAGE:$NEW serve /fleet/fleet.yaml --listen 0.0.0.0:8740 --wait >/dev/null
   wait_page kiwi-spare http://127.0.0.1:8740 && $P exec -d kiwi-spare python3 /io/front.py 8740 >/dev/null
 }
+# the network lost but for its backup and its recovery key ($W/io), and a new first machine at the same address
+lost() { net backup && $P rm -f kiwi-node >/dev/null && mv "$W/fleet" "$W/fleet-lost" && mkdir "$W/fleet" && node $NEW first; }
+setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
 down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }

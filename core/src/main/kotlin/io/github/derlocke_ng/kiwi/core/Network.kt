@@ -60,8 +60,11 @@ data class Network(
         get() = machines.flatMap { m -> m.sites.map { Service(it, m.name, it in m.adminSites) } }
 }
 
-/** A network restored from a network backup that waits to be published; [at] in seconds since 1970, where said. */
-data class Restored(val at: Long?)
+/**
+ * A network restored from a network backup that waits to be published; [at] in seconds since 1970, where said. [controllers]:
+ * whose key opens the secret store again; one removed since that backup is among them, and only a person can tell.
+ */
+data class Restored(val at: Long?, val controllers: List<String> = emptyList())
 
 /** How a machine was at the last look. */
 enum class State { Ok, Warn, Bad, Down, Unknown }
@@ -189,7 +192,7 @@ object Reading {
         val exits = (json["exits"] as? JsonObject).orEmpty().mapNotNull { (g, m) -> (m as? JsonPrimitive)?.takeIf { it.isString }?.let { g to it.content } }.toMap()
         val newer = json.texts("newer_release").filter { n -> machines.any { it.name == n } }
         // any object, even one without its time, means it waits: the control node publishes nothing until then
-        val restored = (json["restored"] as? JsonObject)?.let { Restored((it["at"] as? JsonPrimitive)?.doubleOrNull?.toLong()?.takeIf { at -> at > 0 }) }
+        val restored = (json["restored"] as? JsonObject)?.let { Restored((it["at"] as? JsonPrimitive)?.doubleOrNull?.toLong()?.takeIf { at -> at > 0 }, it.texts("controllers")) }
         return Network(json.text("domain").orEmpty(), machines, changed, masters, exits, newer, restored)
     }
 
