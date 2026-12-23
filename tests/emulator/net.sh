@@ -55,7 +55,7 @@ config() {
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
 # names before the VPN is up: the LAN's name server
-lan_names() { $P build -q -t kiwi-trial-master "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --server=1.1.1.1 >/dev/null; }
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --server=1.1.1.1 >/dev/null; }
 
 # the spare control node, with a copy of the network as it is now
 spare() {

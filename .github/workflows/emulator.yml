@@ -51,7 +51,7 @@ jobs:
       - name: Kiwi is tried
         run: tests/emulator/trial.sh app/build/outputs/apk/debug/app-debug.apk
       - if: ${{ !cancelled() }}
-        run: cat /tmp/kiwi-trial/report.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY"; adb logcat -d -t 3000 > /tmp/kiwi-trial/logcat.txt; docker logs kiwi-node > /tmp/kiwi-trial/node.log 2>&1 || true
+        run: cat /tmp/kiwi-trial/report.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true; adb logcat -d -t 3000 > /tmp/kiwi-trial/logcat.txt; docker logs kiwi-node > /tmp/kiwi-trial/node.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
