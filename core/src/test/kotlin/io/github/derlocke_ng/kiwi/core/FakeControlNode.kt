@@ -907,7 +907,7 @@ class FakeControlNode(
                             val waited = Regex("\"restored\":\\s*\\{").containsMatchIn(machines)
                             if (waited) {
                                 published += who
-                                (Json.parseToJsonElement(x.requestBody.readBytes().decodeToString()).jsonObject["remove"] as? JsonArray)?.forEach { leftOut += (it as JsonPrimitive).content }
+                                (body["remove"] as? JsonArray)?.forEach { leftOut += (it as JsonPrimitive).content }
                                 machines = machines.replace(Regex("\"restored\":\\s*\\{[^}]*\\}"), "\"restored\": null")
                             }
                             x.sendText(200, """{"published": $waited}""")
