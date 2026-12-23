@@ -31,6 +31,9 @@ enum class Problem {
     /** The phone finds no address for the control node's name. */
     NoName,
 
+    /** Joining through the VPN that a phone's code brings along: it is on, and the control node does not answer through it. */
+    CodeVpnSilent,
+
     /**
      * The phone's DNS answered with a blank address (0.0.0.0), as DNS blockers do: it is not the
      * network's DNS that was asked.

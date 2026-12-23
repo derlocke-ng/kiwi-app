@@ -2273,8 +2273,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 joinTrying(link, name, password, again = oneTime != null)
             } catch (e: KiwiException) {
                 if (oneTime != null) vpn.restore(before)
+                // that VPN was Kiwi's to put on: asking whether it is on would send its owner to look for nothing
+                val silent = oneTime != null && e.problem in SILENT
                 // the key it would have joined with stays shown: a code someone else used first is told by it
-                session = Session.Out(problem = e.told(), detail = e.detail, fingerprint = (session as? Session.Out)?.fingerprint)
+                session = Session.Out(problem = if (silent) Problem.CodeVpnSilent else e.told(), detail = e.detail, fingerprint = (session as? Session.Out)?.fingerprint)
                 return@launch
             }
             val me = joined.membership

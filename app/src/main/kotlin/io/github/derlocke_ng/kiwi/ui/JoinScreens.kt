@@ -66,6 +66,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NotAnInvite -> R.string.problem_not_an_invite
     Problem.BadName -> R.string.problem_bad_name
     Problem.NoName -> R.string.problem_no_name
+    Problem.CodeVpnSilent -> R.string.problem_code_vpn
     Problem.BlankAddress -> R.string.problem_blank_address
     Problem.NoLocalNetwork -> R.string.problem_no_local_network
     Problem.NoAnswer -> R.string.problem_no_answer
@@ -134,7 +135,7 @@ private fun Problem.silence(): Int? = when (this) {
 
 /** The problems whose detail is an exception's words, not the control node's. */
 private val TECHNICAL = setOf(
-    Problem.NoAnswer, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
+    Problem.NoAnswer, Problem.CodeVpnSilent, Problem.NoName, Problem.BlankAddress, Problem.NoLocalNetwork, Problem.NotTrusted, Problem.NotAControlNode,
     Problem.BadAnswer, Problem.VpnFailed, Problem.Unexpected, Problem.NotANetwork,
 )
 
