@@ -279,10 +279,13 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             session, model.awayMachines, model.awayOpening, model.awayEnded,
             onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
             restarting = model.downNow().firstOrNull { it.control }?.name,
+            spare = model.spare,
+            onSpare = model::askTakeOver,
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
+            model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
         }
         is Session.In -> {
             val key = session.membership.url
@@ -405,6 +408,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onJob = { navController.navigate("job/$it") },
                     joining = model.joinAsks.map { it.name },
                     onJoining = model::showJoin,
+                    spare = model.spare,
+                    onSpare = model::askTakeOver,
                 )
             }
         },
@@ -605,6 +610,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             model.joinShown?.let { ask ->
                 JoinAskDialog(ask, model.joinBusy, model.joinProblem, { model.answerJoin(true) }, { model.answerJoin(false) }, model::joinLater)
             }
+            model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(

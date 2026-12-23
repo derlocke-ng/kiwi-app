@@ -98,6 +98,7 @@ internal fun noticeText(n: io.github.derlocke_ng.kiwi.Notice): String = when (n.
     io.github.derlocke_ng.kiwi.Notice.What.Published -> stringResource(R.string.notice_published)
     io.github.derlocke_ng.kiwi.Notice.What.FullTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_everything))
     io.github.derlocke_ng.kiwi.Notice.What.SplitTunnel -> stringResource(R.string.notice_tunnel, n.id, stringResource(R.string.vpn_network))
+    io.github.derlocke_ng.kiwi.Notice.What.TookOver -> stringResource(R.string.notice_took_over, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Said -> n.id
     io.github.derlocke_ng.kiwi.Notice.What.JobEnded -> stringResource(
         R.string.notice_job, n.job?.let { actionText(it.action, it.machines, it.module) } ?: n.id, stringResource(jobState(n.state).first),

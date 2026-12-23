@@ -264,7 +264,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     }
 
     /** Log in with the opened key. */
-    fun login(membership: Membership, key: AgeKey): ControlApi = Controller.login(membership, key, lookup)
+    fun login(membership: Membership, key: AgeKey, at: String? = null): ControlApi = Controller.login(membership, key, lookup, at)
 
     /** Drop the membership and the key. The control node still lists this phone until it is removed there. */
     // one change of the kept file at a time (WRITING): each reads it, then writes it whole

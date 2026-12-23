@@ -1359,6 +1359,39 @@ class PicturesTest {
         )
     }
 
+    /** The control node is gone, and its spare can go on: offered, asked, under way, and why it did not. */
+    @Test
+    fun awaySpare() = picture("away-spare") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
+            emptyList(), opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true, spare = theSpare,
+        )
+    }
+
+    private val theSpare = io.github.derlocke_ng.kiwi.core.SpareSeen("quince", 1766398320)
+
+    @Test
+    fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }
+
+    // (the question without its window: a field in a dialog never lets a picture settle)
+    @Composable
+    private fun Asked(ask: io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver) = androidx.compose.foundation.layout.Column(
+        Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+    ) { TakeOverAsk(ask, "", {}, {}) }
+
+    @Test
+    fun spareAsk() = picture("spare-ask") { Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare)) }
+
+    @Test
+    fun spareTakes() = picture("spare-takes") {
+        TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, running = true, step = "Taking its newest network data"), { _, _ -> }, {})
+    }
+
+    @Test
+    fun spareBusy() = picture("spare-busy") {
+        Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, problem = Problem.Refused to "damson answers and does not hand over: an apply runs", busy = true))
+    }
+
     /** Unlocking while the control node says nothing: the machines that wait, with the login still going on. */
     @Test
     fun awayAsking() = picture("away-asking") {
