@@ -138,6 +138,7 @@ restore() {
 restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U tap laptop-2; sleep 1; U shot restore-publish; U tap Publish; gone_from "Restored from a network backup" 40 && U shot restore-published && ! net ask GET /api/me >/dev/null 2>&1; }
 
 adb shell cmd uimode night yes >/dev/null
+adb shell settings put global hide_error_dialogs 1       # the launcher of a busy emulator "is not responding", over Kiwi
 if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
