@@ -3443,25 +3443,28 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         listeningTo = now.api
         listening = viewModelScope.launch {
             var wait = 5_000L
+            var last = ""
             while (stillIn(now) && inFront) {
                 var first = true
+                val began = android.os.SystemClock.elapsedRealtime()
                 val stream = Changes(now.api).also { changes = it }
                 try {
                     io {
                         stream.watch(
                             onDown = { list -> viewModelScope.launch { heardDown(now, list) } },
                             onWaiting = { list -> viewModelScope.launch { if (stillIn(now)) waits = list } },
-                        ) {
-                            // the first mark is the one it starts with: nothing changed yet (and who waits is said after it)
-                            if (first) {
-                                first = false
-                                viewModelScope.launch { if (stillIn(now)) waits = emptyList() }
-                            } else {
-                                viewModelScope.launch { changed(now) }
-                            }
+                        ) { mark ->
+                            // the first mark is the one it starts with (who waits is said after it): something changed only
+                            // where it is not the last one of the stream before
+                            val news = !first || last.isNotEmpty() && mark != last
+                            if (first) viewModelScope.launch { if (stillIn(now)) waits = emptyList() }
+                            first = false
+                            last = mark
+                            if (news) viewModelScope.launch { changed(now) }
                         }
                     }
-                    wait = 5_000L
+                    // its token ran out after ten minutes: opened again with a new one, at once
+                    wait = if (android.os.SystemClock.elapsedRealtime() - began > 60_000L) 200L else 5_000L
                 } catch (e: KiwiException) {
                     if (e.problem == Problem.LoggedOut) {
                         loggedOut(now, e)
@@ -3473,7 +3476,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     if (e.problem == Problem.OldControlNode) return@launch
                 }
                 kotlinx.coroutines.delay(wait)
-                wait = (wait * 2).coerceAtMost(60_000L)
+                wait = (wait * 2).coerceIn(5_000L, 60_000L)
             }
         }
     }
