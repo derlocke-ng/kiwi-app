@@ -115,6 +115,7 @@ restore() {
   local key wrong new code; key=$(cat "$W/io/recovery.key"); new=$(openssl rand -hex 7); code=$(setup_code)
   wrong=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(False)[0])"); echo "::add-mask::$key"; echo "::add-mask::$new"
   adb install "$1" >/dev/null && adb push -q "$W/io/network.tar" /sdcard/Download/fleet-papaya.tar || return 1
+  adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS       # asked once the network is read, over what is looked at
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
   adb shell "locksettings set-pin 1234; input keyevent 223; sleep 1; input keyevent 224; input keyevent 82; sleep 2; input text 1234; input keyevent 66" >/dev/null; sleep 3
   adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Start a network" 40 || return 1
