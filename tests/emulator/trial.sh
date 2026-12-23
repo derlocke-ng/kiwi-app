@@ -128,7 +128,10 @@ restore() {
   until_seen "does not open this network backup" 40 || return 1
   say "      a wrong recovery key: said beside its field"
   U edit 1 ""; adb shell "input keyevent 123; for i in \$(seq 80); do input keyevent 67; done"; for ((i = 0; i < ${#key}; i += 5)); do adb shell input text "${key:i:5}"; done; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
-  reach "Restore network"; until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
+  reach "Restore network"; until_seen "You are in" 90 || return 1
+  # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
+  say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
+  until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
 }
 # the controller laptop-2 is in the backup, and is left out as one that was removed since
