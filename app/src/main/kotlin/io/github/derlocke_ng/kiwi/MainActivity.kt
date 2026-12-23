@@ -12,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import io.github.derlocke_ng.kiwi.ui.KiwiApp
 import io.github.derlocke_ng.kiwi.ui.Screenshots
 import io.github.derlocke_ng.kiwi.ui.theme.KiwiTheme
@@ -28,7 +31,8 @@ class MainActivity : FragmentActivity() {
         Screenshots.block(window, Screenshots.isBlocked(this))
         setContent {
             KiwiTheme {
-                KiwiApp(model)
+                // under every screen: one that draws no ground of its own had black words on the window's grey
+                Surface(Modifier.fillMaxSize()) { KiwiApp(model) }
             }
         }
         // a task brought back from Recents carries its first intent again: no old link or share taken twice
