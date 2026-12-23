@@ -107,7 +107,8 @@ def ways():
         if to.partition("#")[2] in ("rebuild", "remove"):
             lost.append((to, where))
         # a few of each kind: a day of the audit log, a filter or an entry of a list leads on as the next one does
-        kind = re.sub(r"=[^&]*", "=", re.sub(r"[0-9][0-9a-f-]*", "0", path))
+        # (the audit log's address names every entry opened so far: its keys count once)
+        kind = re.sub(r"[0-9][0-9a-f-]*", "0", path.partition("?")[0]) + "?" + "&".join(sorted({q.partition("=")[0] for q in path.partition("?")[2].split("&")}))
         many[kind] = many.get(kind, 0) + (path not in seen)
         if path in seen or many[kind] > 4:
             continue
