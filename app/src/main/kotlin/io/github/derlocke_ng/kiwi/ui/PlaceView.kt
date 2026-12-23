@@ -788,7 +788,7 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
             }
         }
     } else if (bar != null && bar.s("hint").isNotEmpty() && p.objs("groups").any { g -> g.objs("rows").any { it.b("tick") } }) {
-        Text(bar.s("hint"), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(bar.s("hint").trimEnd(':'), Modifier.padding(horizontal = Side, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     p.objs("groups").forEach { g ->
         var folded by rememberSaveable(g.s("title")) { mutableStateOf(false) }
@@ -825,10 +825,10 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                 Row(Modifier.fillMaxWidth().then(if (go != null) Modifier.clickable { hands.doIt(go, emptyList(), null) } else Modifier).heightIn(min = 50.dp).padding(start = if (tick) 0.dp else 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (tick) Checkbox(checked = name in ticked, onCheckedChange = { on -> if (on) ticked[name] = r.b("desk") else ticked.remove(name) })
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(r.s("name"), fontWeight = FontWeight.Bold)
+                        Row {
+                            Text(r.s("name"), Modifier.alignByBaseline(), fontWeight = FontWeight.Bold)
                             val tags = r.a("tags").map { it.str() }.filter { it.isNotEmpty() }
-                            if (tags.isNotEmpty()) Text("  " + tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (tags.isNotEmpty()) Text("  " + tags.joinToString(" · "), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         (r["backup"] as? JsonArray)?.let { bk ->

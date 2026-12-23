@@ -681,6 +681,7 @@
     <string name="problem_no_screen_lock">Set a screen lock on the phone first, or a password here.</string>
     <string name="problem_no_biometric">Needs Android 11 and a fingerprint or face set up on the phone.</string>
     <string name="problem_weak_password">At least 8 characters.</string>
+    <string name="problem_store_stays_closed">That did not open it. After five wrong ones, wait ten minutes.</string>
     <string name="problem_wrong_password">That is not the password.</string>
     <string name="problem_locked">Unlock Kiwi to go on.</string>
     <string name="problem_last_lock">One way to unlock Kiwi has to stay.</string>

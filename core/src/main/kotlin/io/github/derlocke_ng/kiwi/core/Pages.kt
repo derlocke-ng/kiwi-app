@@ -288,7 +288,7 @@ fun storeClosed(api: ControlApi): Boolean {
  * The closed secret store opened with the network password (`POST /api/store/open`,
  * kiwi-server 626), with the page login's checks. True when it is open; false where the control
  * node has no way for it (an older one: the page's own login opens it). A wrong password, or
- * five in ten minutes: [Problem.Refused] with the control node's words.
+ * five in ten minutes: [Problem.StoreStaysClosed].
  *
  * A control node updated to roles with its store closed cannot know anybody's role yet and refuses every controller
  * (kiwi-server 2.420): there the same password opens it as on the page, by its login. The page's session that comes
@@ -306,6 +306,7 @@ fun openStore(api: ControlApi, password: String): Boolean {
     return when (answer.status) {
         in 200..299 -> true
         401 -> throw KiwiException(Problem.LoggedOut)
+        403 -> throw KiwiException(Problem.StoreStaysClosed)
         404, 405 -> false
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }

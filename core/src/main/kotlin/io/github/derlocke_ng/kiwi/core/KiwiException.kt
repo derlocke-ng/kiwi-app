@@ -154,6 +154,9 @@ enum class Problem {
     /** The password does not open the key. */
     WrongPassword,
 
+    /** The network password did not open the secret store: a wrong one, or five wrong ones in ten minutes. */
+    StoreStaysClosed,
+
     /** A recovery key that is not this network's (or five wrong ones in ten minutes). */
     WrongRecoveryKey,
 

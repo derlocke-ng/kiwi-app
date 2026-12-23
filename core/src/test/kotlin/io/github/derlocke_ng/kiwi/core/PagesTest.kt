@@ -193,7 +193,7 @@ class PagesTest {
             assertEquals(false, openStore(api, "page-pw"))
             node.storeOpens = true
             val wrong = problem { openStore(api, "nope") }
-            assertEquals(Problem.Refused, wrong.problem)
+            assertEquals(Problem.StoreStaysClosed, wrong.problem)
             assertTrue(storeClosed(api))
             assertTrue(openStore(api, "page-pw"))
             assertEquals(false, storeClosed(api))
