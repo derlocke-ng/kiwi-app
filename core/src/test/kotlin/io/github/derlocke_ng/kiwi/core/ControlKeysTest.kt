@@ -27,13 +27,13 @@ class ControlKeysTest {
     }
 
     @Test
-    fun `the SSH CA is made once, and a key signed for days`() {
+    fun `a key is signed for days, once the network has its SSH CA`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
             assertFalse(ControlKeys.sshCa(api).made)
             assertEquals(Problem.Refused, refused { ControlKeys.signSshKey(api, "ssh-ed25519 AAAA me@pc", 30) }.first)
-            assertEquals(SshCa(true, "SHA256:abc"), ControlKeys.createSshCa(api))
-            assertEquals(Problem.Refused, refused { ControlKeys.createSshCa(api) }.first)
+            node.sshCaMade = true
+            assertEquals(SshCa(true, "SHA256:abc"), ControlKeys.sshCa(api))
             val cert = ControlKeys.signSshKey(api, " ssh-ed25519 AAAA me@pc\n", 7)
             assertEquals(7, cert.days)
             assertTrue(cert.certificate.startsWith("ssh-ed25519-cert-v01@openssh.com "))

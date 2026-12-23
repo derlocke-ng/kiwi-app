@@ -870,6 +870,10 @@ class PicturesTest {
     @Test
     fun noPerson() = picture("no-person") { NoPersonScreen("pixel-b") {} }
 
+    // updated to roles with its store closed: the network password first
+    @Test
+    fun noRoleYet() = picture("no-role-store-closed") { NoPersonScreen("pixel-b", {}) {} }
+
     // the menu: every area in sight, two beside each other
     @Test
     fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }
@@ -1098,7 +1102,7 @@ class PicturesTest {
 
     private val vpnOn = VpnSeen(
         has = true, name = "pixel", on = true, through = Through.Everything, addresses = listOf("10.8.0.5", "10.9.0.5"),
-        masters = listOf(MasterSeen("gate.example.org:51820", System.currentTimeMillis() - 40_000), MasterSeen("gate-b.example.org:51820", System.currentTimeMillis() - 30_000)), exit = 0,
+        masters = listOf(MasterSeen("gate.example.org:51820", System.currentTimeMillis() - 40_000, "gate"), MasterSeen("gate-b.example.org:51820", System.currentTimeMillis() - 30_000, "gate-b")), exit = 0,
         auto = true, where = Where.Mobile,
     )
 
@@ -1357,6 +1361,39 @@ class PicturesTest {
             Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Password), why = Session.Why.Idle),
             { _, _, _ -> }, {}, {},
         )
+    }
+
+    /** The control node is gone, and its spare can go on: offered, asked, under way, and why it did not. */
+    @Test
+    fun awaySpare() = picture("away-spare") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
+            emptyList(), opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true, spare = theSpare,
+        )
+    }
+
+    private val theSpare = io.github.derlocke_ng.kiwi.core.SpareSeen("quince", 1766398320)
+
+    @Test
+    fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }
+
+    // (the question without its window: a field in a dialog never lets a picture settle)
+    @Composable
+    private fun Asked(ask: io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver) = androidx.compose.foundation.layout.Column(
+        Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+    ) { TakeOverAsk(ask, "", {}, {}) }
+
+    @Test
+    fun spareAsk() = picture("spare-ask") { Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare)) }
+
+    @Test
+    fun spareTakes() = picture("spare-takes") {
+        TakeOverDialog(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, running = true, step = "Taking its newest network data"), { _, _ -> }, {})
+    }
+
+    @Test
+    fun spareBusy() = picture("spare-busy") {
+        Asked(io.github.derlocke_ng.kiwi.SessionViewModel.TakeOver(theSpare, problem = Problem.Refused to "damson answers and does not hand over: an apply runs", busy = true))
     }
 
     /** Unlocking while the control node says nothing: the machines that wait, with the login still going on. */

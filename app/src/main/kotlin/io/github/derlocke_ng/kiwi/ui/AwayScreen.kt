@@ -46,6 +46,9 @@ fun AwayScreen(
     vpnOn: Boolean = false,
     /** The control node's machine where it restarts as planned; null: it just does not answer. */
     restarting: String? = null,
+    /** The spare control node that could go on in its place. */
+    spare: io.github.derlocke_ng.kiwi.core.SpareSeen? = null,
+    onSpare: () -> Unit = {},
 ) {
     Page {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
@@ -68,6 +71,16 @@ fun AwayScreen(
                 if (state.busy || machines.any { it.shows == Shows.Opened }) LinearProgressIndicator(Modifier.fillMaxWidth())
                 // no button to look: it looks by itself
                 Text(stringResource(R.string.away_by_itself), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        // none that waits for its password: that one is opened first, and the control node may be it
+        if (spare != null && restarting == null && machines.none { it.shows == Shows.Waits || it.shows == Shows.Opened }) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.spare_there, spare.name), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.spare_copy, copyTime(spare)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onSpare) { Text(stringResource(R.string.spare_use, spare.name)) }
+                }
             }
         }
         Text(stringResource(R.string.away_machines), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

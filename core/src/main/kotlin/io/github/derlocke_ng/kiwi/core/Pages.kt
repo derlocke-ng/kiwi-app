@@ -289,9 +289,20 @@ fun storeClosed(api: ControlApi): Boolean {
  * kiwi-server 626), with the page login's checks. True when it is open; false where the control
  * node has no way for it (an older one: the page's own login opens it). A wrong password, or
  * five in ten minutes: [Problem.Refused] with the control node's words.
+ *
+ * A control node updated to roles with its store closed cannot know anybody's role yet and refuses every controller
+ * (kiwi-server 2.420): there the same password opens it as on the page, by its login. The page's session that comes
+ * with that is not kept.
  */
 fun openStore(api: ControlApi, password: String): Boolean {
-    val answer = api.call("POST", "/api/store/open", JsonObject(mapOf("password" to JsonPrimitive(password))))
+    val answer = try {
+        api.call("POST", "/api/store/open", JsonObject(mapOf("password" to JsonPrimitive(password))))
+    } catch (e: KiwiException) {
+        if (e.problem != Problem.AdminOnly && e.problem != Problem.OperatorOnly) throw e
+        // in: sent on to the page; a wrong password: the login page once more
+        if (api.form("/login", listOf("password" to password)).status in 300..399 && !storeClosed(api)) return true
+        throw KiwiException(Problem.WrongPassword)
+    }
     return when (answer.status) {
         in 200..299 -> true
         401 -> throw KiwiException(Problem.LoggedOut)

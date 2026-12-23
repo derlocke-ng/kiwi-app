@@ -279,15 +279,23 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             session, model.awayMachines, model.awayOpening, model.awayEnded,
             onUnlock = { name -> onLocalNetwork { model.awayUnlock(name) } },
             restarting = model.downNow().firstOrNull { it.control }?.name,
+            spare = model.spare,
+            onSpare = model::askTakeOver,
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
+            model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
         }
         is Session.In -> {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
-            if (model.noPerson) NoPersonScreen(session.membership.name) { model.lock() } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
+            if (model.noPerson) {
+                NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null) { model.lock() }
+                if (model.storeAsking) {
+                    StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) })
+                }
+            } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
     }
 }
@@ -320,8 +328,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         if (vpn != null && home != null && home.domain.isEmpty() && domain.isNotEmpty() && home.caPem == session.membership.caPem) vpn.byItself(home.copy(domain = domain))
     }
     // logged in, and every half hour after: a config that changed on the control node since is taken, and a
-    // master's WireGuard key being rotated is learnt ahead of its switch
-    LaunchedEffect(session.api) {
+    // master's WireGuard key being rotated is learnt ahead of its switch. A phone just put on the VPN asks at once
+    LaunchedEffect(session.api, vpn?.seen?.name) {
         while (true) {
             val name = vpn?.seen?.name.orEmpty()
             if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
@@ -405,6 +413,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onJob = { navController.navigate("job/$it") },
                     joining = model.joinAsks.map { it.name },
                     onJoining = model::showJoin,
+                    spare = model.spare,
+                    onSpare = model::askTakeOver,
                 )
             }
         },
@@ -605,6 +615,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             model.joinShown?.let { ask ->
                 JoinAskDialog(ask, model.joinBusy, model.joinProblem, { model.answerJoin(true) }, { model.answerJoin(false) }, model::joinLater)
             }
+            model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
@@ -917,7 +928,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onDeleteOldStore = model::deleteOldStore,
                         onRekey = { navController.navigate("${Destination.More.route}/rekey") },
                         keys = model.keys,
-                        onCreateCa = model::createSshCa,
                         onSign = model::signSshKey,
                         onRotateKeys = { navController.navigate("${Destination.More.route}/controllers/lost") },
                     )

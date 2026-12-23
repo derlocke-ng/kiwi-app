@@ -46,6 +46,18 @@ class UnlockKitTest {
     }
 
     @Test
+    fun `a boot system's one address through every master is a way like a tunnel`() {
+        fun ways(boot: String) = UnlockKit.whereFrom("""{"machines": [{"name": "lime", "addresses": ["192.168.1.20"], "port": 2222, "host_key": "k", "ready": true, "boot": $boot}]}""").single()
+        val lime = ways("""{"name": "lime-boot.home", "address": "10.8.240.5", "port": 22}""")
+        assertEquals(listOf(KitTunnel(UnlockKit.EVERY_MASTER, "10.8.240.5", 22)), lime.tunnels)
+        // kept for the look with Kiwi closed, and read again
+        assertEquals(listOf(lime), UnlockKit.whereFrom(UnlockKit.where(listOf(lime))))
+        // no master carries it yet; a name is not looked up for a password's way
+        listOf("null", """{"name": "lime-boot.home", "address": "lime-boot.home", "port": 22}""", """{"address": "10.8.240.5", "port": 0}""")
+            .forEach { assertEquals(it, emptyList<KitTunnel>(), ways(it).tunnels) }
+    }
+
+    @Test
     fun `an older control node has no kit`() {
         FakeControlNode().use { node ->
             val invite = Invite.parse(node.newInvite())

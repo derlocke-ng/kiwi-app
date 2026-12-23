@@ -24,4 +24,48 @@ class EngineTest {
             assertTrue(name, Modifier.isStatic(m.modifiers) && Modifier.isNative(m.modifiers))
         }
     }
+
+    @Test
+    fun `Android's interface stays where only what is behind it changes`() {
+        val key = "A".repeat(43) + "="
+        fun config(dns: String, first: String, second: String, port: Int = 51820) = com.wireguard.config.Config.parse(
+            """
+            [Interface]
+            PrivateKey = $key
+            Address = 10.8.5.4/16
+            DNS = $dns
+
+            [Peer]
+            PublicKey = $key
+            AllowedIPs = $first
+            Endpoint = 203.0.113.7:$port
+
+            [Peer]
+            PublicKey = ${"B".repeat(42)}A=
+            AllowedIPs = $second
+            Endpoint = 203.0.113.9:51820
+            """.trimIndent().byteInputStream(),
+        )
+        val home = Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32"))
+        assertEquals(home, Engine.shape(config("10.8.0.53", "10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16, 0.0.0.0/0", port = 51821)))
+        // another name server, or less led into it: Android has to be told
+        assertTrue(home != Engine.shape(config("10.8.0.2", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32")))
+        assertTrue(home != Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16", "10.8.0.2/32")))
+    }
+
+    @Test
+    fun `a tunnel behind the same interface starts without keepalives, and is asked where it leads`() {
+        val go = "private_key=cc\npublic_key=aa\nallowed_ip=10.8.0.1/32\npersistent_keepalive_interval=25\npublic_key=bb\npersistent_keepalive_interval=25\n"
+        assertEquals("private_key=cc\npublic_key=aa\nallowed_ip=10.8.0.1/32\npublic_key=bb\n", Engine.held(go))
+
+        val a = "A".repeat(43) + "="
+        val b = "B".repeat(42) + "A="
+        fun config(first: String, second: String) = com.wireguard.config.Config.parse(
+            "[Interface]\nPrivateKey = $a\nAddress = 10.8.5.4/16\n[Peer]\nPublicKey = $a\nAllowedIPs = $first\n[Peer]\nPublicKey = $b\nAllowedIPs = $second\n".byteInputStream(),
+        )
+        val dns = java.net.InetAddress.getByName("10.8.0.53")
+        assertEquals(b, Engine.leads(config("10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16"), dns))
+        assertEquals(a, Engine.leads(config("10.8.0.0/26", "10.8.0.0/16, 0.0.0.0/0"), dns))
+        assertEquals(null, Engine.leads(config("10.8.0.1/32", "10.9.0.0/16"), dns))
+    }
 }

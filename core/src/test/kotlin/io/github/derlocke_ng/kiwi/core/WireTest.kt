@@ -180,6 +180,105 @@ class WireTest {
         assertEquals(listOf(null, b), all.askable(1))
     }
 
+    // one address with every master (kiwi-server 1066): the second range is where the plain WireGuard app finds the second one
+    private val single = """
+        [Interface]
+        PrivateKey = ${key(1)}
+        Address = 10.8.5.4/16
+        DNS = 10.8.0.1, 10.9.0.2
+
+        [Peer]
+        PublicKey = ${key(2)}
+        AllowedIPs = 10.8.0.0/16, 0.0.0.0/0, ::/0
+        Endpoint = vpn.example.org:51820
+
+        [Peer]
+        PublicKey = ${key(4)}
+        AllowedIPs = 10.9.0.0/16, 10.20.0.0/16
+        Endpoint = vpn-b.example.org:51820
+    """.trimIndent()
+    private val said = """{"vpn_subnet": "10.8.0.0/16", "masters": [
+        {"name": "gate", "public_key": "${key(2)}", "address": "10.8.0.1", "dns": "10.8.0.1", "range": "10.8.0.0/16", "translated": false},
+        {"name": "gate-b", "public_key": "${key(4)}", "address": "10.8.0.2", "dns": "10.9.0.2", "range": "10.9.0.0/16", "translated": true}]}"""
+
+    private fun saidOne(text: String = said) = VpnKept.oneOf(kotlinx.serialization.json.Json.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject)
+
+    @Test
+    fun `with one address the master in use carries the whole network, and each is asked at its own address`() {
+        val wire = Wire.parse(single).with(saidOne())
+        // at home and at the other: the subnet and everything move, the phone's address does not
+        val home = wire.text(0)
+        assertEquals(listOf(listOf("10.8.0.1/32", "10.8.0.0/16", "0.0.0.0/0", "::/0"), listOf("10.9.0.0/16", "10.20.0.0/16", "10.8.0.2/32")), allowed(home))
+        assertTrue(home.contains("DNS = 10.8.0.1, 10.8.0.2\n"))
+        val away = wire.text(1)
+        assertEquals(listOf(listOf("10.8.0.1/32"), listOf("10.9.0.0/16", "10.20.0.0/16", "10.8.0.2/32", "10.8.0.0/16", "0.0.0.0/0", "::/0")), allowed(away))
+        assertTrue(away.contains("DNS = 10.8.0.2\n"))
+        listOf(home, away).forEach { assertTrue(it.contains("Address = 10.8.5.4/16\n")) }
+        // whoever is in use, both can be asked, and a boot system's one address is reached
+        val asks = listOf(Wire.Ask("10.8.0.1", "10.8.5.4"), Wire.Ask("10.8.0.2", "10.8.5.4"))
+        listOf(0, 1).forEach {
+            assertEquals(asks, wire.askable(it))
+            assertEquals("10.8.5.4", wire.source("10.8.240.5", it))
+        }
+        assertNull(Wire.parse(single.replace(", 0.0.0.0/0, ::/0", "")).with(saidOne()).source("192.168.2.9", 0))
+        // a master's key followed through its rotation changes none of it
+        assertEquals(asks, wire.withKeys(mapOf(key(4) to key(5))).askable(1))
+        // the config's own exit is the second master: the subnet goes there
+        val second = single.replace(", 0.0.0.0/0, ::/0", "").replace("10.20.0.0/16", "0.0.0.0/0")
+        assertEquals(listOf(listOf("10.8.0.1/32"), listOf("10.9.0.0/16", "10.8.0.2/32", "10.8.0.0/16", "0.0.0.0/0")), allowed(Wire.parse(second).with(saidOne()).let { it.text(it.exit) }))
+    }
+
+    @Test
+    fun `with a name server every master answers at, only what leads where changes`() {
+        val any = said.replace("{\"vpn_subnet\"", "{\"vpn_dns\": \"10.8.0.53\", \"vpn_subnet\"")
+        val wire = Wire.parse(single).with(saidOne(any))
+        fun seen(out: Int) = wire.text(out).let { t -> t.lines().filter { it.startsWith("Address") || it.startsWith("DNS") } to allowed(t).flatten().toSet() }
+        assertEquals("DNS = 10.8.0.53", seen(0).first.last())
+        assertEquals(seen(0), seen(1))
+        // each master is still asked at its own address
+        assertEquals(listOf("10.8.0.1", "10.8.0.2"), wire.askable(1).map { it?.server })
+        assertEquals(VpnKept(single, one = saidOne(any)), VpnKept.parse(VpnKept(single, one = saidOne(any)).json()))
+        assertEquals(listOf("gate", "gate-b"), wire.one?.masters?.map { it.name })
+        // one outside the subnet is not used
+        assertTrue(Wire.parse(single).with(saidOne(any.replace("10.8.0.53", "10.7.0.53"))).text(0).contains("DNS = 10.8.0.1, 10.8.0.2\n"))
+    }
+
+    @Test
+    fun `what does not fit the config changes nothing`() {
+        val plain = Wire.parse(single)
+        listOf(
+            said.replace(key(4), key(6)), said.replace("10.8.0.2", "10.9.0.2"), said.replace("10.8.0.2", "10.8.0.1"),
+            said.replace("\"vpn_subnet\": \"10.8.0.0/16\"", "\"vpn_subnet\": \"10.7.0.0/16\""),
+        ).forEach { assertEquals(it, plain.text(1), plain.with(saidOne(it)).text(1)) }
+        // two addresses, as before
+        assertNull(Wire.parse(two).with(saidOne()).one)
+        assertNull(saidOne("{}"))
+        assertNull(saidOne(said.replace("10.8.0.2", "gate-b.example.org")))
+        // without it the config as it came still works: names of the other master, from the one address
+        assertEquals(listOf(Wire.Ask("10.8.0.1", "10.8.5.4"), Wire.Ask("10.9.0.2", null)), plain.askable(0))
+        assertTrue(plain.text(1).contains("DNS = 10.9.0.2\n"))
+    }
+
+    @Test
+    fun `what the control node says of the masters is read with the device and rests with the config`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            node.deviceConfig = single
+            node.vpnOne = said
+            Devices.add(api, "pixel")
+            val info = Devices.get(api, "pixel")
+            assertEquals(saidOne(), info.one)
+            node.vpnOne = "{}"
+            assertNull(Devices.get(api, "pixel").one)
+        }
+        val kept = VpnKept(single, name = "pixel", one = saidOne())
+        assertEquals(kept, VpnKept.parse(kept.json()))
+        assertEquals("10.8.0.2/32", kept.wire().text(0).let(::allowed)[1].last())
+        assertNull(VpnKept.parse(VpnKept(single).json())!!.one)
+    }
+
     @Test
     fun `everything moves to the other master while its own is gone, and back`() {
         val now = 1_800_000_000_000L

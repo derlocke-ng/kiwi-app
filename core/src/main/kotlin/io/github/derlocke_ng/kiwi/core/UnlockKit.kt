@@ -140,6 +140,9 @@ object UnlockKit {
         return KeptKit(blob, answer.text("sum").orEmpty(), key.public)
     }
 
+    /** The way of a [KitTunnel] that is the same through every master. */
+    const val EVERY_MASTER = "vpn"
+
     private fun machineOf(m: JsonObject): KitMachine? {
         val name = m.text("name")?.takeIf { it.isNotEmpty() } ?: return null
         return KitMachine(
@@ -154,7 +157,14 @@ object UnlockKit {
                 val address = t.text("address")?.takeIf { '/' !in it && Range.parse(it) != null } ?: return@mapNotNull null
                 val port = (t["port"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@mapNotNull null
                 KitTunnel(t.text("master").orEmpty(), address, port)
-            },
+            } + listOfNotNull(
+                // one address through every master (kiwi-server 1066); null while no master carries it
+                (m["boot"] as? JsonObject)?.let { b ->
+                    val address = b.text("address")?.takeIf { '/' !in it && Range.parse(it) != null } ?: return@let null
+                    val port = (b["port"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@let null
+                    KitTunnel(EVERY_MASTER, address, port)
+                },
+            ),
         )
     }
 

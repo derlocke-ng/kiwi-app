@@ -110,6 +110,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Kiwi's package, with the invite in `?f=` (`Invite`): another app cannot take it, as it can a plain `kiwi://` link.
 - **What the owner did has an end they see** (the owner, 19 Dec 2026): `Notice`, one line at the foot: Saved, Done, or
   a job started here and how it ended, its screen left or not.
+- **What a form did is the control node's one sentence** (kiwi-server 1067): the redirect's address carries `answer=TOKEN`,
+  the first read of it has `said`. `Places.send` takes it along at once (`Sent.Place.said`), the notice shows it, and no
+  address Kiwi keeps has the token. An older control node: Saved or Done.
 - **Files and Retry are the control node's word** (kiwi-server 2.411): a button's `type: download` (`Act.Download`; the
   network backup by its path from an older one) is saved where the owner says, fetched whole, looked at and read again
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and
@@ -118,6 +121,15 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A role's refusal is no ended login** (kiwi-server's roles): 403 `{"error": "role", "needs"}` is told apart once, in
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
+  Updated to roles with its store closed, a control node knows nobody's role (kiwi-server 2.420): no role and `locked` in
+  `/healthz` show Open the secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
+- **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
+  `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
+  sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
+  control node silent for 20 seconds, `Spare.look` asks the other name: it took over, or it can ("Use NAME…", with the
+  network password, `TakeOverDialog`). Only a person starts it.
+- **A word after every action** (kiwi-server's backlog 233): one short sentence goes by at the foot (`Notice`, the page's own
+  too, `Sent.Said.passing`); what went wrong stays on the page and is brought into sight.
 - **What is sent goes over a connection of its own** (`ControlApi.sender`, 22 Dec 2026): a kept one may be closed in that
   moment, or lead over a network the phone left, and nothing is sent twice. An exception's words stand behind Details
   (`Detail` in `JoinScreens`), the control node's own do not.
@@ -191,7 +203,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (Announce, Switch now… or Cancel…, Finish now… or Back…, the devices to update): the `rotate-ca`
   and `rotate-wireguard` jobs, kiwi-server 591. Controllers shows "Rotate keys · Under way" only
   while a rotation waits or the CA or a master's key is under way; no group for a lost controller. And the SSH CA
-  (`/api/sshca`: create, sign a key for some days, the certificate shown to copy, not kept);
+  (`/api/sshca`: every network makes its own; sign a key for some days, the certificate shown to copy, not kept);
   the Audit log has Close the secret store now (`/api/store/close`), kiwi-server 585.
   A machine's page also has Power off, and Measure the MTU on a node, and in its ⋮ Reinstall over the
   network… (`/api/machines/{name}/netboot`, kiwi-server 594): asked in the page's words with "Restart
@@ -351,6 +363,17 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   with an address in every master's mesh range and every master as a peer, as the one config
   says that `enroll` makes. `Wire` in `core` reads it; a line that would run a command is not
   read at all.
+- **One address with every master** (kiwi-server 1066, `vpn_subnet` and `masters` in `GET /api/devices/{name}`; `OneAddress`
+  in core, kept beside the config): the master in use carries the whole subnet, each its own address (`/32`), by which it is
+  asked; names are asked there too, so a name has one address whichever master answers, and a connection outlives the move.
+  `vpn_dns` (asked of kiwi-server, 22 Dec 2026) is one address where every master answers names: then nothing Android sees
+  changes with the master, and `Engine.again` puts the new tunnel behind the interface that is there. Android ends every
+  connection of an interface it replaces, the same address or not. Without `vpn_dns` the name servers change: as before.
+  Tried on an emulator (22 Dec 2026): a master killed under a connection, 3.5 s until it goes on, nothing lost; the way
+  back under a download, 0.4 s. A keepalive set makes wireguard-go shake hands before its socket is let past the VPN, and
+  that is lost for 5 s: so `again` sets none and Kiwi asks the masters itself.
+  The config's second range is for the plain WireGuard app. Where it does not fit the config: as below, by the ranges.
+  In the unlock kit `boot` (one address through every master) takes the place of `tunnels`; both are read.
 - **The control node makes the config; the app does not change it.** What goes through the
   VPN (split tunnel or full tunnel) is the device's setting there: the app asks for the
   change (`PUT /api/devices/{name}`) and takes the new config. `GET /api/devices/{name}` gives
@@ -431,6 +454,10 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   installed on the host. `container/gradlew` is `./gradlew` in that container. GitHub Actions
   runs `./gradlew assembleDebug lint test` on every pull request. Every push to main
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
+- **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
+  a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
+  every area in `areas.txt` and as a picture. Its network lives for one run: nothing of it is in the repository. Never on the
+  development PC (its memory ran out on 19 and 23 Dec 2026).
 
 ## Order
 

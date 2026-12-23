@@ -60,6 +60,27 @@ class PlacesTest {
     }
 
     @Test
+    fun `where a form leads, its one sentence is taken along, and the address is the place's own`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val form = listOf("name" to "quince")
+            node.renamedTo = "/machines?q=state:bad&answer=abc-_1#quince"
+            node.answerOnce = "quince is called medlar now."
+            assertEquals(Sent.Place("/machines?q=state:bad#quince", "quince is called medlar now."), Places.send(api, "/machines/rename", form))
+            assertEquals("", node.answerOnce)
+            // its sentence lost: the form is done all the same
+            node.renamedTo = "/nothing-there?answer=abc"
+            assertEquals(Sent.Place("/nothing-there"), Places.send(api, "/machines/rename", form))
+            // an older control node leads on without a word
+            node.renamedTo = "/machines?saved=1"
+            assertEquals(Sent.Place("/machines?saved=1"), Places.send(api, "/machines/rename", form))
+        }
+        assertEquals("/a?b=1", Places.withoutAnswer("/a?answer=x&b=1"))
+        assertEquals("/a?b=1&c=2", Places.withoutAnswer("/a?b=1&answer=x&c=2"))
+        assertEquals("/a?answers=1", Places.withoutAnswer("/a?answers=1"))
+    }
+
+    @Test
     fun `a control node whose pages take no token is an older one, no ended login`() {
         FakeControlNode(old = true).use { node ->
             val api = loggedIn(node)

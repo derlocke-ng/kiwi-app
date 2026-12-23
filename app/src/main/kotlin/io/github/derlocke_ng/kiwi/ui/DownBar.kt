@@ -61,6 +61,9 @@ internal fun NowBar(
     /** New controllers that wait for a yes: each a line, its Look opens the question again. */
     joining: List<String> = emptyList(),
     onJoining: (String) -> Unit = {},
+    /** The spare control node that could go on in place of the silent one. */
+    spare: io.github.derlocke_ng.kiwi.core.SpareSeen? = null,
+    onSpare: () -> Unit = {},
 ) {
     Column {
         joining.forEach { name ->
@@ -80,7 +83,8 @@ internal fun NowBar(
         opened.filter { it !in waits }.forEach { NowRow(stringResource(R.string.down_starting, it), stringResource(R.string.away_opened)) }
         // planned: the restart's own line says it
         if (silent && down.none { it.control } && waits.isEmpty() && opened.isEmpty()) {
-            NowRow(stringResource(R.string.away_title), if (seenAt.isEmpty()) "" else stringResource(R.string.down_seen_at, seenAt), warn = true)
+            NowRow(stringResource(R.string.away_title), if (seenAt.isEmpty()) "" else stringResource(R.string.down_seen_at, seenAt), warn = true,
+                button = spare?.let { stringResource(R.string.spare_use, it.name) to onSpare })
         }
         down.filter { it.name !in waits && it.name !in opened }.forEach { d ->
             var more by rememberSaveable(d.name) { mutableStateOf(false) }

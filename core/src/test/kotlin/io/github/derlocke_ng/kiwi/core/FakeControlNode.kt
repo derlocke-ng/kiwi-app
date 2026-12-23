@@ -99,6 +99,7 @@ class FakeControlNode(
     var shownCa: String? = ca.pem,
     val old: Boolean = false,
     tls: SSLContext = tlsFrom.serverContext("localhost"),
+    at: InetSocketAddress = InetSocketAddress("127.0.0.1", 0),
 ) : AutoCloseable {
     /** What `GET /api/machines` and `GET /api/status` answer: `list --porcelain` and the last `status --porcelain`. */
     var machines = "{}"
@@ -115,6 +116,9 @@ class FakeControlNode(
 
     /** What `GET /api/devices/<name>` says of masters whose WireGuard key is being rotated (`vpn_next`), as JSON. */
     var vpnNext = "[]"
+
+    /** What it says beside the config where a device has one address with every master (`vpn_subnet`, `masters`), as JSON. */
+    var vpnOne = "{}"
     var deviceRows = "[]"
     var devicesByName = true
     var groups = """["family", "guests"]"""
@@ -286,11 +290,15 @@ class FakeControlNode(
     /** The store's files from before a move to combined keys, still kept (`GET /api/store`). */
     val oldStore = mutableListOf<String>()
     val requests = mutableListOf<String>()
-    private val tokens = mutableMapOf<String, String>()
+    val tokens = mutableMapOf<String, String>()
 
     /** How often a page's path led to the login page. */
     @Volatile
     var sentToLogin = 0
+
+    /** Where `POST /machines/rename` leads (303), and the sentence said once at the address with `answer=TOKEN`. */
+    var renamedTo: String? = null
+    var answerOnce = ""
 
     /** Every token ends, as after ten minutes or a restart of the control node. */
     fun forgetTokens() = synchronized(tokens) { tokens.clear() }
@@ -318,13 +326,28 @@ class FakeControlNode(
     /** The controllers' SSH keys for the boot systems, as `POST /api/unlock/key` set them. */
     val unlockKeys = mutableMapOf<String, String>()
     private var invite: String? = null
-    private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private val server = HttpsServer.create(at, 0)
 
     // the server's TLS, which a rotation of the CA changes while it runs (the JDK's server takes one context, once)
     private val switching = Switching(tls)
     private val serving = object : SSLContext(switching, null, "TLS") {}
 
     val url: String get() = "https://localhost:${server.address.port}"
+    val port: Int get() = server.address.port
+
+    /** Not in charge (kiwi-server's control-twice.md): where it says the control node is; null: it is the control node itself. */
+    @Volatile
+    var chargeAt: String? = null
+
+    /** The spare's copy, as `copy_at` in JSON; its password; what `GET /api/spare` says to who began a takeover, one after the other, then it is the control node. */
+    var copyAt = "1766398320"
+    var sparePassword = "right"
+    val takeSteps = ArrayDeque<String>()
+    val takes = mutableListOf<String>()
+
+    /** Just started: it asks its spare first whether it was replaced. */
+    @Volatile
+    var asksFirst = false
 
     /** Asked from a network its web server does not let in: nginx's own page, before anything of the control page. */
     @Volatile
@@ -365,12 +388,43 @@ class FakeControlNode(
                 x.sendText(502, "<html><head><title>502 Bad Gateway</title></head><body><center>nginx</center></body></html>")
                 return@createContext
             }
+            if (asksFirst) {
+                x.send(503, "error" to "starting")
+                return@createContext
+            }
+            val away = chargeAt
+            if (x.requestURI.path == "/api/charge") {
+                x.sendText(200, """{"role": "${if (away == null) "acting" else "spare"}", "number": 3, "name": "quince", "acts": false, "unsent": []}""")
+                return@createContext
+            }
+            if (away != null && x.requestURI.path == "/api/spare" && x.requestMethod == "GET") {
+                val asks = x.requestHeaders.getFirst("Authorization") == "Bearer the-ticket"
+                val more = if (!asks) "" else takeSteps.removeFirstOrNull()?.let { ", $it" } ?: run { chargeAt = null; "" }
+                if (chargeAt == null) x.send(401, "error" to "who?") else x.sendText(200, """{"spare": true, "name": "quince", "copy_at": $copyAt$more}""")
+                return@createContext
+            }
+            if (away != null && x.requestURI.path == "/api/spare/take") {
+                takes += raw
+                if (text("password") != sparePassword) x.send(403, "error" to "wrong password")
+                else x.sendText(202, """{"taking": true, "url": "x", "ticket": "the-ticket"}""")
+                return@createContext
+            }
+            if (away != null) {
+                x.send(409, "error" to "not-in-charge", "charge" to "quince", "url" to away)
+                return@createContext
+            }
             if (x.requestURI.path == "/api/me") {
                 x.sendText(if (me == null) 404 else 200, me ?: """{"detail": "Not Found"}""")
                 return@createContext
             }
             val needed = needs
-            if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello")) {
+            if (x.requestMethod == "POST" && x.requestURI.path == "/login") {
+                // the page's own login: it opens the store, and only then the control node knows the roles
+                if (raw == "password=$pagePassword") { storeLocked = false; needs = null; x.responseHeaders.add("Location", "/"); x.sendText(303, "") }
+                else x.sendText(200, "<html>Wrong password.</html>")
+                return@createContext
+            }
+            if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello", "/healthz")) {
                 x.send(403, "error" to "role", "needs" to needed)
                 return@createContext
             }
@@ -864,7 +918,15 @@ class FakeControlNode(
                         x.close()
                     } else {
                         if (x.requestMethod == "POST") formsSent += raw
-                        x.sendText(200, """{"place": {"title": "Machines", "parts": []}, "said": "", "here": "/machines", "acts": {}}""")
+                        val leads = renamedTo.takeIf { x.requestMethod == "POST" }
+                        if (leads != null) {
+                            x.responseHeaders.add("Location", leads)
+                            x.sendResponseHeaders(303, -1)
+                            x.close()
+                        } else {
+                            val said = if (x.requestURI.query.orEmpty().contains("answer=")) answerOnce.also { answerOnce = "" } else ""
+                            x.sendText(200, """{"place": {"title": "Machines", "parts": []}, "said": "$said", "here": "/machines", "acts": {}}""")
+                        }
                     }
                 }
                 "GET /devices" -> {
@@ -1032,10 +1094,6 @@ class FakeControlNode(
                             else -> { controlPassword = text("new"); x.sendText(200, """{"changed": true}""") }
                         }
                         x.requestURI.path == "/api/sshca" && x.requestMethod == "GET" -> x.sendText(200, ca)
-                        x.requestURI.path == "/api/sshca" -> if (sshCaMade) x.send(409, "error" to "the network has an SSH CA already") else {
-                            sshCaMade = true
-                            x.sendText(200, """{"made": true, "fingerprint": "SHA256:abc"}""")
-                        }
                         x.requestURI.path == "/api/sshca/sign" -> when {
                             !sshCaMade -> x.send(409, "error" to "the network has no SSH CA yet: create it first")
                             !text("public_key").startsWith("ssh-ed25519 ") -> x.send(400, "error" to "not a public SSH key")
@@ -1302,7 +1360,7 @@ class FakeControlNode(
                                 "split" to JsonPrimitive(devices.getValue(name) == deviceConfig),
                                 "sum" to JsonPrimitive(sha256Hex(devices.getValue(name).toByteArray()).take(16)),
                                 "vpn_next" to Json.parseToJsonElement(vpnNext),
-                            ),
+                            ) + Json.parseToJsonElement(vpnOne).jsonObject,
                         ).toString(),
                     )
                     when {

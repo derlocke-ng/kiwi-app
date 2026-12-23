@@ -1,0 +1,94 @@
+"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare  -- beside the throwaway control node, in its container.
+
+The network lives for one run. Its password comes in PW, its first controller's key (laptop-2) rests in /io."""
+import base64, http.cookiejar, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+B, X, KEY = "https://127.0.0.1:8743", ssl._create_unverified_context(), "/io/laptop-2.key"
+ANSWERS = {"timezone": "Etc/UTC", "keyboard": "us", "locale": "en_US.UTF-8", "domain": "papaya.home", "mesh": "10.162.0.0/16",
+           "admin_key": "generate", "store_keys": "combined", "lan_subnet": "10.89.1.0/24", "lan_gateway": "10.89.1.1",
+           "master_where": "vps", "exit": "riseup", "exit_country": "Germany", "master_name": "cobbler", "master_disk": "auto",
+           "this_preset": "cloud", "master_address": "203.0.113.7"}
+
+
+def call(method, path, body=None, token=None):
+    head = dict({"Content-Type": "application/json"}, **({"Authorization": "Bearer " + token} if token else {}))
+    r = urllib.request.Request(B + path, method=method, data=None if body is None else json.dumps(body).encode(), headers=head)
+    try:
+        with urllib.request.urlopen(r, context=X, timeout=200) as a:
+            return a.status, json.loads(a.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+def token():
+    challenge = base64.b64decode(call("POST", "/api/controller/hello", {"name": "laptop-2"})[1]["challenge"])
+    return subprocess.run(["age", "-d", "-i", KEY], input=challenge, capture_output=True, check=True).stdout.decode()
+
+
+def setup(code):
+    from kiwiserver import store
+    secret, public = store.keygen(True)
+    status, said = call("POST", "/api/setup", {"code": code, "answers": ANSWERS, "password": os.environ["PW"], "controller": {"name": "laptop-2", "key": public}})
+    if status != 200:
+        sys.exit("%s %s" % (status, said))
+    open(KEY, "w").write(secret)
+
+
+def login():
+    """The secret store opened as the page's own login does it."""
+    o = urllib.request.build_opener(urllib.request.HTTPSHandler(context=X), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    fields = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', o.open(B + "/login").read().decode()), password=os.environ["PW"])
+    print(o.open(urllib.request.Request(B + "/login", data=urllib.parse.urlencode(fields).encode(), headers={"Origin": B})).url)
+
+
+def front():
+    """A certificate of the network's CA for the names of the page, for front.py."""
+    from kiwiserver import certs
+    certs._ensure_names_cert("/fleet/secrets/ca", "front", ["control.papaya.home", "control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
+    os.makedirs("/io/tls", exist_ok=True)
+    for name in ("fullchain.pem", "privkey.pem"):
+        shutil.copy("/fleet/secrets/ca/hosts/front/" + name, "/io/tls/" + name)
+
+
+def written(change):
+    """The network file changed, and encrypted where the control node reads it when it starts."""
+    import yaml
+    from kiwiserver import store
+    fleet = yaml.safe_load(open("/fleet/fleet.yaml"))
+    change(fleet)
+    text = yaml.safe_dump(fleet, sort_keys=False).encode()
+    open("/fleet/fleet.yaml", "wb").write(text)
+    open("/fleet/fleet.yaml.age", "wb").write(store.encrypt_bytes("/fleet/secrets.recipients", text))
+
+
+def second(a, b):
+    """A second master in use beside the first, at the addresses of the two containers."""
+    def change(fleet):
+        fleet["hosts"]["cobbler"]["master"]["vpn-server"]["wg_host"] = a
+        fleet["hosts"]["cobbler-b"] = {"role": "master", "target": "debian", "disk": "auto", "master": {
+            "vpn-client": {"vpn_provider": "riseup"}, "mesh_subnet": "10.163.0.0/16", "vpn-server": {"wg_host": b}}}
+    written(change)
+
+
+def spare():
+    """The spare's copy of the network, laid where kiwi-server puts it: its own functions, only SSH is left out."""
+    from kiwiserver import charge, spare as mod
+    work, at = "/dev/shm/w", "/fleet2/spare"
+    os.makedirs(work, exist_ok=True)
+    digest = mod.stage("/fleet", work)
+    shutil.rmtree(at, ignore_errors=True)
+    os.makedirs(at)
+    shutil.copytree(work + "/out", at + "/" + digest)
+    open(at + "/now", "w").write(digest + "\n")
+    json.dump({"control": "papaya", "spare": "quince", "url": "https://control.papaya.home", "page": "https://control-spare.papaya.home",
+               "digest": digest, "number": charge.read("/fleet")["number"], "at": int(time.time())}, open(at + "/about.json", "w"))
+    print("the spare's copy:", mod.received("/fleet2")["wrong"] or "whole")
+
+
+if __name__ == "__main__":
+    what, more = sys.argv[1], sys.argv[2:]
+    if what == "ask":
+        status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
+        print(status, json.dumps(said, indent=1))
+    else:
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare}[what](*more)
