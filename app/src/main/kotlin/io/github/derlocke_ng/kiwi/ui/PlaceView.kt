@@ -199,7 +199,7 @@ internal fun askOf(o: JsonObject): List<String>? = (o["ask"] as? JsonArray)?.tak
 
 /** ⓘ: its text in a dialog, as Kiwi Server's popover. */
 @Composable
-private fun InfoMark(text: String, open: MutableState<Boolean> = remember { mutableStateOf(false) }) {
+internal fun InfoMark(text: String, open: MutableState<Boolean> = remember { mutableStateOf(false) }) {
     if (text.isEmpty()) return
     var open by open
     IconButton(onClick = { open = true }, Modifier.size(36.dp)) {
