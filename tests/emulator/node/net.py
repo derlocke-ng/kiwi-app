@@ -98,14 +98,18 @@ def ways():
     who = token()
     todo = [(a["to"], "the menu") for a in call("GET", "/api/areas", token=who)[1]["nav"]]
     seen, lost, waiting = set(), [], []
-    while todo and len(seen) < 400:
+    many = {}
+    while todo and len(seen) < 1000:
         to, where = todo.pop(0)
         path = to.partition("#")[0]
         if KIWIS_OWN.fullmatch(to):
             continue
         if to.partition("#")[2] in ("rebuild", "remove"):
             lost.append((to, where))
-        if path in seen:
+        # a few of each kind: a day of the audit log, a filter or an entry of a list leads on as the next one does
+        kind = re.sub(r"=[^&]*", "=", re.sub(r"[0-9][0-9a-f-]*", "0", path))
+        many[kind] = many.get(kind, 0) + (path not in seen)
+        if path in seen or many[kind] > 4:
             continue
         seen.add(path)
         r = urllib.request.Request(B + path, headers={"Accept": "application/json", "Authorization": "Bearer " + who})
@@ -118,14 +122,15 @@ def ways():
             continue
         for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
             on = (act or {}).get("href") or ""
-            if on.startswith("/") and act.get("type") == "page":
+            # (what + adds is Kiwi's own: PageScreens.kt, PAGE_ROUTES)
+            if on.startswith("/") and act.get("type") == "page" and not do.startswith("add:"):
                 todo.append((on, "%s, %s" % (path, do)))
-    print("%d pages, %d buttons to nowhere" % (len(seen), len(lost)))
+    print("%d pages of %d kinds, %d buttons to nowhere%s" % (len(seen), len(many), len(lost), ", more not followed" if todo else ""))
     for to, where in lost:
         print("nowhere:", to, "from", where)
     for to, where in waiting:
         print("waits for kiwi-server:", to, "from", where)
-    sys.exit(bool(lost) or len(seen) < 12)
+    sys.exit(bool(lost or todo) or len(seen) < 12)
 
 
 if __name__ == "__main__":
