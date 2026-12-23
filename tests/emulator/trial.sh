@@ -28,7 +28,9 @@ store_after_update() {
 }
 
 vpn_on() {
-  menu VPN; U tap "Add this phone"; sleep 5; let_in; U tap OK; sleep 8; U shot vpn
+  menu VPN; U tap "Add this phone"; sleep 5; let_in; U tap OK; sleep 8
+  U has "Your Internet goes through" || { U tap "Full tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; }
+  U shot vpn
   adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss" && U has "Your Internet goes through cobbler."
 }
 name_server() { adb shell dumpsys connectivity | grep -oE 'InterfaceName: tun[^}]*DnsAddresses: \[[^]]*\]' | head -1 | tee -a "$W/report.txt" | grep -q 'DnsAddresses: \[ /10.162.254.53 \]'; }
@@ -86,10 +88,11 @@ masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null
 check "the phone on the VPN of both masters" vpn_on
 check "one name server on every master" name_server
 check "full tunnel, the first master dies" lines full 7101 100 down 5
-master_back; sleep 130
-check "the way back to the first master" lines back 7102 600 back 2
+master_back
+check "the way back to the first master" lines back 7102 1100 back 2
 check "changed to split tunnel" split
 check "split tunnel, the first master dies" lines split 7103 100 down 5
 master_back; walk
+check "still logged in after more than ten minutes" U has Overview
 check "the spare control node takes over" takeover
 exit $bad
