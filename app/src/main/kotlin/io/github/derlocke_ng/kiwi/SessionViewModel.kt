@@ -3282,6 +3282,77 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    /** The forgotten network password: "ask" while its form is open. */
+    var forgotten: RekeyShown by mutableStateOf(RekeyShown())
+        private set
+
+    fun askForgotten(asking: Boolean) {
+        askStore(false)
+        forgotten = RekeyShown(step = if (asking) "ask" else "")
+    }
+
+    /** A new network password with the recovery key; the closed store is open after it. */
+    fun newPassword(recovery: String, new: String) {
+        val now = session as? Session.In ?: return
+        if (forgotten.busy) return
+        forgotten = RekeyShown(step = "ask", busy = true)
+        viewModelScope.launch {
+            val failed = try {
+                io { io.github.derlocke_ng.kiwi.core.Recovery.newPassword(now.api, recovery, new) }
+                null
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                e
+            }
+            if (!stillIn(now)) return@launch
+            if (failed != null) {
+                forgotten = RekeyShown(step = "ask", problem = failed.told(), said = failed.detail)
+            } else {
+                forgotten = RekeyShown()
+                storeClosed = false
+                notice = Notice(Notice.What.Saved)
+                refresh()
+            }
+        }
+    }
+
+    /** A new recovery key: "" what it is, "key" shown, "both" (keep the old one too), "done". In memory only while its screen is open. */
+    var newRecovery: RekeyShown by mutableStateOf(RekeyShown())
+        private set
+
+    fun newRecoveryShow() {
+        val kind = storeKeys.value ?: return
+        if (session !is Session.In || newRecovery.busy) return
+        newRecovery = RekeyShown(step = "key", recovery = AgeKey.new(combined = kind.combined).secret)
+    }
+
+    fun newRecoveryClosed() {
+        newRecovery = RekeyShown()
+    }
+
+    fun newRecoveryTake(typed: String, password: String) {
+        val now = session as? Session.In ?: return
+        val secret = newRecovery.recovery ?: return
+        if (newRecovery.busy || !Rekey.typedRight(secret, typed)) return
+        newRecovery = newRecovery.copy(busy = true, said = null, problem = null)
+        viewModelScope.launch {
+            val shown = try {
+                when (val end = io { io.github.derlocke_ng.kiwi.core.Recovery.replace(now.api, password, AgeKey.of(secret)) }) {
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.Done -> RekeyShown(step = "done")
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.Both -> RekeyShown(step = "both", said = end.said)
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.NotDone -> newRecovery.copy(busy = false, said = end.said)
+                    // no answer: it may be in place
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.NotKnown -> RekeyShown(step = "both")
+                }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                newRecovery.copy(busy = false, problem = e.told(), said = e.detail)
+            }
+            // its screen left meanwhile: nothing of it is shown again
+            if (stillIn(now) && newRecovery.recovery == secret) newRecovery = shown
+        }
+    }
+
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
 
@@ -3741,6 +3812,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         placeShown.clear()
         storeAsking = false
         storeProblem = null
+        forgotten = RekeyShown()
+        newRecovery = RekeyShown()
         overview = null
         table = Shown()
         tableQuery = ""

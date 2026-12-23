@@ -416,6 +416,33 @@ internal fun kiwiRoute(to: String): String? {
     return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" else "machines/$name"
 }
 
+/** What a machine's page leads to and Kiwi has itself: folds of the page (`/hosts/NAME#rebuild`), which are no place, and the Move page, HTML only. */
+internal sealed interface MachineOwn {
+    val name: String
+
+    data class Rebuild(override val name: String) : MachineOwn
+    data class Remove(override val name: String) : MachineOwn
+
+    /** [part] and [to] chosen already: what the move would do is shown at once. [gone]: the machine is dead, its last backup is used. */
+    data class Move(override val name: String, val part: String = "", val to: String = "", val gone: Boolean = false) : MachineOwn {
+        val route: String get() = "machines/$name/move?part=${enc(part)}&to=${enc(to)}&gone=${if (gone) "1" else ""}"
+        private fun enc(text: String) = java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    }
+}
+
+internal fun machineOwn(to: String): MachineOwn? {
+    Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})(?:\\?[^#]*)?#(rebuild|remove|move)$").find(to)?.destructured?.let { (name, what) ->
+        return when (what) {
+            "rebuild" -> MachineOwn.Rebuild(name)
+            "remove" -> MachineOwn.Remove(name)
+            else -> MachineOwn.Move(name)
+        }
+    }
+    val (name, query) = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/move(?:\\?([^#]*))?$").find(to)?.destructured ?: return null
+    val said = query.split('&').filter { '=' in it }.associate { it.substringBefore('=') to runCatching { java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrDefault("") }
+    return MachineOwn.Move(name, said["part"].orEmpty(), said["to"].orEmpty(), !said["gone"].isNullOrEmpty())
+}
+
 /** A machine's install media as the page links them (`/hosts/NAME/media`, a file of a GB): their place, where Kiwi fetches them. */
 internal fun installMediaPlace(to: String): String =
     Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/media$").find(to)?.let { "/hosts/${it.groupValues[1]}/install-media" } ?: to

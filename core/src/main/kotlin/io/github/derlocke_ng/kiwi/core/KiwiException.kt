@@ -151,6 +151,9 @@ enum class Problem {
     /** The password does not open the key. */
     WrongPassword,
 
+    /** A recovery key that is not this network's (or five wrong ones in ten minutes). */
+    WrongRecoveryKey,
+
     /** The key rests wrapped: the fingerprint, face or screen lock opens it. */
     Locked,
 

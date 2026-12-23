@@ -181,6 +181,11 @@ class FakeControlNode(
     var storeOpens = false
     var pagePassword = "page-pw"
 
+    /** What `POST /recover` takes, and how `POST /api/store/recovery` answers; what was asked there. */
+    val recoveryKey = "AGE-SECRET-KEY-1TESTKEY"
+    var recoveryAnswer = 200 to """{"changed": true}"""
+    var recoveryAsked = ""
+
     /** Each machine's muted warnings (`POST /api/hosts/{name}/quiet`). */
     val quiet = mutableMapOf<String, MutableList<String>>()
     var servicesPage: String? = null
@@ -422,6 +427,19 @@ class FakeControlNode(
                 // the page's own login: it opens the store, and only then the control node knows the roles
                 if (raw == "password=$pagePassword") { storeLocked = false; needs = null; x.responseHeaders.add("Location", "/"); x.sendText(303, "") }
                 else x.sendText(200, "<html>Wrong password.</html>")
+                return@createContext
+            }
+            if (x.requestMethod == "POST" && x.requestURI.path == "/recover") {
+                // the page's form, before any login: the recovery key sets a new password and opens the store
+                val typed = raw.split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+                if (typed["recovery"] == recoveryKey && typed["password"] == typed["again"]) {
+                    pagePassword = typed["password"].orEmpty()
+                    storeLocked = false
+                    x.responseHeaders.add("Location", "/?answer=abc")
+                    x.sendText(303, "")
+                } else {
+                    x.sendText(200, "<html>That is not this network's recovery key.</html>")
+                }
                 return@createContext
             }
             if (needed != null && x.requestURI.path !in setOf("/api/ca", "/api/join", "/api/controller/hello", "/healthz")) {
@@ -981,6 +999,10 @@ class FakeControlNode(
                             x.sendText(200, """{"open": true}""")
                         }
                     }
+                }
+                "POST /api/store/recovery" -> {
+                    recoveryAsked = raw
+                    x.sendText(recoveryAnswer.first, recoveryAnswer.second)
                 }
                 "POST /api/check" -> {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]

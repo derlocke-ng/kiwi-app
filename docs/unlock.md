@@ -33,10 +33,9 @@ Removing the phone under *Controllers* withdraws it.
 
 - The phone is a controller and has been logged in since the machine was set up.
   Kiwi fetched what it needs then.
-- The machine runs Debian or Armbian, and *SSH in the initramfs* is on in its
-  settings. After you turn it on and apply it, the machine has to restart once
-  before it works.
-  A machine with Fedora CoreOS or uCore takes its password only at its own screen.
+- *Boot SSH* is on in the machine's settings. It is off unless you turn it on.
+  After you turn it on and apply it, the machine has to restart once before it
+  works. Without it, a machine takes its password only at its own screen.
 - The phone is on the Wi-Fi of the place where the machine stands, or its VPN is
   on: see *From anywhere else*.
 

@@ -107,6 +107,10 @@ data class Trouble(val text: String, val hint: String, val actions: List<Problem
 /** The control node's last look at every machine. [at] is its time, in seconds since 1970. */
 data class Look(val at: Long?, val health: Map<String, Health>, val error: String?, val emergencies: List<Emergency> = emptyList(), val down: List<Down> = emptyList()) {
     fun stateOf(machine: String): State = health[machine]?.state ?: State.Unknown
+
+    /** Silent, and for no known reason: neither restarting as planned nor waiting for unlock. Its apps then come from their last backup. */
+    fun looksLost(machine: String): Boolean =
+        stateOf(machine) == State.Down && down.none { it.name == machine } && health[machine]?.troubles.orEmpty().none { t -> t.actions.any { it.run == "unlock" } }
 }
 
 /** A task the control node ran or runs: an apply, an update, a backup. */

@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -17,6 +21,22 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.StepAction
+
+/** Remove…: what goes and what stays, and the one button that does it. */
+@Composable
+internal fun RemoveMachineDialog(name: String, onRemove: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(stringResource(R.string.remove_machine_title, name)) },
+        text = { Text(stringResource(R.string.remove_machine_what)) },
+        confirmButton = {
+            Button(onClick = onRemove, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) {
+                Text(stringResource(R.string.remove))
+            }
+        },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /** A machine that is lost or was replaced: its first install's steps again, as the control page's Rebuild. */
 @Composable

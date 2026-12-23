@@ -128,6 +128,11 @@ do, from a phone. It is a front end for the network's control node, not a second
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
   control node silent for 20 seconds, `Spare.look` asks the other name: it took over, or it can ("Use NAME…", with the
   network password, `TakeOverDialog`). Only a person starts it.
+- **A page that is no place is Kiwi's own screen** (23 Dec 2026): the control page leads to folds and to pages of HTML only, which Kiwi
+  got as nothing at all or as "older than Kiwi". `openPlace` takes them: `/hosts/NAME#rebuild`, `#remove`, `#move` and `/hosts/NAME/move`
+  (`machineOwn`), `/recover` (a forgotten network password, `Recovery` in core), `/controllers/recovery`, `/controllers/move`,
+  `/machines/add`, and the form `/accounts/erase/list`. A new page in `web.py` drawn without `shared_place` needs its line there. `net.py ways` (the emulator's
+  trial) follows every button and fails on one to nowhere. `X-Kiwi-Own` tells the control node what only a newer Kiwi can show.
 - **A word after every action** (kiwi-server's backlog 233): one short sentence goes by at the foot (`Notice`, the page's own
   too, `Sent.Said.passing`); what went wrong stays on the page and is brought into sight.
 - **What is sent goes over a connection of its own** (`ControlApi.sender`, 22 Dec 2026): a kept one may be closed in that

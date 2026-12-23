@@ -254,6 +254,7 @@ class ControlApi(
             Request.Builder()
                 .url(base + path)
                 .header("Accept", "application/json")
+                .header(OWN, OWN_SCREENS)
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "GET") null else EMPTY)
                 .build()
@@ -493,6 +494,10 @@ class ControlApi(
 
         /** Kiwi's own mark on an answer that led to the login page: the code it came with. */
         private const val TO_LOGIN = "X-Kiwi-To-Login"
+
+        /** The control page's own pages that this Kiwi has a screen for: a control node offers them only to a Kiwi that says so. */
+        const val OWN = "X-Kiwi-Own"
+        const val OWN_SCREENS = "recover"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

@@ -9,6 +9,8 @@ say() { echo "$*" | tee -a "$W/report.txt"; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
 until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
 gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+# reach TEXT [n]: tapped where it is, looked for further down the screen too
+reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
 menu() { U tap More; sleep 2; U tap "$1" -1; sleep 4; }
 
 join() {
@@ -67,7 +69,7 @@ takeover() {
   spare && $P stop -t 1 kiwi-node >/dev/null; local b=$SECONDS
   until_seen "Use quince" 90 || return 1
   say "      offered after $((SECONDS - b)) s"; U shot spare-offered; U tap "Use quince"; sleep 2; U edit 0 "$PW"; U shot spare-password; adb shell input keyevent 66; b=$SECONDS
-  gone_from "quince" 90; until_seen Overview 60 || return 1
+  gone_from "The control node does not answer" 90; gone_from "Use quince" 10; until_seen Overview 60 || return 1
   say "      on the new control node after $((SECONDS - b)) s"; sleep 5; U shot spare-taken
   $P exec kiwi-spare python3 -c "import ssl,urllib.request as u; print(u.urlopen('https://127.0.0.1/api/charge',context=ssl._create_unverified_context()).read().decode())" | tee -a "$W/report.txt" | grep -q '"acting"'
 }
@@ -78,6 +80,33 @@ walk() {
   for area in Activity Devices Accounts "Access rules" "Linked networks" Backups "Recovery plan" "Disk unlock" Controllers "Network settings" "Module sources" Compliance; do
     menu "$area"; at=$(echo "$area" | tr 'A-Z ' 'a-z-'); U shot "area-$at"; { echo "== $area"; U ls; } >> "$W/areas.txt"
   done
+}
+
+ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
+
+# what led nowhere once: a machine's Rebuild… and Remove… in its menu
+machine_menu() {
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U shot machine
+  U tap "[More]"; sleep 2; U shot machine-menu; U tap "Remove…"; sleep 2; U shot remove-machine
+  U has "Remove cobbler?" || return 1
+  U tap Cancel; sleep 1
+}
+
+# a new recovery key, and with it a new network password after the store closed and nobody knows the old one
+new_recovery_key() {
+  menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
+  RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9-]+" | head -1); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
+  until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
+}
+forgotten_password() {
+  net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
+  until_seen "Open the secret store" 60 || return 1
+  U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
+  local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
+  U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1; U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1
+  U tap "Set password"; gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
+  PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 
 adb shell cmd uimode night yes >/dev/null
@@ -94,5 +123,10 @@ check "changed to split tunnel" split
 check "split tunnel, the first master dies" lines split 7103 100 down 5
 master_back; walk
 check "still logged in after more than ten minutes" U has Overview
+check "every button of the control page leads somewhere" ways
+check "a machine's menu: Remove" machine_menu
+check "a new recovery key" new_recovery_key
+check "a forgotten network password" forgotten_password
+U has "New network password" && U tap Cancel
 check "the spare control node takes over" takeover
 exit $bad
