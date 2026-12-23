@@ -78,6 +78,33 @@ walk() {
   done
 }
 
+ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
+
+# what led nowhere once: a machine's Rebuild… and Remove… in its menu
+machine_menu() {
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U shot machine
+  U tap "[More]"; sleep 2; U shot machine-menu; U tap "Remove…"; sleep 2; U shot remove-machine
+  U has "Remove cobbler?" || return 1
+  U tap Cancel; sleep 1
+}
+
+# a new recovery key, and with it a new network password after the store closed and nobody knows the old one
+new_recovery_key() {
+  menu Controllers; U tap "New…"; sleep 2; U tap "Show the new recovery key"; sleep 2
+  RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9-]+" | head -1); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; U tap "Replace key" -1
+  until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
+}
+forgotten_password() {
+  net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
+  until_seen "Open the secret store" 60 || return 1
+  U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
+  local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
+  U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1; U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1
+  U tap "Set password"; gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
+  PW=$new; net login | grep -q '/login' && return 1 || return 0
+}
+
 adb shell cmd uimode night yes >/dev/null
 lan_names || exit 1
 check "the phone joins $OLD" join "$1"
@@ -91,5 +118,9 @@ check "the way back to the first master" lines back 7102 600 back 2
 check "changed to split tunnel" split
 check "split tunnel, the first master dies" lines split 7103 100 down 5
 master_back; walk
+check "every button of the control page leads somewhere" ways
+check "a machine's menu: Remove" machine_menu
+check "a new recovery key" new_recovery_key
+check "a forgotten network password" forgotten_password
 check "the spare control node takes over" takeover
 exit $bad

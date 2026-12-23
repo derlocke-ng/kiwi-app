@@ -933,7 +933,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onKeepReady = { part, to -> model.keepReady(name, part, to) { job -> navController.popIfOn(entry); toJob(job) } },
                         startPart = entry.arguments?.getString("part").orEmpty(),
                         startTo = entry.arguments?.getString("to").orEmpty(),
-                        startGone = !entry.arguments?.getString("gone").isNullOrEmpty(),
+                        startGone = !entry.arguments?.getString("gone").isNullOrEmpty() || model.seen.look?.looksLost(name) == true,
                         choiceFailed = model.movesFailed == name,
                     )
                 }

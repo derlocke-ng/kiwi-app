@@ -1,4 +1,4 @@
-"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare  -- beside the throwaway control node, in its container.
+"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | ways  -- beside the throwaway control node, in its container.
 
 The network lives for one run. Its password comes in PW, its first controller's key (laptop-2) rests in /io."""
 import base64, http.cookiejar, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -32,6 +32,7 @@ def setup(code):
     if status != 200:
         sys.exit("%s %s" % (status, said))
     open(KEY, "w").write(secret)
+    open("/io/recovery.key", "w").write(said["recovery_key"])
 
 
 def login():
@@ -85,10 +86,52 @@ def spare():
     print("the spare's copy:", mod.received("/fleet2")["wrong"] or "whole")
 
 
+# pages of the control page that are no place: Kiwi has a screen of its own for each (KiwiApp.kt, openPlace; PageScreens.kt, machineOwn)
+KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
+                       r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
+# known, and waiting for kiwi-server: a place for it
+WAITING = re.compile(r"/hosts/[a-z0-9-]+/disks")
+
+
+def ways():
+    """Every button that leads on from the control page's places, followed: each has to be a place, a file or Kiwi's own screen."""
+    who = token()
+    todo = [(a["to"], "the menu") for a in call("GET", "/api/areas", token=who)[1]["nav"]]
+    seen, lost, waiting = set(), [], []
+    while todo and len(seen) < 400:
+        to, where = todo.pop(0)
+        path = to.partition("#")[0]
+        if KIWIS_OWN.fullmatch(to):
+            continue
+        if to.partition("#")[2] in ("rebuild", "remove"):
+            lost.append((to, where))
+        if path in seen:
+            continue
+        seen.add(path)
+        r = urllib.request.Request(B + path, headers={"Accept": "application/json", "Authorization": "Bearer " + who})
+        try:
+            with urllib.request.urlopen(r, context=X, timeout=60) as a:
+                said = json.loads(a.read()) if "json" in a.headers.get("Content-Type", "") else {}
+        except urllib.error.HTTPError as e:
+            if e.code == 406:
+                (waiting if WAITING.fullmatch(path) else lost).append((to, where))
+            continue
+        for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
+            on = (act or {}).get("href") or ""
+            if on.startswith("/") and act.get("type") == "page":
+                todo.append((on, "%s, %s" % (path, do)))
+    print("%d pages, %d buttons to nowhere" % (len(seen), len(lost)))
+    for to, where in lost:
+        print("nowhere:", to, "from", where)
+    for to, where in waiting:
+        print("waits for kiwi-server:", to, "from", where)
+    sys.exit(bool(lost) or len(seen) < 12)
+
+
 if __name__ == "__main__":
     what, more = sys.argv[1], sys.argv[2:]
     if what == "ask":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare}[what](*more)
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "ways": ways}[what](*more)

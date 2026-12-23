@@ -115,3 +115,11 @@ to the phone and checks the file. Write it with
 The secret store holds the network's keys and passwords, encrypted. After the
 control node restarts it can be closed, and Kiwi then says *The secret store is
 closed*. Press *Open the secret store* and type the network password.
+
+If nobody knows that password any more, press *Forgot the password?* there. Kiwi asks
+for the recovery key, which was shown when the network was made, and sets a new
+network password.
+
+Under *Controllers*, *New…* at the recovery key makes a new one: for one that is lost,
+or that somebody saw. Kiwi shows it once and asks for its last 8 characters. The old
+key then opens only the network backups made before.
