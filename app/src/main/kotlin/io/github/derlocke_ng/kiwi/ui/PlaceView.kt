@@ -870,12 +870,13 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
                                 val c = cells?.o(key) ?: return@forEach
                                 val text = c.s("text")
                                 val pill = (c["pill"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-                                if (text.isEmpty()) return@forEach
+                                // (a dash fills a column of the page's table; without columns it says nothing)
+                                if (text.isEmpty() || text == "–") return@forEach
                                 if (pill != null) {
                                     AdwPill(text, pill)
                                 } else {
                                     Text(
-                                        (if (head.isNotEmpty() && key !in setOf("name", "state")) "$head: " else "") + text,
+                                        (if (head.isNotEmpty() && key !in setOf("name", "state")) headWord(head) + ": " else "") + text,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (c.b("dim")) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                         fontFamily = if (c.b("mono")) FontFamily.Monospace else null,
@@ -892,6 +893,13 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
     }
     if (p.s("empty").isNotEmpty() && p.objs("groups").all { it.objs("rows").isEmpty() }) Text(p.s("empty"), Modifier.padding(horizontal = Side, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
+
+/** A column's head as a word of a sentence: "VPN ADDRESS" stands over a column, "VPN address" before its value. */
+internal fun headWord(head: String): String =
+    if (head.any { it.isLowerCase() }) head
+    else head.split(' ').mapIndexed { i, w -> if (w in SHORT_FORMS) w else if (i == 0) w.lowercase().replaceFirstChar { it.uppercase() } else w.lowercase() }.joinToString(" ")
+
+private val SHORT_FORMS = setOf("VPN", "VM", "OS", "IP", "DNS", "MAC", "CPU", "RAM", "ID", "CA", "SSH", "LAN")
 
 // ---- a machine's or a desktop's head: its dot, name and state, its line, story and chips; its tabs ----
 @OptIn(ExperimentalLayoutApi::class)
