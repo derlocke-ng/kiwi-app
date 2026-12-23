@@ -33,14 +33,16 @@ jobs:
           sudo modprobe wireguard
           ./gradlew --stop >/dev/null
           bin=$ANDROID_HOME/cmdline-tools/latest/bin
+          mkdir -p /tmp/kiwi-trial/avd
+          export ANDROID_AVD_HOME=/tmp/kiwi-trial/avd   # the two tools look in different places by themselves
           (yes || true) | $bin/sdkmanager --licenses >/dev/null
           $bin/sdkmanager "platform-tools" "emulator" "system-images;android-36;default;x86_64" >/dev/null
           echo no | $bin/avdmanager create avd -n k -k "system-images;android-36;default;x86_64" -d pixel_7 --force >/dev/null
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          mkdir -p /tmp/kiwi-trial
           # its name server is the throwaway network's own (net.sh, lan_names)
-          nohup $ANDROID_HOME/emulator/emulator -avd k -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics \
+          nohup $ANDROID_HOME/emulator/emulator -avd k -no-window -no-audio -no-boot-anim -gpu swangle -no-snapshot -no-metrics \
             -memory 3072 -cores 3 -feature -Vulkan -dns-server 10.89.1.4 > /tmp/kiwi-trial/emulator.log 2>&1 &
+          sleep 10; kill -0 $! || { cat /tmp/kiwi-trial/emulator.log; exit 1; }
           timeout 300 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ] && input keyevent 82 2>/dev/null; do sleep 2; done'
       - name: The network, its first run
         run: |
@@ -49,7 +51,7 @@ jobs:
       - name: Kiwi is tried
         run: tests/emulator/trial.sh app/build/outputs/apk/debug/app-debug.apk
       - if: ${{ !cancelled() }}
-        run: cat /tmp/kiwi-trial/report.txt >> "$GITHUB_STEP_SUMMARY"; adb logcat -d -t 3000 > /tmp/kiwi-trial/logcat.txt; docker logs kiwi-node > /tmp/kiwi-trial/node.log 2>&1 || true
+        run: cat /tmp/kiwi-trial/report.txt 2>/dev/null >> "$GITHUB_STEP_SUMMARY"; adb logcat -d -t 3000 > /tmp/kiwi-trial/logcat.txt; docker logs kiwi-node > /tmp/kiwi-trial/node.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
