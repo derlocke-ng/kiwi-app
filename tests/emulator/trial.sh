@@ -69,7 +69,7 @@ takeover() {
   spare && $P stop -t 1 kiwi-node >/dev/null; local b=$SECONDS
   until_seen "Use quince" 90 || return 1
   say "      offered after $((SECONDS - b)) s"; U shot spare-offered; U tap "Use quince"; sleep 2; U edit 0 "$PW"; U shot spare-password; adb shell input keyevent 66; b=$SECONDS
-  gone_from "quince" 90; until_seen Overview 60 || return 1
+  gone_from "The control node does not answer" 90; gone_from "Use quince" 10; until_seen Overview 60 || return 1
   say "      on the new control node after $((SECONDS - b)) s"; sleep 5; U shot spare-taken
   $P exec kiwi-spare python3 -c "import ssl,urllib.request as u; print(u.urlopen('https://127.0.0.1/api/charge',context=ssl._create_unverified_context()).read().decode())" | tee -a "$W/report.txt" | grep -q '"acting"'
 }
