@@ -289,6 +289,7 @@ internal fun PhoneAndPassword(
     again: String,
     onAgain: (String) -> Unit,
     enabled: Boolean,
+    label: Int = R.string.first_password,
 ) {
     OutlinedTextField(
         value = name,
@@ -304,7 +305,7 @@ internal fun PhoneAndPassword(
         value = password,
         onValueChange = onPassword,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.first_password)) },
+        label = { Text(stringResource(label)) },
         supportingText = { Text(passwordWrong ?: stringResource(R.string.first_password_what, PAGE_PASSWORD)) },
         isError = passwordWrong != null,
         enabled = enabled,

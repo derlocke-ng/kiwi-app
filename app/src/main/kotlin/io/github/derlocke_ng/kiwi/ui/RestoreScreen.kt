@@ -117,7 +117,7 @@ internal fun RestoreNetwork(
             PhoneAndPassword(
                 name, state.wrong["controller-name"], { name = it },
                 password, state.wrong["password"], { password = it },
-                again, { again = it }, !state.busy,
+                again, { again = it }, !state.busy, R.string.restore_password,
             )
             // what belongs to no field
             state.wrong.filterKeys { it !in OF_THE_BACKUP && it !in setOf("password", "controller-name", "unsigned-copy") }.values.forEach {

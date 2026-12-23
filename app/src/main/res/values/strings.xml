@@ -622,7 +622,7 @@
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
     <string name="person_wait">You are in</string>
     <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
-    <string name="person_wait_self">Have the network password? Log in there and say it yourself.</string>
+    <string name="person_wait_self">Have the network password? Then you can say it yourself.</string>
     <string name="person_wait_page">Open control page</string>
     <string name="problem_no_person">Waits for an admin to say whose phone this is.</string>
     <string name="problem_other_key">The control node names another key. Nothing joined.</string>
@@ -841,6 +841,7 @@
     <string name="restore_unread">Kiwi could not read that file. Choose another.</string>
     <string name="restore_passphrase">Backup passphrase</string>
     <string name="restore_passphrase_what">This older backup opens with its own passphrase.</string>
+    <string name="restore_password">New network password</string>
     <string name="restore_do">Restore network</string>
     <string name="restore_done">The network is back</string>
     <string name="restore_refused">The machine did not restore it.</string>
