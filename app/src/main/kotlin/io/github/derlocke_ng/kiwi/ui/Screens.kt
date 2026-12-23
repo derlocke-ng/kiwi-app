@@ -711,13 +711,13 @@ private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.pa
  * screen kept out of screenshots while it is asked.
  */
 @Composable
-fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onOpen: (String) -> Unit, onDismiss: () -> Unit, onForgot: (() -> Unit)? = null) {
     KeepOutOfScreenshots()
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!opening) onDismiss() },
         title = { Text(stringResource(R.string.store_closed_open)) },
-        text = { StorePasswordForm(password, { password = it }, opening, problem) { if (password.isNotEmpty() && !opening) onOpen(password) } },
+        text = { StorePasswordForm(password, { password = it }, opening, problem, onForgot) { if (password.isNotEmpty() && !opening) onOpen(password) } },
         confirmButton = { Button(onClick = { onOpen(password) }, enabled = password.isNotEmpty() && !opening) { Text(stringResource(R.string.store_open)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss, enabled = !opening) { Text(stringResource(R.string.cancel)) } },
     )
@@ -725,7 +725,7 @@ fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.ki
 
 /** What the store's password dialog asks: the password, and what went wrong with the last one. */
 @Composable
-internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onDone: () -> Unit) {
+internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onForgot: (() -> Unit)? = null, onDone: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = password,
@@ -739,6 +739,7 @@ internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, ope
             modifier = Modifier.fillMaxWidth(),
         )
         problem?.let { (p, detail) -> Trouble(p, detail) }
+        if (onForgot != null) OutlinedButton(onClick = onForgot, enabled = !opening) { Text(stringResource(R.string.forgot_password)) }
     }
 }
 

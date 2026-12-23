@@ -293,8 +293,9 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             if (model.noPerson) {
                 NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null) { model.lock() }
                 if (model.storeAsking) {
-                    StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) })
+                    StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
                 }
+                if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
             } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
     }
@@ -482,18 +483,32 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     model.storeOpening, model.storeProblem,
                     onOpen = { password -> model.openStore(password) { openingStore = true; openPage("/login") } },
                     onDismiss = { model.askStore(false) },
+                    onForgot = { model.askForgotten(true) },
                 )
             }
+            if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
             val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
+            // Remove… of a machine: the page has it as a fold of its page, Kiwi asks here
+            var removing by rememberSaveable { mutableStateOf("") }
+            if (removing.isNotEmpty()) RemoveMachineDialog(removing, onRemove = { model.run("remove", listOf(removing), toJob); removing = "" }, onNo = { removing = "" })
             val openPlace: (String) -> Unit = { asked ->
                 // a place on a page (/settings#documents): the page itself, as Kiwi has no place within one
                 // and a setup step's "Fetch the install media" is a file: the place that has its Fetch
                 val path = installMediaPlace(asked.substringBefore('#').ifEmpty { "/" })
                 val job = Regex("^/jobs/([A-Za-z0-9._-]{1,80})$").find(path.substringBefore('?'))?.groupValues?.get(1)
                 val route = kiwiRoute(path)
+                val own = machineOwn(asked)
                 when {
+                    own is MachineOwn.Rebuild -> navController.navigate("machines/${own.name}/rebuild")
+                    own is MachineOwn.Remove -> removing = own.name
+                    own is MachineOwn.Move -> navController.navigate(own.route)
+                    // pages of the control page that are no place: Kiwi has them itself
+                    asked == "/recover" -> model.askForgotten(true)
+                    asked == "/controllers/recovery" -> navController.navigate("${Destination.More.route}/recovery-key")
+                    asked == "/controllers/move" -> navController.navigate("${Destination.More.route}/rekey")
+                    path.substringBefore('?') == "/machines/add" -> navController.navigate("add/machine")
                     job != null -> toJob(job)
                     // an address that only shows something once (a LUKS password): shown here, Kiwi stays
                     path.startsWith("/api/") -> model.peekOnce(path)
@@ -527,14 +542,25 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
                     val add = doing.takeIf { it.startsWith("add:") }?.let { kiwiRoute(it) }
+                    // the Recovery plan's Move… is for a machine that is lost
+                    val gone = Regex("^move-gone:([a-z0-9][a-z0-9-]{0,62})$").find(doing)?.groupValues?.get(1)
                     when {
+                        gone != null -> navController.navigate(MachineOwn.Move(gone, gone = true).route)
                         add != null -> navController.navigate(add)
                         // Kiwi's own window with the QR code: the page's answer is a card of its own with a long text
                         doing == "add-controller" -> model.inviteController(inviteTitle, inviteText, inviteNote)
                         else -> model.placeAct(here, doing, then)
                     }
                 },
-                send = { here, act, typed, then -> model.placeSend(here, act, typed, then) },
+                send = { here, act, typed, then ->
+                    // Erase everywhere: the page's list with its ticks is no place, Kiwi's own screen shows it
+                    val erased = (act.fields + typed).lastOrNull { it.first == "name" }?.second?.trim()?.lowercase()
+                    if (act.path == "/accounts/erase/list" && erased != null && Regex("[a-z0-9_-]{2,32}").matches(erased)) {
+                        navController.navigate("${Destination.More.route}/accounts/erase/$erased")
+                    } else {
+                        model.placeSend(here, act, typed, then)
+                    }
+                },
                 open = openPlace,
                 replace = { path ->
                     if (path.startsWith("/machines")) {
@@ -893,7 +919,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onPage = openStep,
                     )
                 }
-                composable("${Destination.Machines.route}/{name}/move") { entry ->
+                composable(
+                    "${Destination.Machines.route}/{name}/move?part={part}&to={to}&gone={gone}",
+                    arguments = listOf("part", "to", "gone").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
+                ) { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
                     MoveScreen(
                         name, model.moves?.takeIf { it.first == name }?.second, model.movePlan, model.starting,
@@ -902,6 +931,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onForget = model::forgetMovePlan,
                         onMove = { part, to, gone -> model.run(if (gone) "move-gone" else "move", listOf(name, to), "", part) { job -> navController.popIfOn(entry); toJob(job) } },
                         onKeepReady = { part, to -> model.keepReady(name, part, to) { job -> navController.popIfOn(entry); toJob(job) } },
+                        startPart = entry.arguments?.getString("part").orEmpty(),
+                        startTo = entry.arguments?.getString("to").orEmpty(),
+                        startGone = !entry.arguments?.getString("gone").isNullOrEmpty(),
                         choiceFailed = model.movesFailed == name,
                     )
                 }
@@ -1124,7 +1156,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 composable("${Destination.More.route}/help") {
                     HelpScreen { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }
+                composable("${Destination.More.route}/recovery-key") { entry ->
+                    // the recovery key goes from memory when the screen is left
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.newRecoveryClosed() } }
+                    androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }
+                    NewRecoveryScreen(model.newRecovery, model.storeKeys, model::newRecoveryShow, model::newRecoveryTake) { navController.popIfOn(entry) }
+                }
                 composable("${Destination.More.route}/rekey") { entry ->
+                    androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }
                     // the recovery key goes from memory when the screen is left
                     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.rekeyClosed() } }
                     RekeyScreen(

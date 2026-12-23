@@ -95,13 +95,15 @@ internal fun PlaceScreen(
             ways.open(secret)
         } else if (doing.startsWith(SECRET)) {
             Unit
+        } else if (doing == "/controllers/recovery") {
+            ways.open(doing)
         } else ways.act(path, doing) { act ->
             when (act) {
                 null -> Unit
                 is Act.Open -> when {
                     act.to.startsWith("https://") -> ways.openUri(act.to)
                     // the same place another way (the Audit log's All, Changes, Backups; a filter): switched here
-                    onTab != null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('?') -> onTab(act.to.substringBefore('#'))
+                    onTab != null && machineOwn(act.to) == null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('?') -> onTab(act.to.substringBefore('#'))
                     else -> ways.open(act.to)
                 }
                 // a machine's install media are a GB: fetched from their own place, resumed and checked
@@ -150,7 +152,8 @@ internal fun PlaceScreen(
         )
     }
     val hands = PlaceHands(
-        has = { doing -> (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
+        // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
+        has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
         slot = slot,
         busy = ways.busy,

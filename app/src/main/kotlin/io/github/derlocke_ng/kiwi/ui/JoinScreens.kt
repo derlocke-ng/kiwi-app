@@ -103,6 +103,7 @@ fun Problem.text(): Int = when (this) {
     Problem.NoBiometric -> R.string.problem_no_biometric
     Problem.WeakPassword -> R.string.problem_weak_password
     Problem.WrongPassword -> R.string.problem_wrong_password
+    Problem.WrongRecoveryKey -> R.string.problem_wrong_recovery_key
     Problem.Locked -> R.string.problem_locked
     Problem.LastLock -> R.string.problem_last_lock
     Problem.NotAVpnConfig -> R.string.problem_not_a_vpn_config

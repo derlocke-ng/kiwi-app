@@ -57,13 +57,16 @@ fun MoveScreen(
     onKeepReady: (part: String, to: String) -> Unit,
     startPart: String = "",
     startTo: String = "",
+    startGone: Boolean = false,
     choiceFailed: Boolean = false,
 ) {
     LaunchedEffect(name) { onRead() }
     DisposableEffect(name) { onDispose { onForget() } }
     var part by rememberSaveable { mutableStateOf(startPart) }
     var to by rememberSaveable { mutableStateOf(startTo) }
-    var gone by rememberSaveable { mutableStateOf(false) }
+    var gone by rememberSaveable { mutableStateOf(startGone) }
+    // chosen where one comes from (Preview move on the machine's page): what it would do, at once
+    LaunchedEffect(Unit) { if (part.isNotEmpty() && to.isNotEmpty()) onPlan(part, to, gone) }
     var asking by rememberSaveable { mutableStateOf(false) }
     // a plan is for the choice it was made for
     fun choose(p: String = part, t: String = to, g: Boolean = gone) {

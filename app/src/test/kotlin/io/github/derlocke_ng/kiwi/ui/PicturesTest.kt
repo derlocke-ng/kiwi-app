@@ -874,6 +874,35 @@ class PicturesTest {
     @Test
     fun noRoleYet() = picture("no-role-store-closed") { NoPersonScreen("pixel-b", {}) {} }
 
+    // the ways that ended nowhere: a machine removed, a forgotten network password, a new recovery key
+    @Test
+    fun removeMachine() = picture("remove-machine") { RemoveMachineDialog("papaya", {}, {}) }
+
+    @Test
+    fun forgotPassword() = picture("forgot-password") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            ForgottenPasswordForm(io.github.derlocke_ng.kiwi.RekeyShown(step = "ask", problem = Problem.WrongRecoveryKey), "AGE-SECRET-KEY-1QQQQQQQQ", {}, "a new password", {}, "a new password") {}
+        }
+    }
+
+    @Test
+    fun recoveryNew() = picture("recovery-new") {
+        NewRecoveryScreen(io.github.derlocke_ng.kiwi.RekeyShown(), Shown(value = io.github.derlocke_ng.kiwi.core.StoreKeys(true, emptyList())), {}, { _, _ -> }, {})
+    }
+
+    @Test
+    fun recoveryNewKey() = picture("recovery-new-key") {
+        NewRecoveryScreen(
+            io.github.derlocke_ng.kiwi.RekeyShown(step = "key", recovery = "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ8XNZWT"),
+            Shown(value = io.github.derlocke_ng.kiwi.core.StoreKeys(true, emptyList())), {}, { _, _ -> }, {},
+        )
+    }
+
+    @Test
+    fun recoveryNewBoth() = picture("recovery-new-both") {
+        NewRecoveryScreen(io.github.derlocke_ng.kiwi.RekeyShown(step = "both", said = "The next change of a setting encrypts the network's settings for it."), Shown(), {}, { _, _ -> }, {})
+    }
+
     // the menu: every area in sight, two beside each other
     @Test
     fun menuPanel() = picture("menu") { MenuPanel(null, "/backups", {}) {} }

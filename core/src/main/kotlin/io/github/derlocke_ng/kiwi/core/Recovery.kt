@@ -1,0 +1,62 @@
+package io.github.derlocke_ng.kiwi.core
+
+/** What the network's recovery key is for, from a phone: a forgotten network password, and a new recovery key in place of the old one. */
+object Recovery {
+    /** The fewest characters of a network password, as the control page has it. */
+    const val PASSWORD_LEAST = 12
+
+    /** A recovery key as it is typed or pasted: spaces and line ends in it do not count. */
+    fun tidy(recovery: String): String = recovery.filterNot { it.isWhitespace() }.uppercase()
+
+    fun looksRight(recovery: String): Boolean = tidy(recovery).startsWith("AGE-SECRET-KEY-")
+
+    /**
+     * A new network password with the [recovery] key in place of the forgotten one: the page's own form (`POST /recover`), which
+     * opens the secret store too. Sent on: done. The form once more: the key is not this network's ([Problem.WrongRecoveryKey]).
+     * The page's session that comes with it is not kept.
+     */
+    fun newPassword(api: ControlApi, recovery: String, new: String) {
+        require(new.trim().length >= PASSWORD_LEAST)
+        val answer = api.form("/recover", listOf("recovery" to tidy(recovery), "password" to new, "again" to new))
+        when (answer.status) {
+            in 300..399 -> Unit
+            in 200..299 -> throw KiwiException(Problem.WrongRecoveryKey)
+            404, 405 -> throw KiwiException(Problem.OldControlNode)
+            else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+        }
+    }
+
+    /** How a new recovery key ended. [Both]: it is in place, and the old one is still needed; [said] says for what. */
+    sealed class End {
+        data object Done : End()
+
+        data class Both(val said: String) : End()
+
+        data class NotDone(val said: String) : End()
+
+        /** No answer: it may be in place. */
+        data object NotKnown : End()
+    }
+
+    /** [recovery], made on this phone, in place of the old recovery key (`POST /api/store/recovery`): only its public half and its copy key are sent. */
+    fun replace(api: ControlApi, password: String, recovery: AgeKey): End {
+        val answer = try {
+            api.call(
+                "POST", "/api/store/recovery",
+                jsonOf("password" to password, "recovery" to recovery.public, "copy_key" to Rekey.copyKey(recovery.secret)),
+                readSeconds = 120,
+                once = true,
+            )
+        } catch (e: KiwiException) {
+            if (e.problem != Problem.NoAnswer) throw e
+            return End.NotKnown
+        }
+        return when (answer.status) {
+            200 -> End.Done
+            401 -> throw KiwiException(Problem.LoggedOut)
+            404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else End.NotDone(answer.text("error").orEmpty())
+            in 400..499 -> if (answer.json.flag("both")) End.Both(answer.text("error").orEmpty()) else End.NotDone(answer.text("error").orEmpty())
+            else -> End.NotKnown
+        }
+    }
+}

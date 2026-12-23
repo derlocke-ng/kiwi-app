@@ -88,29 +88,8 @@ fun RekeyScreen(
                 var typed by remember { mutableStateOf("") }
                 var password by remember { mutableStateOf("") }
                 var kiwiPassword by remember { mutableStateOf("") }
-                Text(stringResource(R.string.rekey_write_down), fontWeight = FontWeight.SemiBold)
-                Card(Modifier.fillMaxWidth()) {
-                    Text(secret, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace)
-                }
-                Text(stringResource(R.string.rekey_nothing_yet), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it.take(12) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.rekey_last8)) },
-                    isError = typed.length >= 8 && !Rekey.typedRight(secret, typed),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.rekey_password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                )
+                KeyWrittenDown(secret, stringResource(R.string.rekey_nothing_yet), typed) { typed = it }
+                PasswordField(password, stringResource(R.string.rekey_password)) { password = it }
                 // Kiwi's own password, where its lock is set and Kiwi was opened another way: the new key goes under it too
                 if (needsKiwiPassword) {
                     OutlinedTextField(
@@ -136,6 +115,39 @@ fun RekeyScreen(
             }
         }
     }
+}
+
+/** A recovery key shown once, and its last 8 characters typed back: nobody goes on without having it. */
+@Composable
+internal fun KeyWrittenDown(secret: String, nothingYet: String, typed: String, onTyped: (String) -> Unit) {
+    Text(stringResource(R.string.rekey_write_down), fontWeight = FontWeight.SemiBold)
+    Card(Modifier.fillMaxWidth()) {
+        Text(secret, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace)
+    }
+    Text(nothingYet, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = typed,
+        onValueChange = { onTyped(it.take(12)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.rekey_last8)) },
+        isError = typed.length >= 8 && !Rekey.typedRight(secret, typed),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+    )
+}
+
+@Composable
+internal fun PasswordField(value: String, label: String, enabled: Boolean = true, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        enabled = enabled,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+    )
 }
 
 @Composable
