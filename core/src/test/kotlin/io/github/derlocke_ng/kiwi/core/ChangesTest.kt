@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,11 +26,18 @@ class ChangesTest {
     }
 
     @Test
-    fun `the login that ended is told`() {
+    fun `a stream whose token ran out just ends, and the next one gets a new token`() {
         FakeControlNode().use { node ->
             node.events = "event: change\ndata: {\"mark\": \"a1\"}\n\nevent: gone\ndata: {}\n\n"
             val api = loggedIn(node)
-            assertEquals(Problem.LoggedOut, problem { Changes(api).watch {} }.problem)
+            val marks = mutableListOf<String>()
+            Changes(api).watch { marks += it }
+            // ten minutes on the screen: the old token is refused, renewed, and heard with again
+            api.token = "ended"
+            Changes(api).watch { marks += it }
+            assertEquals(listOf("a1", "a1"), marks)
+            assertNotEquals("ended", api.token)
+            // only what the control node refuses with no way to a new one ends the login
             api.token = "gone"; api.renew = null
             assertEquals(Problem.LoggedOut, problem { Changes(api).watch {} }.problem)
         }

@@ -20,10 +20,15 @@ class Changes(private val api: ControlApi) : AutoCloseable {
     @Volatile
     private var closed = false
 
-    /** Blocks until the stream ends; [onChange] with each mark. The login ended: [Problem.LoggedOut]. */
+    /**
+     * Blocks until the stream ends; [onChange] with each mark. `gone` ends it too: the token it was opened with has run
+     * out (ten minutes), which says nothing of the login. Opened again it gets a new token as every request does, and only
+     * where the control node refuses that one is it [Problem.LoggedOut].
+     */
     fun watch(onDown: (List<Down>) -> Unit = {}, onWaiting: (List<Wait>) -> Unit = {}, onChange: (mark: String) -> Unit) {
         var event = ""
         var data = ""
+        var over = false
         api.stream("/api/v1/events", { call = it; if (closed) it.cancel() }) { line ->
             when {
                 line.startsWith("event:") -> event = line.removePrefix("event:").trim()
@@ -33,13 +38,13 @@ class Changes(private val api: ControlApi) : AutoCloseable {
                         "change" -> onChange(markOf(data))
                         "down" -> jsonOfEvent(data)?.let { Down.of(it) }?.let(onDown)
                         "waiting" -> jsonOfEvent(data)?.let { onWaiting(Watch.waitingOf(it)) }
-                        "gone" -> throw KiwiException(Problem.LoggedOut)
+                        "gone" -> over = true
                     }
                     event = ""
                     data = ""
                 }
             }
-            !closed
+            !closed && !over
         }
     }
 
