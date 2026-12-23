@@ -234,7 +234,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
     val inherited = f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_inherited, it) }
     val (line, all) = shortHelp(f.help)
     val info: (@Composable () -> Unit)? = if (all.isEmpty()) null else ({ InfoMark(all) })
-    val supporting = wrong ?: listOfNotNull(line.takeIf { it.isNotEmpty() }, inherited.takeIf { f.value == null && ofOne }).joinToString(" · ")
+    val supporting = wrong ?: inherited?.takeIf { f.value == null && ofOne }.let { from -> listOfNotNull((if (from != null) line.trimEnd('.') else line).takeIf { it.isNotEmpty() }, from) }.joinToString(" · ")
     when {
         f.type == "bool" -> {
             val on = (change as? Change.Yes)?.on ?: (f.shown == "yes" || f.shown == "true")

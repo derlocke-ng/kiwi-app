@@ -14,13 +14,17 @@ gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2
 reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
 menu() { U tap More; sleep 2; U tap "$1" -1; sleep 4; }
 
+# Kiwi may show notes: Android's question comes once the network is read, over whatever is looked at by then
+quiet_notes() { adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS; }
+
 join() {
   adb install "$1" >/dev/null || return 1
+  quiet_notes
   local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
   adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
   U edit 1 "$LOCK"; adb shell input keyevent 4; sleep 1; U edit 2 "$LOCK"; adb shell input keyevent 4; sleep 1
-  U tap "Join as controller" 1; sleep 6; U tap ALLOW 2>/dev/null
+  U tap "Join as controller" 1; sleep 6
   until_seen "Setup steps" 40
 }
 
@@ -115,7 +119,7 @@ restore() {
   local key wrong new code; key=$(cat "$W/io/recovery.key"); new=$(openssl rand -hex 7); code=$(setup_code)
   wrong=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(False)[0])"); echo "::add-mask::$key"; echo "::add-mask::$new"
   adb install "$1" >/dev/null && adb push -q "$W/io/network.tar" /sdcard/Download/fleet-papaya.tar || return 1
-  adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS       # asked once the network is read, over what is looked at
+  quiet_notes
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
   adb shell "locksettings set-pin 1234; input keyevent 223; sleep 1; input keyevent 224; input keyevent 82; sleep 2; input text 1234; input keyevent 66" >/dev/null; sleep 3
   adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Start a network" 40 || return 1
