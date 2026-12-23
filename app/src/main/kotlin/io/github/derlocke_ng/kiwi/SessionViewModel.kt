@@ -3410,7 +3410,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             var last = ""
             while (stillIn(now) && inFront) {
                 var first = true
-                val began = SystemClock.elapsedRealtime()
+                val began = android.os.SystemClock.elapsedRealtime()
                 val stream = Changes(now.api).also { changes = it }
                 try {
                     io {
@@ -3428,7 +3428,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         }
                     }
                     // its token ran out after ten minutes: opened again with a new one, at once
-                    wait = if (SystemClock.elapsedRealtime() - began > 60_000L) 200L else 5_000L
+                    wait = if (android.os.SystemClock.elapsedRealtime() - began > 60_000L) 200L else 5_000L
                 } catch (e: KiwiException) {
                     if (e.problem == Problem.LoggedOut) {
                         loggedOut(now, e)
