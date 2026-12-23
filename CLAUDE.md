@@ -100,7 +100,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   key, unlocking makes no SSH key (`KitStore.kept`), and a join undoes only what it wrote (`KiwiVpn.restore`).
 - **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
   (`ControlApi.renew`); Kiwi locks only where the control node refuses that. No answer, or a gateway's 502 while it
-  starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. Unlocking, 3 seconds of silence show
+  starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. The stream's `gone` is only its own token run out:
+  opened again it gets a new one (until 23 Dec 2026 Kiwi locked itself there after ten minutes on the screen). Unlocking, 3 seconds of silence show
   the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
 - **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
   seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
