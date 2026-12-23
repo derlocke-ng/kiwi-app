@@ -22,6 +22,14 @@ class AnswersTest {
     }
 
     @Test
+    fun `where a move ends no connection it comes after a second and a half, and still after three tries`() {
+        val a = Answers(wait = Answers.SOON_MS)
+        a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0)
+        for (t in 1..3) assertEquals(ask, a.note(listOf(1000L + 300 * t, 100), listOf(9000, 100L + 100 * t), 0, 0, 500L * t))
+        assertEquals(Answers.Look(to = 1), a.note(listOf(3000, 100), listOf(9000, 900), 0, 0, 2_000))
+    }
+
+    @Test
     fun `three tries even where the looks are far apart, and longer where the master cannot be asked`() {
         val a = Answers()
         a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0)

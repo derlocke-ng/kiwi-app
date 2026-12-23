@@ -43,6 +43,18 @@ data class WirePeer(
  */
 data class NextKey(val address: String, val old: String, val new: String)
 
+/**
+ * What the control node says beside a config with one address for the phone (kiwi-server 1066, `vpn_subnet` and `masters`
+ * of `GET /api/devices/{name}`): every master takes the phone at that address and leads to all of [subnet]. So whichever
+ * master answers can carry the network, and a connection outlives the move from one to another.
+ * [dns]: an address in the subnet where every master answers names (`vpn_dns`), or null: with it nothing Android sees of
+ * the VPN changes when the phone moves to another master, so its interface stays and its connections live on.
+ */
+data class OneAddress(val subnet: String, val masters: List<MasterAt>, val dns: String? = null)
+
+/** A master by its WireGuard [key] in the config: its own [address] in the subnet, and where the config asks it for names. */
+data class MasterAt(val key: String, val address: String, val dns: String)
+
 /** A WireGuard config: the phone's key, its addresses and name servers, and the masters. */
 data class Wire(
     val privateKey: String,
@@ -50,6 +62,8 @@ data class Wire(
     val dns: List<String>,
     val mtu: Int?,
     val peers: List<WirePeer>,
+    /** Where the phone has one address with every master: the masters in the order of [peers]. Only [with] sets it. */
+    val one: OneAddress? = null,
 ) {
     /** Never the key, wherever this is written out. */
     override fun toString(): String = "Wire(${addresses.joinToString()}; ${peers.joinToString { it.endpoint }})"
@@ -57,6 +71,40 @@ data class Wire(
     /** The same with each master's public key as [keys] says (the config's key to the one used now); the others as they are. */
     fun withKeys(keys: Map<String, String>): Wire =
         if (keys.isEmpty()) this else copy(peers = peers.map { p -> keys[p.publicKey]?.let { p.copy(publicKey = it) } ?: p })
+
+    /** The same, with what the control node said beside it ([OneAddress]) where that fits this very config; else without. */
+    fun with(said: OneAddress?): Wire = copy(one = said?.let(::fitting))
+
+    private fun fitting(said: OneAddress): OneAddress? {
+        val subnet = Range.parse(said.subnet) ?: return null
+        val own = Range.parse(addresses.singleOrNull() ?: return null) ?: return null
+        val inOrder = peers.map { p -> said.masters.firstOrNull { it.key == p.publicKey } ?: return null }
+        val at = inOrder.map { m -> m.address.takeIf { '/' !in it }?.let { Range.parse(it) } ?: return null }
+        if (!subnet.holds(own) || at.any { !subnet.holds(it) } || at.map { it.toString() }.toSet().size != at.size) return null
+        return OneAddress(subnet.network(), inOrder, said.dns?.takeIf { d -> '/' !in d && Range.parse(d)?.let { subnet.holds(it) } == true })
+    }
+
+    private val me: String get() = addresses.first().substringBefore('/')
+
+    /**
+     * What leads through each master while the phone leaves through [out]. With one address ([one]) the master in use has
+     * the whole subnet, and each its own address, by which it is asked whether it answers.
+     */
+    private fun allowedAt(out: Int): List<List<String>> {
+        val home = exit
+        val all = peers.getOrNull(home)?.allowed.orEmpty().filter { it in EVERYTHING }
+        return peers.mapIndexed { i, peer ->
+            val named = peer.allowed.filterNot { it in EVERYTHING }
+            when {
+                one != null -> named.filterNot { it == one.subnet } + Range.parse(one.masters[i].address).toString() +
+                    if (i == out) listOf(one.subnet) + all else emptyList()
+                out == home -> peer.allowed
+                i == out -> peer.allowed + all
+                i == home -> named
+                else -> peer.allowed
+            }
+        }
+    }
 
     /** What the config sends through the tunnel: everything when a master takes all that no range names. */
     val through: Through
@@ -75,7 +123,7 @@ data class Wire(
      * Android sends all that goes into a VPN from the first address, and a master drops what comes from another
      * one's range (seen in the emulator, 18 Dec 2026: only WireGuard's own answer came, after ten seconds).
      */
-    fun askable(out: Int): List<Ask?> = peers.indices.map { i ->
+    fun askable(out: Int): List<Ask?> = one?.masters?.map { m -> Ask(m.address, me).takeIf { m.dns in dns } } ?: peers.indices.map { i ->
         val server = dns.behind(i, out) ?: return@map null
         Ask(server, ownFor(server, i, out))
     }
@@ -85,6 +133,10 @@ data class Wire(
      * that leads there, "" where it has none; null where nothing leads there.
      */
     fun source(address: String, out: Int): String? {
+        if (one != null) {
+            val a = Range.parse(address) ?: return null
+            return me.takeIf { allowedAt(out).any { ranges -> ranges.any { Range.parse(it)?.holds(a) == true } } }
+        }
         val i = peers.indices.firstOrNull { holds(it, address) } ?: peers.indices.firstOrNull { leads(it, address, out) } ?: return null
         return ownFor(address, i, out).orEmpty()
     }
@@ -119,15 +171,15 @@ data class Wire(
         val own = peers.getOrNull(to)?.allowed.orEmpty().filterNot { it in EVERYTHING }.mapNotNull { Range.parse(it) }
         fun inside(a: String) = Range.parse(a)?.let { r -> own.any { it.holds(r) } } == true
         val addresses = if (to == home) addresses else addresses.sortedBy { !inside(it) }
-        val dns = if (to == home) dns else dns.filter { inside(it) }.ifEmpty { dns }
-        val allowed = peers.mapIndexed { i, peer ->
-            when {
-                to == home -> peer.allowed
-                i == home -> peer.allowed.filterNot { it in EVERYTHING }
-                i == to -> peer.allowed + peers[home].allowed.filter { it in EVERYTHING }
-                else -> peer.allowed
-            }
+        val dns = when {
+            one?.dns != null -> listOf(one.dns)
+            // each master at its own address in the subnet: a name then has the same address whichever is asked
+            one != null -> dns.map { d -> one.masters.indexOfFirst { it.dns == d }.let { i -> i to if (i < 0) d else one.masters[i].address } }
+                .let { all -> if (to == home) all else all.filter { it.first == to }.ifEmpty { all } }.map { it.second }
+            to == home -> dns
+            else -> dns.filter { inside(it) }.ifEmpty { dns }
         }
+        val allowed = allowedAt(to)
         return buildString {
             append("[Interface]\nPrivateKey = ").append(privateKey).append('\n')
             append("Address = ").append(addresses.joinToString(", ")).append('\n')
@@ -240,6 +292,19 @@ data class Wire(
             return known.filter { k -> fresh.none { it.address == k.address } } + fresh
         }
 
+        /** `vpn_subnet` and `masters` as the device API gives them; null where one of them is missing or no address. */
+        fun oneOf(subnet: String?, masters: List<Triple<String?, String?, String?>>, dns: String? = null): OneAddress? {
+            if (subnet == null || Range.parse(subnet) == null || masters.isEmpty()) return null
+            return OneAddress(
+                subnet,
+                masters.map { (key, address, dns) ->
+                    if (key == null || !isKey(key) || address == null || Range.parse(address) == null) return null
+                    MasterAt(key, address, dns.orEmpty())
+                },
+                dns?.takeIf { it.isNotEmpty() },
+            )
+        }
+
         /** [vpn_next] as the device API gives it: entries with an address and two WireGuard keys; anything else is left out. */
         fun nextOf(entries: List<Triple<String?, String?, String?>>): List<NextKey> = entries.mapNotNull { (address, old, new) ->
             if (address == null || old == null || new == null || old == new) return@mapNotNull null
@@ -312,13 +377,15 @@ data class VpnKept(
     val next: List<NextKey> = emptyList(),
     /** A master's key taken in place of the config's while it is rotated: the config's key to the one used. */
     val keys: Map<String, String> = emptyMap(),
+    /** What the control node said of the masters where the phone has one address with all of them ([OneAddress]). */
+    val one: OneAddress? = null,
     /** The network's domain, once a login said it: a master is asked in it whether it stops ([Leaving]). */
     val domain: String = "",
 ) {
     override fun toString(): String = "VpnKept($name, sum $sum, exit $exit, on $on, by itself ${home != null}, ${keys.size} key(s) followed)"
 
     /** The config as the tunnel uses it: with the masters' keys followed through a rotation. */
-    fun wire(): Wire = Wire.parse(config).withKeys(keys)
+    fun wire(): Wire = Wire.parse(config).with(one).withKeys(keys)
 
     fun json(): String = JsonObject(
         listOfNotNull(
@@ -334,11 +401,30 @@ data class VpnKept(
             next.takeIf { it.isNotEmpty() }?.let { n ->
                 "next" to kotlinx.serialization.json.JsonArray(n.map { e -> JsonObject(mapOf("address" to JsonPrimitive(e.address), "old" to JsonPrimitive(e.old), "new" to JsonPrimitive(e.new))) })
             },
+            one?.let { o ->
+                "one" to JsonObject(
+                    mapOf(
+                        "vpn_subnet" to JsonPrimitive(o.subnet),
+                        "vpn_dns" to JsonPrimitive(o.dns),
+                        "masters" to kotlinx.serialization.json.JsonArray(
+                            o.masters.map { m -> JsonObject(mapOf("public_key" to JsonPrimitive(m.key), "address" to JsonPrimitive(m.address), "dns" to JsonPrimitive(m.dns))) },
+                        ),
+                    ),
+                )
+            },
             keys.takeIf { it.isNotEmpty() }?.let { k -> "keys" to JsonObject(k.mapValues { JsonPrimitive(it.value) }) },
         ).toMap(),
     ).toString()
 
     companion object {
+        /** The masters where the phone has one address with all of them, as `GET /api/devices/{name}` says them; null from an older control node. */
+        fun oneOf(said: JsonObject): OneAddress? = Wire.oneOf(
+            said.text("vpn_subnet"),
+            (said["masters"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                .map { Triple(it.text("public_key"), it.text("address"), it.text("dns")) },
+            said.text("vpn_dns"),
+        )
+
         /** What was kept, or null when it cannot be read. */
         fun parse(json: String): VpnKept? = try {
             val kept = Json.parseToJsonElement(json).jsonObject
@@ -354,6 +440,7 @@ data class VpnKept(
                         .map { Triple(it.text("address"), it.text("old"), it.text("new")) },
                 ),
                 keys = (kept["keys"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap(),
+                one = (kept["one"] as? JsonObject)?.let(::oneOf),
                 domain = kept.text("domain").orEmpty(),
             ).let { it.copy(keys = Wire.keysFor(Wire.parse(it.config), it.next, it.keys)) }.also { it.wire() }
         } catch (e: Exception) {

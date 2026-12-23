@@ -2150,11 +2150,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    fun lookAtDevice(name: String, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>) -> Unit) {
+    fun lookAtDevice(name: String, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>, one: io.github.derlocke_ng.kiwi.core.OneAddress?) -> Unit) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
             val info = runCatching { io { Devices.get(now.api, name) } }.getOrNull() ?: return@launch
-            if (stillIn(now)) to(info.config, info.sum, info.next)
+            if (stillIn(now)) to(info.config, info.sum, info.next, info.one)
         }
     }
 

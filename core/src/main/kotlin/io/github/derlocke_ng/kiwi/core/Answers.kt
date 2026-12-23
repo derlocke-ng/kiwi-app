@@ -51,6 +51,12 @@ class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L
     }
 
     companion object {
+        /**
+         * The silence where a move to another master ends no connection: TCP asks again after about 3 seconds and then
+         * after 6 or 7, and a move done by the first of them is hardly noticed (emulator, 22 Dec 2026: 7 s against 3).
+         */
+        const val SOON_MS = 1_000L
+
         /** One WireGuard keepalive: at most one between two looks. */
         private const val KEEPALIVE_BYTES = 32L
 
