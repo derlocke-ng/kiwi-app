@@ -46,7 +46,7 @@ The phone is now the network's first controller.
 
 If a network's control node is lost, you can bring the network back on a first
 machine. You need its network backup (a file named `fleet-….tar`) on the phone, and
-its recovery key. The starter stick must carry a kiwi-server newer than 2.421.0;
+its recovery key. The starter stick must carry kiwi-server 2.422.0 or newer;
 an older one restores on its own page only.
 
 1. Do steps 1 to 3 of [Make the first machine](#make-the-first-machine).
@@ -58,8 +58,9 @@ an older one restores on its own page only.
 The phone becomes a controller of the network. If the network has a controller with
 the same name, for example this phone from before, choose another name.
 
-A restored network changes no machine until you press *Publish the restored network*
-on Overview. If the network has accounts, Kiwi first asks you to say on the control
+A restored network changes no machine until you press *Publish network* on Overview.
+The backup also brings back controllers that you removed after it was made, for example
+a lost phone. Kiwi lists them before it publishes: untick those. If the network has accounts, Kiwi first asks you to say on the control
 page whose phone this is; the network password opens that page.
 
 ## Finish on Overview

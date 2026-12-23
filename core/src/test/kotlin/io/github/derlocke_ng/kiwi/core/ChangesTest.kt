@@ -85,6 +85,17 @@ class ChangesTest {
     }
 
     @Test
+    fun `a controller removed since the network backup is left out as it is published`() {
+        FakeControlNode().use { node ->
+            node.machines = """{"domain": "home", "hosts": [], "restored": {"at": 1765300000, "controllers": ["laptop", "old-phone"]}}"""
+            val api = loggedIn(node)
+            assertEquals(listOf("laptop", "old-phone"), Reading.network(api).restored?.controllers)
+            assertTrue(publishRestored(api, listOf("old-phone")))
+            assertEquals(listOf("old-phone"), node.leftOut)
+        }
+    }
+
+    @Test
     fun `a restored network without its time still waits, none or an older control node does not`() {
         FakeControlNode().use { node ->
             node.machines = """{"domain": "home", "hosts": [], "restored": {}}"""

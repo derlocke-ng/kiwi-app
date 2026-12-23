@@ -739,8 +739,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             },
                             above = {
                                 KiwiOwnTop(
-                                    model.seen, openStore, model::publishRestored, model.publishing, model::haveIt, model.steps,
+                                    model.seen, openStore, { without -> model.publishRestored(without) }, model.publishing, model::haveIt, model.steps,
                                     { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) }, openStep,
+                                    me = session.membership.name,
                                     phoneVpn = vpn?.seen?.let { v -> phoneVpnBefore(model.steps, model.seen.network?.machines.orEmpty().any { it.role == "master" }, v.has, v.on, v.auto) },
                                     onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                                 )
@@ -759,7 +760,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openPage,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
-                        onPublishRestored = model::publishRestored,
+                        onPublishRestored = { without -> model.publishRestored(without) },
+                        me = session.membership.name,
                         publishing = model.publishing,
                         page = model.homePage,
                         onTo = toPage,

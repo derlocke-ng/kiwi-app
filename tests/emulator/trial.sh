@@ -130,7 +130,8 @@ restore() {
   reach "Restore network"; until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
 }
-restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U shot restore-publish; U tap Publish -1; gone_from "Restored from a network backup" 40 && U shot restore-published; }
+# the controller laptop-2 is in the backup, and is left out as one that was removed since
+restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U tap laptop-2; sleep 1; U shot restore-publish; U tap Publish; gone_from "Restored from a network backup" 40 && U shot restore-published && ! net ask GET /api/me >/dev/null 2>&1; }
 
 adb shell cmd uimode night yes >/dev/null
 if [ "$2" = restore ]; then

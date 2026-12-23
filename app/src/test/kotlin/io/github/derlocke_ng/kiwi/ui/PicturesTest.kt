@@ -290,6 +290,9 @@ class PicturesTest {
         HomeScreen(fine.copy(network = network.copy(restored = io.github.derlocke_ng.kiwi.core.Restored(1765300000L))), "control.gate.home", {}, {}, {}, onPublishRestored = {})
     }
 
+    @Test
+    fun restoredPublish() = picture("restored-publish") { PublishDialog(listOf("laptop", "old-phone", "desk-pc"), {}, {}) }
+
     // Home, Machines and Services as the control page shows them on a phone, from what kiwi-server's page preview answers
     private fun fixture(name: String) = javaClass.getResource("/pages/$name.json")!!.readText()
 

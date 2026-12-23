@@ -61,6 +61,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.FilterChip
@@ -379,7 +380,9 @@ fun HomeScreen(
     onStep: (action: StepAction, at: String) -> Unit = { _, _ -> },
     onPage: (path: String) -> Unit = {},
     onVpn: (() -> Unit)? = null,
-    onPublishRestored: (() -> Unit)? = null,
+    onPublishRestored: ((without: List<String>) -> Unit)? = null,
+    /** This phone among the controllers. */
+    me: String = "",
     publishing: Boolean = false,
     page: HomePage? = null,
     onTo: (String) -> Unit = {},
@@ -429,7 +432,7 @@ fun HomeScreen(
                 }
                 Column {
                     // said first, as the page's banner: nothing reaches the machines until it is published
-                    if (network.restored != null) RestoredCard(onPublishRestored, publishing)
+                    network.restored?.let { RestoredCard(it.controllers - me, onPublishRestored, publishing) }
                     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
                     if (page != null) {
                         page.banner?.let { BannerCard(it) }
@@ -601,12 +604,12 @@ internal fun NetbootCard(netboot: NetbootState, enabled: Boolean, onCancel: () -
 
 /**
  * A network restored from a network backup that waits: the machines keep what they run until
- * it is published, which is asked first (the page's banner and confirm).
+ * it is published, which is asked first (the page's banner and confirm). [others]: the controllers the backup brings back.
  */
 @Composable
-private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
+private fun RestoredCard(others: List<String>, onPublish: ((without: List<String>) -> Unit)?, publishing: Boolean) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    if (asking && onPublish != null) ConfirmAction(R.string.restored_confirm, onYes = { asking = false; onPublish() }, onNo = { asking = false })
+    if (asking && onPublish != null) PublishDialog(others, onYes = { asking = false; onPublish(it) }, onNo = { asking = false })
     val tone = State.Warn.tone()
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
@@ -621,6 +624,38 @@ private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
     }
 }
 
+/** Publish the restored network: one tap, and who of the controllers it brings back was removed since. */
+@Composable
+internal fun PublishDialog(others: List<String>, onYes: (without: List<String>) -> Unit, onNo: () -> Unit) {
+    var without by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(stringResource(R.string.restored_ask)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.restored_confirm))
+                if (others.isNotEmpty()) {
+                    Text(stringResource(R.string.restored_controllers), Modifier.padding(top = 16.dp, bottom = 4.dp), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.restored_untick))
+                    others.forEach { n ->
+                        val stays = n !in without
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(stays, role = Role.Checkbox) { without = if (stays) without + n else without - n },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = stays, onCheckedChange = null, modifier = Modifier.padding(vertical = 12.dp).padding(end = 12.dp))
+                            Text(n)
+                        }
+                    }
+                }
+            }
+        },
+        // (one that somebody else removed meanwhile is not sent)
+        confirmButton = { Button(onClick = { onYes(without.filter { it in others }) }) { Text(stringResource(R.string.restored_do)) } },
+        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 /**
  * Kiwi's own above the page's Home: the secret store closed, a network restored from a network
  * backup, the incidents nobody has yet, the machines still to set up.
@@ -629,7 +664,7 @@ private fun RestoredCard(onPublish: (() -> Unit)?, publishing: Boolean) {
 internal fun KiwiOwnTop(
     seen: Seen,
     onOpenStore: (() -> Unit)?,
-    onPublishRestored: (() -> Unit)?,
+    onPublishRestored: ((without: List<String>) -> Unit)?,
     publishing: Boolean,
     onHaveIt: (String) -> Unit,
     steps: List<SetupCard>,
@@ -638,9 +673,11 @@ internal fun KiwiOwnTop(
     /** This phone's own VPN before the control page moves onto it ([phoneVpnBefore]); null: nothing to do. */
     phoneVpn: PhoneVpn? = null,
     onVpn: () -> Unit = {},
+    /** This phone among the controllers. */
+    me: String = "",
 ) {
     onOpenStore?.let { StoreClosedCard(it) }
-    if (seen.network?.restored != null) RestoredCard(onPublishRestored, publishing)
+    seen.network?.restored?.let { RestoredCard(it.controllers - me, onPublishRestored, publishing) }
     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
     phoneVpn?.let { PhoneVpnCard(it, onVpn) }
     if (steps.isNotEmpty()) SetupSteps(asksFirst(steps, phoneVpn, stringResource(R.string.phone_vpn_anyway)), onStep, onPage)

@@ -46,7 +46,11 @@
     <string name="store_closed_open">Open the secret store</string>
     <string name="store_password">Network password</string>
     <string name="store_open">Open</string>
-    <string name="restored_confirm">Publish the restored network? Every machine then follows it, as after a change.</string>
+    <string name="restored_ask">Publish the restored network?</string>
+    <string name="restored_confirm">Every machine then follows it, as after a change.</string>
+    <string name="restored_controllers">Controllers it brings back</string>
+    <string name="restored_untick">Untick whoever you removed since that backup.</string>
+    <string name="restored_do">Publish</string>
     <string name="not_applied">Changes not applied yet: apply all</string>
     <string name="not_applied_what">%1$s: what they get has changed.</string>
     <string name="confirm_apply_all">Apply %1$s now? Apps that changed restart for a moment.</string>

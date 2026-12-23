@@ -3651,14 +3651,14 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     var publishing by mutableStateOf(false)
         private set
 
-    /** The network restored from a network backup reaches the machines; Home read again. */
-    fun publishRestored() {
+    /** The network restored from a network backup reaches the machines, [without] the controllers removed since; Home read again. */
+    fun publishRestored(without: List<String> = emptyList()) {
         val now = session as? Session.In ?: return
         if (publishing) return
         publishing = true
         viewModelScope.launch {
             try {
-                io { io.github.derlocke_ng.kiwi.core.publishRestored(now.api) }
+                io { io.github.derlocke_ng.kiwi.core.publishRestored(now.api, without) }
                 if (stillIn(now)) notice = Notice(Notice.What.Published)
                 refresh()
             } catch (e: KiwiException) {

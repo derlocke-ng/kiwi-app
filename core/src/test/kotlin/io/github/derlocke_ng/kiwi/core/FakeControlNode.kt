@@ -7,6 +7,7 @@ import kage.Age
 import kage.crypto.mlkem.MlKem768X25519Recipient
 import kage.crypto.x25519.X25519Recipient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -205,6 +206,9 @@ class FakeControlNode(
 
     /** Who published the restored network (`POST /api/restored/publish`): [machines] then says `"restored": null`. */
     val published = mutableListOf<String>()
+
+    /** The controllers left out as it was published. */
+    val leftOut = mutableListOf<String>()
 
     /** What `GET /api/registry` answers, to anyone; and where `/.well-known/kiwi` leads, as a machine's proxy does. */
     var registry = "{}"
@@ -903,6 +907,7 @@ class FakeControlNode(
                             val waited = Regex("\"restored\":\\s*\\{").containsMatchIn(machines)
                             if (waited) {
                                 published += who
+                                (Json.parseToJsonElement(x.requestBody.readBytes().decodeToString()).jsonObject["remove"] as? JsonArray)?.forEach { leftOut += (it as JsonPrimitive).content }
                                 machines = machines.replace(Regex("\"restored\":\\s*\\{[^}]*\\}"), "\"restored\": null")
                             }
                             x.sendText(200, """{"published": $waited}""")
