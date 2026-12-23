@@ -9,6 +9,8 @@ say() { echo "$*" | tee -a "$W/report.txt"; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
 until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
 gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+# reach TEXT [n]: tapped where it is, looked for further down the screen too
+reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
 menu() { U tap More; sleep 2; U tap "$1" -1; sleep 4; }
 
 join() {
@@ -92,9 +94,9 @@ machine_menu() {
 
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
 new_recovery_key() {
-  menu Controllers; U tap "New…"; sleep 2; U tap "Show the new recovery key"; sleep 2
+  menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
   RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9-]+" | head -1); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
-  U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; U tap "Replace key" -1
+  U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
 }
 forgotten_password() {
@@ -125,5 +127,6 @@ check "every button of the control page leads somewhere" ways
 check "a machine's menu: Remove" machine_menu
 check "a new recovery key" new_recovery_key
 check "a forgotten network password" forgotten_password
+U has "New network password" && U tap Cancel
 check "the spare control node takes over" takeover
 exit $bad
