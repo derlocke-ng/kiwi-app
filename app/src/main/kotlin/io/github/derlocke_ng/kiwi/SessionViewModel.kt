@@ -3085,6 +3085,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun forWhom(now: Session.In) {
         if (personAsk?.isActive == true) return
         personAsk = viewModelScope.launch {
+            // waited for a person here: the network is read once there is one, as nothing of it could be until then
+            var waited = false
             while (stillIn(now)) {
                 val me = runCatching { io { io.github.derlocke_ng.kiwi.core.Me.read(now.api) } }.getOrNull()
                 if (!stillIn(now)) break
@@ -3093,12 +3095,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (!stillIn(now)) break
                 // no answer now says nothing either way
                 if (me != null) noPerson = me.role == null
+                waited = waited || noPerson
                 if (me?.role != null || me == null && !noPerson) break
                 delay(PERSON_ASK_MS)
             }
-            val was = noPerson
             noPerson = false
-            if (was && stillIn(now)) refresh()
+            if (waited && stillIn(now)) refresh()
         }
     }
 
