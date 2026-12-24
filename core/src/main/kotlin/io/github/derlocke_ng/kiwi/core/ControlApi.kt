@@ -34,7 +34,7 @@ class Answer(val status: Int, val json: JsonObject, val location: String? = null
 }
 
 /** What came to [ControlApi.signed]: nothing of it counts before [signature] was checked. */
-class Signed(val status: Int, val body: ByteArray, val signature: String)
+class Signed(val status: Int, val body: ByteArray = ByteArray(0), val signature: String = "", val retryAfter: Long? = null)
 
 /**
  * HTTPS to the control node. With [caPem] the certificate is checked against the fleet's CA and
@@ -359,7 +359,7 @@ class ControlApi(
                     if (s.buffer.size > SIGNED_MOST) throw KiwiException(Problem.BadAnswer)
                     s.buffer.readByteArray()
                 }
-                Signed(response.code, body, response.header("X-Kiwi-Sign").orEmpty())
+                Signed(response.code, body, response.header("X-Kiwi-Sign").orEmpty(), response.header("Retry-After")?.toLongOrNull())
             }
         } catch (e: IOException) {
             throw told(e)

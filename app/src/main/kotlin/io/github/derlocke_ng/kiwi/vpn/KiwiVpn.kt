@@ -563,16 +563,18 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 }
                 carried?.let { if (AtHome.near(listOf(it), cards).isEmpty()) goAway() }
                 if (now.domain.isNotEmpty() && clock() >= askAt) {
-                    val said = withContext(Dispatchers.IO) {
-                        runCatching { NearAsk.of(wire)?.ask(ControlApi("https://control.${now.domain}", caPem = null, lookup = Lookup(servers = { listOfNotNull(wire.one?.dns?.let { java.net.InetAddress.getByName(it) }) }))) }
+                    val lookup = Lookup(servers = { listOfNotNull(wire.one?.dns?.let { java.net.InetAddress.getByName(it) }) })
+                    val asked = withContext(Dispatchers.IO) {
+                        runCatching { NearAsk.of(wire)?.ask(NearAsk.urls(now.domain)) { url, headers -> ControlApi(url, caPem = null, lookup = lookup).signed("/api/device/near", headers) } }.getOrNull()
                     }
-                    askAt = clock() + if (said.isSuccess) NearAsk.EVERY_MS else HOME_ASK_AGAIN_MS
-                    if (said.isSuccess) {
-                        near = said.getOrNull()
-                        near?.let { n -> n.nodes.map { it.lan }.toSet().let { if (it != homes) homes = it } }
+                    // (none: a config without a pre-shared key, which can prove nothing)
+                    askAt = clock() + (asked?.againMs ?: NearAsk.EVERY_MS)
+                    val fresh = asked?.said
+                    if (fresh != null) {
+                        near = fresh
+                        fresh.nodes.map { it.lan }.toSet().let { if (it != homes) homes = it }
                         val node = carried
-                        val fresh = near
-                        if (node != null && fresh != null) {
+                        if (node != null) {
                             val fine = withContext(Dispatchers.IO) { Homing(waysHome(wire)).renew(wire, node, fresh.tickets, took, System.currentTimeMillis() / 1000) }
                             if (!fine) goAway()
                         }
@@ -837,7 +839,6 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         const val HOME_MASTERS_MS = 30_000L
         const val HOME_PAUSE_MS = 10_000L
         const val HOME_PAUSE_MOST_MS = 5 * 60_000L
-        const val HOME_ASK_AGAIN_MS = 15_000L
 
         /** Networks come and go in bursts. */
         const val HOME_SETTLES_MS = 300L

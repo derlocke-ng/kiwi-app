@@ -120,6 +120,9 @@ object AtHome {
 /** What the control node says of home to this phone: every gateway node of the network, and the tickets for the masters. */
 data class NearSaid(val nodes: List<HomeNode>, val tickets: List<Ticket>)
 
+/** How a question ended: [said], or null where nothing new is known and what is known stays; and when to ask again. */
+data class NearAsked(val said: NearSaid?, val againMs: Long)
+
 /**
  * The question for the nodes at home and the tickets (`GET /api/device/near`). The phone proves itself with a pre-shared
  * key of its config, so it can ask with Kiwi locked, and without being a controller. The answer is signed with the same
@@ -146,20 +149,44 @@ class NearAsk(private val publicKey: String, presharedKey: String, private val n
     /** The pre-shared key this phone has with the node of this public key. */
     internal fun psk(node: String): String = Base64.getEncoder().encodeToString(hmac(shared, "kiwi-near-psk\n$node"))
 
-    /** Asked over [api]; null where the control node has no such answer for this phone. Blocks. [KiwiException] */
-    fun ask(api: ControlApi): NearSaid? {
-        val nonce = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
-        val got = api.signed("/api/device/near", headers(nonce))
-        if (got.status == 503 || got.status in 502..504) throw KiwiException(Problem.NoAnswer)
-        // an older control node, a phone it does not take, or an answer nobody signed: the masters, as before
-        if (got.status != 200 || !signed(got.body, got.signature, nonce)) return null
-        val text = got.body.toString(Charsets.UTF_8)
-        return NearSaid(AtHome.nodes(text, ::psk), AtHome.tickets(text))
+    /**
+     * Asked at each of [urls] until one answers that is in charge: a control node that was replaced says 421, and its
+     * spare has the other name ([Spare]). [send] asks at one of them ([ControlApi.signed]). Only a signed answer changes
+     * what is known; an empty one says that nothing is at home for this phone. Blocks.
+     */
+    fun ask(urls: List<String>, send: (url: String, headers: Map<String, String>) -> Signed): NearAsked {
+        for (url in urls) {
+            val nonce = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
+            val got = try {
+                send(url, headers(nonce))
+            } catch (e: KiwiException) {
+                continue
+            }
+            return when (got.status) {
+                NOT_IN_CHARGE, 502, 504 -> continue
+                // its store is closed, or it was asked too often: later
+                503, 429 -> NearAsked(null, ((got.retryAfter ?: 0) * 1000).coerceIn(LATER_MS, EVERY_MS))
+                200 -> NearAsked(if (signed(got.body, got.signature, nonce)) read(got.body) else null, EVERY_MS)
+                // a phone it does not take, or an older control node
+                else -> NearAsked(null, EVERY_MS)
+            }
+        }
+        return NearAsked(null, SOON_MS)
     }
+
+    private fun read(body: ByteArray): NearSaid = body.toString(Charsets.UTF_8).let { NearSaid(AtHome.nodes(it, ::psk), AtHome.tickets(it)) }
 
     companion object {
         /** So often the phone asks, at home and away: a ticket lasts an hour. */
         const val EVERY_MS = 10 * 60_000L
+
+        /** Asked again where nobody answered (the tunnel may just have started), and where the control node said later. */
+        const val SOON_MS = 15_000L
+        const val LATER_MS = 60_000L
+        private const val NOT_IN_CHARGE = 421
+
+        /** Where the control node of [domain] is asked: its own name, then its spare's. */
+        fun urls(domain: String): List<String> = listOf("https://control.$domain", "https://control-spare.$domain")
 
         /** For the phone of this config; null where no master has a pre-shared key with it. */
         fun of(wire: Wire): NearAsk? = wire.peers.firstNotNullOfOrNull { it.presharedKey }?.let { NearAsk(WireKey.publicOf(wire.privateKey), it) }

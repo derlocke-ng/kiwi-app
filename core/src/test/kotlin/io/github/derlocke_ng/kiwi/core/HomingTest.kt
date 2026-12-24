@@ -148,4 +148,55 @@ class HomingTest {
         assertFalse(ask.signed("lychee".toByteArray(), sign, "ab".repeat(16)))
         assertFalse(ask.signed(body, "", "ab".repeat(16)))
     }
+
+    /** The control node's signature over [body], worked out beside the code. */
+    private fun answered(headers: Map<String, String>, body: String): Signed {
+        fun mac(k: ByteArray, text: String) = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")) }.doFinal(text.toByteArray())
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        val sum = hex(java.security.MessageDigest.getInstance("SHA-256").digest(body.toByteArray()))
+        return Signed(200, body.toByteArray(), hex(mac(mac(ByteArray(32) { 3 }, "kiwi-near"), "kiwi-near-answer\n${headers["X-Kiwi-Nonce"]}\n$sum")))
+    }
+
+    private val said = "mango ${key(11)} - 10.8.0.5 192.168.1.2:51830 -\nhome 10.8.0.1 10.8.3.4 1766620800 10.8.0.5 ${"5f".repeat(32)}\n"
+
+    /** Asked with [first] at the control node's name and a good answer at its spare's: how it ended, and who was asked. */
+    private fun asked(first: () -> Signed): Pair<NearAsked, List<String>> {
+        val who = mutableListOf<String>()
+        val got = NearAsk.of(wire)!!.ask(NearAsk.urls("gate.home")) { url, headers ->
+            who += url
+            if (url == "https://control.gate.home") first() else answered(headers, said)
+        }
+        return got to who
+    }
+
+    @Test
+    fun `a control node that was replaced, or does not answer, leads on to the spare`() {
+        val both = listOf("https://control.gate.home", "https://control-spare.gate.home")
+        listOf({ Signed(421) }, { throw KiwiException(Problem.NoAnswer) }).forEach { first ->
+            val (got, who) = asked(first)
+            assertEquals(both, who)
+            assertEquals(listOf("mango"), got.said?.nodes?.map { it.name })
+            assertEquals(1, got.said?.tickets?.size)
+            assertEquals(NearAsk.EVERY_MS, got.againMs)
+        }
+        // nobody at all: soon again, and what is known stays
+        assertEquals(NearAsked(null, NearAsk.SOON_MS), NearAsk.of(wire)!!.ask(both) { _, _ -> Signed(421) })
+    }
+
+    @Test
+    fun `a closed store and too many questions keep what is known, and are asked later`() {
+        listOf(Signed(503) to 60_000L, Signed(429, retryAfter = 60) to 60_000L, Signed(429, retryAfter = 120) to 120_000L, Signed(429) to 60_000L).forEach { (first, again) ->
+            val (got, who) = asked { first }
+            assertEquals(NearAsked(null, again), got)
+            assertEquals(1, who.size)
+        }
+    }
+
+    @Test
+    fun `only a signed answer says something, an empty one that nothing is at home`() {
+        assertEquals(NearAsked(null, NearAsk.EVERY_MS), asked { Signed(403) }.first)
+        assertEquals(NearAsked(null, NearAsk.EVERY_MS), asked { Signed(200, said.toByteArray(), "00".repeat(32)) }.first)
+        val none = NearAsk.of(wire)!!.ask(listOf("https://control.gate.home")) { _, headers -> answered(headers, "") }
+        assertEquals(NearAsked(NearSaid(emptyList(), emptyList()), NearAsk.EVERY_MS), none)
+    }
 }
