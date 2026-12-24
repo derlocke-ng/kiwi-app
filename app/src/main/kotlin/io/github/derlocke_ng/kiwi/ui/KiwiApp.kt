@@ -351,17 +351,24 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     LaunchedEffect(session.api, vpn?.seen?.name) {
         while (true) {
             val name = vpn?.seen?.name.orEmpty()
-            if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::follow)
+            if (vpn != null && name.isNotEmpty()) model.lookAtDevice(name, vpn::removedThere, vpn::follow)
             // a VPN taken from a scanned code knows no device name: found by its address, then followed as any other
             if (vpn != null && name.isEmpty() && vpn.seen.addresses.isNotEmpty()) {
                 model.findOwnDevice(vpn.seen.addresses) { found ->
                     vpn.named(found)
-                    model.lookAtDevice(found, vpn::follow)
+                    model.lookAtDevice(found, vpn::removedThere, vpn::follow)
                 }
             }
             // the unlock kit as the control node has it now (fetched again only where it changed)
             model.lookAtKit()
             kotlinx.coroutines.delay(30 * 60_000L)
+        }
+    }
+    // no master answers any more: the phone may have been taken off the VPN. Over the Wi-Fi the control node says so
+    LaunchedEffect(session.api, vpn?.seen?.name, vpn?.seen?.quiet) {
+        while (vpn != null && vpn.seen.name.isNotEmpty() && vpn.seen.quiet && !vpn.seen.removed) {
+            model.lookAtDevice(vpn.seen.name, vpn::removedThere, vpn::follow)
+            kotlinx.coroutines.delay(60_000L)
         }
     }
     val browser = LocalContext.current
@@ -1252,7 +1259,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         LaunchedEffect(Unit) {
                             if (!vpn.seen.has && model.devices.value == null) model.readDevices()
                             if (!vpn.seen.has && model.addChoices.value == null) model.readAdd()
-                            if (vpn.seen.name.isNotEmpty()) model.lookAtDevice(vpn.seen.name, vpn::follow)
+                            if (vpn.seen.name.isNotEmpty()) model.lookAtDevice(vpn.seen.name, vpn::removedThere, vpn::follow)
                         }
                         val known = model.devices
                         val may = model.addChoices

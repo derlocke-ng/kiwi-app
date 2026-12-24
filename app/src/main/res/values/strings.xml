@@ -384,6 +384,7 @@
     <string name="vpn_phone_settings">The phone\'s VPN settings</string>
     <string name="vpn_phone_what">Always-on: the phone starts the VPN itself. Block: nothing leaves without it.</string>
     <string name="vpn_auto">Auto-connect</string>
+    <string name="vpn_auto_what_home">On with mobile data, Wi-Fi and at home. Off at a site without a gateway node.</string>
     <string name="vpn_auto_what">On with mobile data and Wi-Fi away from the network\'s sites. Off at a site.</string>
     <string name="vpn_auto_needs">Join as controller or use a network first: its sites are known by its CA.</string>
     <string name="vpn_auto_note">Kiwi turns the VPN on or off by the network the phone is on.</string>
@@ -408,6 +409,9 @@
     <string name="vpn_silent">No master answers</string>
     <string name="vpn_disconnected">Not connected</string>
     <string name="vpn_sub_full">Your Internet goes through %1$s.</string>
+    <string name="vpn_home">At home</string>
+    <string name="vpn_rests">Not needed at home</string>
+    <string name="vpn_sub_home">Only this network goes through it, at home through %1$s.</string>
     <string name="vpn_sub_split">Only this network goes through it.</string>
     <string name="vpn_sub_off">This phone is not on the network.</string>
     <string name="vpn_sub_site">You are at a site of the network: not needed.</string>
@@ -416,6 +420,10 @@
     <string name="vpn_tight_what">“Block connections without VPN” is on.</string>
     <string name="vpn_sub_silent_split">Names are not found until one does.</string>
     <string name="vpn_sub_silent">Kiwi keeps trying.</string>
+    <string name="vpn_sub_silent_long">Kiwi keeps trying. If this phone was removed, add it again.</string>
+    <string name="vpn_removed">Removed from the VPN</string>
+    <string name="vpn_sub_removed">The control node no longer has this phone as a device.</string>
+    <string name="vpn_add_again">Add it again</string>
     <string name="vpn_answers">Answers</string>
     <string name="vpn_does_not_answer">Does not answer</string>
     <string name="vpn_silent_since">No answer since %1$s</string>

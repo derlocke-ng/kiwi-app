@@ -33,6 +33,9 @@ class Answer(val status: Int, val json: JsonObject, val location: String? = null
     fun text(key: String): String? = (json[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
+/** What came to [ControlApi.signed]: nothing of it counts before [signature] was checked. */
+class Signed(val status: Int, val body: ByteArray = ByteArray(0), val signature: String = "", val retryAfter: Long? = null)
+
 /**
  * HTTPS to the control node. With [caPem] the certificate is checked against the fleet's CA and
  * nothing else; without it nothing is checked, which is only for fetching the CA itself (the
@@ -346,6 +349,23 @@ class ControlApi(
         }
     }
 
+    /** A GET proven by [headers], with no token; its short answer is taken as it came, with what it says it is signed with ([NearAsk]). */
+    fun signed(path: String, headers: Map<String, String>): Signed {
+        val request = Request.Builder().url(base + path).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body.source().let { s ->
+                    s.request(SIGNED_MOST + 1)
+                    if (s.buffer.size > SIGNED_MOST) throw KiwiException(Problem.BadAnswer)
+                    s.buffer.readByteArray()
+                }
+                Signed(response.code, body, response.header("X-Kiwi-Sign").orEmpty(), response.header("Retry-After")?.toLongOrNull())
+            }
+        } catch (e: IOException) {
+            throw told(e)
+        }
+    }
+
     /** A GET whose answer is text, not JSON (a job's whole log): the status and the text. */
     fun text(path: String): Pair<Int, String> {
         val request = Request.Builder()
@@ -532,6 +552,7 @@ class ControlApi(
 
         /** The most of an answer that is read: 8 MB. */
         const val MOST_READ = 8L * 1024 * 1024
+        private const val SIGNED_MOST = 256L * 1024
         val EMPTY = ByteArray(0).toRequestBody(null)
 
         /** One pool of connections and threads for every control node client; each sets its own trust. */

@@ -92,6 +92,14 @@ object Devices {
         return info(answered(api.call("GET", "/api/devices/$name")))
     }
 
+    /** As [get]; null where the control node says that it has no device of that name: it was removed there. */
+    fun find(api: ControlApi, name: String): DeviceInfo? {
+        if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
+        val answer = api.call("GET", "/api/devices/$name")
+        // (a 404 without its word is a control node older than the question)
+        return if (answer.status == 404 && answer.text("error") != null) null else info(answered(answer))
+    }
+
     /**
      * Change what goes through a device's VPN: only the network ([split]), or everything. The
      * masters give its config again, and the device needs the new one.

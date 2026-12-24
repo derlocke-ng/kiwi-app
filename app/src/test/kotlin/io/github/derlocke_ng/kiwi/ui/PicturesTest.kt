@@ -1206,6 +1206,16 @@ class PicturesTest {
     @Test
     fun vpnHeld() = picture("vpn-held") { VpnScreen(vpnOn.copy(where = Where.Site, held = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
 
+    // at home the site's gateway node carries the phone, the masters rest
+    @Test
+    fun vpnHome() = picture("vpn-home") {
+        VpnScreen(vpnOn.copy(where = Where.Site, atHome = MasterSeen("192.168.1.2:51830", System.currentTimeMillis(), "mango"), hasHome = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true)
+    }
+
+    // taken off the VPN on the control node: said, with the way back
+    @Test
+    fun vpnRemoved() = picture("vpn-removed") { VpnScreen(vpnOn.copy(quiet = true, removed = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
+
     // a phone that blocks everything without a VPN (GrapheneOS's default): said, with the way to the phone's settings
     @Test
     fun vpnBlocks() = picture("vpn-blocks") { VpnScreen(vpnOn.copy(blocks = true, auto = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }

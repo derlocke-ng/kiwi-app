@@ -25,6 +25,13 @@ class VpnStandsTest {
     }
 
     @Test
+    fun `at home the node carries the phone, whatever the masters last said`() {
+        val home = seen(now - 600_000).copy(atHome = MasterSeen("192.168.1.2:51830", now, "mango"), quiet = true)
+        assertEquals(Stands.Connected, stands(home, now, 60_000))
+        assertEquals(Stands.Off, stands(home.copy(on = false), now, 60_000))
+    }
+
+    @Test
     fun `without one it connects for a while, then nobody answers`() {
         assertEquals(Stands.Connecting, stands(seen(null, null), now, 5_000))
         assertEquals(Stands.Connecting, stands(seen(null, busy = true), now, 60_000))

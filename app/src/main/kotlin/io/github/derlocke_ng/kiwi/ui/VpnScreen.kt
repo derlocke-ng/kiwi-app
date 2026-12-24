@@ -294,7 +294,7 @@ fun VpnScreen(
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
                 null -> ""
             }
-            VpnHead(seen, where) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
+            VpnHead(seen, where, onAgain = onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
@@ -318,7 +318,7 @@ fun VpnScreen(
             }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_auto)) },
-                supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
+                supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) if (seen.hasHome) R.string.vpn_auto_what_home else R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
                 trailingContent = { Switch(checked = seen.auto, onCheckedChange = onByItself, enabled = !seen.busy && (mayBeByItself || seen.auto)) },
             )
             if (seen.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -353,20 +353,26 @@ fun VpnScreen(
                 Trouble(adding.problem, adding.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
 
+            seen.atHome?.let { node ->
+                Heading(R.string.vpn_home)
+                // (where the Internet leaves is the node's own way out, often a master: not said here)
+                ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers)) })
+            }
             Heading(R.string.masters)
             // no master heard of: a clock that is off may be why (a problem above says it there)
             val answered = seen.masters.any { m -> m.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true }
-            if (seen.on && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (seen.on && seen.atHome == null && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             seen.masters.forEachIndexed { i, master ->
                 val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
                 val heard = when {
                     !seen.on -> stringResource(R.string.vpn_off)
+                    seen.atHome != null -> stringResource(R.string.vpn_rests)
                     seen.quiet -> stringResource(R.string.vpn_does_not_answer)
                     fresh -> stringResource(R.string.vpn_answers)
                     master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
                     else -> stringResource(R.string.vpn_not_heard)
                 }
-                val exit = seen.through == Through.Everything && i == seen.exit
+                val exit = seen.through == Through.Everything && i == seen.exit && seen.atHome == null
                 ListItem(
                     headlineContent = { Text(master.called) },
                     supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
@@ -404,11 +410,15 @@ internal enum class Stands { Off, Connecting, Silent, Connected }
 /** [waited]: how long it has been on, as this screen saw it. A master that shook hands lately is an answer. */
 internal fun stands(seen: VpnSeen, now: Long, waited: Long): Stands = when {
     !seen.on -> Stands.Off
+    seen.atHome != null -> Stands.Connected
     seen.quiet -> Stands.Silent
     seen.masters.any { m -> m.heard?.let { now - it < Wire.STALE_MS } == true } -> Stands.Connected
     seen.busy || waited < CONNECTS_MS -> Stands.Connecting
     else -> Stands.Silent
 }
+
+/** Every master silent for so long: the page says that the phone may have been removed. */
+private const val SILENT_LONG_MS = 90_000L
 
 /** So long a tunnel may take to its first answer before nobody is said to answer. */
 private const val CONNECTS_MS = 20_000L
@@ -418,13 +428,16 @@ private const val CONNECTS_MS = 20_000L
  * list of settings with a handshake's time in it.
  */
 @Composable
-private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
+private fun VpnHead(seen: VpnSeen, where: String, onAgain: () -> Unit, onSwitch: (Boolean) -> Unit) {
     // looked at again by itself: an answer grows old without anything else changing
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     // a new tunnel (split or full chosen) has heard of nobody yet: it connects anew, and nobody has failed to answer
     val began = remember(seen.on, seen.through, seen.masters.none { it.heard != null }) { System.currentTimeMillis() }
     LaunchedEffect(seen.on) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(2_000) } }
     val stands = stands(seen, now, now - began)
+    val silentFrom = remember(stands == Stands.Silent) { System.currentTimeMillis() }
+    // the control node said so; the tunnel shows it, too
+    val removed = seen.removed && (stands == Stands.Silent || stands == Stands.Connecting)
     val tone = when (stands) {
         Stands.Connected -> State.Ok.tone()
         Stands.Silent -> State.Warn.tone()
@@ -438,7 +451,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(
-                        when (stands) {
+                        if (removed) R.string.vpn_removed else when (stands) {
                             Stands.Off -> R.string.vpn_disconnected
                             Stands.Connecting -> R.string.vpn_connecting
                             Stands.Silent -> R.string.vpn_silent
@@ -447,20 +460,26 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     ),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                 )
-                val master = seen.masters.getOrNull(seen.exit)?.called.orEmpty()
+                val master = (seen.atHome ?: seen.masters.getOrNull(seen.exit))?.called.orEmpty()
                 Text(
                     when {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
                         stands == Stands.Off -> stringResource(R.string.vpn_sub_off)
+                        removed -> stringResource(R.string.vpn_sub_removed)
+                        // long enough for a master that restarts: the phone itself may be the reason
+                        stands == Stands.Silent && now - silentFrom > SILENT_LONG_MS -> stringResource(R.string.vpn_sub_silent_long)
                         // tried on the emulator: the Internet by address goes on beside a split tunnel, its names are the masters'
                         stands == Stands.Silent -> stringResource(if (seen.through == Through.Network) R.string.vpn_sub_silent_split else R.string.vpn_sub_silent)
                         stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
                         seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
+                        seen.atHome != null -> stringResource(R.string.vpn_sub_home, master)
                         else -> stringResource(R.string.vpn_sub_split)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (where.isNotEmpty()) Text(where, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                // its config opens nothing any more: off the phone with it, and the ways onto the VPN are shown
+                if (removed) Button(onClick = onAgain, enabled = !seen.busy, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.vpn_add_again)) }
             }
             // by itself, it is not switched by hand: a greyed switch that is on looked like one that is off
             if (!seen.auto) Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy)

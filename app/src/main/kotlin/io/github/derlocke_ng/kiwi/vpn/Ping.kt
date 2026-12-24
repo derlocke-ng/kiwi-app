@@ -13,7 +13,8 @@ import java.net.InetAddress
  * pings, counted as there (seen in the emulator, 22 Dec 2026).
  */
 internal object Ping {
-    fun answers(address: String, timeout: Int = 1_000): Boolean {
+    /** [bytes]: what the ping carries besides its head; many of them show that big packets pass. */
+    fun answers(address: String, timeout: Int = 1_000, bytes: Int = 0): Boolean {
         val to = InetAddress.getByName(address)
         val six = to is Inet6Address
         val socket = try {
@@ -24,11 +25,11 @@ internal object Ping {
         }
         return try {
             // the system fills in the number and the sum of an echo request
-            val request = byteArrayOf((if (six) 128 else 8).toByte(), 0, 0, 0, 0, 0, 0, 1)
+            val request = byteArrayOf((if (six) 128 else 8).toByte(), 0, 0, 0, 0, 0, 0, 1) + ByteArray(bytes)
             Os.sendto(socket, request, 0, request.size, 0, to, 0)
             val wait = StructPollfd().apply { fd = socket; events = OsConstants.POLLIN.toShort() }
             if (Os.poll(arrayOf(wait), timeout) <= 0) return false
-            val answer = ByteArray(64)
+            val answer = ByteArray(64 + bytes)
             Os.read(socket, answer, 0, answer.size) >= 8 && answer[0] == (if (six) 129 else 0).toByte()
         } catch (e: ErrnoException) {
             false

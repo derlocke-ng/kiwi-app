@@ -407,11 +407,15 @@ class DevicesTest {
             assertEquals(changed.sum, Devices.get(api, "pixel").sum)
 
             assertEquals("there is no device called nobody", problem { Devices.get(api, "nobody") }.detail)
+            // the phone's own look: removed there is an answer, an older control node says it otherwise
+            assertNull(Devices.find(api, "nobody"))
+            assertEquals(changed.sum, Devices.find(api, "pixel")?.sum)
             assertEquals(Problem.DeviceRefused, problem { Devices.through(api, "nobody", true) }.problem)
 
             // a control node from before the app carried the VPN
             node.devicesByName = false
             assertEquals(Problem.OldControlNode, problem { Devices.get(api, "pixel") }.problem)
+            assertEquals(Problem.OldControlNode, problem { Devices.find(api, "pixel") }.problem)
             assertEquals(Problem.OldControlNode, problem { Devices.through(api, "pixel", true) }.problem)
             Devices.remove(api, "pixel")
         }

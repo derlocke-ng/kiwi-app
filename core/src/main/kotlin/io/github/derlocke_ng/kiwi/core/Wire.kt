@@ -86,6 +86,9 @@ data class Wire(
 
     private val me: String get() = addresses.first().substringBefore('/')
 
+    /** The phone's VPN address, the first of them. */
+    val phone: String get() = me
+
     /**
      * What leads through each master while the phone leaves through [out]. With one address ([one]) the master in use has
      * the whole subnet, and each its own address, by which it is asked whether it answers.
@@ -180,25 +183,60 @@ data class Wire(
             else -> dns.filter { inside(it) }.ifEmpty { dns }
         }
         val allowed = allowedAt(to)
-        return buildString {
-            append("[Interface]\nPrivateKey = ").append(privateKey).append('\n')
-            append("Address = ").append(addresses.joinToString(", ")).append('\n')
-            if (dns.isNotEmpty()) append("DNS = ").append(dns.joinToString(", ")).append('\n')
-            if (mtu != null) append("MTU = ").append(mtu).append('\n')
-            peers.forEachIndexed { i, peer ->
-                append("\n[Peer]\nPublicKey = ").append(peer.publicKey).append('\n')
-                if (peer.presharedKey != null) append("PresharedKey = ").append(peer.presharedKey).append('\n')
-                append("Endpoint = ").append(peer.endpoint).append('\n')
-                if (allowed[i].isNotEmpty()) append("AllowedIPs = ").append(allowed[i].distinct().joinToString(", ")).append('\n')
-                // so that a master is known to be there, or gone, without anything being sent
-                append("PersistentKeepalive = ").append(peer.keepalive?.takeIf { it > 0 } ?: KEEPALIVE_SECONDS).append('\n')
-            }
+        return written(addresses, dns, peers.mapIndexed { i, peer -> peer.copy(allowed = allowed[i]) })
+    }
+
+    private fun written(addresses: List<String>, dns: List<String>, peers: List<WirePeer>): String = buildString {
+        append("[Interface]\nPrivateKey = ").append(privateKey).append('\n')
+        append("Address = ").append(addresses.joinToString(", ")).append('\n')
+        if (dns.isNotEmpty()) append("DNS = ").append(dns.joinToString(", ")).append('\n')
+        if (mtu != null) append("MTU = ").append(mtu).append('\n')
+        peers.forEach { peer ->
+            append("\n[Peer]\nPublicKey = ").append(peer.publicKey).append('\n')
+            if (peer.presharedKey != null) append("PresharedKey = ").append(peer.presharedKey).append('\n')
+            append("Endpoint = ").append(peer.endpoint).append('\n')
+            if (peer.allowed.isNotEmpty()) append("AllowedIPs = ").append(peer.allowed.distinct().joinToString(", ")).append('\n')
+            // so that a master is known to be there, or gone, without anything being sent
+            append("PersistentKeepalive = ").append(peer.keepalive?.takeIf { it > 0 } ?: KEEPALIVE_SECONDS).append('\n')
         }
     }
+
+    /**
+     * Whether a gateway node can carry this phone at home ([HomeNode]): only with one address, and one for the names,
+     * with every master. Without them Android would see another VPN there and end every connection.
+     */
+    val goesHome: Boolean get() = one?.dns != null
+
+    /** The masters as they are at [out], and [node] at its own address alone: it is tried before anything goes through it. */
+    fun trying(node: HomeNode, out: Int): String {
+        check(goesHome)
+        val allowed = allowedAt(out)
+        return written(addresses, listOfNotNull(one?.dns), peers.mapIndexed { i, p -> p.copy(allowed = allowed[i]) } + peerOf(node, listOf(node.address + "/32")))
+    }
+
+    /**
+     * At home: [node] carries all that the masters carry elsewhere, and no master is a peer. So nothing reaches one
+     * past the node: a handshake of the phone's key tells it that the phone left.
+     */
+    fun athome(node: HomeNode): String {
+        check(goesHome)
+        return written(addresses, listOfNotNull(one?.dns), listOf(peerOf(node, outer(allowedAt(exit).flatten()))))
+    }
+
+    private fun peerOf(node: HomeNode, allowed: List<String>) = WirePeer(node.publicKey, node.presharedKey, node.lan, allowed, null)
 
     companion object {
         private val EVERYTHING = listOf("0.0.0.0/0", "::/0")
         private const val KEEPALIVE_SECONDS = 25
+
+        /**
+         * [ranges] without those that lie in another one of them, sorted: where they lead to one interface, that says the
+         * same. Which of them a peer has changes at home, what Android is told does not.
+         */
+        fun outer(ranges: List<String>): List<String> {
+            val all = ranges.mapNotNull { Range.parse(it) }.distinctBy { it.network() }
+            return all.filter { a -> all.none { it !== a && it.covers(a) } }.map { it.network() }.sorted()
+        }
 
         /**
          * Read a config as the control node or its QR code gives it (wg-quick's form). Only
@@ -251,7 +289,7 @@ data class Wire(
         }
 
         /** A WireGuard key: 32 bytes in base64. */
-        private fun isKey(text: String): Boolean = try {
+        internal fun isKey(text: String): Boolean = try {
             Base64.getDecoder().decode(text).size == 32
         } catch (e: IllegalArgumentException) {
             false
@@ -337,6 +375,9 @@ internal class Range private constructor(private val bytes: ByteArray, private v
         }
         return true
     }
+
+    /** Whether all of [other] lies in this range. */
+    fun covers(other: Range): Boolean = bits <= other.bits && holds(other)
 
     /** The address alone as a range of one. */
     override fun toString(): String = InetAddress.getByAddress(bytes).hostAddress + "/" + bytes.size * 8
