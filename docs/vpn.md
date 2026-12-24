@@ -34,6 +34,21 @@ network stand, for example your home. There you are on the network already.
 - The control page often opens on the VPN only, at home too. Then Kiwi keeps the
   VPN on while you use Kiwi and turns it off about two minutes after you leave it.
 
+## At home, through your gateway node
+
+A gateway node is a machine at your site that has the *Gateway* app. Where there is one,
+the VPN stays on at home, also with *Auto-connect*. Your phone then talks to that node
+over your Wi-Fi, not to a master over the Internet.
+
+- Your phone keeps its address on the VPN, so open connections go on when you come home
+  or leave.
+- The VPN screen says *At home* with the name of the node.
+- When the node is silent for about 7 seconds, the masters take over again.
+- It works while Kiwi is locked.
+
+This needs kiwi-server NEXT or newer, and a phone that logged in with Kiwi at least
+once. A phone that only scanned a device's QR code uses the masters at home too.
+
 ## Choose what goes through it
 
 | *VPN traffic* | What it means |

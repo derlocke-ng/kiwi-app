@@ -93,18 +93,38 @@ class HomingTest {
     }
 
     @Test
-    fun `sent and nothing back is asked, and after five seconds the node is gone`() {
+    fun `sent and nothing back is asked, and after five seconds the node is in doubt`() {
         val s = HomeSilence()
         assertEquals(HomeSilence.Said.Fine, s.note(100, 100, 0))
         assertEquals(HomeSilence.Said.Fine, s.note(132, 100, 500))
         assertEquals(HomeSilence.Said.Ask, s.note(400, 100, 1_000))
         assertEquals(HomeSilence.Said.Ask, s.note(500, 100, 3_000))
         assertEquals(HomeSilence.Said.Ask, s.note(500, 100, 5_500))
-        assertEquals(HomeSilence.Said.Gone, s.note(500, 100, 6_000))
+        assertEquals(HomeSilence.Said.Doubt, s.note(500, 100, 6_000))
+        var asked = 0
+        assertTrue(s.gone { asked++; false })
+        assertEquals(2, asked)
         assertEquals(HomeSilence.Said.Fine, s.note(600, 300, 6_500))
         // slept in between: asked before it is given up
         assertEquals(HomeSilence.Said.Ask, s.note(900, 300, 7_000))
         assertEquals(HomeSilence.Said.Ask, s.note(900, 300, 90_000))
+    }
+
+    @Test
+    fun `traffic that goes one way only does not leave a node that answers a ping`() {
+        val s = HomeSilence()
+        var sent = 0L
+        var got = 0L
+        s.note(sent, got, 0)
+        // every look sends more; the pings asked meanwhile get lost, all but the last word
+        for (at in 500L..60_000L step 500L) {
+            sent += 1_000
+            if (s.note(sent, got, at) == HomeSilence.Said.Doubt) assertFalse(s.gone { got += 128; true })
+        }
+        assertTrue(got > 0)
+        // the first of the two may be lost as well
+        var second = false
+        assertFalse(s.gone { second.also { second = true } })
     }
 
     @Test

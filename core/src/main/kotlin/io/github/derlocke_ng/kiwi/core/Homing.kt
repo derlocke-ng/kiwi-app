@@ -68,10 +68,11 @@ class Homing(private val ways: HomeWays) {
 
 /**
  * Whether the node at home still carries the phone, by the tunnel's counters: what is sent and nothing comes back. Then
- * it is asked at every look ([Said.Ask]), and after [GONE_MS] of silence it is gone.
+ * it is asked at every look ([Said.Ask]). After [GONE_MS] of silence it is asked twice more, and only a node that answers
+ * neither is gone ([gone]): WireGuard itself answers traffic that goes one way only after ten seconds.
  */
 class HomeSilence {
-    enum class Said { Fine, Ask, Gone }
+    enum class Said { Fine, Ask, Doubt }
 
     private var sent = -1L
     private var got = -1L
@@ -93,7 +94,15 @@ class HomeSilence {
         val began = since ?: if (more > KEEPALIVE_BYTES) now.also { since = it } else return Said.Fine
         asked++
         // (a phone that slept meanwhile asks some times first)
-        return if (now - began >= GONE_MS && asked > TRIES) Said.Gone else Said.Ask
+        return if (now - began >= GONE_MS && asked > TRIES) Said.Doubt else Said.Ask
+    }
+
+    /** The last word on a node in [Said.Doubt]: two pings through the tunnel, a second each. One that answers stays. */
+    fun gone(ping: () -> Boolean): Boolean {
+        if (!ping() && !ping()) return true
+        since = null
+        asked = 0
+        return false
     }
 
     companion object {

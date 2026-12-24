@@ -634,14 +634,16 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             seen = seen.copy(atHome = seen.atHome?.copy(heard = at.heard))
             val awake = android.os.SystemClock.uptimeMillis()
             val said = silence.note(at.sent, at.got, awake)
-            asking = said == HomeSilence.Said.Ask
+            asking = said != HomeSilence.Said.Fine
             if (asking) scope.launch(Dispatchers.IO) { runCatching { ways.there(node.address) } }
             // one that started anew knows no ticket and drops the phone's packets: it is come to again, with one
             val lost = power?.isInteractive == true && awake - askedMasters >= HOME_MASTERS_MS && withContext(Dispatchers.IO) {
                 askedMasters = awake
                 took.mapNotNull { wire.one?.masters?.getOrNull(it)?.address }.any { m -> !ways.there(m) && !ways.there(m) }
             }
-            if (said == HomeSilence.Said.Gone || lost) {
+            // ("lost" is known already; a node in doubt has the last word itself)
+            val gone = !lost && said == HomeSilence.Said.Doubt && withContext(Dispatchers.IO) { silence.gone { Ping.answers(node.address, HOME_LAST_MS) } }
+            if (gone || lost) {
                 // a silent node is given a moment; a master that started anew is come to at once
                 tryAt = android.os.SystemClock.elapsedRealtime() + if (lost) 0 else HOME_PAUSE_MS
                 // (not from this job, which ends with the change)
@@ -831,6 +833,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
 
         /** At home: a ping's wait, how often the masters are asked through the node, and how long a node that failed is left alone. */
         const val HOME_PING_MS = 700
+        const val HOME_LAST_MS = 1_000
         const val HOME_MASTERS_MS = 30_000L
         const val HOME_PAUSE_MS = 10_000L
         const val HOME_PAUSE_MOST_MS = 5 * 60_000L
