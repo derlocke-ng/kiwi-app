@@ -43,11 +43,22 @@ over your Wi-Fi, not to a master over the Internet.
 - Your phone keeps its address on the VPN, so open connections go on when you come home
   or leave.
 - The VPN screen says *At home* with the name of the node.
-- When the node is silent for about 7 seconds, the masters take over again.
+- When the node goes silent, the masters take over again, after about 8 seconds.
+- The node learns of a new phone within about a minute. Until then the masters carry it.
 - It works while Kiwi is locked.
 
-This needs kiwi-server NEXT or newer, and a phone that logged in with Kiwi at least
+This needs kiwi-server 2.428.0 or newer, and a phone that logged in with Kiwi at least
 once. A phone that only scanned a device's QR code uses the masters at home too.
+
+Android itself closes connections that were opened on mobile data, about half a minute
+after your phone changed to Wi-Fi. It does so with any VPN; apps open them again.
+
+## When this phone was removed
+
+If someone removes this phone under *Devices*, no master answers it any more, at home
+neither. Where Kiwi still reaches the control node, on its Wi-Fi for example, the VPN
+screen says *Removed from the VPN* within about a minute, and *Add it again* leads back.
+Elsewhere it says *No master answers*, and after a while that a removal may be the reason.
 
 ## Choose what goes through it
 
