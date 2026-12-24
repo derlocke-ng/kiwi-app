@@ -355,8 +355,8 @@ fun VpnScreen(
 
             seen.atHome?.let { node ->
                 Heading(R.string.vpn_home)
-                val out = if (seen.through == Through.Everything) " · " + stringResource(R.string.vpn_exit) else ""
-                ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers) + out) })
+                // (where the Internet leaves is the node's own way out, often a master: not said here)
+                ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers)) })
             }
             Heading(R.string.masters)
             // no master heard of: a clock that is off may be why (a problem above says it there)
