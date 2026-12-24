@@ -1,0 +1,131 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Base64
+
+/** The way home and back: the masters keep the phone until the node proved itself and each of them took its ticket. */
+class HomingTest {
+    private fun key(n: Int): String = Base64.getEncoder().encodeToString(ByteArray(32) { n.toByte() })
+    private val now = 1766617200L
+    private val a = MasterAt(key(2), "10.8.0.1", "10.8.0.1")
+    private val b = MasterAt(key(4), "10.8.0.2", "10.9.0.2")
+    private val wire = Wire.parse(
+        """
+        [Interface]
+        PrivateKey = ${key(1)}
+        Address = 10.8.3.4/16
+        DNS = 10.8.0.1, 10.9.0.2
+
+        [Peer]
+        PublicKey = ${key(2)}
+        PresharedKey = ${key(3)}
+        AllowedIPs = 10.8.0.0/16
+        Endpoint = vpn.example.org:51820
+
+        [Peer]
+        PublicKey = ${key(4)}
+        AllowedIPs = 10.9.0.0/16
+        Endpoint = vpn-b.example.org:51820
+        """.trimIndent(),
+    ).with(OneAddress("10.8.0.0/16", listOf(a, b), "10.8.254.53"))
+    private val node = HomeNode("mango", key(11), key(12), "10.8.0.5", "192.168.1.2:51830")
+    private fun ticket(ask: String) = Ticket(ask, "10.8.3.4", now + 3600, listOf("10.8.0.5"), "5f".repeat(32))
+    private val tickets = listOf(ticket("10.8.0.1"), ticket("10.9.0.2"))
+
+    private inner class Ways(val silent: Set<String> = emptySet(), val silentAtHome: Set<String> = emptySet(), val refuses: String = "") : HomeWays {
+        val did = mutableListOf<String>()
+        private var home = false
+        override fun up(text: String) {
+            home = text == wire.athome(node)
+            did += if (home) "home" else if (text == wire.trying(node, 1)) "trying" else if (text == wire.text(1)) "masters" else "?"
+        }
+        override fun there(address: String, full: Boolean) = address !in if (home) silentAtHome else silent
+        override fun hand(server: String, ticket: Ticket, node: HomeNode): Handed {
+            did += "ticket $server"
+            return if (server == refuses) Handed(no = "signature") else Handed(seconds = 3600)
+        }
+    }
+
+    @Test
+    fun `the node is tried, each master has its ticket, the one in use last, then the node carries the phone`() {
+        val ways = Ways()
+        assertEquals(setOf(0, 1), Homing(ways).arrive(wire, 1, node, tickets, now))
+        assertEquals(listOf("trying", "ticket 10.8.0.1", "ticket 10.8.0.2", "home"), ways.did)
+    }
+
+    @Test
+    fun `whatever fails, the masters have the phone again`() {
+        val nobody = Ways(silent = setOf("10.8.0.5"))
+        assertNull(Homing(nobody).arrive(wire, 1, node, tickets, now))
+        assertEquals(listOf("trying", "masters"), nobody.did)
+        val refused = Ways(refuses = "10.8.0.2")
+        assertNull(Homing(refused).arrive(wire, 1, node, tickets, now))
+        assertEquals("masters", refused.did.last())
+        assertFalse("home" in refused.did)
+        val stuck = Ways(silentAtHome = setOf("10.8.0.1", "10.8.0.2"))
+        assertNull(Homing(stuck).arrive(wire, 1, node, tickets, now))
+        assertEquals(listOf("home", "masters"), stuck.did.takeLast(2))
+        val cut = Ways(silent = setOf("10.8.0.1", "10.8.0.2"))
+        assertNull(Homing(cut).arrive(wire, 1, node, tickets, now))
+        assertEquals(listOf("trying", "masters"), cut.did)
+    }
+
+    @Test
+    fun `a master that is silent holds nobody up, a ticket that is missing does`() {
+        val ways = Ways(silent = setOf("10.8.0.1"))
+        assertEquals(setOf(1), Homing(ways).arrive(wire, 1, node, tickets, now))
+        assertEquals(listOf("trying", "ticket 10.8.0.2", "home"), ways.did)
+        val none = Ways()
+        assertNull(Homing(none).arrive(wire, 1, node, tickets.take(1), now))
+        assertEquals(emptyList<String>(), none.did)
+    }
+
+    @Test
+    fun `a newer ticket goes to those that took one, and one that says no is come to anew`() {
+        val ways = Ways()
+        assertTrue(Homing(ways).renew(wire, node, tickets, setOf(1), now))
+        assertEquals(listOf("ticket 10.8.0.2"), ways.did)
+        assertFalse(Homing(Ways(refuses = "10.8.0.2")).renew(wire, node, tickets, setOf(0, 1), now))
+    }
+
+    @Test
+    fun `sent and nothing back is asked, and after five seconds the node is gone`() {
+        val s = HomeSilence()
+        assertEquals(HomeSilence.Said.Fine, s.note(100, 100, 0))
+        assertEquals(HomeSilence.Said.Fine, s.note(132, 100, 500))
+        assertEquals(HomeSilence.Said.Ask, s.note(400, 100, 1_000))
+        assertEquals(HomeSilence.Said.Ask, s.note(500, 100, 3_000))
+        assertEquals(HomeSilence.Said.Ask, s.note(500, 100, 5_500))
+        assertEquals(HomeSilence.Said.Gone, s.note(500, 100, 6_000))
+        assertEquals(HomeSilence.Said.Fine, s.note(600, 300, 6_500))
+        // slept in between: asked before it is given up
+        assertEquals(HomeSilence.Said.Ask, s.note(900, 300, 7_000))
+        assertEquals(HomeSilence.Said.Ask, s.note(900, 300, 90_000))
+    }
+
+    @Test
+    fun `the question is signed, and an answer counts only for it`() {
+        val ask = NearAsk.of(wire)!!
+        val mine = NearAsk(WireKey.publicOf(key(1)), key(3)) { 1766617200 }
+        val head = mine.headers("ab".repeat(16))
+        assertEquals("1766617200", head["X-Kiwi-Time"])
+        assertEquals(WireKey.publicOf(key(1)), head["X-Kiwi-Key"])
+        // worked out with the protocol's own words, beside the code
+        fun mac(k: ByteArray, text: String) = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")) }.doFinal(text.toByteArray())
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        val p = ByteArray(32) { 3 }
+        val k = mac(p, "kiwi-near")
+        assertEquals(hex(mac(k, "kiwi-near-ask\n${head["X-Kiwi-Key"]}\n1766617200\n" + "ab".repeat(16))), head["X-Kiwi-Sign"])
+        assertEquals(Base64.getEncoder().encodeToString(mac(p, "kiwi-near-psk\n" + key(11))), ask.psk(key(11)))
+        val body = "mango".toByteArray()
+        val sign = hex(mac(k, "kiwi-near-answer\n" + "ab".repeat(16) + "\n" + hex(java.security.MessageDigest.getInstance("SHA-256").digest(body))))
+        assertTrue(ask.signed(body, sign, "ab".repeat(16)))
+        assertFalse(ask.signed(body, sign, "cd".repeat(16)))
+        assertFalse(ask.signed("lychee".toByteArray(), sign, "ab".repeat(16)))
+        assertFalse(ask.signed(body, "", "ab".repeat(16)))
+    }
+}

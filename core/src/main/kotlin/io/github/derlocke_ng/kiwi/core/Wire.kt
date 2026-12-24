@@ -86,6 +86,9 @@ data class Wire(
 
     private val me: String get() = addresses.first().substringBefore('/')
 
+    /** The phone's VPN address, the first of them. */
+    val phone: String get() = me
+
     /**
      * What leads through each master while the phone leaves through [out]. With one address ([one]) the master in use has
      * the whole subnet, and each its own address, by which it is asked whether it answers.

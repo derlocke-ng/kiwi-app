@@ -15,29 +15,31 @@ class AtHomeTest {
     private fun key(n: Int): String = Base64.getEncoder().encodeToString(ByteArray(32) { n.toByte() })
     private val signed = "5f".repeat(32)
     private val lines = """
-        mango ${key(11)} ${key(12)} 10.8.0.5,10.9.0.5 192.168.1.2:51830 192.168.1.1
-        quince ${key(13)} ${key(14)} 10.8.0.6 192.168.2.2:51830 -
-        lychee ${key(15)} ${key(16)} 10.8.0.7 192.168.1.20:51830
-        far ${key(17)} ${key(18)} 10.8.0.8 203.0.113.7:51830 -
-        named ${key(17)} ${key(18)} 10.8.0.8 mango.home:51830 -
-        short tooshort ${key(18)} 10.8.0.8 192.168.1.9:51830 -
+        mango ${key(11)} - 10.8.0.5,10.9.0.5 192.168.1.2:51830 192.168.1.1
+        quince ${key(13)} - 10.8.0.6 192.168.2.2:51830 -
+        lychee ${key(15)} - 10.8.0.7 192.168.1.20:51830
+        far ${key(17)} - 10.8.0.8 203.0.113.7:51830 -
+        named ${key(17)} - 10.8.0.8 mango.home:51830 -
+        short tooshort - 10.8.0.8 192.168.1.9:51830 -
+        sent ${key(17)} ${key(18)} 10.8.0.8 192.168.1.9:51830 -
         home 10.8.0.1 10.8.3.4 1766620800 10.8.0.5,10.8.0.6 $signed
         home 10.9.0.2 10.8.3.4 1766620800 10.8.0.5,10.8.0.6 $signed
         home 10.9.0.2 10.8.3.4 soon 10.8.0.5 $signed
     """.trimIndent()
-    private val mango = AtHome.nodes(lines).first()
+    private val psk = { node: String -> if (node == key(11)) key(12) else key(14) }
+    private val mango = AtHome.nodes(lines, psk).first()
     private val tickets = AtHome.tickets(lines)
 
     @Test
     fun `only a gateway node at an address of a LAN carries the phone`() {
-        assertEquals(listOf("mango", "quince"), AtHome.nodes(lines).map { it.name })
+        assertEquals(listOf("mango", "quince"), AtHome.nodes(lines, psk).map { it.name })
         assertEquals(HomeNode("mango", key(11), key(12), "10.8.0.5", "192.168.1.2:51830"), mango)
         assertFalse(mango.toString().contains(key(12)))
     }
 
     @Test
     fun `the nodes tried are those of the subnet the phone is in`() {
-        val all = AtHome.nodes(lines)
+        val all = AtHome.nodes(lines, psk)
         assertEquals(listOf("mango"), AtHome.near(all, listOf("fe80::1/64", "192.168.1.23/24")).map { it.name })
         assertEquals(listOf("mango", "quince"), AtHome.near(all, listOf("192.168.1.23/16")).map { it.name })
         assertEquals(emptyList<HomeNode>(), AtHome.near(all, listOf("192.168.3.23/24")))
