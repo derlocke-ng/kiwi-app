@@ -602,7 +602,8 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                     }
                 }
                 val said = near
-                if (carried == null && said != null && clock() >= tryAt) {
+                // (with every master silent there is nobody to take a ticket, and a try would only start the tunnel anew)
+                if (carried == null && said != null && !seen.quiet && clock() >= tryAt) {
                     val node = AtHome.near(said.nodes, cards).firstOrNull { comeHome(it, said.tickets) }
                     if (node == null) {
                         tryAt = clock() + pause
@@ -610,7 +611,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                     }
                 }
                 // a node is only worth the wait for the next try where one may be here
-                val next = if (carried == null && said != null && AtHome.near(said.nodes, cards).isNotEmpty()) minOf(askAt, tryAt) else askAt
+                val next = if (carried == null && said != null && !seen.quiet && AtHome.near(said.nodes, cards).isNotEmpty()) minOf(askAt, tryAt) else askAt
                 withTimeoutOrNull((next - clock()).coerceIn(1_000L, NearAsk.EVERY_MS)) { turn.receive() }?.let { delay(HOME_SETTLES_MS) }
             }
         } finally {
@@ -731,6 +732,8 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }, wire.one?.masters?.getOrNull(i)?.name.orEmpty()) },
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 atHome = carried?.takeIf { now.on && up }?.let { MasterSeen(it.lan, seen.atHome?.heard ?: System.currentTimeMillis(), it.name) },
+                // (known until a master answers: another look at the same thing changes nothing of it)
+                quiet = now.on && up && carried == null && seen.quiet && seen.name == now.name,
                 hasHome = wire.goesHome && homes.isNotEmpty(),
                 auto = now.home != null,
                 where = seen.where,
@@ -789,6 +792,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             if (engine.unasked) wire.askable(out).filterNotNull().forEach { a -> scope.launch(Dispatchers.IO) { runCatching { Ping.answers(a.server) } } }
         }
         ping(kept?.exit ?: wire.exit)
+        var muted = seen.quiet
         while (true) {
             delay(
                 when {
@@ -819,7 +823,14 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             val look = answers.note(stats.map { it?.sent ?: 0L }, stats.map { it?.got ?: 0L }, current, wire.exit, awake, canAsk = asked.getOrNull(current) != null)
                 .also { if (it.ask) withContext(Dispatchers.IO) { asked.filterNotNull().forEach { a -> runCatching { Answers.ask(a) } } } }
             asking = if (look.ask) asking + 1 else 0
-            if (seen.quiet != asking >= QUIET) seen = seen.copy(quiet = asking >= QUIET)
+            // a tunnel started anew under silent masters has heard of nobody yet: that is no answer
+            if (muted && stats.any { (it?.got ?: 0L) > 0L }) muted = false
+            val quiet = muted || asking >= QUIET
+            if (seen.quiet != quiet) {
+                seen = seen.copy(quiet = quiet)
+                // somebody answers again: the way home is open again, too
+                if (!quiet) turn.trySend(Unit)
+            }
             if (awake - pinged >= KEEP_MS) { pinged = awake; ping(current) }
             // Always-on and the block may be changed in the phone's settings meanwhile
             if (awake - settled >= SETTINGS_MS && power?.isInteractive == true) { settled = awake; lookWhetherItBlocks() }
