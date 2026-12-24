@@ -294,7 +294,7 @@ fun VpnScreen(
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
                 null -> ""
             }
-            VpnHead(seen, where) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
+            VpnHead(seen, where, onAgain = onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
@@ -417,6 +417,9 @@ internal fun stands(seen: VpnSeen, now: Long, waited: Long): Stands = when {
     else -> Stands.Silent
 }
 
+/** Every master silent for so long: the page says that the phone may have been removed. */
+private const val SILENT_LONG_MS = 90_000L
+
 /** So long a tunnel may take to its first answer before nobody is said to answer. */
 private const val CONNECTS_MS = 20_000L
 
@@ -425,13 +428,16 @@ private const val CONNECTS_MS = 20_000L
  * list of settings with a handshake's time in it.
  */
 @Composable
-private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
+private fun VpnHead(seen: VpnSeen, where: String, onAgain: () -> Unit, onSwitch: (Boolean) -> Unit) {
     // looked at again by itself: an answer grows old without anything else changing
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     // a new tunnel (split or full chosen) has heard of nobody yet: it connects anew, and nobody has failed to answer
     val began = remember(seen.on, seen.through, seen.masters.none { it.heard != null }) { System.currentTimeMillis() }
     LaunchedEffect(seen.on) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(2_000) } }
     val stands = stands(seen, now, now - began)
+    val silentFrom = remember(stands == Stands.Silent) { System.currentTimeMillis() }
+    // the control node said so; the tunnel shows it, too
+    val removed = seen.removed && (stands == Stands.Silent || stands == Stands.Connecting)
     val tone = when (stands) {
         Stands.Connected -> State.Ok.tone()
         Stands.Silent -> State.Warn.tone()
@@ -445,7 +451,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(
-                        when (stands) {
+                        if (removed) R.string.vpn_removed else when (stands) {
                             Stands.Off -> R.string.vpn_disconnected
                             Stands.Connecting -> R.string.vpn_connecting
                             Stands.Silent -> R.string.vpn_silent
@@ -459,6 +465,9 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     when {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
                         stands == Stands.Off -> stringResource(R.string.vpn_sub_off)
+                        removed -> stringResource(R.string.vpn_sub_removed)
+                        // long enough for a master that restarts: the phone itself may be the reason
+                        stands == Stands.Silent && now - silentFrom > SILENT_LONG_MS -> stringResource(R.string.vpn_sub_silent_long)
                         // tried on the emulator: the Internet by address goes on beside a split tunnel, its names are the masters'
                         stands == Stands.Silent -> stringResource(if (seen.through == Through.Network) R.string.vpn_sub_silent_split else R.string.vpn_sub_silent)
                         stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
@@ -469,6 +478,8 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (where.isNotEmpty()) Text(where, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                // its config opens nothing any more: off the phone with it, and the ways onto the VPN are shown
+                if (removed) Button(onClick = onAgain, enabled = !seen.busy, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.vpn_add_again)) }
             }
             // by itself, it is not switched by hand: a greyed switch that is on looked like one that is off
             if (!seen.auto) Switch(checked = seen.on, onCheckedChange = onSwitch, enabled = !seen.busy)

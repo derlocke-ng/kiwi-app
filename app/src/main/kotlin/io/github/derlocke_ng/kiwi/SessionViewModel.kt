@@ -2144,7 +2144,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun changeThrough(name: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
         device({ api -> Devices.through(api, name, split = !everything) }) { to(it.config, it.sum) }
 
-    /** Look whether the control node has another config for this phone's device by now: a problem here is no news. */
     /** The phone's VPN taken without a device name (a scanned code): its device on the control node, found by its address. */
     fun findOwnDevice(addresses: List<String>, then: (String) -> Unit) {
         val now = session as? Session.In ?: return
@@ -2156,11 +2155,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
-    fun lookAtDevice(name: String, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>, one: io.github.derlocke_ng.kiwi.core.OneAddress?) -> Unit) {
+    /**
+     * Look whether the control node has another config for this phone's device by now, or removed it ([gone]): a problem
+     * here is no news.
+     */
+    fun lookAtDevice(name: String, gone: (name: String) -> Unit = {}, to: (config: String, sum: String, next: List<io.github.derlocke_ng.kiwi.core.NextKey>, one: io.github.derlocke_ng.kiwi.core.OneAddress?) -> Unit) {
         val now = session as? Session.In ?: return
         viewModelScope.launch {
-            val info = runCatching { io { Devices.get(now.api, name) } }.getOrNull() ?: return@launch
-            if (stillIn(now)) to(info.config, info.sum, info.next, info.one)
+            val info = runCatching { io { Devices.find(now.api, name) } }.getOrElse { return@launch }
+            if (!stillIn(now)) return@launch
+            if (info == null) gone(name) else to(info.config, info.sum, info.next, info.one)
         }
     }
 

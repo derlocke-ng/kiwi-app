@@ -79,6 +79,8 @@ data class VpnSeen(
     val blocks: Boolean = false,
     /** What the phone sends into the tunnel stays unanswered now, by every master. */
     val quiet: Boolean = false,
+    /** The control node said that it has this device no more: no master will answer it again. */
+    val removed: Boolean = false,
     /** At home: the site's gateway node, which carries the phone in place of the masters. */
     val atHome: MasterSeen? = null,
     /** A gateway node is known that carries the phone at its site: the VPN stays on there. */
@@ -217,6 +219,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
      */
     fun take(config: String, name: String, sum: String = "", next: List<NextKey>? = null, one: OneAddress? = null, then: (taken: Boolean) -> Unit = {}) {
         scope.launch {
+            removedName = null
             val taken = change {
                 // the control node keeps no private key of a phone that made its own: this phone fills it in
                 val full = mine(config, it)
@@ -238,6 +241,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
      * allowed the app to be the phone's VPN before ([consent]).
      */
     suspend fun use(config: String, name: String, sum: String = ""): Boolean {
+        removedName = null
         // on by itself only where it was for this same place: another network's sites are not this one's
         val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }) }
         if (up) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
@@ -265,12 +269,26 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         }
     }
 
+    /** The device the control node said it has no more, until it is there again. */
+    private var removedName: String? = null
+
+    /** The control node has no device [name] any more. */
+    fun removedThere(name: String) {
+        if (name.isEmpty() || kept?.name != name) return
+        removedName = name
+        seen = seen.copy(removed = true)
+    }
+
     /**
      * What the control node has for this device now. A config that changed there (what goes
      * through the VPN, a second master) is taken; one that did not leaves the tunnel alone.
      */
     fun follow(config: String, sum: String, next: List<NextKey> = emptyList(), one: OneAddress? = null) {
         val now = kept ?: return
+        if (removedName != null) {
+            removedName = null
+            seen = seen.copy(removed = false)
+        }
         val full = mine(config, now)
         // a master's key being rotated: both kept, ahead of its switch (the tunnel may be the only way to the
         // control node once it switched); a key followed stays only while that master is still rotated
@@ -706,6 +724,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             VpnSeen(
                 has = true,
                 name = now.name,
+                removed = now.name.isNotEmpty() && now.name == removedName,
                 on = now.on && up,
                 through = wire.through,
                 addresses = wire.addresses.map { it.substringBefore('/') },

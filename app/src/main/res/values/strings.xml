@@ -420,6 +420,10 @@
     <string name="vpn_tight_what">“Block connections without VPN” is on.</string>
     <string name="vpn_sub_silent_split">Names are not found until one does.</string>
     <string name="vpn_sub_silent">Kiwi keeps trying.</string>
+    <string name="vpn_sub_silent_long">Kiwi keeps trying. If this phone was removed, add it again.</string>
+    <string name="vpn_removed">Removed from the VPN</string>
+    <string name="vpn_sub_removed">The control node no longer has this phone as a device.</string>
+    <string name="vpn_add_again">Add it again</string>
     <string name="vpn_answers">Answers</string>
     <string name="vpn_does_not_answer">Does not answer</string>
     <string name="vpn_silent_since">No answer since %1$s</string>
