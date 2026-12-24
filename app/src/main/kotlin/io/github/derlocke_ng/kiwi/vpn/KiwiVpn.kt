@@ -477,7 +477,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         } else {
             val wire = now.wire()
             // one that is up is handed over to the new one, with nothing sent beside the VPN in between
-            engine.up(wire.text(now.exit ?: wire.exit))
+            engine.up(wire.text(now.exit ?: wire.exit), alone = wire.peers.size == 1)
         }
     }
 
