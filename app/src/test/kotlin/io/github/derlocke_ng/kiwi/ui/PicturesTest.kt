@@ -1209,7 +1209,7 @@ class PicturesTest {
     // at home the site's gateway node carries the phone, the masters rest
     @Test
     fun vpnHome() = picture("vpn-home") {
-        VpnScreen(vpnOn.copy(where = Where.Site, atHome = MasterSeen("192.168.1.2:51830", System.currentTimeMillis(), "mango")), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true)
+        VpnScreen(vpnOn.copy(where = Where.Site, atHome = MasterSeen("192.168.1.2:51830", System.currentTimeMillis(), "mango"), hasHome = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true)
     }
 
     // a phone that blocks everything without a VPN (GrapheneOS's default): said, with the way to the phone's settings

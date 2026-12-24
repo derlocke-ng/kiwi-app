@@ -81,6 +81,8 @@ data class VpnSeen(
     val quiet: Boolean = false,
     /** At home: the site's gateway node, which carries the phone in place of the masters. */
     val atHome: MasterSeen? = null,
+    /** A gateway node is known that carries the phone at its site: the VPN stays on there. */
+    val hasHome: Boolean = false,
     val problem: Problem? = null,
     val detail: String? = null,
 )
@@ -573,6 +575,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                     if (fresh != null) {
                         near = fresh
                         fresh.nodes.map { it.lan }.toSet().let { if (it != homes) homes = it }
+                        seen = seen.copy(hasHome = homes.isNotEmpty())
                         val node = carried
                         if (node != null) {
                             val fine = withContext(Dispatchers.IO) { Homing(waysHome(wire)).renew(wire, node, fresh.tickets, took, System.currentTimeMillis() / 1000) }
@@ -709,6 +712,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }, wire.one?.masters?.getOrNull(i)?.name.orEmpty()) },
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 atHome = carried?.takeIf { now.on && up }?.let { MasterSeen(it.lan, seen.atHome?.heard ?: System.currentTimeMillis(), it.name) },
+                hasHome = wire.goesHome && homes.isNotEmpty(),
                 auto = now.home != null,
                 where = seen.where,
                 held = held,

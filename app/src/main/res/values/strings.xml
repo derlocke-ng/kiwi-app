@@ -384,7 +384,7 @@
     <string name="vpn_phone_settings">The phone\'s VPN settings</string>
     <string name="vpn_phone_what">Always-on: the phone starts the VPN itself. Block: nothing leaves without it.</string>
     <string name="vpn_auto">Auto-connect</string>
-    <string name="vpn_auto_what_home">On everywhere: at home through your gateway node.</string>
+    <string name="vpn_auto_what_home">On with mobile data, Wi-Fi and at home. Off at a site without a gateway node.</string>
     <string name="vpn_auto_what">On with mobile data and Wi-Fi away from the network\'s sites. Off at a site.</string>
     <string name="vpn_auto_needs">Join as controller or use a network first: its sites are known by its CA.</string>
     <string name="vpn_auto_note">Kiwi turns the VPN on or off by the network the phone is on.</string>
