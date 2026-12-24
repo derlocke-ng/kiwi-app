@@ -386,6 +386,14 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   VPN (split tunnel or full tunnel) is the device's setting there: the app asks for the
   change (`PUT /api/devices/{name}`) and takes the new config. `GET /api/devices/{name}` gives
   the config with a sum; a look after logging in tells whether it changed.
+- **At home the site's gateway node carries the phone** (kiwi-server's `docs/design/pc-at-home.md`, "The phone's half" in the works;
+  `AtHome`, `Homing`, `NearAsk` in core): the VPN stays on, only its other end changes, so connections live on. Every ten
+  minutes, away too, Kiwi asks `GET /api/device/near`, proven by a pre-shared key of its config and answered signed (it works
+  with Kiwi locked): the gateway nodes with their LAN addresses, and a ticket for each master. In the LAN of one the node is tried at its own address
+  while the masters still carry all, each master gets its ticket (TCP 51826, the one in use last), then the node is the only peer. It
+  is left for the masters where the phone leaves the LAN or the node is silent for 5 seconds (`HomeSilence`). Android is told
+  nothing of it: `Wire.outer`, one name server (`vpn_dns`). Only with `vpn_subnet` and `vpn_dns`, known from a login.
+  Auto-connect leaves the VPN on in such a LAN.
 - **A controller puts its own phone on the VPN** (`POST /api/devices`), or takes over the
   VPN peer of a device that is there already. The phone makes its own WireGuard key (`WireKey`)
   and sends only the public half (`public_key`); the control node's config then has an empty
