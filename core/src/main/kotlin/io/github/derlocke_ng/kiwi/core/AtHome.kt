@@ -71,9 +71,12 @@ object AtHome {
     }.toList()
 
     /** The nodes that may be at the LAN the phone is on: [cards], its addresses there with their prefix (`192.168.1.23/24`). */
-    fun near(nodes: List<HomeNode>, cards: List<String>): List<HomeNode> {
+    fun near(nodes: List<HomeNode>, cards: List<String>): List<HomeNode> = nodes.filter { anyNear(listOf(it.lan), cards) }
+
+    /** The same for where nodes listen, `ADDRESS:PORT` alone. */
+    fun anyNear(lans: Collection<String>, cards: List<String>): Boolean {
         val here = cards.mapNotNull { c -> Range.parse(c)?.takeIf { r -> LANS.any { it.holds(r) } } }
-        return nodes.filter { n -> Range.parse(n.lan.substringBeforeLast(':'))?.let { at -> here.any { it.holds(at) } } == true }
+        return lans.any { lan -> Range.parse(lan.substringBeforeLast(':'))?.let { at -> here.any { it.holds(at) } } == true }
     }
 
     /** The ticket for [master] that takes [phone] to [node] at [now] (seconds since 1970), the one that lasts longest; null: none. */

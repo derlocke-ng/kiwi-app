@@ -408,6 +408,9 @@
     <string name="vpn_silent">No master answers</string>
     <string name="vpn_disconnected">Not connected</string>
     <string name="vpn_sub_full">Your Internet goes through %1$s.</string>
+    <string name="vpn_home">At home</string>
+    <string name="vpn_rests">Not needed at home</string>
+    <string name="vpn_sub_home">Only this network goes through it, at home through %1$s.</string>
     <string name="vpn_sub_split">Only this network goes through it.</string>
     <string name="vpn_sub_off">This phone is not on the network.</string>
     <string name="vpn_sub_site">You are at a site of the network: not needed.</string>

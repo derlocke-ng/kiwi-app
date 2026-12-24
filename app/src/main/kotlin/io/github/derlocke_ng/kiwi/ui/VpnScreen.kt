@@ -353,20 +353,26 @@ fun VpnScreen(
                 Trouble(adding.problem, adding.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
 
+            seen.atHome?.let { node ->
+                Heading(R.string.vpn_home)
+                val out = if (seen.through == Through.Everything) " · " + stringResource(R.string.vpn_exit) else ""
+                ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers) + out) })
+            }
             Heading(R.string.masters)
             // no master heard of: a clock that is off may be why (a problem above says it there)
             val answered = seen.masters.any { m -> m.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true }
-            if (seen.on && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (seen.on && seen.atHome == null && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             seen.masters.forEachIndexed { i, master ->
                 val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
                 val heard = when {
                     !seen.on -> stringResource(R.string.vpn_off)
+                    seen.atHome != null -> stringResource(R.string.vpn_rests)
                     seen.quiet -> stringResource(R.string.vpn_does_not_answer)
                     fresh -> stringResource(R.string.vpn_answers)
                     master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
                     else -> stringResource(R.string.vpn_not_heard)
                 }
-                val exit = seen.through == Through.Everything && i == seen.exit
+                val exit = seen.through == Through.Everything && i == seen.exit && seen.atHome == null
                 ListItem(
                     headlineContent = { Text(master.called) },
                     supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
@@ -404,6 +410,7 @@ internal enum class Stands { Off, Connecting, Silent, Connected }
 /** [waited]: how long it has been on, as this screen saw it. A master that shook hands lately is an answer. */
 internal fun stands(seen: VpnSeen, now: Long, waited: Long): Stands = when {
     !seen.on -> Stands.Off
+    seen.atHome != null -> Stands.Connected
     seen.quiet -> Stands.Silent
     seen.masters.any { m -> m.heard?.let { now - it < Wire.STALE_MS } == true } -> Stands.Connected
     seen.busy || waited < CONNECTS_MS -> Stands.Connecting
@@ -447,7 +454,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                     ),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                 )
-                val master = seen.masters.getOrNull(seen.exit)?.called.orEmpty()
+                val master = (seen.atHome ?: seen.masters.getOrNull(seen.exit))?.called.orEmpty()
                 Text(
                     when {
                         stands == Stands.Off && seen.auto && seen.where == Where.Site -> stringResource(R.string.vpn_sub_site)
@@ -456,6 +463,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onSwitch: (Boolean) -> Unit) {
                         stands == Stands.Silent -> stringResource(if (seen.through == Through.Network) R.string.vpn_sub_silent_split else R.string.vpn_sub_silent)
                         stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
                         seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
+                        seen.atHome != null -> stringResource(R.string.vpn_sub_home, master)
                         else -> stringResource(R.string.vpn_sub_split)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

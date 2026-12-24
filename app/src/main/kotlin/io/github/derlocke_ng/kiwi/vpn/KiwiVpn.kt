@@ -8,6 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.wireguard.android.backend.BackendException
 import io.github.derlocke_ng.kiwi.core.Answers
+import io.github.derlocke_ng.kiwi.core.AtHome
+import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.HomeNode
+import io.github.derlocke_ng.kiwi.core.HomeSilence
+import io.github.derlocke_ng.kiwi.core.HomeWays
+import io.github.derlocke_ng.kiwi.core.Homing
+import io.github.derlocke_ng.kiwi.core.Lookup
+import io.github.derlocke_ng.kiwi.core.NearAsk
+import io.github.derlocke_ng.kiwi.core.NearSaid
+import io.github.derlocke_ng.kiwi.core.Ticket
 import io.github.derlocke_ng.kiwi.core.Leaving
 import io.github.derlocke_ng.kiwi.core.ByItself
 import io.github.derlocke_ng.kiwi.core.Home
@@ -25,12 +35,15 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** A master as the VPN's screen shows it: where it is, and when it was last heard of (ms since 1970). */
@@ -66,6 +79,8 @@ data class VpnSeen(
     val blocks: Boolean = false,
     /** What the phone sends into the tunnel stays unanswered now, by every master. */
     val quiet: Boolean = false,
+    /** At home: the site's gateway node, which carries the phone in place of the masters. */
+    val atHome: MasterSeen? = null,
     val problem: Problem? = null,
     val detail: String? = null,
 )
@@ -397,7 +412,8 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         seen = seen.copy(where = where, held = held)
         val now = kept ?: return
         if (now.home == null) return
-        val wanted = ByItself.wanted(where, held) ?: return
+        // where a gateway node may carry the phone the VPN stays on: all that changes at home is its other end
+        val wanted = ByItself.wanted(where, held || nodeMayBeHere()) ?: return
         // wanted and up, or not wanted and off: nothing to do; wanted, on, but down (it failed): tried again
         if (wanted == now.on && (!wanted || up)) return
         // off at a site would leave a phone that blocks everything without a VPN with no network at all
@@ -470,8 +486,177 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         }
     }
 
+    // ---- at home (docs/design/pc-at-home.md of kiwi-server) --------------------------------------------------------------
+
+    /** The gateway node that carries the phone now, and the masters that gave its address to it ([Homing]). */
+    @Volatile
+    private var carried: HomeNode? = null
+    private var took: Set<Int> = emptySet()
+
+    /** What the control node said last of the nodes and the tickets. */
+    @Volatile
+    private var near: NearSaid? = null
+    private var homing: Job? = null
+
+    /** Something changed for the way home: a network, or what carries the phone. */
+    private val turn = Channel<Unit>(Channel.CONFLATED)
+
+    /** When a node is tried next (elapsed time): one that failed is left alone for a while. */
+    private var tryAt = 0L
+
+    /** On its way home: the masters' own watch would take the change for a silence. */
+    private var arriving = false
+
+    /** Where the gateway nodes listen in their LANs, kept: a phone started at home keeps its VPN on there. */
+    private var homes: Set<String>
+        get() = prefs.getStringSet("homes", emptySet()).orEmpty()
+        set(value) = prefs.edit().putStringSet("homes", value).apply()
+
+    private fun waysHome(wire: Wire) = object : HomeWays {
+        override fun up(text: String) = engine.up(text, alone = wire.peers.size == 1)
+        override fun there(address: String, full: Boolean) = Ping.answers(address, HOME_PING_MS, if (full) (wire.mtu ?: 1280) - PING_HEAD else 0)
+        override fun hand(server: String, ticket: Ticket, node: HomeNode) = AtHome.hand(server, wire.phone, ticket, node)
+    }
+
+    /** The phone's addresses in the LANs it is on, with their prefix; none of a VPN's or of mobile data. */
+    private fun cards(): List<String> = runCatching {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        cm.allNetworks.filter { n ->
+            cm.getNetworkCapabilities(n)?.let { c ->
+                !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) &&
+                    (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+            } == true
+        }.flatMap { n -> cm.getLinkProperties(n)?.linkAddresses.orEmpty().map { "${it.address.hostAddress}/${it.prefixLength}" } }
+    }.getOrDefault(emptyList())
+
+    /** Whether the phone is in the LAN of a gateway node, as last known: Auto-connect leaves the VPN on there. */
+    private fun nodeMayBeHere(): Boolean = runCatching { kept?.wire()?.goesHome == true && AtHome.anyNear(homes, cards()) }.getOrDefault(false)
+
+    /**
+     * While the tunnel is up: the nodes and tickets asked for every ten minutes, away too; the node of the LAN the phone
+     * is on takes over from the masters, and gives back once the phone left or the node is silent.
+     */
+    private suspend fun homeLoop() {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val watch = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(n: android.net.Network, p: android.net.LinkProperties) { turn.trySend(Unit) }
+            override fun onLost(n: android.net.Network) { turn.trySend(Unit) }
+        }
+        fun clock() = android.os.SystemClock.elapsedRealtime()
+        var askAt = 0L
+        var here = emptyList<String>()
+        // the wait for a node that failed, longer each time, until the phone comes to a LAN anew
+        var pause = HOME_PAUSE_MS
+        tryAt = 0L
+        try {
+            runCatching { cm.registerNetworkCallback(android.net.NetworkRequest.Builder().removeCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), watch) }
+            while (true) {
+                val now = kept ?: return
+                val wire = now.wire()
+                if (!wire.goesHome) return
+                val cards = cards()
+                if (cards != here) {
+                    here = cards
+                    tryAt = 0L
+                    pause = HOME_PAUSE_MS
+                }
+                carried?.let { if (AtHome.near(listOf(it), cards).isEmpty()) goAway() }
+                if (now.domain.isNotEmpty() && clock() >= askAt) {
+                    val said = withContext(Dispatchers.IO) {
+                        runCatching { NearAsk.of(wire)?.ask(ControlApi("https://control.${now.domain}", caPem = null, lookup = Lookup(servers = { listOfNotNull(wire.one?.dns) }))) }
+                    }
+                    askAt = clock() + if (said.isSuccess) NearAsk.EVERY_MS else HOME_ASK_AGAIN_MS
+                    if (said.isSuccess) {
+                        near = said.getOrNull()
+                        near?.let { n -> n.nodes.map { it.lan }.toSet().let { if (it != homes) homes = it } }
+                        val node = carried
+                        val fresh = near
+                        if (node != null && fresh != null) {
+                            val fine = withContext(Dispatchers.IO) { Homing(waysHome(wire)).renew(wire, node, fresh.tickets, took, System.currentTimeMillis() / 1000) }
+                            if (!fine) goAway()
+                        }
+                    }
+                }
+                val said = near
+                if (carried == null && said != null && clock() >= tryAt) {
+                    val node = AtHome.near(said.nodes, cards).firstOrNull { comeHome(it, said.tickets) }
+                    if (node == null) {
+                        tryAt = clock() + pause
+                        pause = (pause * 2).coerceAtMost(HOME_PAUSE_MOST_MS)
+                    }
+                }
+                // a node is only worth the wait for the next try where one may be here
+                val next = if (carried == null && said != null && AtHome.near(said.nodes, cards).isNotEmpty()) minOf(askAt, tryAt) else askAt
+                withTimeoutOrNull((next - clock()).coerceIn(1_000L, NearAsk.EVERY_MS)) { turn.receive() }?.let { delay(HOME_SETTLES_MS) }
+            }
+        } finally {
+            runCatching { cm.unregisterNetworkCallback(watch) }
+        }
+    }
+
+    private suspend fun comeHome(node: HomeNode, tickets: List<Ticket>): Boolean = oneAtATime.withLock {
+        val now = kept?.takeIf { it.on && up } ?: return@withLock false
+        val wire = now.wire()
+        arriving = true
+        watching?.cancel()
+        try {
+            val by = withContext(NonCancellable + Dispatchers.IO) { runCatching { Homing(waysHome(wire)).arrive(wire, now.exit ?: wire.exit, node, tickets, System.currentTimeMillis() / 1000) }.getOrNull() }
+            carried = node.takeIf { by != null }
+            took = by.orEmpty()
+            by != null
+        } finally {
+            arriving = false
+            show()
+        }
+    }
+
+    /** From the node back to the masters. */
+    private suspend fun goAway() = oneAtATime.withLock {
+        if (carried == null) return@withLock
+        carried = null
+        took = emptySet()
+        val now = kept?.takeIf { it.on && up }
+        if (now != null) withContext(NonCancellable + Dispatchers.IO) { runCatching { now.wire().let { Homing(waysHome(it)).leave(it, now.exit ?: it.exit) } } }
+        show()
+    }
+
+    /** At home: is the node still there, and do the masters that gave the phone to it still answer through it? */
+    private suspend fun watchHome(wire: Wire, node: HomeNode) {
+        val silence = HomeSilence()
+        val power = app.getSystemService(android.os.PowerManager::class.java)
+        val ways = waysHome(wire)
+        var askedMasters = android.os.SystemClock.uptimeMillis()
+        var asking = false
+        while (true) {
+            delay(if (asking || power?.isInteractive == true) WATCH_ASKING_MS else WATCH_SEVERAL_MS)
+            val at = withContext(Dispatchers.IO) { runCatching { engine.stats()[node.publicKey] }.getOrNull() } ?: continue
+            seen = seen.copy(atHome = seen.atHome?.copy(heard = at.heard))
+            val awake = android.os.SystemClock.uptimeMillis()
+            val said = silence.note(at.sent, at.got, awake)
+            asking = said == HomeSilence.Said.Ask
+            if (asking) scope.launch(Dispatchers.IO) { runCatching { ways.there(node.address) } }
+            // one that started anew knows no ticket and drops the phone's packets: it is come to again, with one
+            val lost = power?.isInteractive == true && awake - askedMasters >= HOME_MASTERS_MS && withContext(Dispatchers.IO) {
+                askedMasters = awake
+                took.mapNotNull { wire.one?.masters?.getOrNull(it)?.address }.any { m -> !ways.there(m) && !ways.there(m) }
+            }
+            if (said == HomeSilence.Said.Gone || lost) {
+                // a silent node is given a moment; a master that started anew is come to at once
+                tryAt = android.os.SystemClock.elapsedRealtime() + if (lost) 0 else HOME_PAUSE_MS
+                // (not from this job, which ends with the change)
+                scope.launch { goAway(); turn.trySend(Unit) }
+                return
+            }
+        }
+    }
+
     /** Bring the tunnel up as [now] says, or down. Blocks. */
     private fun fit(now: VpnKept) {
+        // whatever changed, the masters have the phone first: the way home is gone again from there
+        carried = null
+        took = emptySet()
+        turn.trySend(Unit)
         if (!now.on) {
             engine.down()
         } else {
@@ -519,6 +704,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 addresses = wire.addresses.map { it.substringBefore('/') },
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }, wire.one?.masters?.getOrNull(i)?.name.orEmpty()) },
                 exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
+                atHome = carried?.takeIf { now.on && up }?.let { MasterSeen(it.lan, seen.atHome?.heard ?: System.currentTimeMillis(), it.name) },
                 auto = now.home != null,
                 where = seen.where,
                 held = held,
@@ -528,8 +714,14 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             )
         }
         watching?.cancel()
-        // its masters are watched only while the tunnel is up
-        watching = if (now?.on == true && up && wire != null) scope.launch { watch(wire) } else null
+        // its masters are watched only while the tunnel is up; at home the node is
+        val node = carried
+        watching = if (now?.on != true || !up || wire == null || arriving) null else scope.launch { if (node != null) watchHome(wire, node) else watch(wire) }
+        if (now?.on == true && up && wire?.goesHome == true) {
+            if (homing?.isActive != true) homing = scope.launch { homeLoop() }
+        } else {
+            homing?.cancel()
+        }
     }
 
     /** How long each master whose key is rotated has been silent: kept across the tunnel's restarts. */
@@ -636,6 +828,19 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
 
     private companion object {
         const val WATCH_MS = 20_000L
+
+        /** At home: a ping's wait, how often the masters are asked through the node, and how long a node that failed is left alone. */
+        const val HOME_PING_MS = 700
+        const val HOME_MASTERS_MS = 30_000L
+        const val HOME_PAUSE_MS = 10_000L
+        const val HOME_PAUSE_MOST_MS = 5 * 60_000L
+        const val HOME_ASK_AGAIN_MS = 15_000L
+
+        /** Networks come and go in bursts. */
+        const val HOME_SETTLES_MS = 300L
+
+        /** The heads of a ping's packet, which count for the tunnel's MTU. */
+        const val PING_HEAD = 28
 
         /** WireGuard's usual keepalive: a router on the way remembers the phone that long. */
         const val KEEP_MS = 25_000L
