@@ -564,7 +564,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 carried?.let { if (AtHome.near(listOf(it), cards).isEmpty()) goAway() }
                 if (now.domain.isNotEmpty() && clock() >= askAt) {
                     val said = withContext(Dispatchers.IO) {
-                        runCatching { NearAsk.of(wire)?.ask(ControlApi("https://control.${now.domain}", caPem = null, lookup = Lookup(servers = { listOfNotNull(wire.one?.dns) }))) }
+                        runCatching { NearAsk.of(wire)?.ask(ControlApi("https://control.${now.domain}", caPem = null, lookup = Lookup(servers = { listOfNotNull(wire.one?.dns?.let { java.net.InetAddress.getByName(it) }) }))) }
                     }
                     askAt = clock() + if (said.isSuccess) NearAsk.EVERY_MS else HOME_ASK_AGAIN_MS
                     if (said.isSuccess) {
