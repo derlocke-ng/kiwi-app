@@ -318,7 +318,7 @@ fun VpnScreen(
             }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_auto)) },
-                supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
+                supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) if (seen.atHome != null) R.string.vpn_auto_what_home else R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
                 trailingContent = { Switch(checked = seen.auto, onCheckedChange = onByItself, enabled = !seen.busy && (mayBeByItself || seen.auto)) },
             )
             if (seen.busy) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -21,7 +21,7 @@ Kiwi, if it was on before.
 ## Let Kiwi turn it on and off
 
 With *Auto-connect*, the VPN is on with mobile data and on other people's Wi-Fi,
-and off at a site of your network. A site is a place where machines of the
+and off at a site of your network without a gateway node. A site is a place where machines of the
 network stand, for example your home. There you are on the network already.
 
 - Kiwi recognises a site by a machine that answers there with a certificate of
