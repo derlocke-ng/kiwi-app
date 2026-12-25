@@ -1,10 +1,10 @@
 package io.github.derlocke_ng.kiwi.core
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -48,7 +48,7 @@ class FollowTest {
             val said = if ((t / 10_000) % 2 == 0L) listOf("203.0.113.9") else listOf("198.51.100.7")
             f.take(name, inUse, said, t)?.let { inUse = it; moves++ }
         }
-        assertTrue(moves <= 10, "moved $moves times")
+        assertTrue("moved $moves times", moves <= 10)
     }
 
     @Test
