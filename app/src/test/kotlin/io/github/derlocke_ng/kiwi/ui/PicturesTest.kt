@@ -1472,7 +1472,7 @@ class PicturesTest {
     fun awayDials() = picture("away-dials") {
         AwayScreen(
             Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
-            listOf(AwayMachine("damson", Shows.SilentFar)), opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true, dials = dials,
+            listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.SilentFar)), opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true, dials = dials,
         )
     }
 
