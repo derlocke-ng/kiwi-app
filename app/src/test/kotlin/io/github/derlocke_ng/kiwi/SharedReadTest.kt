@@ -43,6 +43,27 @@ class SharedReadTest {
     }
 
     @Test
+    fun anAppThatNeverOpensItsFileKeepsNobodyElseOut() {
+        val let = CountDownLatch(1)
+        val shared = SharedRead(1024, deadlineMs = 100)
+        repeat(3) {
+            assertNull(shared.text { while (let.count > 0) runCatching { let.await() }; null })
+            assertEquals("[Interface]", shared.text { ByteArrayInputStream("[Interface]".toByteArray()) })
+        }
+        // but not without end: a fourth holds the place
+        assertNull(shared.text { while (let.count > 0) runCatching { let.await() }; null })
+        assertNull(shared.text { ByteArrayInputStream("[Interface]".toByteArray()) })
+        let.countDown()
+        var text: String? = null
+        for (i in 1..50) {
+            text = shared.text { ByteArrayInputStream("[Interface]".toByteArray()) }
+            if (text != null) break
+            Thread.sleep(20)
+        }
+        assertEquals("[Interface]", text)
+    }
+
+    @Test
     fun oneRightAfterTheOtherIsReadToo() {
         val shared = SharedRead(1024)
         repeat(2_000) { i -> assertEquals("$i", shared.text { ByteArrayInputStream("$i".toByteArray()) }) }

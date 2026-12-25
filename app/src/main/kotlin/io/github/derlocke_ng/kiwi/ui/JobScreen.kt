@@ -88,6 +88,7 @@ internal fun noticeText(n: io.github.derlocke_ng.kiwi.Notice): String = when (n.
     io.github.derlocke_ng.kiwi.Notice.What.Saved -> stringResource(R.string.notice_saved)
     io.github.derlocke_ng.kiwi.Notice.What.SavedApplying -> stringResource(R.string.notice_saved_applying)
     io.github.derlocke_ng.kiwi.Notice.What.Back -> stringResource(R.string.notice_back, n.id)
+    io.github.derlocke_ng.kiwi.Notice.What.AllowedOnce -> stringResource(R.string.notice_allowed_once, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Allowed -> stringResource(R.string.notice_allowed, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Refused -> stringResource(R.string.notice_refused, n.id)
     io.github.derlocke_ng.kiwi.Notice.What.Done -> stringResource(R.string.notice_done)

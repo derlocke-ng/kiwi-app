@@ -87,7 +87,14 @@ class KeptKit(val blob: ByteArray, val sum: String, val forKey: String) {
 }
 
 /** The kit opened, in memory only for as long as it is needed: the machines and their passwords. */
-class OpenedKit(val made: Long, val sum: String, val machines: List<KitMachine>, private val passwords: Map<String, String>) {
+class OpenedKit(
+    val made: Long,
+    val sum: String,
+    val machines: List<KitMachine>,
+    private val passwords: Map<String, String>,
+    /** The masters' login for Allow once; null where this phone may not use it (its person is no admin, or an older kiwi-server). */
+    val allow: KitAllow? = null,
+) {
     fun password(machine: String): String? = passwords[machine]
     override fun toString(): String = "OpenedKit(${machines.size})"
 }
@@ -172,8 +179,16 @@ object UnlockKit {
      * Where [machines]' boot systems answer and the keys they show, without any password: enough to see that one waits
      * while Kiwi is locked and the control node silent. [whereFrom] reads it.
      */
-    fun where(machines: List<KitMachine>): String = JsonObject(
-        mapOf(
+    fun where(machines: List<KitMachine>, allow: KitAllow? = null): String = JsonObject(
+        listOfNotNull(
+            allow?.let { a ->
+                "allow" to JsonObject(
+                    mapOf(
+                        "address" to JsonPrimitive(a.address), "port" to JsonPrimitive(a.port), "user" to JsonPrimitive(a.user),
+                        "masters" to JsonArray(a.hostKeys.map { JsonObject(mapOf("host_key" to JsonPrimitive(it))) }),
+                    ),
+                )
+            },
             "machines" to JsonArray(
                 machines.map { m ->
                     JsonObject(
@@ -185,12 +200,15 @@ object UnlockKit {
                     )
                 },
             ),
-        ),
+        ).toMap(),
     ).toString()
 
     /** What [where] wrote; empty where it is none. */
     fun whereFrom(text: String): List<KitMachine> =
         runCatching { Json.parseToJsonElement(text).jsonObject.objects("machines").mapNotNull(::machineOf) }.getOrDefault(emptyList())
+
+    /** The masters' login for Allow once in what [where] wrote; null where there is none. */
+    fun allowFrom(text: String): KitAllow? = runCatching { AllowOnce.of(Json.parseToJsonElement(text).jsonObject["allow"] as? JsonObject) }.getOrNull()
 
     /** The kit opened with the controller key that it was fetched for. */
     fun open(kit: KeptKit, key: AgeKey): OpenedKit {
@@ -206,6 +224,6 @@ object UnlockKit {
             machineOf(m)?.also { k -> m.text("password")?.let { passwords[k.name] = it } }
         }
         val made = (inside["made"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
-        return OpenedKit(made, inside.text("sum").orEmpty().ifEmpty { kit.sum }, machines, passwords)
+        return OpenedKit(made, inside.text("sum").orEmpty().ifEmpty { kit.sum }, machines, passwords, AllowOnce.of(inside["allow"] as? JsonObject))
     }
 }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.422.0}
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.436.0}
 IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
 N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

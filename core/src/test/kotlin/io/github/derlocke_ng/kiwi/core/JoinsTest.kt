@@ -52,7 +52,10 @@ class JoinsTest {
             assertEquals(listOf("pixel"), asks.map { it.name })
             assertEquals(j.fingerprint, asks.single().fingerprint)
             assertEquals("inv1", asks.single().invite)
-            Joins.answer(admin, "pixel", allow = true)
+            // another key under that name is not the one that was compared
+            assertEquals(Problem.Refused, problem { Joins.answer(admin, "pixel", allow = true, fingerprint = "AAAA-AAAA-AAAA-AAAA") })
+            assertEquals(Hold.Waits, Controller.hold(joined.membership, j.fingerprint))
+            Joins.answer(admin, "pixel", allow = true, fingerprint = j.fingerprint)
             assertEquals(Hold.Allowed, Controller.hold(joined.membership, j.fingerprint))
             Controller.login(joined.membership, j.key)
             assertEquals(emptyList<JoinWait>(), Joins.waiting(admin))
@@ -68,15 +71,15 @@ class JoinsTest {
             val phone = Phone(File(folder.root, "new.json"), FakeVault())
             val j = phone.prepareJoin(node.newInvite(), "pixel")
             val joined = phone.finishAsked(j)
-            Joins.answer(admin, "pixel", allow = false)
+            Joins.answer(admin, "pixel", allow = false, fingerprint = j.fingerprint)
             assertEquals(Hold.Refused, Controller.hold(joined.membership, j.fingerprint))
             // Kiwi closed meanwhile: its next login says the same, not only "refused"
             assertEquals(Problem.JoinRefused, problem { Controller.login(joined.membership, j.key) })
             // fifteen minutes over: the control node knows no such name
             assertEquals(Hold.Gone, Controller.hold(joined.membership.copy(name = "nobody"), j.fingerprint))
             // what is answered once is not there to answer again
-            assertEquals(Problem.Refused, problem { Joins.answer(admin, "pixel", allow = true) })
-            assertEquals(Problem.BadName, problem { Joins.answer(admin, "../store", allow = true) })
+            assertEquals(Problem.Refused, problem { Joins.answer(admin, "pixel", allow = true, fingerprint = j.fingerprint) })
+            assertEquals(Problem.BadName, problem { Joins.answer(admin, "../store", allow = true, fingerprint = j.fingerprint) })
         }
     }
 

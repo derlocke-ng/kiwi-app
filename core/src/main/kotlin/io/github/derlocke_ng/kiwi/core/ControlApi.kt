@@ -44,7 +44,7 @@ class Signed(val status: Int, val body: ByteArray = ByteArray(0), val signature:
 class ControlApi(
     url: String,
     private val caPem: String?,
-    var token: String? = null,
+    @Volatile var token: String? = null,
     lookup: Lookup = Lookup(),
     pin: ByteArray? = null,
     /** Sockets of one network (on Android: the Wi-Fi's, for a look around it past a VPN), else the phone's default. */
@@ -54,6 +54,10 @@ class ControlApi(
     @Volatile
     var base: String = url.trimEnd('/')
         private set
+
+    /** The control page's address as the last login said it; null from an older control node. */
+    @Volatile
+    var page: String? = null
 
     /** Ask at [url] from now on: the control node was found there. */
     fun at(url: String) {
@@ -376,7 +380,10 @@ class ControlApi(
             client.newCall(request).execute().use { response ->
                 clock(response)
                 pastTheDoor(response)
-                return response.code to response.body.string()
+                val source = response.body.source()
+                source.request(MOST_TEXT + 1)
+                if (source.buffer.size > MOST_TEXT) throw KiwiException(Problem.BadAnswer)
+                return response.code to source.buffer.readUtf8()
             }
         } catch (e: IOException) {
             throw told(e)
@@ -504,7 +511,9 @@ class ControlApi(
                 }
                 val source = response.body.source()
                 while (true) {
-                    val line = source.readUtf8Line() ?: break
+                    if (source.exhausted()) break
+                    // (one that never ends its line is no control node: that ends the stream as a lost one does)
+                    val line = source.readUtf8LineStrict(MOST_LINE)
                     if (!onLine(line)) break
                 }
             }
@@ -552,6 +561,10 @@ class ControlApi(
 
         /** The most of an answer that is read: 8 MB. */
         const val MOST_READ = 8L * 1024 * 1024
+        /** A job's whole log, and one line of the stream: more is not kept in memory. */
+        private const val MOST_TEXT = 32L * 1024 * 1024
+        private const val MOST_LINE = 1024L * 1024
+
         private const val SIGNED_MOST = 256L * 1024
         val EMPTY = ByteArray(0).toRequestBody(null)
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,9 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
@@ -70,7 +69,7 @@ internal fun PlaceScreen(
     onTab: ((String) -> Unit)? = null,
 ) {
     LaunchedEffect(path) { onRead() }
-    val clipboard = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     // a question first, in the page's words: [heading, body, verb] and what then happens
     var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
     var said by remember(path) { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -108,7 +107,8 @@ internal fun PlaceScreen(
                 }
                 // a machine's install media are a GB: fetched from their own place, resumed and checked
                 is Act.Download -> if (installMediaPlace(act.path) != act.path) ways.open(act.path) else ways.save(act.path)
-                is Act.Copy -> clipboard.setText(AnnotatedString(act.text))
+                // (a code or a certificate as well as an address: which one it is, only the page knows)
+                is Act.Copy -> copy(context, "Kiwi", act.text)
                 is Act.Send -> {
                     val go = {
                         if (act.get) {
@@ -183,6 +183,13 @@ internal fun PlaceScreen(
             }
             if (place == null) {
                 if (shown?.loading != false && shown?.problem == null) BigLoading(Modifier.padding(top = 120.dp))
+                // the line under the header bar says why; this page was not read before
+                if (LocalSilent.current && shown?.problem?.silence() != null) {
+                    Text(
+                        stringResource(R.string.place_silent), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 96.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
                 return@Column
             }
             // a card right under the header bar looks cut off: some air, where no name or tabs come first

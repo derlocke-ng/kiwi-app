@@ -647,6 +647,7 @@
     <string name="join_refuse">Refuse</string>
     <string name="join_later">Later</string>
     <string name="join_look">Look</string>
+    <string name="notice_allowed_once">%1$s may unlock from there for 30 minutes.</string>
     <string name="notice_allowed">%1$s may manage the network now.</string>
     <string name="notice_refused">%1$s was refused.</string>
     <string name="join_channel">New controllers</string>
@@ -695,6 +696,9 @@
     <string name="problem_last_lock">One way to unlock Kiwi has to stay.</string>
     <string name="problem_not_saved">The file could not be saved there. Choose another place.</string>
     <string name="problem_unexpected">Something went wrong in Kiwi.</string>
+    <string name="problem_master_silent">No master answers over the VPN. Try again.</string>
+    <string name="problem_master_other_key">The master shows another SSH key than on record. Nothing was sent.</string>
+    <string name="problem_master_not_let_in">The master does not let this phone in.</string>
     <string name="problem_kept_unread">Kiwi could not read what it keeps on this phone. Try again.</string>
     <string name="problem_key_lost">This way to unlock Kiwi is gone. Use another, or join as controller again.</string>
     <string name="store_keys">Controller keys</string>
@@ -1190,6 +1194,15 @@
     <string name="away_no_key">Its boot system\'s key is not on record yet: apply it once.</string>
     <string name="away_opened">Opened. It boots on.</string>
     <string name="away_not_let_in">Its boot system does not take this phone\'s key yet.</string>
+    <string name="away_not_safe">The password was not sent.</string>
+    <string name="dials_title">Waits at a new address</string>
+    <string name="dials_asks">%1$s waits at a new address</string>
+    <string name="dials_allow">Allow once</string>
+    <string name="dials_allowed">Allowed until %1$s. Its boot system answers within 20 seconds.</string>
+    <string name="dials_silent">Did not answer: %1$s</string>
+    <string name="dials_ask">Allow %1$s once?</string>
+    <string name="dials_ask_what">For 30 minutes, for its unlock only. Allow it only if it is where you expect it.</string>
+    <string name="dials_note">No master knows the address yet. Open Kiwi to allow it once.</string>
     <string name="away_refused">The password was refused.</string>
     <string name="job_stopped">Stopped</string>
     <string name="job_stop">Stop</string>
@@ -1209,6 +1222,10 @@
     <string name="first_lock_set">Set screen lock</string>
     <string name="phone_vpn_none">This phone is not on the VPN yet</string>
     <string name="phone_vpn_off">This phone\'s VPN is off</string>
+    <string name="recovery_open">The recovery key is not written down</string>
+    <string name="recovery_open_what">Kiwi was closed while it showed the key. Make a new one and write it down.</string>
+    <string name="recovery_open_new">New recovery key</string>
+    <string name="place_silent">This page opens as soon as the control node answers.</string>
     <string name="phone_vpn_what">Do this before Set it up: the control page then opens on the VPN only.</string>
     <string name="phone_vpn_anyway">This phone is not on the VPN: you could lock yourself out. Go on?</string>
     <string name="vpn_group_closed">This group does not open the control page.</string>

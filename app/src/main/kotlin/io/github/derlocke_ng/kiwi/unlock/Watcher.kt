@@ -104,6 +104,12 @@ object Watcher {
         schedule(context)
     }
 
+    /** The control page is at another address: the watch token goes along. */
+    fun moved(context: Context, from: Membership, to: Membership) {
+        val store = WatchStore(context)
+        store.read()?.takeIf { it.first == from.url }?.let { store.write(to.url, it.second) }
+    }
+
     /** Whether a watch token is kept for [membership]'s control node. */
     fun has(context: Context, membership: Membership): Boolean = WatchStore(context).read()?.first == membership.url
 
@@ -212,15 +218,34 @@ object Watcher {
         val boot = BootLook(context) { vpn?.sourceTo(it) }
         val lan = boot.lan()
         val shown = java.util.concurrent.ConcurrentHashMap<String, Shows>()
-        machines.map { m -> Thread { runCatching { shown[m.name] = boot.showsOf(m, lan) } }.apply { start() } }.forEach { it.join(LOOK_FOR_MS) }
+        machines.map { m -> Thread { runCatching { shown[m.name] = boot.showsOf(m, lan) } }.apply { start() } }.let { all ->
+            // so long for all of them together
+            val until = System.nanoTime() + LOOK_FOR_MS * 1_000_000
+            all.forEach { t -> ((until - System.nanoTime()) / 1_000_000).let { if (it > 0) t.join(it) } }
+        }
         val waiting = shown.filterValues { it == Shows.Waits }.keys.toList()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val (news, told) = Watch.newsByItself(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
         prefs.edit().putStringSet("told", told).apply()
         val notes = context.getSystemService(NotificationManager::class.java) ?: return
         news.forEach { tell(context, notes, it) }
+        lookAtDials(context, boot, notes)
         // it may still be on its way down, or up to where it waits
         if (waiting.isEmpty()) soon(context)
+    }
+
+    /**
+     * The control node says nothing, and a machine may wait behind an address no master knows: the master the VPN goes
+     * through is asked, with this phone's key for the boot systems. Each that a person may allow is told of once.
+     */
+    private fun lookAtDials(context: Context, boot: BootLook, notes: NotificationManager) {
+        val allow = BootPlaces(context.filesDir).allow() ?: return
+        val dials = runCatching { KitStore(context.filesDir).kept()?.let { boot.loginAt(allow, it) }?.dials() }.getOrNull() ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val before = prefs.getStringSet("dialed", emptySet()).orEmpty()
+        val now = dials.addresses.filter { it.may }
+        prefs.edit().putStringSet("dialed", now.map { "${it.machine}@${it.address}" }.toSet()).apply()
+        now.filter { "${it.machine}@${it.address}" !in before }.distinctBy { it.machine }.forEach { tell(context, notes, it.machine, newAddress = true) }
     }
 
     /**
@@ -297,7 +322,7 @@ object Watcher {
         runCatching { notes.notify(tag, 1, note) }
     }
 
-    private fun tell(context: Context, notes: NotificationManager, name: String) {
+    private fun tell(context: Context, notes: NotificationManager, name: String, newAddress: Boolean = false) {
         notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.OPEN, MainActivity.OPEN_MACHINE)
@@ -306,8 +331,8 @@ object Watcher {
         val tap = PendingIntent.getActivity(context, name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.watch_title, name))
-            .setContentText(context.getString(R.string.watch_text))
+            .setContentTitle(context.getString(if (newAddress) R.string.dials_asks else R.string.watch_title, name))
+            .setContentText(context.getString(if (newAddress) R.string.dials_note else R.string.watch_text))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
@@ -339,16 +364,25 @@ object Watcher {
 
 /** The look, run by the phone's job scheduler. */
 class WatchJob : JobService() {
+    private val looks = java.util.concurrent.ConcurrentHashMap<Int, Thread>()
+
     override fun onStartJob(params: JobParameters): Boolean {
-        Thread {
+        val look = Thread {
             // no answer (away from every network, the control node restarting): the next look asks again
             runCatching { Watcher.look(applicationContext) }
+            looks.remove(params.jobId, Thread.currentThread())
             jobFinished(params, false)
-        }.start()
+        }
+        looks[params.jobId] = look
+        look.start()
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = false
+    /** The phone wants it to end now: what it waits for is given up. The next look comes by itself. */
+    override fun onStopJob(params: JobParameters): Boolean {
+        looks.remove(params.jobId)?.interrupt()
+        return false
+    }
 }
 
 /** The watch token and the control node it is for, sealed by a Keystore key no lock guards (it reads only who waits). */

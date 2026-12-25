@@ -109,6 +109,7 @@ fun KiwiApp(model: SessionViewModel) {
 
 @Composable
 private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
+    val context = LocalContext.current
     model.crash?.let { CrashReport(it, model::crashSeen) }
     // waited for: the control node restarts or is silent, or a machine waits for its password
     KeepAwake(model.session.let { it is Session.Away || it is Session.In && (model.silentSince != null || model.downNow().any { d -> d.control }) })
@@ -247,7 +248,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     onRefresh = model::readRegistry,
                     onOpen = { url, title -> open = url to title },
                     onLeave = {
-                        forgetPages()
+                        forgetPages(context)
                         model.leave()
                     },
                     onVpn = { vpnOpen = true },
@@ -286,11 +287,15 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             restarting = model.downNow().firstOrNull { it.control }?.name,
             spare = model.spare,
             onSpare = model::askTakeOver,
+            dials = model.dials,
+            dialsProblem = model.dialsProblem,
+            onAllow = model::askAllow,
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
+            model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
         }
         is Session.In -> {
             val key = session.membership.url
@@ -441,6 +446,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onJoining = model::showJoin,
                     spare = model.spare,
                     onSpare = model::askTakeOver,
+                    dialing = model.dials?.addresses.orEmpty().filter { it.may },
+                    onDialing = model::askAllow,
                 )
             }
         },
@@ -667,6 +674,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 JoinAskDialog(ask, model.joinBusy, model.joinProblem, { model.answerJoin(true) }, { model.answerJoin(false) }, model::joinLater)
             }
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
+            model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
@@ -751,6 +759,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                                     me = session.membership.name,
                                     phoneVpn = vpn?.seen?.let { v -> phoneVpnBefore(model.steps, model.seen.network?.machines.orEmpty().any { it.role == "master" }, v.has, v.on, v.auto) },
                                     onVpn = { navController.navigate("${Destination.More.route}/vpn") },
+                                    onRecovery = { navController.navigate("${Destination.More.route}/recovery-key") }.takeIf { model.recoveryOpen },
                                 )
                             },
                         )
@@ -1378,7 +1387,7 @@ private fun CrashReport(text: String, onSeen: () -> Unit) {
  * node may be reached another way, and if not, the problem says what to allow.
  */
 @Composable
-private fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
+internal fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
     val context = LocalContext.current
     var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {

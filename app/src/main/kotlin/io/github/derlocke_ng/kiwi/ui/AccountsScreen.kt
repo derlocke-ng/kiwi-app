@@ -1,10 +1,5 @@
 package io.github.derlocke_ng.kiwi.ui
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.os.Build
-import android.os.PersistableBundle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -257,11 +252,7 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = fal
         },
         confirmButton = {
             TextButton(onClick = {
-                val clip = ClipData.newPlainText(shown.title, shown.value)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                }
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+                copy(context, shown.title, shown.value)
             }) {
                 Text(stringResource(if (asCode) R.string.copy_link else R.string.copy))
             }

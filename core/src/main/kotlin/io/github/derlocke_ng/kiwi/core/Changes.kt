@@ -33,7 +33,7 @@ class Changes(private val api: ControlApi) : AutoCloseable {
         api.stream("/api/v1/events", { call = it; if (closed) it.cancel() }) { line ->
             when {
                 line.startsWith("event:") -> event = line.removePrefix("event:").trim()
-                line.startsWith("data:") -> data += line.removePrefix("data:").trim()
+                line.startsWith("data:") -> if (data.length < MOST_DATA) data += line.removePrefix("data:").trim()
                 line.isEmpty() -> {
                     when (event) {
                         "change" -> onChange(markOf(data))
@@ -53,6 +53,9 @@ class Changes(private val api: ControlApi) : AutoCloseable {
         closed = true
         call?.cancel()
     }
+
+    /** What one event says at most: more is no event of the control node's, and read as none. */
+    private val MOST_DATA = 1024 * 1024
 
     private fun jsonOfEvent(data: String): JsonObject? = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull()
 

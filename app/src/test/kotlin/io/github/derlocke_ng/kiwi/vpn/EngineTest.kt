@@ -46,13 +46,21 @@ class EngineTest {
             Endpoint = 203.0.113.9:51820
             """.trimIndent().byteInputStream(),
         )
-        val home = Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32"), false)
-        assertEquals(home, Engine.shape(config("10.8.0.53", "10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16, 0.0.0.0/0", port = 51821), false))
+        val home = Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32"))
+        assertEquals(home, Engine.shape(config("10.8.0.53", "10.8.0.1/32", "10.8.0.2/32, 10.8.0.0/16, 0.0.0.0/0", port = 51821)))
         // another name server, or less led into it: Android has to be told
-        assertTrue(home != Engine.shape(config("10.8.0.2", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32"), false))
-        assertTrue(home != Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16", "10.8.0.2/32"), false))
+        assertTrue(home != Engine.shape(config("10.8.0.2", "10.8.0.1/32, 10.8.0.0/16, 0.0.0.0/0", "10.8.0.2/32")))
+        assertTrue(home != Engine.shape(config("10.8.0.53", "10.8.0.1/32, 10.8.0.0/16", "10.8.0.2/32")))
         // at home one peer has all of it: a range inside another one says nothing more
-        assertEquals(home, Engine.shape(config("10.8.0.53", "0.0.0.0/0", "10.8.0.2/32"), false))
+        assertEquals(home, Engine.shape(config("10.8.0.53", "0.0.0.0/0", "10.8.0.2/32")))
+    }
+
+    @Test
+    fun `nothing goes beside a full tunnel, however many masters there are`() {
+        assertTrue(Engine.goesBeside(listOf("10.8.0.0/16", "10.9.0.0/16")))
+        // IPv4 alone led into it: IPv6 stays shut, it does not go its own way
+        assertTrue(!Engine.goesBeside(listOf("0.0.0.0/0")))
+        assertTrue(!Engine.goesBeside(listOf("0.0.0.0/0", "::/0", "10.8.0.0/16")))
     }
 
     @Test

@@ -361,6 +361,10 @@ class FakeControlNode(
     val takeSteps = ArrayDeque<String>()
     val takes = mutableListOf<String>()
 
+    /** The control page's address by the network's settings, as hello says it (kiwi-server 2.433); null: an older one. */
+    @Volatile
+    var page: String? = null
+
     /** Just started: it asks its spare first whether it was replaced. */
     @Volatile
     var asksFirst = false
@@ -463,6 +467,8 @@ class FakeControlNode(
                 when {
                     who == null -> x.send(401, "error" to "who?")
                     !held.containsKey(name) -> x.send(404, "error" to "nobody waits as $name")
+                    // (kiwi-server 1135: only the key whose fingerprint was shown)
+                    text("fingerprint") != Fingerprint.of(held.getValue(name)) -> x.send(400, "error" to "another device asks as $name now")
                     text("allow") == "true" -> { controllers[name] = held.remove(name)!!; x.send(200, "allowed" to name) }
                     else -> { held.remove(name); refusedJoins += name; x.send(200, "refused" to name) }
                 }
@@ -525,7 +531,8 @@ class FakeControlNode(
                         val out = ByteArrayOutputStream()
                         val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
                         Age.encryptStream(listOf(to), ByteArrayInputStream(token.toByteArray()), out, false)
-                        x.send(200, "challenge" to Base64.getEncoder().encodeToString(out.toByteArray()))
+                        val challenge = "challenge" to Base64.getEncoder().encodeToString(out.toByteArray())
+                        page?.let { x.send(200, challenge, "page" to it) } ?: x.send(200, challenge)
                     }
                 }
                 "POST /api/watch" -> {

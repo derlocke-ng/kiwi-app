@@ -13,15 +13,14 @@ import java.net.InetAddress
  * pings, counted as there (seen in the emulator, 22 Dec 2026).
  */
 internal object Ping {
-    /** [bytes]: what the ping carries besides its head; many of them show that big packets pass. */
-    fun answers(address: String, timeout: Int = 1_000, bytes: Int = 0): Boolean {
+    /** [bytes]: what the ping carries besides its head; many of them show that big packets pass. [unknown]: what it is on a phone that lets no app ping. */
+    fun answers(address: String, timeout: Int = 1_000, bytes: Int = 0, unknown: Boolean = false): Boolean {
         val to = InetAddress.getByName(address)
         val six = to is Inet6Address
         val socket = try {
             Os.socket(if (six) OsConstants.AF_INET6 else OsConstants.AF_INET, OsConstants.SOCK_DGRAM, if (six) OsConstants.IPPROTO_ICMPV6 else OsConstants.IPPROTO_ICMP)
         } catch (e: ErrnoException) {
-            // a phone that lets no app ping: nothing is known, so nothing is asked either
-            return true
+            return unknown
         }
         return try {
             // the system fills in the number and the sum of an echo request

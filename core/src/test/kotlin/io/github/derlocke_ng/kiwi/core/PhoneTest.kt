@@ -312,4 +312,16 @@ class PasswordBoxTest {
             assertNull(phone.membership())
         }
     }
+
+    @Test
+    fun `what is kept and cannot be read is no phone that never joined`() {
+        val file = java.io.File.createTempFile("controller", ".json").apply { delete() }
+        val phone = Phone(file, FakeVault())
+        assertNull(phone.membership())
+        assertFalse(phone.unread())
+        file.writeText("{\"url\": ")
+        assertNull(phone.membership())
+        assertTrue(phone.unread())
+        file.delete()
+    }
 }

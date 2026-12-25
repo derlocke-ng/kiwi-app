@@ -373,9 +373,11 @@ private fun SslCertificate.x509(): X509Certificate? = try {
 }
 
 /** Delete what the pages kept on this phone: their logins and whatever else they stored. */
-fun forgetPages() {
+fun forgetPages(context: android.content.Context? = null) {
     runCatching {
         android.webkit.CookieManager.getInstance().removeAllCookies(null)
         android.webkit.WebStorage.getInstance().deleteAllData()
+        // and the certificates it was let through with: another network may have the same names
+        context?.let { android.webkit.WebView(it).apply { clearSslPreferences(); destroy() } }
     }
 }

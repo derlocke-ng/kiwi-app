@@ -8,7 +8,9 @@ export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; m
 U() { python3 "$HERE/ui.py" "$@"; }
 say() { echo "$*" | tee -a "$W/report.txt"; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
-until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+# the busy emulator's launcher "isn't responding", said over Kiwi before that was turned off: let it be
+let_be() { U has "isn't responding" && U tap Wait; }
+until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; let_be; sleep 1; done; }
 gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
 # reach TEXT [n]: tapped where it is, looked for further down the screen too
 reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
@@ -79,6 +81,28 @@ takeover() {
   $P exec kiwi-spare python3 -c "import ssl,urllib.request as u; print(u.urlopen('https://127.0.0.1/api/charge',context=ssl._create_unverified_context()).read().decode())" | tee -a "$W/report.txt" | grep -q '"acting"'
 }
 
+# the VPN without Kiwi being opened, after what ended its process: up again, and it carries
+back_by_itself() {
+  local b=$SECONDS
+  until adb shell dumpsys connectivity 2>/dev/null | grep -q 'InterfaceName: tun' && adb shell "ping -c 2 -W 2 10.162.0.9" | grep -q " 0% packet loss"; do
+    [ $((SECONDS - b)) -gt 90 ] && { adb logcat -d | grep -E "NotAllowedException|kiwi.*(FATAL|Exception)" | tail -5 | tee -a "$W/report.txt"; return 1; }
+    sleep 2
+  done
+  say "      up $((SECONDS - b)) s after it"
+  ! adb shell dumpsys activity activities | grep -m1 topResumed | grep -q derlocke
+}
+restarted() {
+  adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+  adb shell input keyevent 82; back_by_itself
+}
+updated() { adb shell input keyevent 3; adb install -r "$1" >/dev/null && back_by_itself; }
+by_itself() {     # Auto-connect on: its switch is at the right of its row
+  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Unlock Kiwi" 30 || return 1
+  U edit 0 "$LOCK"; U tap "Unlock Kiwi"; until_seen Overview 60 || return 1; sleep 3; menu VPN; until_seen "Auto-connect" 20 || return 1
+  adb shell input tap 980 "$(U ls | grep -m1 "'Auto-connect'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/')"; sleep 5; U shot auto-connect
+  adb shell dumpsys activity services io.github.derlocke_ng.kiwi | grep -q 'AutoService'
+}
+
 # every area of the menu once, as it looks and as it reads
 walk() {
   local area at
@@ -93,6 +117,8 @@ ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
 machine_menu() {
   U tap Machines; sleep 4; U tap cobbler; sleep 4; U shot machine
   U tap "[More]"; sleep 2; U shot machine-menu; U tap "Remove…"; sleep 2; U shot remove-machine
+  # 2.436 and newer: a page of its own (what is on the disk, then Remove); older: a dialog
+  if U has "On its disk"; then adb shell input keyevent 4; sleep 2; return 0; fi
   U has "Remove cobbler?" || return 1
   U tap Cancel; sleep 1
 }
@@ -169,4 +195,8 @@ check "a new recovery key" new_recovery_key
 check "a forgotten network password" forgotten_password
 U has "New network password" && U tap Cancel
 check "the spare control node takes over" takeover
+check "the VPN is back after an update of Kiwi" updated "$1"
+check "the VPN is back after a restart of the phone" restarted
+check "Auto-connect turned on" by_itself
+check "the VPN is back after a restart, with Auto-connect" restarted
 exit $bad

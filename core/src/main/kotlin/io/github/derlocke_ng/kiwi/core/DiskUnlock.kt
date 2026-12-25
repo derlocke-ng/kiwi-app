@@ -1,19 +1,11 @@
 package io.github.derlocke_ng.kiwi.core
 
 import com.jcraft.jsch.ChannelExec
-import com.jcraft.jsch.HostKey
-import com.jcraft.jsch.HostKeyRepository
-import com.jcraft.jsch.Identity
-import com.jcraft.jsch.JSch
 import com.jcraft.jsch.JSchException
-import com.jcraft.jsch.Session
-import com.jcraft.jsch.UserInfo
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Base64
 
 /** What a machine's boot system shows at an address. */
 enum class BootShows {
@@ -55,6 +47,9 @@ sealed interface Unlocked {
 
     /** Its boot system has no post-quantum key exchange: the password was not sent. */
     data object OldKex : Unlocked
+
+    /** The master does not say that its tunnel comes from where it should ([said], why): the password was not sent. */
+    data class NotSafe(val said: String) : Unlocked
 }
 
 /**
@@ -76,19 +71,20 @@ object DiskUnlock {
 
     /**
      * Send [password] to [machine]'s boot system by the first of [ways] where it waits. One that shows another key
-     * gets nothing, and the next is tried. [onSent]: the way the password went.
+     * gets nothing, and the next is tried. [onSent]: the way the password went. [whyNot]: asked right before the password
+     * goes a way; a reason keeps it from there.
      */
-    fun unlock(machine: KitMachine, ways: List<Way>, key: SshKey, password: String, goneWithinMs: Long = GONE_MS, onSent: (Way) -> Unit = {}): Unlocked {
+    fun unlock(machine: KitMachine, ways: List<Way>, key: SshKey, password: String, goneWithinMs: Long = GONE_MS, whyNot: (Way) -> String? = { null }, onSent: (Way) -> Unit = {}): Unlocked {
         val met = mutableListOf<Unlocked>()
         for (way in ways) {
-            val ended = unlock(machine.copy(port = way.port), listOf(way.address), key, password, way.socket, goneWithinMs)
-            if (ended !in NOT_SENT) {
+            val ended = unlock(machine.copy(port = way.port), listOf(way.address), key, password, way.socket, goneWithinMs) { whyNot(way) }
+            if (ended !in NOT_SENT && ended !is Unlocked.NotSafe) {
                 onSent(way)
                 return ended
             }
             met += ended
         }
-        return NOT_SENT.firstOrNull { it in met } ?: Unlocked.Silent
+        return met.firstOrNull { it is Unlocked.NotSafe } ?: NOT_SENT.firstOrNull { it in met } ?: Unlocked.Silent
     }
 
     /** What ends a way before anything was sent, the weightiest first. */
@@ -96,11 +92,11 @@ object DiskUnlock {
 
     /** Whether [machine]'s boot system waits at [address]. Logs in to nothing. */
     fun shows(machine: KitMachine, address: InetAddress, socket: () -> Socket = { Socket() }): BootShows {
-        val onRecord = blobOf(machine.hostKey) ?: return BootShows.Silent
-        val seen = Seen()
-        val session = session(machine, address, socket, seen, onRecord, null)
+        val onRecord = Ssh.blobOf(machine.hostKey) ?: return BootShows.Silent
+        val seen = Ssh.Seen()
+        val session = Ssh.session("root", address, machine.port, socket, seen, listOf(onRecord), null)
         try {
-            session.connect(CONNECT_MS)
+            session.connect(Ssh.CONNECT_MS)
         } catch (e: JSchException) {
             // no key of ours offered: the login fails once the key exchange told what it is
             if (seen.key == null && isOldKex(e)) return BootShows.OldKex
@@ -122,8 +118,9 @@ object DiskUnlock {
         password: String,
         socket: () -> Socket = { Socket() },
         goneWithinMs: Long = GONE_MS,
+        whyNot: () -> String? = { null },
     ): Unlocked {
-        val onRecord = blobOf(machine.hostKey) ?: return Unlocked.NoKeyOnRecord
+        val onRecord = Ssh.blobOf(machine.hostKey) ?: return Unlocked.NoKeyOnRecord
         var other = false
         var old = false
         for (address in addresses) {
@@ -131,7 +128,7 @@ object DiskUnlock {
                 BootShows.Silent -> continue
                 BootShows.OtherKey -> { other = true; continue }
                 BootShows.OldKex -> { old = true; continue }
-                BootShows.Waits -> return send(machine, address, onRecord, key, password, socket, goneWithinMs)
+                BootShows.Waits -> return whyNot()?.let { Unlocked.NotSafe(it) } ?: send(machine, address, onRecord, key, password, socket, goneWithinMs)
             }
         }
         return when {
@@ -145,11 +142,11 @@ object DiskUnlock {
     private fun isOldKex(e: JSchException): Boolean = (e.message.orEmpty() + (e.cause?.message ?: "")).let { "negotiation fail" in it && "kex" in it }
 
     private fun send(machine: KitMachine, address: InetAddress, onRecord: ByteArray, key: SshKey, password: String, socket: () -> Socket, goneWithinMs: Long): Unlocked {
-        val seen = Seen()
-        val session = session(machine, address, socket, seen, onRecord, key)
+        val seen = Ssh.Seen()
+        val session = Ssh.session("root", address, machine.port, socket, seen, listOf(onRecord), key)
         try {
             try {
-                session.connect(CONNECT_MS)
+                session.connect(Ssh.CONNECT_MS)
             } catch (e: JSchException) {
                 // the key exchange checks the key before anything is sent: another one ends it there
                 if (seen.key != null && !seen.key.contentEquals(onRecord)) return Unlocked.OtherKey
@@ -165,7 +162,7 @@ object DiskUnlock {
                 override fun write(b: Int) { if (said.length < SAID_MAX) said.append(b.toChar()) }
             })
             val out = channel.outputStream
-            channel.connect(CONNECT_MS)
+            channel.connect(Ssh.CONNECT_MS)
             // the password and nothing after it: cryptroot-unlock reads it to the end of its input
             out.write(password.toByteArray())
             out.flush()
@@ -220,83 +217,6 @@ object DiskUnlock {
         }
     }
 
-    /** The key's blob from `ssh-ed25519 AAAA…`, or null where none is on record. */
-    private fun blobOf(line: String): ByteArray? {
-        val parts = line.trim().split(Regex("\\s+"))
-        if (parts.size < 2 || parts[0] != SshKey.ALG) return null
-        return runCatching { Base64.getDecoder().decode(parts[1]) }.getOrNull()?.takeIf { it.isNotEmpty() }
-    }
-
-    private class Seen {
-        @Volatile var key: ByteArray? = null
-    }
-
-    private fun session(machine: KitMachine, address: InetAddress, socket: () -> Socket, seen: Seen, onRecord: ByteArray, key: SshKey?): Session {
-        val jsch = JSch()
-        if (key != null) jsch.addIdentity(identityOf(key), null)
-        val session = jsch.getSession("root", address.hostAddress, machine.port)
-        session.setConfig("StrictHostKeyChecking", "yes")
-        // a boot system's own key is Ed25519 (dropbear's, as kiwi-server pins it)
-        session.setConfig("server_host_key", SshKey.ALG)
-        session.setConfig("PreferredAuthentications", "publickey")
-        // the key exchange post-quantum and classic at once, and nothing else: what a LUKS password travels in
-        // must not be opened later by a quantum computer that recorded it (the owner, 13 Dec 2026)
-        session.setConfig("kex", HYBRID_KEX)
-        // Ed25519 and X25519 by BouncyCastle, as on a phone that has neither of its own (before Android 13)
-        session.setConfig("xdh", "com.jcraft.jsch.bc.XDH")
-        session.setConfig(SshKey.ALG, "com.jcraft.jsch.bc.SignatureEd25519")
-        session.setConfig("keypairgen.eddsa", "com.jcraft.jsch.bc.KeyPairGenEdDSA")
-        session.setHostKeyRepository(Pinned(seen, onRecord))
-        session.setUserInfo(Silent)
-        session.setSocketFactory(object : com.jcraft.jsch.SocketFactory {
-            override fun createSocket(host: String, port: Int): Socket =
-                socket().apply { connect(InetSocketAddress(address, port), CONNECT_MS); soTimeout = READ_MS }
-            override fun getInputStream(s: Socket): InputStream = s.getInputStream()
-            override fun getOutputStream(s: Socket): OutputStream = s.getOutputStream()
-        })
-        session.timeout = READ_MS
-        return session
-    }
-
-    /** The one key on record, and nothing else: what the boot system showed is noted either way. */
-    private class Pinned(private val seen: Seen, private val onRecord: ByteArray) : HostKeyRepository {
-        override fun check(host: String?, key: ByteArray?): Int {
-            seen.key = key
-            return if (key != null && key.contentEquals(onRecord)) HostKeyRepository.OK else HostKeyRepository.CHANGED
-        }
-        override fun add(hostkey: HostKey?, ui: UserInfo?) {}
-        override fun remove(host: String?, type: String?) {}
-        override fun remove(host: String?, type: String?, key: ByteArray?) {}
-        override fun getKnownHostsRepositoryID(): String = "kiwi-unlock-kit"
-        override fun getHostKey(): Array<HostKey> = emptyArray()
-        override fun getHostKey(host: String?, type: String?): Array<HostKey> = emptyArray()
-    }
-
-    /** Nobody to ask: a key that is not on record is refused, never taken. */
-    private object Silent : UserInfo {
-        override fun getPassphrase(): String? = null
-        override fun getPassword(): String? = null
-        override fun promptPassword(message: String?): Boolean = false
-        override fun promptPassphrase(message: String?): Boolean = false
-        override fun promptYesNo(message: String?): Boolean = false
-        override fun showMessage(message: String?) {}
-    }
-
-    private fun identityOf(key: SshKey): Identity = object : Identity {
-        override fun setPassphrase(passphrase: ByteArray?): Boolean = true
-        override fun getPublicKeyBlob(): ByteArray = key.blob
-        override fun getSignature(data: ByteArray): ByteArray = key.sign(data)
-        override fun getAlgName(): String = SshKey.ALG
-        override fun getName(): String = "kiwi"
-        override fun isEncrypted(): Boolean = false
-        override fun clear() {}
-    }
-
-    /** ML-KEM-768 with X25519 (dropbear 2025.88), else sntrup761 with X25519 (dropbear 2022.83). */
-    internal const val HYBRID_KEX = "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com"
-
-    private const val CONNECT_MS = 5_000
-    private const val READ_MS = 20_000
     private const val PROBE_MS = 2_000
     private const val EXIT_MS = 60_000L
     private const val GONE_MS = 60_000L

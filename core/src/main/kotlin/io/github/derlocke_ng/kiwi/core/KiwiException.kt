@@ -193,6 +193,15 @@ enum class Problem {
     /** The phone did not start the VPN: its detail says what it said. */
     VpnFailed,
 
+    /** No master answers at the address of its login for Allow once: the VPN is off, or none is there. */
+    MasterSilent,
+
+    /** What answers there shows an SSH host key that is not on record: nothing was asked. */
+    MasterOtherKey,
+
+    /** The master does not take this phone's key: its person is no admin, or it was not written there yet. */
+    MasterNotLetIn,
+
     /** A file could not be saved where the owner said: the place is full, or gone. */
     NotSaved,
 

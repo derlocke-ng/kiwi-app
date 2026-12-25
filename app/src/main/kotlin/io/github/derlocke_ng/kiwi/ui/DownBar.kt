@@ -64,6 +64,9 @@ internal fun NowBar(
     /** The spare control node that could go on in place of the silent one. */
     spare: io.github.derlocke_ng.kiwi.core.SpareSeen? = null,
     onSpare: () -> Unit = {},
+    /** Machines that wait behind an address no master knows, and may be allowed once: each a line, its Look asks. */
+    dialing: List<io.github.derlocke_ng.kiwi.core.NewAddress> = emptyList(),
+    onDialing: (io.github.derlocke_ng.kiwi.core.NewAddress) -> Unit = {},
 ) {
     Column {
         joining.forEach { name ->
@@ -75,10 +78,16 @@ internal fun NowBar(
             val failed = ended?.takeIf { it.first == name }?.second
             NowRow(
                 stringResource(R.string.watch_title, name),
-                if (failed != null && !under) stringResource(endedOf(failed)) else "",
+                if (failed == null || under) "" else {
+                    // (why a master keeps it back is what helps; a boot system's own words are in the list)
+                    stringResource(endedOf(failed)) + (failed as? io.github.derlocke_ng.kiwi.core.Unlocked.NotSafe)?.said?.takeIf { it.isNotEmpty() }?.let { "\n" + it }.orEmpty()
+                },
                 warn = true, busy = under,
                 button = if (under) null else stringResource(R.string.unlock_it) to { onUnlock(name) },
             ) { onMachine(name) }
+        }
+        dialing.filter { it.machine !in waits }.forEach { one ->
+            NowRow(stringResource(R.string.dials_asks, one.machine), one.address, warn = true, busy = false, button = stringResource(R.string.join_look) to { onDialing(one) }) { onDialing(one) }
         }
         opened.filter { it !in waits }.forEach { NowRow(stringResource(R.string.down_starting, it), stringResource(R.string.away_opened)) }
         // planned: the restart's own line says it

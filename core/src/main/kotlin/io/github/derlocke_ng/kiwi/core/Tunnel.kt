@@ -80,7 +80,8 @@ class Tunnel(
             val last = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
             workers.execute { pass(back, client, last) }
             pass(client, far, last)
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // (whatever it was: its place is free again)
             shut(client)
             far?.let { shut(it) }
         }
@@ -119,11 +120,17 @@ class Tunnel(
      */
     fun trouble(host: String): String? = troubles[host.lowercase()]
 
+    /** For the last names only: any app on the phone can ask for one that is not there. */
+    private fun note(host: String, said: String) {
+        if (troubles.size >= MAX_TROUBLES) troubles.clear()
+        troubles[host] = said
+    }
+
     private fun reach(host: String, port: Int): Socket? {
         val addresses = try {
             lookup.lookup(host).take(MAX_ADDRESSES)
         } catch (e: IOException) {
-            troubles[host] = "no address: " + (e.message ?: e.javaClass.simpleName)
+            note(host, "no address: " + (e.message ?: e.javaClass.simpleName))
             return null
         }
         // every address at once, each a moment after the one before it: the first to answer is taken
@@ -151,7 +158,7 @@ class Tunnel(
             // closed while trying
         }
         sockets.forEach { shut(it) }
-        troubles[host] = addresses.joinToString { it.hostAddress.orEmpty() } + ": " + said.distinct().joinToString("; ")
+        note(host, addresses.joinToString { it.hostAddress.orEmpty() } + ": " + said.distinct().joinToString("; "))
         return null
     }
 
@@ -208,6 +215,7 @@ class Tunnel(
     private companion object {
         const val MAX_HEAD = 8192
         const val CONNECT_TIMEOUT_MS = 6_000
+        const val MAX_TROUBLES = 64
         const val MAX_ADDRESSES = 4
         const val HEAD_START_MS = 400L
     }

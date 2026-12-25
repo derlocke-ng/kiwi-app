@@ -1212,6 +1212,12 @@ class PicturesTest {
         VpnScreen(vpnOn.copy(where = Where.Site, atHome = MasterSeen("192.168.1.2:51830", System.currentTimeMillis(), "mango"), hasHome = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true)
     }
 
+    // Kiwi closed while it showed a new network's recovery key: another one is made
+    @Test
+    fun homeRecoveryOpen() = picture("home-recovery-open") {
+        WarnCard(io.github.derlocke_ng.kiwi.R.string.recovery_open, io.github.derlocke_ng.kiwi.R.string.recovery_open_what, io.github.derlocke_ng.kiwi.R.string.recovery_open_new) {}
+    }
+
     // taken off the VPN on the control node: said, with the way back
     @Test
     fun vpnRemoved() = picture("vpn-removed") { VpnScreen(vpnOn.copy(quiet = true, removed = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }
@@ -1456,6 +1462,33 @@ class PicturesTest {
     }
 
     private val theSpare = io.github.derlocke_ng.kiwi.core.SpareSeen("quince", 1766398320)
+
+    private val dials = io.github.derlocke_ng.kiwi.core.Dials(
+        "sorbet", "",
+        listOf(
+            io.github.derlocke_ng.kiwi.core.NewAddress("damson", "198.51.33.20", listOf("Same range as before: 198.51.33.7.", "kumquat of its site waits at this address too."), may = true),
+            io.github.derlocke_ng.kiwi.core.NewAddress("fig", "203.0.113.9", listOf("fig was on the VPN from 198.51.100.7 a moment ago: it can be allowed in 3 minutes.", "Its address before is not known.")),
+            io.github.derlocke_ng.kiwi.core.NewAddress("lime", "192.0.2.44", until = 1766600000),
+        ),
+        listOf("sorbet-b"),
+    )
+
+    /** Machines that wait behind a new address after a power cut, the control node silent: the masters say it, and allow one once. */
+    @Test
+    fun awayDials() = picture("away-dials") {
+        AwayScreen(
+            Session.Away(Membership("https://control.damson.home", "pixel", "", ""), setOf(Lock.Biometric), io.github.derlocke_ng.kiwi.core.AgeKey.new()),
+            listOf(io.github.derlocke_ng.kiwi.SessionViewModel.AwayMachine("damson", io.github.derlocke_ng.kiwi.unlock.Shows.SilentFar)), opening = null, ended = null, onUnlock = {}, onLock = {}, vpnOn = true, dials = dials,
+        )
+    }
+
+    @Test
+    fun dialsLine() = picture("dials-line") { NowBar(silent = true, seenAt = "10:42", dialing = dials.addresses.take(1)) }
+
+    @Test
+    fun dialsAsk() = picture("dials-ask") {
+        AllowDialog(io.github.derlocke_ng.kiwi.SessionViewModel.Allowing(dials.addresses[0]), dials, {}, {})
+    }
 
     @Test
     fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }

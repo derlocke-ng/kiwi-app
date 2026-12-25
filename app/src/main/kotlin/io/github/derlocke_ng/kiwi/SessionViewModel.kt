@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.derlocke_ng.kiwi.core.HomePage
+import io.github.derlocke_ng.kiwi.core.PageAddress
 import io.github.derlocke_ng.kiwi.core.Pages
 import io.github.derlocke_ng.kiwi.core.ServicesPage
 import io.github.derlocke_ng.kiwi.core.Access
@@ -262,6 +263,9 @@ class Notice(val what: What, val job: Job? = null, val id: String = "", val stat
         /** The new controller [id] was allowed, or refused, from here. */
         Allowed, Refused,
 
+        /** The machine [id] was let in from its new address, once. */
+        AllowedOnce,
+
         /** What was done, about [id] where it names one. */
         Removed, Withdrawn, Deleted, Muted, Published, FullTunnel, SplitTunnel,
 
@@ -320,6 +324,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val TAKE_LOOKS = 160
         private const val LOOK_EVERY_MS = 5_000L
 
+        /** A master is asked who dials from a new address this often: each question is a login there. */
+        private const val DIALS_EVERY_MS = 20_000L
+
+        /** A machine dials its masters every 20 seconds: so long its tunnel is asked for before its password goes there. */
+        private const val TUNNEL_FOR_MS = 30_000L
+        private const val TUNNEL_STEP_MS = 3_000L
+
         /** A machine just opened is not looked at again for this long: it boots on. */
         private const val OPENED_FOR_MS = 2 * 60_000L
 
@@ -334,6 +345,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val CA_EVERY_MS = 30 * 60_000L
 
         /** What says only that nothing answered. */
+        /** A new address of the control page that did not answer yet: asked again after this. */
+        private const val PAGE_EVERY_MS = 10 * 60_000L
+
         private val SILENT = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)
 
         /** What a connection says for a moment: a job's log is asked for again after it. */
@@ -1694,7 +1708,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         joinProblem = null
         viewModelScope.launch {
             try {
-                io { Joins.answer(now.api, asked.name, allow) }
+                io { Joins.answer(now.api, asked.name, allow, asked.fingerprint) }
                 if (!stillIn(now)) return@launch
                 joinShown = null
                 notice = Notice(if (allow) Notice.What.Allowed else Notice.What.Refused, id = asked.name)
@@ -2201,8 +2215,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         viewModelScope.launch {
-            val kept = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
-            if (kept == null) {
+            suspend fun read() = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
+            var kept = read()
+            // there is one that cannot be read at this moment: asked again, and never taken for a phone that did not join
+            for (n in 1..3) if (kept == null && io { phone.unread() }) { delay(500); kept = read() }
+            if (kept == null && io { phone.unread() }) {
+                session = Session.Out(problem = Problem.KeptUnread)
+            } else if (kept == null) {
                 val visit = runCatching { io { visitor.visit() } }.getOrNull()
                 session = if (visit == null) Session.Out() else Session.Visiting(visit)
             } else {
@@ -2555,6 +2574,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    private val firstRunPrefs by lazy { getApplication<Application>().getSharedPreferences("first-run", android.content.Context.MODE_PRIVATE) }
+
+    /**
+     * A network was made here and nobody said that its recovery key is written down: Kiwi was ended while it showed it.
+     * It is kept nowhere, so another one takes its place (Home says so).
+     */
+    var recoveryOpen by mutableStateOf(false)
+        private set
+
+    private fun recoveryOpenIs(open: Boolean) {
+        recoveryOpen = open
+        firstRunPrefs.edit().putBoolean("recovery-open", open).apply()
+    }
+
     private fun firstRunForget() {
         restore.remove<String>(SAVED_STARTER)
         restore.remove<String>(SAVED_HOSTER)
@@ -2562,6 +2595,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         firstRunBack()
+        viewModelScope.launch { recoveryOpen = io { firstRunPrefs.getBoolean("recovery-open", false) } }
     }
 
     /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */
@@ -2587,6 +2621,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 // the network takes this key now: the phone keeps its membership at once, not only once the
                 // recovery key is written down (a process ended meanwhile would lose the only key on the phone)
                 val kept = runCatching { io { phone.keep(membershipOf(starter, made, name), key, phonePassword) } }.isSuccess
+                if (made.recoveryKey.isNotEmpty()) recoveryOpenIs(true)
                 firstRun.copy(busy = false, made = made, starter = starter, kept = kept).also { firstRunForget() }
             } catch (e: SetupRefused) {
                 firstRun.copy(busy = false, wrong = e.wrong, problem = Problem.Refused, detail = e.said)
@@ -2673,6 +2708,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             session = if (made.token != null) Session.In(me, api, key, locks) else Session.Locked(me, locks)
             madeKey = null
             madePassword = null
+            recoveryOpenIs(false)
             firstRun = FirstRunState()
             refresh()
         }
@@ -2920,13 +2956,15 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
     private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
         val to = me.next ?: return null
-        if (me.pin == null || me.caPem.isBlank()) return null
-        val moved = Membership(to, me.name, me.store, me.caPem)
+        if (me.caPem.isBlank()) return null
+        // (the page's new name: only where the control node in charge answers there)
+        val moved = if (me.pin != null) Membership(to, me.name, me.store, me.caPem) else PageAddress.since(me, lookup) ?: return null
         val api = try {
             loginHere(moved, key)
         } catch (e: KiwiException) {
             return null
         }
+        if (me.pin == null) addressMoved(me, moved)
         phone.moved(moved)
         return Session.In(moved, api, key, locks)
     }
@@ -3052,6 +3090,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 readPages(now)
                 readStore(now)
                 caFresh(now)
+                pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
                 lookAtWatch(now)
@@ -3151,6 +3190,49 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         runCatching { io { phone.moved(moved) } }
         Uri.parse(moved.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, ca) }
         return moved
+    }
+
+    /** The page's address as it was looked at last: what was said, and when (elapsed time). */
+    private var pageAsked: Pair<String, Long>? = null
+
+    /** The control page has another name (its address said at each login): this session and the phone go there once it answers there. */
+    private suspend fun pageFresh(now: Session.In) {
+        val me = (session as? Session.In)?.takeIf { stillIn(now) }?.membership ?: return
+        val said = now.api.page ?: return
+        val at = android.os.SystemClock.elapsedRealtime()
+        // one that did not answer there yet is asked again after a while
+        if (pageAsked?.let { (what, since) -> what == said && at - since < PAGE_EVERY_MS } == true) return
+        pageAsked = said to at
+        val to = io { PageAddress.follow(me, said, lookup) } ?: return
+        if (stillIn(now)) goTo(now, to)
+    }
+
+    /** This session's membership is [to] from now on, its address too where that is another; kept on the phone. */
+    private suspend fun goTo(now: Session.In, to: Membership) {
+        val before = (session as Session.In).membership
+        // (the CA may have been taken anew meanwhile)
+        val me = to.copy(caPem = before.caPem)
+        if (me.url != before.url) {
+            now.api.at(me.url)
+            foundAt = null
+        }
+        session = (session as Session.In).copy(membership = me)
+        runCatching {
+            io {
+                if (me.url != before.url) addressMoved(before, me)
+                phone.moved(me)
+            }
+        }
+    }
+
+    /** What is kept by the control page's address goes along to its new one. Blocks. */
+    private fun addressMoved(from: Membership, to: Membership) {
+        lanPrefs.getString(from.url, null)?.let { lanPrefs.edit().putString(to.url, it).remove(from.url).apply() }
+        if (placesKept.contains(from.url)) placesKept.edit().putBoolean(to.url, placesKept.getBoolean(from.url, false)).remove(from.url).apply()
+        besideFor(to)
+        io.github.derlocke_ng.kiwi.unlock.Watcher.moved(getApplication(), from, to)
+        val (was, host) = listOf(from, to).map { Uri.parse(it.url).host.orEmpty() }
+        if (was.isNotEmpty() && host.isNotEmpty()) getApplication<KiwiApplication>().vpn.homeMoved(was, host)
     }
 
     /** Home and Services as the control page shows them on a phone (`/api/home`, `/api/services`); null from an older control node. */
@@ -3413,6 +3495,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (loggedOut(now, e)) return@launch
                 newRecovery.copy(busy = false, problem = e.told(), said = e.detail)
             }
+            if (shown.step == "done") recoveryOpenIs(false)
             // its screen left meanwhile: nothing of it is shown again
             if (stillIn(now) && newRecovery.recovery == secret) newRecovery = shown
         }
@@ -3504,13 +3587,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /**
-     * The first machine is set up and its page moved onto the VPN with the network's CA: the
-     * phone logs in there with its key and keeps that address from then on. False: not (yet).
+     * The first machine is set up and its page moved onto the VPN with the network's CA, or the page has the new name
+     * by now that it said before: the phone logs in there with its key and keeps that address from then on. False: not (yet).
      */
     private suspend fun followMove(now: Session.In): Boolean {
         val me = now.membership
-        val to = me.next ?: return false
-        if (me.pin == null) return false
+        if (me.next == null) return false
         val got = runCatching { io { movedLogin(me, now.key, now.locks) } }.getOrNull() ?: return false
         if (session != now) return true
         session = got
@@ -4163,7 +4245,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
                 val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
                 // where the boot systems answer, without a password: for the look while Kiwi is locked
-                if (kept == null || bootPlaces.read().isEmpty()) bootPlaces.write(io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).machines)
+                if (kept == null || bootPlaces.read().isEmpty()) io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).let { bootPlaces.write(it.machines, it.allow) }
             }
         }
     }
@@ -4215,6 +4297,104 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         awayMachines = emptyList()
         awayOpening = null
         awayEnded = null
+        dialing?.cancel()
+        dialedAt = 0L
+        dials = null
+        dialsProblem = null
+        allowing = null
+    }
+
+    // ---- a machine that waits at an address no master knows (kiwi-server, docs/design/unlock-kit.md, "Allow once") ----
+
+    /** What the master the VPN goes through says of the machines that dial from a new address, while the control node is silent. */
+    var dials: io.github.derlocke_ng.kiwi.core.Dials? by mutableStateOf(null)
+        private set
+
+    /** Why it says nothing, where a person should know: another host key than the masters on record. */
+    var dialsProblem: Problem? by mutableStateOf(null)
+        private set
+    private var dialing: kotlinx.coroutines.Job? = null
+    private var dialedAt = 0L
+
+    /** An address to allow, as it is asked: read first, then Allow once. */
+    data class Allowing(val one: io.github.derlocke_ng.kiwi.core.NewAddress, val running: Boolean = false, val problem: Pair<Problem, String?>? = null)
+
+    var allowing: Allowing? by mutableStateOf(null)
+        private set
+
+    /** The masters' login in the kit for [key]; null: none, or the VPN does not lead there now. Blocks. */
+    private fun mastersLogin(key: AgeKey): io.github.derlocke_ng.kiwi.core.AllowOnce? {
+        val kept = kits.read()?.first?.takeIf { it.forKey == key.public } ?: return null
+        val allow = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, key).allow ?: return null
+        return boot.loginAt(allow, kits.kept() ?: return null)
+    }
+
+    /** Ask the master who dials from a new address: now and then while the control node is silent, one question at a time. */
+    private fun askDials(key: AgeKey) {
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (dialing?.isActive == true || dialedAt != 0L && at - dialedAt < DIALS_EVERY_MS) return
+        dialedAt = at
+        dialing = viewModelScope.launch {
+            try {
+                val said = io { mastersLogin(key)?.dials() }
+                if (keyInHand() !== key) return@launch
+                dials = said
+                dialsProblem = null
+            } catch (e: KiwiException) {
+                // (no answer is what a silent master looks like: asked again, and what it said before is old by then)
+                if (keyInHand() === key) {
+                    dials = null
+                    dialsProblem = e.problem.takeIf { it == Problem.MasterOtherKey }
+                }
+            }
+            // a master that takes no question: not at every look
+            dialedAt = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+
+    fun askAllow(one: io.github.derlocke_ng.kiwi.core.NewAddress) {
+        allowing = Allowing(one)
+    }
+
+    fun allowLater() {
+        if (allowing?.running != true) allowing = null
+    }
+
+    /** Allow the address that was asked about, once, at the master the VPN goes through. */
+    fun allowOnce() {
+        val asked = allowing?.takeIf { !it.running } ?: return
+        val key = keyInHand() ?: return
+        allowing = asked.copy(running = true, problem = null)
+        viewModelScope.launch {
+            val failed = try {
+                io { (mastersLogin(key) ?: throw KiwiException(Problem.MasterSilent)).allow(asked.one.machine, asked.one.address) }
+                null
+            } catch (e: KiwiException) {
+                e.told() to e.detail
+            }
+            if (allowing?.one != asked.one) return@launch
+            allowing = if (failed == null) null else asked.copy(problem = failed)
+            if (failed == null) notice = Notice(Notice.What.AllowedOnce, id = asked.one.machine)
+            // what the masters say now: allowed, or why not
+            dialing?.join()
+            dialedAt = 0L
+            askDials(key)
+        }
+    }
+
+    /** Why [name]'s password must not go through the master now; null: it may. Asked for half a minute, as it dials anew. Blocks. */
+    private fun whyNotThrough(login: io.github.derlocke_ng.kiwi.core.AllowOnce, name: String): String? {
+        val until = System.currentTimeMillis() + TUNNEL_FOR_MS
+        while (true) {
+            val said = try {
+                login.tunnel(name)
+            } catch (e: KiwiException) {
+                return e.detail.takeIf { e.problem == Problem.Refused }.orEmpty()
+            }
+            if (said.safe) return null
+            if (!said.soon || System.currentTimeMillis() > until) return said.why
+            Thread.sleep(TUNNEL_STEP_MS)
+        }
     }
 
     private val boot by lazy { io.github.derlocke_ng.kiwi.unlock.BootLook(getApplication()) { getApplication<KiwiApplication>().vpn.sourceTo(it) } }
@@ -4280,6 +4460,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             while (session is Session.Away) {
                 if (inFront) {
                     awayLook(quiet)
+                    keyInHand()?.let { askDials(it) }
                     awayLooking?.join()
                     quiet = true
                 }
@@ -4331,7 +4512,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         runCatching { kits.kept() }.onFailure { if (n < 3) Thread.sleep(300) }.takeIf { it.isSuccess }
                     } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
                     val known = ssh.getOrNull() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.NotLetIn
-                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password) { sent ->
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password, whyNot = { through ->
+                        // (its own LAN needs no word of a master)
+                        opened.allow?.takeIf { machine.tunnels.any { it.address == through.address.hostAddress && it.port == through.port } }?.let { allow ->
+                            whyNotThrough(boot.loginAt(allow, known) ?: return@let "", name)
+                        }
+                    }) { sent ->
                         way = machine.tunnels.firstOrNull { it.address == sent.address.hostAddress && it.port == sent.port }?.master ?: "lan"
                     }
                 }
@@ -4362,6 +4548,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val now = session as? Session.Away ?: return
         // still unlocking: that login goes on by itself
         if (now.busy) return
+        if (now.membership.next != null) {
+            val got = runCatching { io { movedLogin(now.membership, now.key, now.locks) } }.getOrNull()
+            if (got != null && session is Session.Away) {
+                session = got
+                silentSince = null
+                refresh()
+                awayForget()
+                return
+            }
+        }
         val me = now.membership
         if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) return
         try {
@@ -4552,11 +4748,21 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 } else {
                     gone = true
                     if (silentSince == null) silentSince = from
+                    // the page got the new name by now that it said before, and the one before is gone
+                    val me = (session as? Session.In)?.membership ?: break
+                    if (me.next != null) {
+                        val to = io { PageAddress.since(me, lookup) }
+                        if (to != null && stillIn(now)) {
+                            goTo(now, to)
+                            continue
+                        }
+                    }
                     // its spare took over meanwhile: Kiwi goes on there
                     if (System.currentTimeMillis() - from > SPARE_AFTER_MS && lookAtSpare(now.membership.copy(url = now.api.base))) {
                         foundAt?.let { now.api.at(it) } ?: now.api.at(now.membership.url)
                         continue
                     }
+                    askDials(now.key)
                     // one waits already: looked at less, as each look opens a connection to its boot system
                     val every = if (awayMachines.any { it.shows == Shows.Waits }) LOOK_WAITS_MS else 0L
                     if (awayOpening == null && System.currentTimeMillis() - looked >= every) {
@@ -4598,6 +4804,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     /** Leave the fleet on this phone: back to the join screen. */
     fun forget() {
+        recoveryOpenIs(false)
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
