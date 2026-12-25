@@ -20,7 +20,10 @@ data class Membership(
     val store: String,
     val caPem: String,
     val pin: String? = null,
-    /** Where the control page moves when the first machine is set up (its `moves_to`), while [pin] holds. */
+    /**
+     * Where the control page moves when the first machine is set up (its `moves_to`), while [pin] holds; after that the
+     * page's new address, said at a login and not answering yet ([PageAddress]).
+     */
     val next: String? = null,
 ) {
     val pinBytes: ByteArray? get() = pin?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
@@ -112,16 +115,16 @@ object Controller {
     }
 
     /**
-     * The control node's challenge for [name]. Too many logins at once (429, kiwi-server 2.410): asked again after the
+     * The control node's answer to hello for [name], its challenge in it. Too many logins at once (429, kiwi-server 2.410): asked again after the
      * time it says. Only its own 404 `unknown` means that it does not know this phone; anything else says nothing of it.
      */
-    private fun challenge(api: ControlApi, name: String): String {
+    private fun challenge(api: ControlApi, name: String): Answer {
         var tries = 0
         while (true) {
             val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to name))
             val said = answer.text("error")
             when {
-                answer.status == 200 -> return answer.text("challenge") ?: throw KiwiException(Problem.BadAnswer)
+                answer.status == 200 -> return answer
                 answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
                 // joined, and no device that is in has said yes yet (kiwi-server 953): its fingerprint said with it
                 answer.status == 403 && said == "waits" -> throw KiwiException(Problem.JoinWaits, said = answer.text("fingerprint")?.takeIf { Fingerprint.looks(it) })
@@ -140,7 +143,10 @@ object Controller {
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup(), at: String? = null): ControlApi {
         val api = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
         if (at != null) api.at(at)
-        val challenge = challenge(api, membership.name)
+        val hello = challenge(api, membership.name)
+        val challenge = hello.text("challenge") ?: throw KiwiException(Problem.BadAnswer)
+        // the page's address by the network's settings (kiwi-server 2.433): a new one is followed ([PageAddress])
+        api.page = hello.text("page")
         val blob = try {
             Base64.getDecoder().decode(challenge)
         } catch (e: IllegalArgumentException) {
@@ -148,7 +154,7 @@ object Controller {
         }
         api.token = key.open(blob).decodeToString().trim()
         // a token that ends while the key is open: a new one the same way, where the control node is now
-        api.renew = { login(membership, key, lookup, api.base).also { api.at(it.base) }.token }
+        api.renew = { login(membership, key, lookup, api.base).also { api.at(it.base); api.page = it.page }.token }
         return api
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.derlocke_ng.kiwi.core.HomePage
+import io.github.derlocke_ng.kiwi.core.PageAddress
 import io.github.derlocke_ng.kiwi.core.Pages
 import io.github.derlocke_ng.kiwi.core.ServicesPage
 import io.github.derlocke_ng.kiwi.core.Access
@@ -334,6 +335,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val CA_EVERY_MS = 30 * 60_000L
 
         /** What says only that nothing answered. */
+        /** A new address of the control page that did not answer yet: asked again after this. */
+        private const val PAGE_EVERY_MS = 10 * 60_000L
+
         private val SILENT = setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)
 
         /** What a connection says for a moment: a job's log is asked for again after it. */
@@ -1694,7 +1698,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         joinProblem = null
         viewModelScope.launch {
             try {
-                io { Joins.answer(now.api, asked.name, allow) }
+                io { Joins.answer(now.api, asked.name, allow, asked.fingerprint) }
                 if (!stillIn(now)) return@launch
                 joinShown = null
                 notice = Notice(if (allow) Notice.What.Allowed else Notice.What.Refused, id = asked.name)
@@ -2920,13 +2924,15 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
     private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
         val to = me.next ?: return null
-        if (me.pin == null || me.caPem.isBlank()) return null
-        val moved = Membership(to, me.name, me.store, me.caPem)
+        if (me.caPem.isBlank()) return null
+        // (the page's new name: only where the control node in charge answers there)
+        val moved = if (me.pin != null) Membership(to, me.name, me.store, me.caPem) else PageAddress.since(me, lookup) ?: return null
         val api = try {
             loginHere(moved, key)
         } catch (e: KiwiException) {
             return null
         }
+        if (me.pin == null) addressMoved(me, moved)
         phone.moved(moved)
         return Session.In(moved, api, key, locks)
     }
@@ -3052,6 +3058,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 readPages(now)
                 readStore(now)
                 caFresh(now)
+                pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
                 lookAtWatch(now)
@@ -3151,6 +3158,49 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         runCatching { io { phone.moved(moved) } }
         Uri.parse(moved.url).host?.let { getApplication<KiwiApplication>().vpn.homeCa(it, ca) }
         return moved
+    }
+
+    /** The page's address as it was looked at last: what was said, and when (elapsed time). */
+    private var pageAsked: Pair<String, Long>? = null
+
+    /** The control page has another name (its address said at each login): this session and the phone go there once it answers there. */
+    private suspend fun pageFresh(now: Session.In) {
+        val me = (session as? Session.In)?.takeIf { stillIn(now) }?.membership ?: return
+        val said = now.api.page ?: return
+        val at = android.os.SystemClock.elapsedRealtime()
+        // one that did not answer there yet is asked again after a while
+        if (pageAsked?.let { (what, since) -> what == said && at - since < PAGE_EVERY_MS } == true) return
+        pageAsked = said to at
+        val to = io { PageAddress.follow(me, said, lookup) } ?: return
+        if (stillIn(now)) goTo(now, to)
+    }
+
+    /** This session's membership is [to] from now on, its address too where that is another; kept on the phone. */
+    private suspend fun goTo(now: Session.In, to: Membership) {
+        val before = (session as Session.In).membership
+        // (the CA may have been taken anew meanwhile)
+        val me = to.copy(caPem = before.caPem)
+        if (me.url != before.url) {
+            now.api.at(me.url)
+            foundAt = null
+        }
+        session = (session as Session.In).copy(membership = me)
+        runCatching {
+            io {
+                if (me.url != before.url) addressMoved(before, me)
+                phone.moved(me)
+            }
+        }
+    }
+
+    /** What is kept by the control page's address goes along to its new one. Blocks. */
+    private fun addressMoved(from: Membership, to: Membership) {
+        lanPrefs.getString(from.url, null)?.let { lanPrefs.edit().putString(to.url, it).remove(from.url).apply() }
+        if (placesKept.contains(from.url)) placesKept.edit().putBoolean(to.url, placesKept.getBoolean(from.url, false)).remove(from.url).apply()
+        besideFor(to)
+        io.github.derlocke_ng.kiwi.unlock.Watcher.moved(getApplication(), from, to)
+        val (was, host) = listOf(from, to).map { Uri.parse(it.url).host.orEmpty() }
+        if (was.isNotEmpty() && host.isNotEmpty()) getApplication<KiwiApplication>().vpn.homeMoved(was, host)
     }
 
     /** Home and Services as the control page shows them on a phone (`/api/home`, `/api/services`); null from an older control node. */
@@ -3504,13 +3554,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /**
-     * The first machine is set up and its page moved onto the VPN with the network's CA: the
-     * phone logs in there with its key and keeps that address from then on. False: not (yet).
+     * The first machine is set up and its page moved onto the VPN with the network's CA, or the page has the new name
+     * by now that it said before: the phone logs in there with its key and keeps that address from then on. False: not (yet).
      */
     private suspend fun followMove(now: Session.In): Boolean {
         val me = now.membership
-        val to = me.next ?: return false
-        if (me.pin == null) return false
+        if (me.next == null) return false
         val got = runCatching { io { movedLogin(me, now.key, now.locks) } }.getOrNull() ?: return false
         if (session != now) return true
         session = got
@@ -4362,6 +4411,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val now = session as? Session.Away ?: return
         // still unlocking: that login goes on by itself
         if (now.busy) return
+        if (now.membership.next != null) {
+            val got = runCatching { io { movedLogin(now.membership, now.key, now.locks) } }.getOrNull()
+            if (got != null && session is Session.Away) {
+                session = got
+                silentSince = null
+                refresh()
+                awayForget()
+                return
+            }
+        }
         val me = now.membership
         if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) return
         try {
@@ -4552,6 +4611,15 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 } else {
                     gone = true
                     if (silentSince == null) silentSince = from
+                    // the page got the new name by now that it said before, and the one before is gone
+                    val me = (session as? Session.In)?.membership ?: break
+                    if (me.next != null) {
+                        val to = io { PageAddress.since(me, lookup) }
+                        if (to != null && stillIn(now)) {
+                            goTo(now, to)
+                            continue
+                        }
+                    }
                     // its spare took over meanwhile: Kiwi goes on there
                     if (System.currentTimeMillis() - from > SPARE_AFTER_MS && lookAtSpare(now.membership.copy(url = now.api.base))) {
                         foundAt?.let { now.api.at(it) } ?: now.api.at(now.membership.url)

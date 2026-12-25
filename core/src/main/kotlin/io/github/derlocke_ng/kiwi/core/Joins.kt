@@ -75,10 +75,13 @@ object Joins {
         }
     }
 
-    /** Allow it, or refuse it. Allowing one of two that came with the same code refuses the other (the control node's). */
-    fun answer(api: ControlApi, name: String, allow: Boolean) {
+    /**
+     * Allow it, or refuse it. Allowing one of two that came with the same code refuses the other (the control node's).
+     * [fingerprint]: the one that was shown and compared; the control node lets no other key in by this yes.
+     */
+    fun answer(api: ControlApi, name: String, allow: Boolean, fingerprint: String) {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
-        val answer = api.call("POST", "/api/controllers/waiting/$name", JsonObject(mapOf("allow" to JsonPrimitive(allow))))
+        val answer = api.call("POST", "/api/controllers/waiting/$name", JsonObject(mapOf("allow" to JsonPrimitive(allow), "fingerprint" to JsonPrimitive(fingerprint))))
         when (answer.status) {
             200 -> Unit
             401, 403 -> throw KiwiException(Problem.LoggedOut)

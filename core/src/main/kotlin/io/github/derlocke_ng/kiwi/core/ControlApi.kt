@@ -55,6 +55,10 @@ class ControlApi(
     var base: String = url.trimEnd('/')
         private set
 
+    /** The control page's address as the last login said it; null from an older control node. */
+    @Volatile
+    var page: String? = null
+
     /** Ask at [url] from now on: the control node was found there. */
     fun at(url: String) {
         base = url.trimEnd('/')

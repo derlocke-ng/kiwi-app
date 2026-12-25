@@ -104,6 +104,12 @@ object Watcher {
         schedule(context)
     }
 
+    /** The control page is at another address: the watch token goes along. */
+    fun moved(context: Context, from: Membership, to: Membership) {
+        val store = WatchStore(context)
+        store.read()?.takeIf { it.first == from.url }?.let { store.write(to.url, it.second) }
+    }
+
     /** Whether a watch token is kept for [membership]'s control node. */
     fun has(context: Context, membership: Membership): Boolean = WatchStore(context).read()?.first == membership.url
 

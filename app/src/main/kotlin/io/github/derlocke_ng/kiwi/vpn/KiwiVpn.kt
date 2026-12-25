@@ -393,6 +393,16 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         scope.launch { change(refit = false) { k -> k?.home?.takeIf { it.name == name }?.let { k.copy(home = it.copy(caPem = caPem)) } } }
     }
 
+    /** The control page's name is [to] now, [from] before: the sites are told by it. In another domain, that one is learnt anew. */
+    fun homeMoved(from: String, to: String) {
+        if (kept?.home?.name != from) return
+        scope.launch {
+            change(refit = false) { k ->
+                k?.home?.takeIf { it.name == from }?.let { h -> k.copy(home = h.copy(name = to, domain = h.domain.takeIf { to.endsWith(".$it") }.orEmpty())) } ?: k
+            }
+        }
+    }
+
     /** The network's [domain], as a login said it: kept beside the config, the tunnel left alone. */
     fun domainIs(domain: String) {
         val now = kept ?: return
