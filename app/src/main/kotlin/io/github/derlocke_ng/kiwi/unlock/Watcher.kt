@@ -225,8 +225,23 @@ object Watcher {
         prefs.edit().putStringSet("told", told).apply()
         val notes = context.getSystemService(NotificationManager::class.java) ?: return
         news.forEach { tell(context, notes, it) }
+        lookAtDials(context, boot, notes)
         // it may still be on its way down, or up to where it waits
         if (waiting.isEmpty()) soon(context)
+    }
+
+    /**
+     * The control node says nothing, and a machine may wait behind an address no master knows: the master the VPN goes
+     * through is asked, with this phone's key for the boot systems. Each that a person may allow is told of once.
+     */
+    private fun lookAtDials(context: Context, boot: BootLook, notes: NotificationManager) {
+        val allow = BootPlaces(context.filesDir).allow() ?: return
+        val dials = runCatching { KitStore(context.filesDir).kept()?.let { boot.loginAt(allow, it) }?.dials() }.getOrNull() ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val before = prefs.getStringSet("dialed", emptySet()).orEmpty()
+        val now = dials.addresses.filter { it.may }
+        prefs.edit().putStringSet("dialed", now.map { "${it.machine}@${it.address}" }.toSet()).apply()
+        now.filter { "${it.machine}@${it.address}" !in before }.distinctBy { it.machine }.forEach { tell(context, notes, it.machine, newAddress = true) }
     }
 
     /**
@@ -303,7 +318,7 @@ object Watcher {
         runCatching { notes.notify(tag, 1, note) }
     }
 
-    private fun tell(context: Context, notes: NotificationManager, name: String) {
+    private fun tell(context: Context, notes: NotificationManager, name: String, newAddress: Boolean = false) {
         notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.OPEN, MainActivity.OPEN_MACHINE)
@@ -312,8 +327,8 @@ object Watcher {
         val tap = PendingIntent.getActivity(context, name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.watch_title, name))
-            .setContentText(context.getString(R.string.watch_text))
+            .setContentTitle(context.getString(if (newAddress) R.string.dials_asks else R.string.watch_title, name))
+            .setContentText(context.getString(if (newAddress) R.string.dials_note else R.string.watch_text))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)

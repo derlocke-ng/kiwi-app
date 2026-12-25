@@ -49,6 +49,10 @@ fun AwayScreen(
     /** The spare control node that could go on in its place. */
     spare: io.github.derlocke_ng.kiwi.core.SpareSeen? = null,
     onSpare: () -> Unit = {},
+    /** Machines that wait behind an address no master knows, as the master says; null: nothing asked or said. */
+    dials: io.github.derlocke_ng.kiwi.core.Dials? = null,
+    dialsProblem: io.github.derlocke_ng.kiwi.core.Problem? = null,
+    onAllow: (io.github.derlocke_ng.kiwi.core.NewAddress) -> Unit = {},
 ) {
     Page {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
@@ -83,6 +87,8 @@ fun AwayScreen(
                 }
             }
         }
+        dials?.let { NewAddresses(it, onAllow) }
+        dialsProblem?.let { Trouble(it, null) }
         Text(stringResource(R.string.away_machines), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         if (machines.isEmpty()) Text(stringResource(R.string.away_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         machines.forEach { m ->
@@ -105,7 +111,7 @@ fun AwayScreen(
                     }
                     // opened: its own line above says so already
                     ended?.takeIf { it.first == m.name && it.second != Unlocked.Opened }?.second?.let { e ->
-                        val said = (e as? Unlocked.Refused)?.said.orEmpty()
+                        val said = saidOf(e)
                         Text(
                             stringResource(endedOf(e)) + if (said.isNotEmpty()) "\n" + said else "",
                             color = MaterialTheme.colorScheme.error,
@@ -136,6 +142,9 @@ private fun lineOf(m: AwayMachine): Int = when (m.shows) {
     Shows.Opened -> R.string.away_opened
 }
 
+/** What the boot system or the master said about it; "" where there is no more. */
+internal fun saidOf(e: Unlocked): String = (e as? Unlocked.Refused)?.said ?: (e as? Unlocked.NotSafe)?.said.orEmpty()
+
 internal fun endedOf(e: Unlocked): Int = when (e) {
     Unlocked.Opened -> R.string.away_opened
     Unlocked.OtherKey -> R.string.away_other_key
@@ -145,4 +154,5 @@ internal fun endedOf(e: Unlocked): Int = when (e) {
     Unlocked.KeyUnread -> R.string.problem_kept_unread
     Unlocked.NoKeyOnRecord -> R.string.away_no_key
     is Unlocked.Refused -> R.string.away_refused
+    is Unlocked.NotSafe -> R.string.away_not_safe
 }

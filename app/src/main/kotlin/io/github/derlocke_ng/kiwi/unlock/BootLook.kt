@@ -7,9 +7,12 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import io.github.derlocke_ng.kiwi.KeystoreSealer
 import io.github.derlocke_ng.kiwi.Sealer
+import io.github.derlocke_ng.kiwi.core.AllowOnce
 import io.github.derlocke_ng.kiwi.core.BootShows
 import io.github.derlocke_ng.kiwi.core.DiskUnlock
+import io.github.derlocke_ng.kiwi.core.KitAllow
 import io.github.derlocke_ng.kiwi.core.KitMachine
+import io.github.derlocke_ng.kiwi.core.SshKey
 import io.github.derlocke_ng.kiwi.core.UnlockKit
 import io.github.derlocke_ng.kiwi.replaceWith
 import java.io.File
@@ -69,6 +72,14 @@ class BootLook(private val context: Context, private val sourceTo: (String) -> S
         return here + through
     }
 
+    /** The masters' login for Allow once, over the VPN with [key]; null while the VPN does not lead there. */
+    fun loginAt(allow: KitAllow, key: SshKey): AllowOnce? {
+        val own = sourceTo(allow.address) ?: return null
+        return AllowOnce(allow, key) {
+            java.net.Socket().apply { if (own.isNotEmpty()) bind(java.net.InetSocketAddress(InetAddress.getByName(own), 0)) }
+        }
+    }
+
     /** What [m]'s boot system shows by the ways there are from here. Blocks. */
     fun showsOf(m: KitMachine, lan: Pair<Network, List<LinkAddress>>?): Shows {
         if (m.hostKey.isEmpty()) return Shows.NoKey
@@ -105,7 +116,10 @@ class BootPlaces(dir: File, private val sealer: Sealer = KeystoreSealer("kiwi-bo
     /** Empty where there are none, or they cannot be read now: the next login writes them again where they are gone. */
     fun read(): List<KitMachine> = runCatching { UnlockKit.whereFrom(sealer.open(file.readBytes()).decodeToString()) }.getOrDefault(emptyList())
 
-    fun write(machines: List<KitMachine>) = file.replaceWith(sealer.seal(UnlockKit.where(machines).toByteArray()))
+    /** The masters' login for Allow once; null: none, or not read now. */
+    fun allow(): KitAllow? = runCatching { UnlockKit.allowFrom(sealer.open(file.readBytes()).decodeToString()) }.getOrNull()
+
+    fun write(machines: List<KitMachine>, allow: KitAllow? = null) = file.replaceWith(sealer.seal(UnlockKit.where(machines, allow).toByteArray()))
 
     fun forget() {
         file.delete()

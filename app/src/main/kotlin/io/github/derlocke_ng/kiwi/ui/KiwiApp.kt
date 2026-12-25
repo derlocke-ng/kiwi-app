@@ -286,11 +286,15 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             restarting = model.downNow().firstOrNull { it.control }?.name,
             spare = model.spare,
             onSpare = model::askTakeOver,
+            dials = model.dials,
+            dialsProblem = model.dialsProblem,
+            onAllow = model::askAllow,
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
         )
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
+            model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
         }
         is Session.In -> {
             val key = session.membership.url
@@ -441,6 +445,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onJoining = model::showJoin,
                     spare = model.spare,
                     onSpare = model::askTakeOver,
+                    dialing = model.dials?.addresses.orEmpty().filter { it.may },
+                    onDialing = model::askAllow,
                 )
             }
         },
@@ -667,6 +673,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 JoinAskDialog(ask, model.joinBusy, model.joinProblem, { model.answerJoin(true) }, { model.answerJoin(false) }, model::joinLater)
             }
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
+            model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(

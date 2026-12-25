@@ -263,6 +263,9 @@ class Notice(val what: What, val job: Job? = null, val id: String = "", val stat
         /** The new controller [id] was allowed, or refused, from here. */
         Allowed, Refused,
 
+        /** The machine [id] was let in from its new address, once. */
+        AllowedOnce,
+
         /** What was done, about [id] where it names one. */
         Removed, Withdrawn, Deleted, Muted, Published, FullTunnel, SplitTunnel,
 
@@ -320,6 +323,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** A takeover that ended says nothing until the new control node is up: this many looks at most. */
         private const val TAKE_LOOKS = 160
         private const val LOOK_EVERY_MS = 5_000L
+
+        /** A master is asked who dials from a new address this often: each question is a login there. */
+        private const val DIALS_EVERY_MS = 20_000L
+
+        /** A machine dials its masters every 20 seconds: so long its tunnel is asked for before its password goes there. */
+        private const val TUNNEL_FOR_MS = 30_000L
+        private const val TUNNEL_STEP_MS = 3_000L
 
         /** A machine just opened is not looked at again for this long: it boots on. */
         private const val OPENED_FOR_MS = 2 * 60_000L
@@ -4212,7 +4222,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
                 val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
                 // where the boot systems answer, without a password: for the look while Kiwi is locked
-                if (kept == null || bootPlaces.read().isEmpty()) bootPlaces.write(io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).machines)
+                if (kept == null || bootPlaces.read().isEmpty()) io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).let { bootPlaces.write(it.machines, it.allow) }
             }
         }
     }
@@ -4264,6 +4274,104 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         awayMachines = emptyList()
         awayOpening = null
         awayEnded = null
+        dialing?.cancel()
+        dialedAt = 0L
+        dials = null
+        dialsProblem = null
+        allowing = null
+    }
+
+    // ---- a machine that waits at an address no master knows (kiwi-server, docs/design/unlock-kit.md, "Allow once") ----
+
+    /** What the master the VPN goes through says of the machines that dial from a new address, while the control node is silent. */
+    var dials: io.github.derlocke_ng.kiwi.core.Dials? by mutableStateOf(null)
+        private set
+
+    /** Why it says nothing, where a person should know: another host key than the masters on record. */
+    var dialsProblem: Problem? by mutableStateOf(null)
+        private set
+    private var dialing: kotlinx.coroutines.Job? = null
+    private var dialedAt = 0L
+
+    /** An address to allow, as it is asked: read first, then Allow once. */
+    data class Allowing(val one: io.github.derlocke_ng.kiwi.core.NewAddress, val running: Boolean = false, val problem: Pair<Problem, String?>? = null)
+
+    var allowing: Allowing? by mutableStateOf(null)
+        private set
+
+    /** The masters' login in the kit for [key]; null: none, or the VPN does not lead there now. Blocks. */
+    private fun mastersLogin(key: AgeKey): io.github.derlocke_ng.kiwi.core.AllowOnce? {
+        val kept = kits.read()?.first?.takeIf { it.forKey == key.public } ?: return null
+        val allow = io.github.derlocke_ng.kiwi.core.UnlockKit.open(kept, key).allow ?: return null
+        return boot.loginAt(allow, kits.kept() ?: return null)
+    }
+
+    /** Ask the master who dials from a new address: now and then while the control node is silent, one question at a time. */
+    private fun askDials(key: AgeKey) {
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (dialing?.isActive == true || dialedAt != 0L && at - dialedAt < DIALS_EVERY_MS) return
+        dialedAt = at
+        dialing = viewModelScope.launch {
+            try {
+                val said = io { mastersLogin(key)?.dials() }
+                if (keyInHand() !== key) return@launch
+                dials = said
+                dialsProblem = null
+            } catch (e: KiwiException) {
+                // (no answer is what a silent master looks like: asked again, and what it said before is old by then)
+                if (keyInHand() === key) {
+                    dials = null
+                    dialsProblem = e.problem.takeIf { it == Problem.MasterOtherKey }
+                }
+            }
+            // a master that takes no question: not at every look
+            dialedAt = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+
+    fun askAllow(one: io.github.derlocke_ng.kiwi.core.NewAddress) {
+        allowing = Allowing(one)
+    }
+
+    fun allowLater() {
+        if (allowing?.running != true) allowing = null
+    }
+
+    /** Allow the address that was asked about, once, at the master the VPN goes through. */
+    fun allowOnce() {
+        val asked = allowing?.takeIf { !it.running } ?: return
+        val key = keyInHand() ?: return
+        allowing = asked.copy(running = true, problem = null)
+        viewModelScope.launch {
+            val failed = try {
+                io { (mastersLogin(key) ?: throw KiwiException(Problem.MasterSilent)).allow(asked.one.machine, asked.one.address) }
+                null
+            } catch (e: KiwiException) {
+                e.told() to e.detail
+            }
+            if (allowing?.one != asked.one) return@launch
+            allowing = if (failed == null) null else asked.copy(problem = failed)
+            if (failed == null) notice = Notice(Notice.What.AllowedOnce, id = asked.one.machine)
+            // what the masters say now: allowed, or why not
+            dialing?.join()
+            dialedAt = 0L
+            askDials(key)
+        }
+    }
+
+    /** Why [name]'s password must not go through the master now; null: it may. Asked for half a minute, as it dials anew. Blocks. */
+    private fun whyNotThrough(login: io.github.derlocke_ng.kiwi.core.AllowOnce, name: String): String? {
+        val until = System.currentTimeMillis() + TUNNEL_FOR_MS
+        while (true) {
+            val said = try {
+                login.tunnel(name)
+            } catch (e: KiwiException) {
+                return e.detail.takeIf { e.problem == Problem.Refused }.orEmpty()
+            }
+            if (said.safe) return null
+            if (!said.soon || System.currentTimeMillis() > until) return said.why
+            Thread.sleep(TUNNEL_STEP_MS)
+        }
     }
 
     private val boot by lazy { io.github.derlocke_ng.kiwi.unlock.BootLook(getApplication()) { getApplication<KiwiApplication>().vpn.sourceTo(it) } }
@@ -4329,6 +4437,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             while (session is Session.Away) {
                 if (inFront) {
                     awayLook(quiet)
+                    keyInHand()?.let { askDials(it) }
                     awayLooking?.join()
                     quiet = true
                 }
@@ -4380,7 +4489,12 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         runCatching { kits.kept() }.onFailure { if (n < 3) Thread.sleep(300) }.takeIf { it.isSuccess }
                     } ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.KeyUnread
                     val known = ssh.getOrNull() ?: return@io io.github.derlocke_ng.kiwi.core.Unlocked.NotLetIn
-                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password) { sent ->
+                    io.github.derlocke_ng.kiwi.core.DiskUnlock.unlock(machine, boot.waysTo(machine, boot.lan()), known, password, whyNot = { through ->
+                        // (its own LAN needs no word of a master)
+                        opened.allow?.takeIf { machine.tunnels.any { it.address == through.address.hostAddress && it.port == through.port } }?.let { allow ->
+                            whyNotThrough(boot.loginAt(allow, known) ?: return@let "", name)
+                        }
+                    }) { sent ->
                         way = machine.tunnels.firstOrNull { it.address == sent.address.hostAddress && it.port == sent.port }?.master ?: "lan"
                     }
                 }
@@ -4625,6 +4739,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         foundAt?.let { now.api.at(it) } ?: now.api.at(now.membership.url)
                         continue
                     }
+                    askDials(now.key)
                     // one waits already: looked at less, as each look opens a connection to its boot system
                     val every = if (awayMachines.any { it.shows == Shows.Waits }) LOOK_WAITS_MS else 0L
                     if (awayOpening == null && System.currentTimeMillis() - looked >= every) {
