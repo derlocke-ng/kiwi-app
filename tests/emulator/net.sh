@@ -39,7 +39,7 @@ masters() {
     $P exec kiwi-$m sh -c "ip link add wg0 type wireguard && wg set wg0 listen-port 51820 private-key /key && ip addr add 10.162.0.$i/16 dev wg0 &&
       ip addr add 10.162.254.53/32 dev wg0 && ip link set wg0 up && ip route add 10.162.0.9/32 via $FAR && iptables -t nat -A POSTROUTING -o eth0 ! -d 10.162.0.9 -j MASQUERADE &&
       dnsmasq --no-resolv --log-queries --log-facility=/dns --address=/#/10.162.0.$i --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE \
-        --listen-address=10.162.0.$i,10.162.254.53 --bind-interfaces" || return 1
+        --server=/masters.trial/$DNS --listen-address=10.162.0.$i,10.162.254.53 --bind-interfaces" || return 1
     # a machine answers through the master it was asked through
     $P exec kiwi-far sh -c "iptables -t mangle -A PREROUTING -d 10.162.0.9 -m mac --mac-source $($P exec kiwi-$m cat /sys/class/net/eth0/address) -j CONNMARK --set-mark $i;
       ip rule add fwmark $i table 10$i; ip route add default via $ip table 10$i"
@@ -49,13 +49,13 @@ masters() {
 }
 config() {
   printf '[Interface]\nPrivateKey = \nAddress = 10.162.3.4/16\nDNS = 10.162.0.1, 10.163.0.2\nMTU = 1280\n\n'
-  printf '[Peer]\nPublicKey = %s\nAllowedIPs = %s\nEndpoint = %s:51820\nPersistentKeepalive = 25\n\n' "$(cat "$W/io/a.pub")" "$1" $A "$(cat "$W/io/b.pub")" 10.163.0.0/16 $B
+  printf '[Peer]\nPublicKey = %s\nAllowedIPs = %s\nEndpoint = %s:51820\nPersistentKeepalive = 25\n\n' "$(cat "$W/io/a.pub")" "$1" a.masters.trial "$(cat "$W/io/b.pub")" 10.163.0.0/16 $B
 }
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
-# names before the VPN is up: the LAN's name server
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --server=1.1.1.1 >/dev/null; }
+# names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
 
 # the spare control node, with a copy of the network as it is now
 spare() {

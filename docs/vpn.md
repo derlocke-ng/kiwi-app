@@ -112,6 +112,13 @@ VPN, and Android blocks that too. Kiwi asks before you change to it.
 *Take the VPN off this phone* deletes its WireGuard key from the phone. Then
 remove the phone under *Devices* as well, or ask whoever runs the network to do it.
 
+## A master whose address changes
+
+A master at home gets a new address from its Internet line now and then, so the
+network gives it a name. While such a master does not answer, Kiwi asks its name
+again, through your other master first, and goes to the new address by itself.
+The VPN stays on, and with a second master nothing stops meanwhile.
+
 ## Limits
 
 - Android runs one VPN at a time. Turning Kiwi's VPN on ends another app's.

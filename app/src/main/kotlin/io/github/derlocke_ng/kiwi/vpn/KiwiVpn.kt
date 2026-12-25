@@ -10,6 +10,7 @@ import com.wireguard.android.backend.BackendException
 import io.github.derlocke_ng.kiwi.core.Answers
 import io.github.derlocke_ng.kiwi.core.AtHome
 import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.Follow
 import io.github.derlocke_ng.kiwi.core.HomeNode
 import io.github.derlocke_ng.kiwi.core.HomeSilence
 import io.github.derlocke_ng.kiwi.core.HomeWays
@@ -770,6 +771,51 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     /** How long each master whose key is rotated has been silent: kept across the tunnel's restarts. */
     private val silence = Silence()
 
+    /** Masters by a DNS name, followed to a new address while silent ([Follow]): over watches, as a move starts a new one. */
+    private val follow = Follow()
+    private var following: Job? = null
+
+    /**
+     * Each silent master by a name: its name asked again (through a master that answers, else on the phone's own networks), and
+     * a new address taken. The watch ends with a move: the tunnel goes on behind the same interface and is watched anew.
+     */
+    private fun lookAtNames(wire: Wire, current: Int, quiet: Boolean, heard: List<Long?>, started: Long) {
+        if (following?.isActive == true) return
+        val now = System.currentTimeMillis()
+        val silent = wire.peers.indices.filter { Follow.silent(it, current, quiet, heard, now, started) }
+        val names = silent.mapNotNull { i -> Follow.nameOf(wire.peers[i].endpoint).takeIf { it.isNotEmpty() }?.let { i to it } }
+        if (names.isEmpty() || !online()) return
+        val due = names.filter { (_, name) -> follow.due(name, now) }
+        if (due.isEmpty()) return
+        following = scope.launch(Dispatchers.IO) {
+            val asked = wire.askable(current)
+            for ((i, name) in due) {
+                // through a master that answers: its name server, asked inside the tunnel
+                val through = asked.indices.filter { it != i && it !in silent }.mapNotNull { j -> asked[j] }.map { a ->
+                    { n: String -> Follow.ask(n, java.net.InetAddress.getByName(a.server), a.from?.let { java.net.InetAddress.getByName(it) }) }
+                }
+                val found = Follow.first(name, through + outside())
+                val inUse = engine.dialled(name)
+                val to = follow.take(name, inUse, found, System.currentTimeMillis()) ?: continue
+                oneAtATime.withLock { runCatching { engine.moved(name, to) } }
+                return@launch
+            }
+        }
+    }
+
+    /** Ways to ask a name on each of the phone's own networks, under the VPN: at that network's DNS servers. */
+    private fun outside(): List<(String) -> List<String>> = runCatching {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        cm.allNetworks.filter { n ->
+            cm.getNetworkCapabilities(n)?.let { c ->
+                !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } == true
+        }.flatMap { n ->
+            cm.getLinkProperties(n)?.dnsServers.orEmpty().map { server -> { name: String -> Follow.ask(name, server, bind = { n.bindSocket(it) }) } }
+        }
+    }.getOrDefault(emptyList())
+
     /** Whether the phone has a network that reaches the Internet, besides this VPN (Android checked it). */
     private fun online(): Boolean = runCatching {
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
@@ -862,7 +908,10 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             } else {
                 current
             }
-            if (swaps.isEmpty() && exit == current) continue
+            if (swaps.isEmpty() && exit == current) {
+                lookAtNames(wire, current, quiet, heard, started)
+                continue
+            }
             swaps.forEach { (_, used) -> silence.swapped(used.first, used.second, awake) }
             // this watch ends with the change: the next one starts with the tunnel
             scope.launch {
