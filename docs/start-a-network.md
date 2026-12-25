@@ -40,6 +40,9 @@ comes afterwards is in kiwi-server's guide
 Stay in Kiwi until the network is made. If Android closes Kiwi on the way, you
 answer the questions again.
 
+If Kiwi was closed while it showed the recovery key, *Overview* says *The recovery
+key is not written down*. Press *New recovery key* and write that one down.
+
 The phone is now the network's first controller.
 
 ## Restore a network

@@ -18,6 +18,9 @@ any one of them then opens Kiwi. One has to stay on.
 Kiwi's password and the network password are two different ones. Kiwi's never
 leaves the phone, so it opens Kiwi while the control node is down too.
 
+Kiwi also opens without asking when you unlocked the phone in one of these ways less
+than 15 seconds before.
+
 With *Screen lock*, anyone who knows the phone's PIN can open Kiwi. Choose one of
 the others if you share the PIN.
 

@@ -60,10 +60,33 @@ carry the VPN). Kiwi uses it when the machine is not on the phone's own Wi-Fi.
   its update, and one login to Kiwi after that.
 - The phone's group has to reach the admin pages.
 - The machine has to stand where it always stands. The masters refuse one that
-  starts anywhere else, so a stolen machine is not offered to you.
+  starts anywhere else, so a stolen machine is not offered to you. If only its
+  address on the Internet changed: see *At a new address*.
 - A master that waits itself is reached through your other master, if you have one.
 
 The master only passes the connection on: it never sees the password.
+
+## At a new address
+
+After a power cut your home may get another address on the Internet. The masters do
+not know it, so they do not let the waiting machine in. If the control node waits as
+well, you can allow the new address from the phone:
+
+1. Open Kiwi with the VPN on. It lists the machine under *Waits at a new address*. If
+   Kiwi is open already, a line at the top says it, with *Look*.
+2. Compare the address with your home's, and read what the master says about it, for
+   example *Same range as before*. If you do not expect the machine there, do not
+   allow it: somebody may have taken it.
+3. Press *Allow once*. It counts for 30 minutes and for this machine's unlock only.
+4. The machine asks again within 20 seconds. Then *Unlock disk* works as above.
+
+- It needs kiwi-server 2.432.0 or newer, and a phone whose person is an admin.
+- With Kiwi closed, a notification tells you: *quince waits at a new address*.
+- While the control node answers, it is the one that allows an address.
+
+Before Kiwi sends a password through a master, it asks that master whether the
+machine's connection comes from an allowed address. If not, Kiwi sends nothing and
+says why.
 
 ## What else it may say
 
@@ -75,6 +98,8 @@ The master only passes the connection on: it never sees the password.
 | *Only from its own LAN: connect to its Wi-Fi.* | the phone is at another place, and the machine has no way through a master |
 | *Turn the VPN on, or connect to its Wi-Fi.* | the way through a master needs the phone's VPN |
 | *Not seen waiting: up, off, or not at its own place.* | no master has a connection from that machine's boot system |
+| *The password was not sent.* | the master did not confirm that the machine's connection comes from an allowed address; its reason stands below |
+| *The master shows another SSH key than on record. Nothing was sent.* | a master was installed again; open Kiwi once while the control node runs |
 | *Shows another key. The password was not sent.* | this is not the machine Kiwi knows, or it was installed again |
 | *Kiwi could not read what it keeps on this phone. Try again.* | the phone did not open Kiwi's own key for a moment; nothing was sent and nothing is lost |
 | *No post-quantum key exchange. The password was not sent.* | the machine's system is too old for a connection that Kiwi trusts |

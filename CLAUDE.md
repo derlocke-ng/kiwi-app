@@ -33,7 +33,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   password asked for where Kiwi was opened another way), and no lock changes while a rekey waits.
   A join waits for a yes from a device that is in (kiwi-server 953, `docs/design/controllers.md`: `waits` in
   `/api/join`, hello's 403 `waits` asked every 3 seconds, also when Kiwi was closed meanwhile (`joinHeldBefore`), `Fingerprint` in core): the phone shows its key's fingerprint,
-  the device that is in Allow or Refuse (`Joins`, `JoinAskDialog`, a line at the top, `joining` in `/api/watch`).
+  the device that is in Allow or Refuse, its answer with the fingerprint it showed (`Joins`, `JoinAskDialog`, a line at the top, `joining` in `/api/watch`).
   The owner chooses Kiwi's lock: a password, fingerprint or
   face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
@@ -74,6 +74,14 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
   a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
   every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
+- **A machine that waits at a new address** (kiwi-server 2.432, `docs/design/unlock-kit.md` "Allow once"; `AllowOnce` in core): while
+  the control node is silent, the master the VPN goes through is asked over SSH (`allow` in the unlock kit, the phone's key for the
+  boot systems, one command for each connection) who dials from an address no master knows, every 20 seconds; the master judges, Kiwi
+  shows its words and asks before Allow once. Before a LUKS password goes through a master, `tunnel NAME` has to say safe
+  (`Unlocked.NotSafe`). `Watcher` asks too (`lookAtDials`): one note per address. No `allow` in the kit: nothing of this.
+- **The control page's address may change** (kiwi-server 2.433; `PageAddress` in core): `page` in hello's answer is followed once
+  `/api/charge` answers there as `acting` with the network's CA, kept as `Membership.next` until then, and tried where the address
+  before is silent. What is kept by the address goes along (`addressMoved`): put a new such thing there.
 - **What goes on right now is one line under the header bar** (`NowBar`; the owner, 19 Dec 2026): a planned restart
   (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
   neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
@@ -103,6 +111,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. The stream's `gone` is only its own token run out:
   opened again it gets a new one (until 23 Dec 2026 Kiwi locked itself there after ten minutes on the screen). Unlocking, 3 seconds of silence show
   the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
+- **A recovery key nobody wrote down** (`recoveryOpen`): Kiwi ended while it showed a new network's; it is kept nowhere, so Home
+  leads to a new one.
 - **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
   seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
   one at a time, given up after ten seconds; a linked network's CA counts for no domain of the Internet
