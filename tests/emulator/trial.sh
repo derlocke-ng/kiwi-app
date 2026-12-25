@@ -79,6 +79,28 @@ takeover() {
   $P exec kiwi-spare python3 -c "import ssl,urllib.request as u; print(u.urlopen('https://127.0.0.1/api/charge',context=ssl._create_unverified_context()).read().decode())" | tee -a "$W/report.txt" | grep -q '"acting"'
 }
 
+# the VPN without Kiwi being opened, after what ended its process: up again, and it carries
+back_by_itself() {
+  local b=$SECONDS
+  until adb shell dumpsys connectivity 2>/dev/null | grep -q 'InterfaceName: tun' && adb shell "ping -c 2 -W 2 10.162.0.9" | grep -q " 0% packet loss"; do
+    [ $((SECONDS - b)) -gt 90 ] && { adb logcat -d | grep -E "NotAllowedException|kiwi.*(FATAL|Exception)" | tail -5 | tee -a "$W/report.txt"; return 1; }
+    sleep 2
+  done
+  say "      up $((SECONDS - b)) s after it"
+  ! adb shell dumpsys activity activities | grep -m1 topResumed | grep -q derlocke
+}
+restarted() {
+  adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+  adb shell input keyevent 82; back_by_itself
+}
+updated() { adb shell input keyevent 3; adb install -r "$1" >/dev/null && back_by_itself; }
+by_itself() {     # Auto-connect on: its switch is at the right of its row
+  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Unlock Kiwi" 30 || return 1
+  U edit 0 "$LOCK"; U tap "Unlock Kiwi"; until_seen Overview 60 || return 1; sleep 3; menu VPN; until_seen "Auto-connect" 20 || return 1
+  adb shell input tap 980 "$(U ls | grep -m1 "'Auto-connect'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/')"; sleep 5; U shot auto-connect
+  adb shell dumpsys activity services io.github.derlocke_ng.kiwi | grep -q 'AutoService'
+}
+
 # every area of the menu once, as it looks and as it reads
 walk() {
   local area at
@@ -169,4 +191,8 @@ check "a new recovery key" new_recovery_key
 check "a forgotten network password" forgotten_password
 U has "New network password" && U tap Cancel
 check "the spare control node takes over" takeover
+check "the VPN is back after an update of Kiwi" updated "$1"
+check "the VPN is back after a restart of the phone" restarted
+check "Auto-connect turned on" by_itself
+check "the VPN is back after a restart, with Auto-connect" restarted
 exit $bad

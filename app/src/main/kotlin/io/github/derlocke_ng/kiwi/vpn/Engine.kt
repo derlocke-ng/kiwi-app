@@ -68,17 +68,17 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     }
 
     /**
-     * The tunnel as [text] says (wg-quick's form), in place of one that is up. [alone]: the network has one master.
+     * The tunnel as [text] says (wg-quick's form), in place of one that is up.
      * At home the only peer is a node (`Wire.athome`), and what Android is told must not change with it. Blocks.
      */
     @Synchronized
-    fun up(text: String, alone: Boolean) {
+    fun up(text: String) {
         if (handle != NONE && text == now && running.getNow(null) === serving) return
         if (VpnService.prepare(app) != null) throw BackendException(Reason.VPN_NOT_AUTHORIZED)
         val service = service()
         val config = resolved(text, fresh = handle == NONE)
         val go = config.toWgUserspaceString()
-        val seen = shape(config, alone)
+        val seen = shape(config)
         if (handle != NONE && tun != null && seen == told && running.getNow(null) === serving && again(go, config)) {
             now = text
             return
@@ -86,7 +86,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         val old = handle
         val oldTun = tun
         val before = if (old == NONE) emptySet() else interfaces()
-        val mine = service.builder(config, alone).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
+        val mine = service.builder(config).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
         val made = Native.turnOn(NAME, mine.dup().detachFd(), go)
         if (made < 0) {
             // Android's side already is the new one, with nobody behind it: the old one cannot be had back
@@ -269,7 +269,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             super.onDestroy()
         }
 
-        internal fun builder(config: Config, alone: Boolean): Builder = Builder().apply {
+        internal fun builder(config: Config): Builder = Builder().apply {
             val own = config.`interface`
             setSession(NAME)
             own.addresses.forEach { addAddress(it.address, it.mask) }
@@ -277,8 +277,8 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             own.dnsSearchDomains.forEach { addSearchDomain(it) }
             val routes = routes(config).map { com.wireguard.config.InetNetwork.parse(it) }
             routes.forEach { addRoute(it.address, it.mask) }
-            // a family the tunnel has no address in goes its own way, unless everything goes through one master
-            if (!(alone && routes.any { it.mask == 0 })) {
+            // a family the tunnel has no address in goes its own way, unless everything is to go through the tunnel
+            if (goesBeside(routes(config))) {
                 allowFamily(OsConstants.AF_INET)
                 allowFamily(OsConstants.AF_INET6)
             }
@@ -325,10 +325,13 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         private const val TRIES = 10
 
         /** All that Android is told of a tunnel ([Service.builder]), whatever the order of the routes. */
-        internal fun shape(config: Config, alone: Boolean): String {
+        internal fun shape(config: Config): String {
             val own = config.`interface`
-            return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, alone, routes(config)).joinToString("|")
+            return listOf(own.addresses, own.dnsServers.map { it.hostAddress }, own.dnsSearchDomains, own.mtu, routes(config)).joinToString("|")
         }
+
+        /** Whether a family without a route in the tunnel goes beside it: with a split tunnel only. */
+        internal fun goesBeside(routes: List<String>): Boolean = routes.none { it.endsWith("/0") }
 
         /** What leads into the interface. A range inside another one says nothing more: which peer has it is WireGuard's. */
         internal fun routes(config: Config): List<String> = Wire.outer(config.peers.flatMap { it.allowedIps }.map { it.toString() })

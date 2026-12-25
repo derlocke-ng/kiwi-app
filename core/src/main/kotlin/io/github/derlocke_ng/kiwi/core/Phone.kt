@@ -66,6 +66,9 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     /** The fleet this phone joined, or null. */
     fun membership(): Membership? = read()?.membership
 
+    /** Something is kept and cannot be read now: no phone that never joined. */
+    fun unread(): Boolean = file.isFile && read() == null
+
     /** A rekey whose end is not known here yet. */
     fun pendingRekey(): PendingRekey? = read()?.rekey?.let { PendingRekey(it.id, it.public) }
 

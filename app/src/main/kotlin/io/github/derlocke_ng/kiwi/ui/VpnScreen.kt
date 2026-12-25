@@ -130,6 +130,7 @@ fun VpnPane(
         if (question == null) vpn.byItself(home) else if (here) allowByItself.launch(question)
     }
     val notes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { byItself() }
+    val onLocalNetwork = rememberOnLocalNetwork()
     var scanning by rememberSaveable { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> scanning = allowed }
     // a config shared into Kiwi comes from any app: shown, and taken only when the owner says so;
@@ -205,7 +206,8 @@ fun VpnPane(
         onByItself = { on ->
             val asks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            if (!on) vpn.byItself(null) else if (asks) notes.launch(Manifest.permission.POST_NOTIFICATIONS) else byItself()
+            // its sites are looked for on the Wi-Fi itself, which Android 17 asks the owner about
+            if (!on) vpn.byItself(null) else onLocalNetwork { if (asks) notes.launch(Manifest.permission.POST_NOTIFICATIONS) else byItself() }
         },
         onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
     )

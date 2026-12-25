@@ -118,6 +118,8 @@ class AutoService : Service() {
         fun has(transport: Int) = nets.entries.firstOrNull { it.value.hasTransport(transport) }?.key
         val wifi = has(NetworkCapabilities.TRANSPORT_WIFI) ?: has(NetworkCapabilities.TRANSPORT_ETHERNET)
             ?: return if (has(NetworkCapabilities.TRANSPORT_CELLULAR) != null) Where.Mobile else Where.Nowhere
+        // a Wi-Fi that wants its own page answered first has no Internet yet: the VPN stays as it is until it has
+        if (nets[wifi]?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true) return Where.Nowhere
         val home = vpn.home ?: return Where.Elsewhere
         val link = getSystemService(ConnectivityManager::class.java)?.getLinkProperties(wifi) ?: return Where.Elsewhere
         val servers = link.dnsServers

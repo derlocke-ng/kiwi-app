@@ -25,11 +25,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedContent
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.os.Build
-import android.os.PersistableBundle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -675,10 +670,13 @@ internal fun KiwiOwnTop(
     onVpn: () -> Unit = {},
     /** This phone among the controllers. */
     me: String = "",
+    /** The recovery key of a network made here was never written down: the way to a new one; null: nothing to do. */
+    onRecovery: (() -> Unit)? = null,
 ) {
     onOpenStore?.let { StoreClosedCard(it) }
     seen.network?.restored?.let { RestoredCard(it.controllers - me, onPublishRestored, publishing) }
     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
+    onRecovery?.let { WarnCard(R.string.recovery_open, R.string.recovery_open_what, R.string.recovery_open_new, it) }
     phoneVpn?.let { PhoneVpnCard(it, onVpn) }
     if (steps.isNotEmpty()) SetupSteps(asksFirst(steps, phoneVpn, stringResource(R.string.phone_vpn_anyway)), onStep, onPage)
 }
@@ -707,7 +705,14 @@ internal fun asksFirst(steps: List<SetupCard>, phoneVpn: PhoneVpn?, anyway: Stri
 }
 
 @Composable
-private fun PhoneVpnCard(phone: PhoneVpn, onVpn: () -> Unit) {
+private fun PhoneVpnCard(phone: PhoneVpn, onVpn: () -> Unit) = WarnCard(
+    if (phone == PhoneVpn.None) R.string.phone_vpn_none else R.string.phone_vpn_off, R.string.phone_vpn_what,
+    if (phone == PhoneVpn.None) R.string.vpn_add else R.string.phone_vpn_open, onVpn,
+)
+
+/** One thing left to do before all is well, in the colour that asks for a look. */
+@Composable
+internal fun WarnCard(title: Int, what: Int, button: Int, onGo: () -> Unit) {
     val tone = State.Warn.tone()
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
@@ -715,9 +720,9 @@ private fun PhoneVpnCard(phone: PhoneVpn, onVpn: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.onContainer),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(if (phone == PhoneVpn.None) R.string.phone_vpn_none else R.string.phone_vpn_off), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.phone_vpn_what))
-            Button(onClick = onVpn) { Text(stringResource(if (phone == PhoneVpn.None) R.string.vpn_add else R.string.phone_vpn_open)) }
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(what))
+            Button(onClick = onGo) { Text(stringResource(button)) }
         }
     }
 }
@@ -1594,12 +1599,7 @@ private fun LoginCard(login: Login) {
                         Text(stringResource(if (shown) R.string.hide else R.string.show))
                     }
                     OutlinedButton(onClick = {
-                        val clip = ClipData.newPlainText(login.label, password)
-                        // keeps it out of the keyboard's preview of what was copied
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                        }
-                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+                        copy(context, login.label, password)
                     }) {
                         Text(stringResource(R.string.copy))
                     }

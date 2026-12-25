@@ -1212,6 +1212,12 @@ class PicturesTest {
         VpnScreen(vpnOn.copy(where = Where.Site, atHome = MasterSeen("192.168.1.2:51830", System.currentTimeMillis(), "mango"), hasHome = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true)
     }
 
+    // Kiwi closed while it showed a new network's recovery key: another one is made
+    @Test
+    fun homeRecoveryOpen() = picture("home-recovery-open") {
+        WarnCard(io.github.derlocke_ng.kiwi.R.string.recovery_open, io.github.derlocke_ng.kiwi.R.string.recovery_open_what, io.github.derlocke_ng.kiwi.R.string.recovery_open_new) {}
+    }
+
     // taken off the VPN on the control node: said, with the way back
     @Test
     fun vpnRemoved() = picture("vpn-removed") { VpnScreen(vpnOn.copy(quiet = true, removed = true), Adding("pixel"), {}, {}, { _, _, _ -> }, {}, {}, mayBeByItself = true) }

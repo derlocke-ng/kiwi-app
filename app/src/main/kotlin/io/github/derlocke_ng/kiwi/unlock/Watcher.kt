@@ -218,7 +218,11 @@ object Watcher {
         val boot = BootLook(context) { vpn?.sourceTo(it) }
         val lan = boot.lan()
         val shown = java.util.concurrent.ConcurrentHashMap<String, Shows>()
-        machines.map { m -> Thread { runCatching { shown[m.name] = boot.showsOf(m, lan) } }.apply { start() } }.forEach { it.join(LOOK_FOR_MS) }
+        machines.map { m -> Thread { runCatching { shown[m.name] = boot.showsOf(m, lan) } }.apply { start() } }.let { all ->
+            // so long for all of them together
+            val until = System.nanoTime() + LOOK_FOR_MS * 1_000_000
+            all.forEach { t -> ((until - System.nanoTime()) / 1_000_000).let { if (it > 0) t.join(it) } }
+        }
         val waiting = shown.filterValues { it == Shows.Waits }.keys.toList()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val (news, told) = Watch.newsByItself(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
@@ -360,16 +364,25 @@ object Watcher {
 
 /** The look, run by the phone's job scheduler. */
 class WatchJob : JobService() {
+    private val looks = java.util.concurrent.ConcurrentHashMap<Int, Thread>()
+
     override fun onStartJob(params: JobParameters): Boolean {
-        Thread {
+        val look = Thread {
             // no answer (away from every network, the control node restarting): the next look asks again
             runCatching { Watcher.look(applicationContext) }
+            looks.remove(params.jobId, Thread.currentThread())
             jobFinished(params, false)
-        }.start()
+        }
+        looks[params.jobId] = look
+        look.start()
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = false
+    /** The phone wants it to end now: what it waits for is given up. The next look comes by itself. */
+    override fun onStopJob(params: JobParameters): Boolean {
+        looks.remove(params.jobId)?.interrupt()
+        return false
+    }
 }
 
 /** The watch token and the control node it is for, sealed by a Keystore key no lock guards (it reads only who waits). */

@@ -120,6 +120,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> seen = seen.copy(busy = false, problem = Problem.VpnFailed, detail = e.toString().take(300)) },
     )
     private val oneAtATime = Mutex()
+    @Volatile
     private var kept: VpnKept? = null
 
     /** Whether the tunnel is up now, as the backend last said: the owner's wish ([VpnKept.on]) is not that. */
@@ -521,6 +522,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     /** The gateway node that carries the phone now, and the masters that gave its address to it ([Homing]). */
     @Volatile
     private var carried: HomeNode? = null
+    @Volatile
     private var took: Set<Int> = emptySet()
 
     /** What the control node said last of the nodes and the tickets. */
@@ -535,6 +537,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     private var tryAt = 0L
 
     /** On its way home: the masters' own watch would take the change for a silence. */
+    @Volatile
     private var arriving = false
 
     /** Where the gateway nodes listen in their LANs, kept: a phone started at home keeps its VPN on there. */
@@ -543,7 +546,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         set(value) = prefs.edit().putStringSet("homes", value).apply()
 
     private fun waysHome(wire: Wire) = object : HomeWays {
-        override fun up(text: String) = engine.up(text, alone = wire.peers.size == 1)
+        override fun up(text: String) = engine.up(text)
         override fun there(address: String, full: Boolean) = Ping.answers(address, HOME_PING_MS, if (full) (wire.mtu ?: 1280) - PING_HEAD else 0)
         override fun hand(server: String, ticket: Ticket, node: HomeNode) = AtHome.hand(server, wire.phone, ticket, node)
     }
@@ -698,7 +701,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         } else {
             val wire = now.wire()
             // one that is up is handed over to the new one, with nothing sent beside the VPN in between
-            engine.up(wire.text(now.exit ?: wire.exit), alone = wire.peers.size == 1)
+            engine.up(wire.text(now.exit ?: wire.exit))
         }
     }
 
@@ -848,7 +851,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             val ahead = if (several && now.domain.isNotEmpty() && look == Answers.Look() && power?.isInteractive == true && leaving.due(awake)) {
                 val ask = wire.askable(current)
                 withContext(Dispatchers.IO) {
-                    leaving.look(awake, current, ask, { a -> runCatching { Ping.answers(a.server) }.getOrDefault(true) }) { a -> Leaving.says(a, now.domain) }
+                    leaving.look(awake, current, ask, { a -> runCatching { Ping.answers(a.server, unknown = true) }.getOrDefault(true) }) { a -> Leaving.says(a, now.domain) }
                 }
             } else {
                 null

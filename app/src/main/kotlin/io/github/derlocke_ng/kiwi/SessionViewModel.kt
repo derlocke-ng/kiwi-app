@@ -2215,8 +2215,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         viewModelScope.launch {
-            val kept = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
-            if (kept == null) {
+            suspend fun read() = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
+            var kept = read()
+            // there is one that cannot be read at this moment: asked again, and never taken for a phone that did not join
+            for (n in 1..3) if (kept == null && io { phone.unread() }) { delay(500); kept = read() }
+            if (kept == null && io { phone.unread() }) {
+                session = Session.Out(problem = Problem.KeptUnread)
+            } else if (kept == null) {
                 val visit = runCatching { io { visitor.visit() } }.getOrNull()
                 session = if (visit == null) Session.Out() else Session.Visiting(visit)
             } else {
@@ -2569,6 +2574,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
     }
 
+    private val firstRunPrefs by lazy { getApplication<Application>().getSharedPreferences("first-run", android.content.Context.MODE_PRIVATE) }
+
+    /**
+     * A network was made here and nobody said that its recovery key is written down: Kiwi was ended while it showed it.
+     * It is kept nowhere, so another one takes its place (Home says so).
+     */
+    var recoveryOpen by mutableStateOf(false)
+        private set
+
+    private fun recoveryOpenIs(open: Boolean) {
+        recoveryOpen = open
+        firstRunPrefs.edit().putBoolean("recovery-open", open).apply()
+    }
+
     private fun firstRunForget() {
         restore.remove<String>(SAVED_STARTER)
         restore.remove<String>(SAVED_HOSTER)
@@ -2576,6 +2595,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         firstRunBack()
+        viewModelScope.launch { recoveryOpen = io { firstRunPrefs.getBoolean("recovery-open", false) } }
     }
 
     /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */
@@ -2601,6 +2621,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 // the network takes this key now: the phone keeps its membership at once, not only once the
                 // recovery key is written down (a process ended meanwhile would lose the only key on the phone)
                 val kept = runCatching { io { phone.keep(membershipOf(starter, made, name), key, phonePassword) } }.isSuccess
+                if (made.recoveryKey.isNotEmpty()) recoveryOpenIs(true)
                 firstRun.copy(busy = false, made = made, starter = starter, kept = kept).also { firstRunForget() }
             } catch (e: SetupRefused) {
                 firstRun.copy(busy = false, wrong = e.wrong, problem = Problem.Refused, detail = e.said)
@@ -2687,6 +2708,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             session = if (made.token != null) Session.In(me, api, key, locks) else Session.Locked(me, locks)
             madeKey = null
             madePassword = null
+            recoveryOpenIs(false)
             firstRun = FirstRunState()
             refresh()
         }
@@ -3473,6 +3495,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 if (loggedOut(now, e)) return@launch
                 newRecovery.copy(busy = false, problem = e.told(), said = e.detail)
             }
+            if (shown.step == "done") recoveryOpenIs(false)
             // its screen left meanwhile: nothing of it is shown again
             if (stillIn(now) && newRecovery.recovery == secret) newRecovery = shown
         }
@@ -4781,6 +4804,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     /** Leave the fleet on this phone: back to the join screen. */
     fun forget() {
+        recoveryOpenIs(false)
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }

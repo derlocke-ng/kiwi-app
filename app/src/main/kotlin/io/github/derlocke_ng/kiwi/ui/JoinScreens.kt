@@ -130,7 +130,7 @@ internal val LocalVpnSeen = androidx.compose.runtime.compositionLocalOf<io.githu
 
 /** What says only that nothing answered, without the question whether the VPN is on; null for anything else. */
 @StringRes
-private fun Problem.silence(): Int? = when (this) {
+internal fun Problem.silence(): Int? = when (this) {
     Problem.NoAnswer -> R.string.silent_no_answer
     Problem.NoName -> R.string.silent_no_name
     Problem.BlankAddress -> R.string.silent_blank_address

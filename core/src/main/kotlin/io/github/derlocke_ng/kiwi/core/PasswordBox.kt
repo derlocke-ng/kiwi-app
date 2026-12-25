@@ -68,6 +68,7 @@ internal object PasswordBox {
             generateBytes(text, out)
         }
         text.fill(0)
-        return SecretKeySpec(out, "AES")
+        // (it keeps a copy of its own)
+        return SecretKeySpec(out, "AES").also { out.fill(0) }
     }
 }
