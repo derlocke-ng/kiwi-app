@@ -8,7 +8,9 @@ export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; m
 U() { python3 "$HERE/ui.py" "$@"; }
 say() { echo "$*" | tee -a "$W/report.txt"; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
-until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
+# the busy emulator's launcher "isn't responding", said over Kiwi before that was turned off: let it be
+let_be() { U has "isn't responding" && U tap Wait; }
+until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; let_be; sleep 1; done; }
 gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
 # reach TEXT [n]: tapped where it is, looked for further down the screen too
 reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
