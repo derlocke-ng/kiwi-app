@@ -117,6 +117,8 @@ ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
 machine_menu() {
   U tap Machines; sleep 4; U tap cobbler; sleep 4; U shot machine
   U tap "[More]"; sleep 2; U shot machine-menu; U tap "Remove…"; sleep 2; U shot remove-machine
+  # 2.436 and newer: a page of its own (what is on the disk, then Remove); older: a dialog
+  if U has "On its disk"; then adb shell input keyevent 4; sleep 2; return 0; fi
   U has "Remove cobbler?" || return 1
   U tap Cancel; sleep 1
 }
