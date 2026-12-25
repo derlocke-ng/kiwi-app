@@ -70,6 +70,21 @@ PY
 }
 master_back() { $P exec kiwi-a ip link set wg0 up; }
 
+# the first master, dialled by its name, gets a new address (a master at home whose line got another one): the old one goes
+# silent, the name leads to the new one, and the phone follows it by itself
+moved_by_name() {
+  local new=10.89.1.21 b n
+  $P exec kiwi-a sh -c "ip addr add $new/24 dev eth0 && iptables -I INPUT -d $A -p udp --dport 51820 -j DROP &&
+    iptables -I OUTPUT -s $A -p udp --sport 51820 -j DROP && iptables -I INPUT -d $new -p udp --dport 51820 -j ACCEPT" || return 1
+  $P rm -f kiwi-dns >/dev/null; lan_names $new || return 1
+  b=$SECONDS
+  until n=$($P exec kiwi-a iptables -L INPUT -n -v -x | grep -F " $new " | awk '{print $1}'); [ "${n:-0}" -gt 0 ]; do
+    [ $((SECONDS - b)) -gt 300 ] && return 1; sleep 2
+  done
+  say "      at the new address after $((SECONDS - b)) s"
+  sleep 10; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"
+}
+
 split() { U tap "Split tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; U shot split; U has "Your Internet goes through" && return 1; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
 
 takeover() {
@@ -199,4 +214,5 @@ check "the VPN is back after an update of Kiwi" updated "$1"
 check "the VPN is back after a restart of the phone" restarted
 check "Auto-connect turned on" by_itself
 check "the VPN is back after a restart, with Auto-connect" restarted
+check "a master by name followed to its new address" moved_by_name
 exit $bad

@@ -60,7 +60,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     /** The service the tunnel up now was made with. */
     private var serving: Service? = null
 
-    /** Where each master's name led the last time: asked again only for a tunnel that starts from nothing. */
+    /** Where each master's name led the last time: asked again for a tunnel that starts from nothing, or by [moved]. */
     private val known = mutableMapOf<String, String>()
 
     init {
@@ -210,6 +210,26 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         handle = NONE
         serving = null
         onChange(false)
+    }
+
+    /** The address the tunnel up now dials for the master named [host] (lower case); null where it dials none by that name. */
+    @Synchronized
+    fun dialled(host: String): String? = known.entries.firstOrNull { it.key.lowercase().trimEnd('.') == host }?.value.takeIf { handle != NONE }
+
+    /**
+     * The master named [host] is at [address] now (`Follow`): the tunnel up now goes there, behind the interface that is there
+     * where it can, so Android ends no connection. False where no tunnel is up or nothing changed. Blocks.
+     */
+    @Synchronized
+    fun moved(host: String, address: String): Boolean {
+        val key = known.keys.firstOrNull { it.lowercase().trimEnd('.') == host } ?: return false
+        if (handle == NONE || known[key] == address) return false
+        known[key] = address
+        val text = now
+        // the same config asked for again: up() would leave it as it is
+        now = ""
+        up(text)
+        return true
     }
 
     private fun service(): Service {
