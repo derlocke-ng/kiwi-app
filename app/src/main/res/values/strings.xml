@@ -1199,7 +1199,7 @@
     <string name="dials_asks">%1$s waits at a new address</string>
     <string name="dials_allow">Allow once</string>
     <string name="dials_allowed">Allowed until %1$s. Its boot system answers within 20 seconds.</string>
-    <string name="dials_silent">Not in this answer: %1$s</string>
+    <string name="dials_silent">Did not answer: %1$s</string>
     <string name="dials_ask">Allow %1$s once?</string>
     <string name="dials_ask_what">For 30 minutes, for its unlock only. Allow it only if it is where you expect it.</string>
     <string name="dials_note">No master knows the address yet. Open Kiwi to allow it once.</string>
