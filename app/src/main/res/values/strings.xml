@@ -668,6 +668,10 @@
     </plurals>
     <string name="notifications">Notifications</string>
     <string name="notes_more">More notifications</string>
+    <string name="restart_title">%1$s restarted</string>
+    <string name="restart_by_tang">Nobody planned it. Its disk opened by Tang.</string>
+    <string name="restart_by_tpm">Nobody planned it. Its disk opened by its TPM.</string>
+    <string name="restart_by_itself">Nobody planned it. Its disk opened by itself.</string>
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_removed">%1$s was removed.</string>
     <string name="notice_withdrawn">The invite is revoked.</string>
