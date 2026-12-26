@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Card
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.Icons
@@ -62,6 +65,7 @@ import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.SettingsItem
 import io.github.derlocke_ng.kiwi.core.SettingsLayout
+import io.github.derlocke_ng.kiwi.core.SettingsPages
 import io.github.derlocke_ng.kiwi.core.SettingsPart
 
 /**
@@ -81,6 +85,8 @@ fun SettingsScreen(
     saves: Int = 0,
     /** The section shown first (the pictures'). */
     start: String? = null,
+    /** Fetch and save the file at this path (Documents for audits); null: not offered. */
+    onDownload: ((path: String) -> Unit)? = null,
 ) {
     LaunchedEffect(host) { onRead() }
     // only this machine's form: one of another machine, read before, is not shown here
@@ -138,7 +144,7 @@ fun SettingsScreen(
             }
             if (read == null) return@Column
             if (layout != null) {
-                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it })
+                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it }, onDownload)
                 return@Column
             }
             if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
@@ -436,6 +442,7 @@ private fun PagesBody(
     onQuery: (String) -> Unit,
     onlySet: Boolean,
     onOnlySet: (Boolean) -> Unit,
+    onDownload: ((String) -> Unit)?,
 ) {
     val fields = remember(read) { read.groups.flatMap { it.fields }.associateBy { it.name } }
     val partsField = fields.values.firstOrNull { it.type == "modules" }
@@ -454,6 +461,7 @@ private fun PagesBody(
         open.parts.forEach { part ->
             when (part) {
                 is SettingsPart.Apps -> Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { FieldOf(part.field) }
+                SettingsPart.Documents -> if (onDownload != null) DocumentsCard(busy, onDownload)
                 is SettingsPart.Group -> {
                     val rows = part.rows.filter { r -> r.field.isEmpty() && r.expand.isEmpty() && !onlySet || r.field.isNotEmpty() && kept(r.field) || r.expand.any { kept(it.field) } }
                     if (rows.isEmpty()) return@forEach
@@ -539,7 +547,7 @@ private fun PagesBody(
     layout.items.forEach { it ->
         when (it) {
             is SettingsItem.Heading -> heading = it.text
-            is SettingsItem.Section -> if (shown(it) && layout.fieldsOf(it).any(::kept)) {
+            is SettingsItem.Section -> if (shown(it) && (layout.fieldsOf(it).any(::kept) || !onlySet && onDownload != null && SettingsPart.Documents in it.parts)) {
                 if (groups.lastOrNull()?.first != heading || groups.isEmpty()) groups.add(heading to mutableListOf())
                 groups.last().second.add(it)
             }
@@ -577,4 +585,30 @@ private fun PagesBody(
         }
     }
     if (listed == 0) Text(stringResource(R.string.settings_none_set), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Documents for audits: drafts written from what the network knows, in the language chosen, saved where the owner says. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun DocumentsCard(busy: Boolean, onSave: (String) -> Unit) {
+    var lang by rememberSaveable { mutableStateOf(SettingsPages.DOCUMENT_LANGUAGES.first().first) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.documents_what), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.documents_who), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.documents_language), Modifier.weight(1f))
+                SingleChoiceSegmentedButtonRow {
+                    SettingsPages.DOCUMENT_LANGUAGES.forEachIndexed { i, (value, name) ->
+                        SegmentedButton(
+                            selected = lang == value,
+                            onClick = { lang = value },
+                            shape = SegmentedButtonDefaults.itemShape(i, SettingsPages.DOCUMENT_LANGUAGES.size),
+                        ) { Text(name) }
+                    }
+                }
+            }
+            androidx.compose.material3.FilledTonalButton({ onSave(SettingsPages.documents(lang)) }, enabled = !busy) { Text(stringResource(R.string.documents_download)) }
+        }
+    }
 }

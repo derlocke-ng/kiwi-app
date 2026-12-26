@@ -2045,9 +2045,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             try {
                 io {
                     val size = here.outputStream().use { now.api.save(path, it) }
-                    if (path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP &&
-                        !io.github.derlocke_ng.kiwi.core.Backups.isTar(here.inputStream().use { i -> ByteArray(512).let { b -> b.copyOf(i.read(b).coerceAtLeast(0)) } })
-                    ) throw KiwiException(Problem.BadAnswer)
+                    val head = here.inputStream().use { i -> ByteArray(512).let { b -> b.copyOf(i.read(b).coerceAtLeast(0)) } }
+                    if (path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP && !io.github.derlocke_ng.kiwi.core.Backups.isTar(head)) throw KiwiException(Problem.BadAnswer)
+                    // a zip asked for and a page come back (the control node's settings with what went wrong): nothing kept
+                    if (path.substringBefore('?').endsWith(".zip") && !io.github.derlocke_ng.kiwi.core.SettingsPages.isZip(head)) throw KiwiException(Problem.BadAnswer)
                     (resolver.openOutputStream(to, "wt") ?: throw KiwiException(Problem.NotSaved)).use { out -> here.inputStream().use { it.copyTo(out) } }
                     val sum = here.inputStream().use { sha256Of(it) }
                     if (size == 0L || resolver.openInputStream(to)?.use { sha256Of(it) } != sum) throw KiwiException(Problem.NotSaved)
