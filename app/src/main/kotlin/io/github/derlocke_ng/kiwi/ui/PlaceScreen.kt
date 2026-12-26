@@ -109,7 +109,7 @@ internal fun PlaceScreen(
                 is Act.Open -> when {
                     act.to.startsWith("https://") -> ways.openUri(act.to)
                     // the same place another way (the Audit log's All, Changes, Backups; a filter): switched here
-                    onTab != null && machineOwn(act.to) == null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('?') -> onTab(act.to.substringBefore('#'))
+                    onTab != null && machineOwn(act.to) == null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('#').substringBefore('?') -> onTab(act.to)
                     else -> ways.open(act.to)
                 }
                 // a machine's install media are a GB: fetched from their own place, resumed and checked
