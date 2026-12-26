@@ -109,7 +109,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   key, unlocking makes no SSH key (`KitStore.kept`), and a join undoes only what it wrote (`KiwiVpn.restore`).
 - **A token that ends** (ten minutes, a restart of the control node) is renewed with the key in memory
   (`ControlApi.renew`); Kiwi locks only where the control node refuses that. No answer, or a gateway's 502 while it
-  starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. The stream's `gone` is only its own token run out:
+  starts, is `Problem.NoAnswer`: never an ended login, never an unknown phone. A 503 with `busy` (a job is running, kiwi-server
+  1276) is asked again after its Retry-After, 30 seconds at most (`ControlApi.busy`). The stream's `gone` is only its own token run out:
   opened again it gets a new one (until 23 Dec 2026 Kiwi locked itself there after ten minutes on the screen). Unlocking, 3 seconds of silence show
   the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
 - **A recovery key nobody wrote down** (`recoveryOpen`): Kiwi ended while it showed a new network's; it is kept nowhere, so Home
@@ -239,7 +240,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   does (take-in, adopt, routers, add; a password only in that body), signs in at netcup and
   lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
   downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
-  shows) for EtchDroid to write. No VMs yet (kiwi-server has none).
+  shows) for EtchDroid to write. A board's Image ready (kiwi-server 1255), on its page and on its setup step, is fetched the same way. No VMs yet (kiwi-server has none).
   A desktop's page (from its row) has its install media the same way and how it is installed
   (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
   machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.

@@ -401,7 +401,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar, LocalSilent provides (model.silentSince != null || model.downNow().any { it.control })) {
+    CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar, LocalFetchFile provides model::fetchFile, LocalSilent provides (model.silentSince != null || model.downNow().any { it.control })) {
     // how what the owner did ended, once, at the foot; a job left before its end has the way back to it
     val notices = remember { androidx.compose.material3.SnackbarHostState() }
     model.notice?.let { n ->

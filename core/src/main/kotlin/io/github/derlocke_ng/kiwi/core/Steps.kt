@@ -18,6 +18,8 @@ data class StepAction(
     val askAt: String?,
     val askAtHelp: String,
     val href: String,
+    /** A file to fetch into Downloads (a board's image, kiwi-server 1255), resumed and checked; [href] its page beside. */
+    val fetch: Act.Fetch? = null,
 )
 
 /**
@@ -88,8 +90,9 @@ object Steps {
         val label = a.text("label")?.takeIf { it.isNotEmpty() } ?: return null
         val job = a["job"] as? JsonObject
         val href = a.text("href").orEmpty()
+        val fetch = Places.actOf(a) as? Act.Fetch
         // a page path only, on the control node itself
-        if (job == null && !(href.startsWith("/") && !href.startsWith("//"))) return null
+        if (job == null && fetch == null && !(href.startsWith("/") && !href.startsWith("//"))) return null
         val ask = ((a["ask"] as? JsonObject)?.get("at") as? JsonObject)
         val needsAt = a.texts("needs").contains("at")
         return StepAction(
@@ -100,7 +103,8 @@ object Steps {
             confirm = a.text("confirm").orEmpty(),
             askAt = if (needsAt) ask?.text("label") ?: "" else null,
             askAtHelp = ask?.text("help").orEmpty(),
-            href = if (job == null) href else "",
+            href = if (job == null && (href.startsWith("/") && !href.startsWith("//"))) href else "",
+            fetch = fetch,
         )
     }
 }

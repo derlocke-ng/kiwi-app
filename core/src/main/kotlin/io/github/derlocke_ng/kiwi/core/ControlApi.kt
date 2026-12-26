@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -87,6 +88,7 @@ class ControlApi(
             .dns(lookup)
             .sslSocketFactory(tls, trust)
             .authenticator { _, response -> again(response) }
+            .addInterceptor(::busy)
             .addInterceptor(::asItWas)
             .apply { if (pin == null && caPem != null) addInterceptor(::whereItIs) }
             .addNetworkInterceptor(::tokenRefused)
@@ -148,6 +150,30 @@ class ControlApi(
         if (said?.text("error") == "role") throw KiwiException(if (said.text("needs") == "operator") Problem.OperatorOnly else Problem.AdminOnly)
         // (kiwi-modules 0.181.0 alone has the page without its mark: known by its title)
         if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)
+    }
+
+    /**
+     * The control node's "a job is running" (kiwi-server 1276: 503, `busy`, Retry-After, said at once with nothing done):
+     * asked again after the time it names, for [busyMostMs] at most; then its own sentence stands.
+     */
+    private fun busy(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val until = System.currentTimeMillis() + busyMostMs
+        var answer = chain.proceed(chain.request())
+        while (answer.code == 503) {
+            val wait = answer.header("Retry-After")?.toLongOrNull() ?: return answer
+            val said = runCatching { Json.parseToJsonElement(answer.peekBody(DOOR_PAGE).string()).jsonObject }.getOrNull()
+            if ((said?.get("busy") as? JsonPrimitive)?.booleanOrNull != true) return answer
+            val ms = wait.coerceIn(1, 10) * 1000
+            if (System.currentTimeMillis() + ms > until) return answer
+            answer.close()
+            try {
+                Thread.sleep(ms)
+            } catch (e: InterruptedException) {
+                throw java.io.InterruptedIOException("busy")
+            }
+            answer = chain.proceed(chain.request())
+        }
+        return answer
     }
 
     /**
@@ -723,3 +749,7 @@ fun sha256Of(input: java.io.InputStream): String {
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
+
+/** How long "a job is running" is asked again before its sentence is shown. */
+@Volatile
+internal var busyMostMs = 30_000L

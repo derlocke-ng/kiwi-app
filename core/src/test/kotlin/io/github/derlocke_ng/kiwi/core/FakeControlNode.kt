@@ -389,6 +389,11 @@ class FakeControlNode(
     @Volatile
     var hellosDeaf = 0
 
+    /** So many requests answered "a job is running" (kiwi-server 1276), with [busyAfter] as Retry-After. */
+    @Volatile
+    var busy = 0
+    var busyAfter = "1"
+
     /** So many logins are turned away with a 429, as too many at once are (kiwi-server 2.410). */
     @Volatile
     var hellosTurnedAway = 0
@@ -410,6 +415,13 @@ class FakeControlNode(
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
             if (vpnOnly) {
                 x.sendText(403, door)
+                return@createContext
+            }
+            if (busy > 0 && x.requestURI.path != "/api/controller/hello") {
+                busy--
+                x.responseHeaders.add("Retry-After", busyAfter)
+                x.responseHeaders.add("Content-Type", "application/json")
+                x.sendText(503, """{"error": "A job is running: try again in a moment.", "busy": true}""")
                 return@createContext
             }
             if (hellosDeaf > 0 && x.requestURI.path == "/api/controller/hello") {

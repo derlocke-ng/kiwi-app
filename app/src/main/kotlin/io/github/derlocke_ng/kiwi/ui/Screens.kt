@@ -1797,9 +1797,13 @@ internal fun linked(line: String, links: List<Pair<String, String>>, onPage: (St
     }
 }
 
+/** A big file of the control node fetched into Downloads (a board's image), where Kiwi can; null in pictures. */
+internal val LocalFetchFile = androidx.compose.runtime.compositionLocalOf<((io.github.derlocke_ng.kiwi.core.Act.Fetch) -> Unit)?> { null }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
+    val fetchFile = LocalFetchFile.current
     // a button that asks first (a confirm, or the machine's address right now): "machine|label"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var at by rememberSaveable { mutableStateOf("") }
@@ -1846,7 +1850,9 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             c.actions.forEachIndexed { i, a ->
                                 val go = {
+                                    val fetch = a.fetch
                                     when {
+                                        fetch != null && fetchFile != null -> fetchFile(fetch)
                                         a.href.isNotEmpty() -> onPage(a.href)
                                         a.confirm.isNotEmpty() || a.askAt != null -> { at = ""; asking = "${c.machine}|${a.label}" }
                                         else -> onStep(a, "")

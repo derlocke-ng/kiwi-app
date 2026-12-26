@@ -60,4 +60,23 @@ class StepsTest {
         )!!
         org.junit.Assert.assertEquals(listOf("Role" to "/hosts/kumquat?tab=settings&section=role"), card.links)
     }
+
+    @Test
+    fun `a board's image ready has a Download that fetches the file itself, its page beside`() {
+        val sum = "ab".repeat(32)
+        val card = Steps.card(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"machine": "node1", "role": "node", "phase": "install", "title": "Image ready", "text": "node1.img.xz, 812 MB, SHA-256 $sum",
+                "actions": [{"download": "/api/machines/node1/media", "name": "node1.img.xz", "size": 851443712, "sha256": "$sum", "href": "/hosts/node1/media",
+                  "type": "download", "label": "Download", "do": "media-file:node1"},
+                 {"label": "Remove image", "do": "media-drop:node1", "post": "/hosts/node1/media/drop", "fields": {"back": "media"}},
+                 {"label": "Set it up", "job": {"action": "setup", "hosts": ["node1"]}}]}""",
+            ) as kotlinx.serialization.json.JsonObject,
+        )!!
+        val download = card.actions.first()
+        assertEquals("Download", download.label)
+        assertEquals(Act.Fetch("/api/machines/node1/media", "node1.img.xz", 851443712, sum), download.fetch)
+        assertEquals("/hosts/node1/media", download.href)
+        assertEquals(listOf("Download", "Set it up"), card.actions.map { it.label })
+    }
 }
