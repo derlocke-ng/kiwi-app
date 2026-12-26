@@ -37,7 +37,16 @@ data class EraseRow(
 }
 
 /** Where a person has data, as Erase everywhere lists it: each part, how long backups keep it, the parts that did not answer. */
-data class ErasePlan(val name: String, val rows: List<EraseRow>, val backups: String, val failing: List<String>, val anything: Boolean, val error: String?)
+/** [backupsAt]: the backup server whose retention [backups] is, where it is set (kiwi-server 1254); "" not said. */
+data class ErasePlan(
+    val name: String,
+    val rows: List<EraseRow>,
+    val backups: String,
+    val failing: List<String>,
+    val anything: Boolean,
+    val error: String?,
+    val backupsAt: String = "",
+)
 
 /** Jabber's own sign-up, where the network has one: who waits for an address, its invite codes. */
 data class JabberView(val waiting: List<Request>, val invites: List<InviteCode>)
@@ -134,6 +143,7 @@ object Accounts {
             failing = j.texts("failing"),
             anything = j.flag("anything"),
             error = j.text("error"),
+            backupsAt = (j["backups"] as? JsonObject)?.text("at")?.takeIf { isDeviceName(it) }.orEmpty(),
         )
     }
 

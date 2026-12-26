@@ -789,7 +789,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
                         steps = model.steps,
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
-                        onPage = openPage,
+                        onPage = openStep,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onPublishRestored = { without -> model.publishRestored(without) },
                         me = session.membership.name,
@@ -1284,7 +1284,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/accounts/erase/{name}") { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    EraseScreen(name, model.erasePlan, model.accountBusy, { model.readErase(name) }) { parts ->
+                    EraseScreen(name, model.erasePlan, model.accountBusy, { model.readErase(name) }, onRetention = { m ->
+                        navController.navigate("${Destination.Machines.route}/$m/settings?section=mod%3Abackup-server")
+                    }) { parts ->
                         model.erase(name, parts) { job -> navController.popIfOn(entry); toJob(job) }
                     }
                 }

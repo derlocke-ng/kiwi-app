@@ -36,6 +36,8 @@ data class SetupCard(
     val rebuild: Boolean,
     /** The page moves onto the VPN: whether a device that may open it there has connected; null: not said (before kiwi-server 2.366). */
     val reached: Boolean? = null,
+    /** The words in [text] that lead to where a setting is set (kiwi-server 1254): (words, page path). */
+    val links: List<Pair<String, String>> = emptyList(),
 )
 
 object Steps {
@@ -73,6 +75,11 @@ object Steps {
                 movesTo = s.text("moves_to")?.takeIf { it.startsWith("https://") },
                 rebuild = s.flag("rebuild"),
                 reached = (s["reach"] as? JsonObject)?.flag("ok"),
+                links = s.objects("links").mapNotNull { l ->
+                    val words = l.text("words")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val go = l.text("go")?.takeIf { it.startsWith("/") && !it.startsWith("//") } ?: return@mapNotNull null
+                    words to go
+                },
             )
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +34,15 @@ import io.github.derlocke_ng.kiwi.core.EraseRow
  * the ticked parts delete it, then the account goes, as a job. Cannot be undone.
  */
 @Composable
-fun EraseScreen(name: String, plan: Shown<ErasePlan>, busy: Boolean, onRead: () -> Unit, onErase: (parts: List<String>) -> Unit) {
+fun EraseScreen(
+    name: String,
+    plan: Shown<ErasePlan>,
+    busy: Boolean,
+    onRead: () -> Unit,
+    /** The backup server's retention, where it is set (its settings). */
+    onRetention: (machine: String) -> Unit = {},
+    onErase: (parts: List<String>) -> Unit,
+) {
     LaunchedEffect(name) { if (plan.value?.name != name) onRead() }
     val seen = plan.value?.takeIf { it.name == name }
     var ticked by remember(seen) { mutableStateOf(seen?.rows.orEmpty().filter { it.choosable && it.tick }.map { it.key }.toSet()) }
@@ -71,6 +80,10 @@ fun EraseScreen(name: String, plan: Shown<ErasePlan>, busy: Boolean, onRead: () 
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
         )
+        // how long they keep it is set at that backup server
+        if (seen.backups.isNotEmpty() && seen.backupsAt.isNotEmpty()) {
+            OutlinedButton({ onRetention(seen.backupsAt) }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.erase_retention)) }
+        }
         if (seen.failing.isNotEmpty()) {
             Text(stringResource(R.string.erase_failing, seen.failing.joinToString(", ")), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

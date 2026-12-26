@@ -48,4 +48,16 @@ class StepsTest {
         }
         FakeControlNode(old = true).use { node -> assertEquals(emptyList<SetupCard>(), Steps.read(loggedIn(node))) }
     }
+
+    @Test
+    fun `the words that lead to a setting, only to a page of the control node`() {
+        val card = Steps.card(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"machine": "kumquat", "phase": "bare", "title": "No role yet.", "text": "Set it in its settings, under Role.",
+                "links": [{"words": "Role", "go": "/hosts/kumquat?tab=settings&section=role"}, {"words": "x", "go": "https://elsewhere"},
+                {"words": "", "go": "/recovery"}, {"words": "y", "go": "//elsewhere"}]}""",
+            ) as kotlinx.serialization.json.JsonObject,
+        )!!
+        org.junit.Assert.assertEquals(listOf("Role" to "/hosts/kumquat?tab=settings&section=role"), card.links)
+    }
 }

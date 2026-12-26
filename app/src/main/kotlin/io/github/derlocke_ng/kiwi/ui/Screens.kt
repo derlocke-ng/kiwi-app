@@ -1777,6 +1777,25 @@ private fun Pill(text: String, color: Color = MaterialTheme.colorScheme.surface.
 }
 
 /** The machines still to set up, each with its words and buttons as the control node gives them. */
+/** [line] with each of [links]' words, where they stand in it, a link to its page. */
+@Composable
+internal fun linked(line: String, links: List<Pair<String, String>>, onPage: (String) -> Unit): androidx.compose.ui.text.AnnotatedString {
+    val style = androidx.compose.ui.text.TextLinkStyles(
+        androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+    )
+    val spans = links.mapNotNull { (words, go) -> line.indexOf(words).takeIf { it >= 0 }?.let { Triple(it, it + words.length, go) } }
+        .sortedBy { it.first }.fold(emptyList<Triple<Int, Int, String>>()) { kept, s -> if (kept.lastOrNull()?.let { s.first < it.second } == true) kept else kept + s }
+    return androidx.compose.ui.text.buildAnnotatedString {
+        var i = 0
+        spans.forEach { (from, to, go) ->
+            append(line.substring(i, from))
+            withLink(androidx.compose.ui.text.LinkAnnotation.Clickable(go, style) { onPage(go) }) { append(line.substring(from, to)) }
+            i = to
+        }
+        append(line.substring(i))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
@@ -1820,7 +1839,8 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
                         }
                     }
                     if (c.title.isNotEmpty()) Text(c.title)
-                    c.text.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    // the words that name a setting lead to where it is set (kiwi-server 1254)
+                    c.text.forEach { Text(linked(it, c.links, onPage), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                     if (c.actions.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             c.actions.forEachIndexed { i, a ->
