@@ -11,7 +11,7 @@ entry, against Kiwi v0.1.586. Kiwi draws a place from its JSON (`Places`), so "s
 | Activity, Devices, Accounts, Access rules, Linked networks | same | places; the CA certificate is fetched into Downloads, its SHA-256 checked |
 | Backups, Recovery plan, Disk unlock | same | places |
 | Controllers, Rotate keys, Module sources, Compliance, Help | same | places |
-| Network settings, a machine's Settings | differs: Kiwi's own screen | draws the place's `pages` part (sections, groups, Documents for audits); saves by `/api/settings` |
+| Network settings, a machine's Settings | differs: Kiwi's own screen | draws the place's `pages` part (sections, groups, Documents for audits, a setting's own buttons as Disks it has…); saves by `/api/settings` |
 | Find | same results | Kiwi's Search screen asks `/find` |
 | (This phone: VPN, Service directory, App lock, About) | Kiwi only | the phone's own |
 
