@@ -148,6 +148,16 @@ class PlacesTest {
         assertEquals("", Places.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"place": {"parts": []}}""") as kotlinx.serialization.json.JsonObject)!!.error)
     }
 
+    /** What the role may not do is told apart from Kiwi Server's own; an older control node says neither. */
+    @Test
+    fun aPlaceSaysWhatTheRoleMayNotDo() {
+        val answer = Places.of(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"place": {"parts": []}, "acts": {"render-all": null, "update-all": null}, "refused": {"update-all": "operator"}}""",
+        ) as kotlinx.serialization.json.JsonObject)!!
+        assertEquals(mapOf("update-all" to "operator"), answer.refused)
+        assertEquals(null, Places.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"place": {"parts": []}}""") as kotlinx.serialization.json.JsonObject)!!.refused)
+    }
+
     @Test
     fun `a file is a download by its type, and the network backup by its path from an older control node`() {
         fun act(json: String) = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(json))

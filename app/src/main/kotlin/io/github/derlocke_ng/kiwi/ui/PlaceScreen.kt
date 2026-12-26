@@ -154,12 +154,17 @@ internal fun PlaceScreen(
             dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    val inKiwiServer = stringResource(R.string.in_kiwi_server)
+    val adminOnly = stringResource(R.string.problem_admin_only)
+    val operatorOnly = stringResource(R.string.problem_operator_only)
     val hands = PlaceHands(
         // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
         has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
         slot = slot,
         busy = ways.busy,
+        // (only where the control node says what a role may not do: else null is Kiwi Server's own or a role's, not told apart)
+        elsewhere = { doing -> answer?.refused?.let { refused -> if (acts?.containsKey(doing) == true && acts[doing] == null) refused[doing]?.let { if (it == "operator") operatorOnly else adminOnly } ?: inKiwiServer else null } },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull
     val checkLabel = stringResource(R.string.check_now)

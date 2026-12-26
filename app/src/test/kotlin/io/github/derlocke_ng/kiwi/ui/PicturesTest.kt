@@ -394,6 +394,10 @@ class PicturesTest {
     fun licence() = picture("licence", dark = true) { LicenceScreen("kiwi") }
 
     @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
+    fun onAComputer() = picture("on-a-computer", dark = true) { OnAComputerScreen {} }
+
+    @Test
     fun placeCompliance() = picture("place-compliance") {
         PlaceScreen("/compliance?rule=NIS2", io.github.derlocke_ng.kiwi.Shown(value = place("compliance")), {}, noWays)
     }
