@@ -954,6 +954,7 @@
     <string name="fetch_how_far">%1$s of %2$s</string>
     <string name="fetch_done">%1$s is in Downloads</string>
     <string name="fetch_done_line">Checksum checked. Write it with an image writer.</string>
+    <string name="fetch_done_file">Checksum checked.</string>
     <string name="fetch_stopped">%1$s: stopped</string>
     <string name="fetch_stopped_line">It goes on where it stopped.</string>
     <string name="fetch_failed">%1$s: not downloaded</string>

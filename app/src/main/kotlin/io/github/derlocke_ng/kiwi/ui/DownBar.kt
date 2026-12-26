@@ -236,7 +236,7 @@ internal fun FetchRow(f: io.github.derlocke_ng.kiwi.MediaFetch, onStop: () -> Un
                     )
                     val line = when (f.state) {
                         "running" -> if (f.total > 0) stringResource(R.string.fetch_how_far, sizeWords(f.done), sizeWords(f.total)) else sizeWords(f.done)
-                        "done" -> stringResource(R.string.fetch_done_line)
+                        "done" -> stringResource(if (isImage(f.file)) R.string.fetch_done_line else R.string.fetch_done_file)
                         "done-own" -> stringResource(R.string.media_fetched_own, f.file)
                         "stopped" -> stringResource(R.string.fetch_stopped_line)
                         else -> if (f.problem == io.github.derlocke_ng.kiwi.core.Problem.WrongSum) stringResource(R.string.fetch_wrong_sum) else f.problem?.let { stringResource(it.text()) }.orEmpty()
@@ -296,3 +296,7 @@ private fun shareFile(context: android.content.Context, f: io.github.derlocke_ng
         .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { context.startActivity(android.content.Intent.createChooser(send, f.file).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
+
+/** A disk image is written to a stick with an image writer; any other file (a CA certificate) is only kept. */
+internal fun isImage(file: String): Boolean =
+    file.lowercase().removeSuffix(".xz").removeSuffix(".zst").removeSuffix(".gz").substringAfterLast('.', "") in setOf("iso", "img", "raw")
