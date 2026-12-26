@@ -21,7 +21,7 @@ class KiwiApplication : Application() {
         PhoneClock.steady = SystemClock::elapsedRealtime
         // Android's own network time (13 and newer): there without the VPN, and with a clock set by hand
         if (Build.VERSION.SDK_INT >= 33) PhoneClock.network = { runCatching { SystemClock.currentNetworkTimeClock().millis() }.getOrNull() }
-        vpn = KiwiVpn(this)
+        vpn = atStart { KiwiVpn(this) }
         // the system starts the VPN by itself: always-on, or after the app was stopped
         Engine.alwaysOn = { vpn.alwaysOn() }
     }
