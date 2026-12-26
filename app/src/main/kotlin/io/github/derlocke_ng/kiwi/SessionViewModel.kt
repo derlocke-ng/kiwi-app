@@ -301,6 +301,9 @@ data class Shown<T>(
 
 class SessionViewModel(app: Application, private val restore: androidx.lifecycle.SavedStateHandle) : AndroidViewModel(app) {
     companion object {
+        /** How long a join's own key may go without a handshake before the one-time place carries the phone again. */
+        const val OWN_KEY_WAIT_MS = 20_000L
+
         /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
         const val JOIN_WAITS_MS = 16 * 60 * 1000L
         const val JOIN_ASK_EVERY_S = 3
@@ -2423,7 +2426,27 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         while (true) {
             try {
                 val (config, sum) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
-                if (!vpn.use(config, placeName, sum)) return now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
+                // the config as the login's look reads it (POST's answer is written otherwise), with one address with every
+                // master and the keys being rotated: else that look takes it again a few seconds later, on a new interface
+                val info = io { runCatching { Devices.find(now.api, placeName) }.getOrNull() }
+                val key = WireKey.privateOf(config)
+                val same = if (info != null && key != null) WireKey.fill(info.config, key) else null
+                // the one-time place as it runs: back to it while no master takes the own key yet
+                val onJoin = vpn.keptNow()?.takeIf { it.name == joinPlace }
+                var waited = 0
+                while (true) {
+                    if (!vpn.use(same ?: config, placeName, if (same != null) info?.sum ?: sum else sum, info?.next.orEmpty(), info?.one, keepKey = true)) {
+                        if (onJoin != null) vpn.restore(onJoin)
+                        return now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
+                    }
+                    if (onJoin == null || vpn.answeredWithin(OWN_KEY_WAIT_MS)) break
+                    // the masters have not taken the own key yet: the one-time place goes on carrying the phone, the own
+                    // one is tried again; after the last try at the next login (the VPN is still on the one-time place)
+                    vpn.restore(onJoin)
+                    if (++waited >= 4) return now
+                    delay(3000)
+                }
+                io { vpn.forgetPending(placeName) }
                 // the one-time place is no longer needed: the control node would take it off within the hour too
                 io { runCatching { Devices.remove(now.api, joinPlace) } }
                 return now

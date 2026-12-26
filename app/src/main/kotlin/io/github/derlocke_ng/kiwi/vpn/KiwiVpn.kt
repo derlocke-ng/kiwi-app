@@ -268,11 +268,17 @@ class KiwiVpn(
      * For joining with a phone's one code: first its one-time place, then its own. The owner
      * allowed the app to be the phone's VPN before ([consent]).
      */
-    suspend fun use(config: String, name: String, sum: String = ""): Boolean {
+    suspend fun use(config: String, name: String, sum: String = "", next: List<NextKey> = emptyList(), one: OneAddress? = null, keepKey: Boolean = false): Boolean {
         removedName = null
-        // on by itself only where it was for this same place: another network's sites are not this one's
-        val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }) }
-        if (up) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
+        // on by itself only where it was for this same place: another network's sites are not this one's;
+        // [one] at once, as the login's look would bring it, else the interface is made again a few seconds later
+        val up = change {
+            val full = mine(config, it)
+            val keys = runCatching { Wire.keysFor(Wire.parse(full), next, emptyMap()) }.getOrDefault(emptyMap())
+            VpnKept(full, name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }, next = next, keys = keys, one = one)
+        }
+        // [keepKey]: kept until a master answered it (a join's own key), else a place made with it could not be taken again
+        if (up && !keepKey) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
         return up && seen.problem == null
     }
 
@@ -285,6 +291,19 @@ class KiwiVpn(
             if (store.unreadable) load()
             kept
         }
+    }
+
+    /**
+     * Whether a master shook hands with the tunnel that runs within [ms]: a join's own key, which the masters take some
+     * seconds after the control node made the place (its one-time place still works meanwhile).
+     */
+    suspend fun answeredWithin(ms: Long): Boolean = withContext(Dispatchers.IO) {
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (runCatching { engine.stats().values.any { it.heard != null } }.getOrDefault(false)) return@withContext true
+            kotlinx.coroutines.delay(250)
+        }
+        false
     }
 
     /** [previous] back as it was (the phone's own key in it), or the one-time place gone where one was taken. */
