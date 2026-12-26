@@ -54,11 +54,12 @@ data class Group(
     val off: Boolean = false,
 )
 
-/** The settings of one machine ([host]) or, with null, of every machine. */
-data class SettingsForm(val host: String?, val groups: List<Group>)
+/** The settings of one machine ([host]) or, with null, of every machine; [layout]: as the page lays them out, null from an older control node. */
+data class SettingsForm(val host: String?, val groups: List<Group>, val layout: SettingsLayout? = null)
 
 /** What saving said: how many settings were written, the job that applies them, and what was wrong (then nothing was saved). */
-data class Saved(val saved: Int, val job: String?, val error: String?, val wrong: Map<String, String>)
+/** [said]: what brings it to the machines, in the page's words ("The machines take it within a minute"); "" from an older control node. */
+data class Saved(val saved: Int, val job: String?, val error: String?, val wrong: Map<String, String>, val said: String = "")
 
 /** A field changed in the app: text, yes or no, a module list; or a secret cleared. */
 sealed interface Change {
@@ -74,9 +75,22 @@ sealed interface Change {
  * the form and hands over what the owner typed.
  */
 object Settings {
-    fun read(api: ControlApi, host: String?): SettingsForm {
+    /** [section]: the one asked for (a link of the page), which the page names as it is now. */
+    fun read(api: ControlApi, host: String?, section: String? = null): SettingsForm {
         if (host != null && !isControllerName(host)) throw KiwiException(Problem.BadName)
-        val j = answered(api.call("GET", "/api/settings" + (host?.let { "?host=$it" } ?: "")))
+        val form = of(answered(api.call("GET", "/api/settings" + (host?.let { "?host=$it" } ?: ""))))
+        // the page's layout (kiwi-server 2.4xx): where it cannot be read, Kiwi's own as before
+        val layout = try {
+            SettingsPages.of(Places.read(api, SettingsPages.path(host, section))?.place)
+        } catch (e: KiwiException) {
+            if (e.problem == Problem.LoggedOut) throw e
+            null
+        }
+        return form.copy(layout = layout)
+    }
+
+    /** The form as `/api/settings` gives it. */
+    fun of(j: JsonObject): SettingsForm {
         return SettingsForm(
             host = j.text("host"),
             groups = j.objects("groups").map { g ->
@@ -123,7 +137,7 @@ object Settings {
             is JsonPrimitive -> s.content.toIntOrNull() ?: 0
             else -> 0
         }
-        return Saved(saved, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap())
+        return Saved(saved, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap(), j.text("said").orEmpty())
     }
 
     private fun field(f: JsonObject): Field? {

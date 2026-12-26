@@ -51,6 +51,7 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.DownService
 import io.github.derlocke_ng.kiwi.core.PageBanner
 import io.github.derlocke_ng.kiwi.core.PageFact
+import io.github.derlocke_ng.kiwi.core.PageWaiting
 import io.github.derlocke_ng.kiwi.core.PageProblem
 import io.github.derlocke_ng.kiwi.core.PageService
 import io.github.derlocke_ng.kiwi.core.PageShortcut
@@ -130,11 +131,15 @@ private fun Rows(count: Int, row: @Composable (Int) -> Unit) {
     }
 }
 
-/** Home's first sentence, in its level. */
+/** Home's first sentence, in its level; where it counts machines with problems, a tap shows them in the table. */
 @Composable
-internal fun BannerCard(banner: PageBanner) {
+internal fun BannerCard(banner: PageBanner, onTo: (String) -> Unit = {}) {
     PageCard(Modifier.padding(top = 8.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().let { if (banner.to.isNotEmpty()) it.clickable { onTo(banner.to) } else it }.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             when (banner.level) {
                 "warn", "bad" -> Icon(Icons.Filled.Warning, contentDescription = null, tint = State.Warn.tone().color)
                 "ok" -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = State.Ok.tone().color)
@@ -142,9 +147,11 @@ internal fun BannerCard(banner: PageBanner) {
             }
             Text(
                 banner.text,
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (banner.level == "dim") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
+            if (banner.to.isNotEmpty()) Icon(AreaIcons["go"], contentDescription = null)
         }
     }
 }
@@ -168,6 +175,27 @@ internal fun TileGrid(tiles: List<PageTile>, onTo: (String) -> Unit) {
                     }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Overview's counts as chips under the problems (kiwi-server 1248: the tiles were big on a phone): its number in its level, then its words. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TileChips(tiles: List<PageTile>, onTo: (String) -> Unit) {
+    if (tiles.isEmpty()) return
+    FlowRow(Modifier.padding(horizontal = Side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.forEach { t ->
+            Card(
+                Modifier.let { if (t.to.isNotEmpty()) it.clip(RoundedCornerShape(50)).clickable { onTo(t.to) } else it },
+                shape = RoundedCornerShape(50),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = levelColor(t.level), maxLines = 1)
+                    Text(t.words, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -224,13 +252,48 @@ internal fun PageProblems(problems: List<PageProblem>, onMachine: (String) -> Un
 
 /** A card of facts: a label on the left, its value on the right. */
 @Composable
-internal fun Facts(title: String, facts: List<PageFact>) {
+internal fun Facts(title: String, facts: List<PageFact>, onTo: (String) -> Unit = {}) {
     if (facts.isEmpty()) return
     PageSection(title)
     Rows(facts.size) { i ->
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(facts[i].label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(facts[i].value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        val f = facts[i]
+        // a fact leads to where it is set (kiwi-server 1248)
+        Row(
+            Modifier.fillMaxWidth().let { if (f.to.isNotEmpty()) it.clickable { onTo(f.to) } else it }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(f.value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+            if (f.to.isNotEmpty()) Icon(AreaIcons["go"], contentDescription = null)
+        }
+    }
+}
+
+/** Overview's "Waiting for unlock", first after its first line: each machine with Unlock disk, and Unlock all for several. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WaitingForUnlock(waiting: List<PageWaiting>, all: PageButton?, onMachine: (String) -> Unit, onButton: (machine: String, PageButton) -> (() -> Unit)?) {
+    if (waiting.isEmpty()) return
+    val everyOne = all?.let { onButton("", it) }
+    PageSection(stringResource(R.string.waiting_for_unlock)) {
+        if (all != null && everyOne != null) OutlinedButton(onClick = everyOne) { Text(all.label) }
+    }
+    Rows(waiting.size) { i ->
+        val w = waiting[i]
+        Row(
+            Modifier.fillMaxWidth().clickable { onMachine(w.machine) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Dot(State.Warn)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(w.machine, style = MaterialTheme.typography.bodyLarge)
+                if (w.text.isNotEmpty()) Text(w.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            w.buttons.mapNotNull { b -> onButton(w.machine, b)?.let { b.label to it } }.forEach { (label, go) ->
+                androidx.compose.material3.Button(onClick = go) { Text(label) }
+            }
         }
     }
 }
@@ -406,14 +469,24 @@ private val PAGE_ROUTES = mapOf(
 internal fun kiwiRoute(to: String): String? {
     if ('#' in to) return null
     val path = to.substringBefore('?').trimEnd('/').ifEmpty { if (to.startsWith("/")) "/" else "" }
-    PAGE_ROUTES[path]?.let { return it }
+    PAGE_ROUTES[path]?.let { return if (it.endsWith("settings")) it + sectionOf(to) else it }
+    // a machine's settings by their own address (a setup step, Disk unlock's Allowed networks)
+    Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/settings$").find(path)?.let { return "machines/${it.groupValues[1]}/settings" + sectionOf(to) }
     // Restore… at a machine: the page's is HTML only, Kiwi has the screen itself
     Regex("^/backups/([a-z0-9][a-z0-9-]{0,62})$").find(path)?.let { return "machines/${it.groupValues[1]}/snapshots" }
     val name = Regex("^/(?:hosts|machines)/([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: Regex("^logins:([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: return null
     // its Settings tab is a page of its own in Kiwi
-    return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" else "machines/$name"
+    return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" + sectionOf(to) else "machines/$name"
+}
+
+/** The settings section a link of the page names (`?section=base:Machine`), for Kiwi's route: "" where it names none. */
+internal fun sectionOf(to: String): String {
+    val raw = Regex("[?&]section=([^&#]*)").find(to)?.groupValues?.get(1) ?: return ""
+    val name = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault("")
+    if (name.isEmpty() || name.length > 80 || name.any { it.isISOControl() }) return ""
+    return "?section=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
 }
 
 /** What a machine's page leads to and Kiwi has itself: folds of the page (`/hosts/NAME#rebuild`), which are no place, and the Move page, HTML only. */

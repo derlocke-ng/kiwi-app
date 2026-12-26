@@ -359,6 +359,9 @@
     <string name="ring_off">Turn off network unlock</string>
     <string name="open_for_a_while">Unlock window: %1$d min</string>
     <string name="job_window">Unlock window</string>
+    <string name="job_self_unlock_on">Turn self-unlock on</string>
+    <string name="job_self_unlock_off">Turn self-unlock off</string>
+    <string name="job_nbde_tang">Set up Tang</string>
     <string name="devices">Devices</string>
     <string name="devices_what">On the VPN by a WireGuard config</string>
     <string name="devices_none">No devices yet.</string>
@@ -450,6 +453,7 @@
     <string name="state_unknown">Pending</string>
     <string name="next">Next</string>
     <string name="problems">Problems</string>
+    <string name="waiting_for_unlock">Waiting for unlock</string>
     <string name="notes">Notes</string>
     <string name="modules">Apps</string>
     <string name="admin">admin</string>

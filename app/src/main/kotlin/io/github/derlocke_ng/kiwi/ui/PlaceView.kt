@@ -112,6 +112,8 @@ internal data class PlaceHands(
     val slot: @Composable (name: String, part: JsonObject) -> Unit = { _, _ -> },
     /** Whether something is being sent now: the buttons wait. */
     val busy: Boolean = false,
+    /** A row's drop-down that acts at once (kiwi-server 1228): its `do`, where `%s` stands for [value], the value chosen. */
+    val pick: (doing: String, value: String) -> Unit = { doing, value -> doIt(doing.replace("%s", value), emptyList(), null) },
 )
 
 /** The parts of a place, in their order. */
@@ -193,7 +195,8 @@ private fun AdwButton(b: JsonObject, hands: PlaceHands, typed: () -> List<Pair<S
             onClick, enabled = !hands.busy, shape = shape, contentPadding = pad,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
         ) { Text(label, fontWeight = FontWeight.Bold) }
-        "flat" -> TextButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
+        // (the page's flat button is a button here too: an action never looks like plain text)
+        "flat" -> OutlinedButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
         else -> FilledTonalButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
     }
 }
@@ -333,6 +336,15 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         }
         return
     }
+    // a drop-down that acts at once (At boot, Required responses): the page's AdwComboRow
+    r.o("choice")?.let { c ->
+        val doing = c.s("do")
+        if (doing.isNotEmpty() && hands.has(doing)) {
+            val options = c.a("options").mapNotNull { o -> (o as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }
+            ChoiceRow(title, r.s("sub"), options, c.s("value"), r.s("info"), enabled = !hands.busy) { v -> if (v != c.s("value")) hands.pick(doing, v) }
+            return
+        }
+    }
     if (r.b("off")) {
         Column(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
@@ -389,7 +401,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             if (r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             r.o("switch")?.let { sw ->
                 val doing = sw.s("do")
-                if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), null) }, enabled = !hands.busy)
+                if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), askOf(sw)) }, enabled = !hands.busy)
             }
             InfoMark(r.s("info"), telling)
             beside?.let { AdwButton(it, hands, small = true); Spacer(Modifier.width(8.dp)) }
@@ -495,13 +507,25 @@ private fun PlaceCode(p: JsonObject) {
 @Composable
 private fun PlaceNote(p: JsonObject, hands: PlaceHands) {
     Column(Modifier.padding(horizontal = Side, vertical = 8.dp)) {
-        Text(p.s("text"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // a warning's colour and dot (nothing sets a machine in RAM up again)
+        if (p.b("warn")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AdwDot("warn")
+                Spacer(Modifier.width(8.dp))
+                Text(p.s("text"), style = MaterialTheme.typography.bodySmall, color = levelOf("warn").tone().color)
+            }
+        } else {
+            Text(p.s("text"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         (p["links"] as? JsonArray)?.forEach { l ->
             val pair = l as? JsonArray ?: return@forEach
             val label = pair.getOrNull(0)?.str().orEmpty()
             val go = pair.getOrNull(1)?.str().orEmpty()
             if (go.isNotEmpty() && hands.has(go)) {
-                Text(label, Modifier.clickable { hands.doIt(go, emptyList(), null) }.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(
+                    { hands.doIt(go, emptyList(), null) }, Modifier.padding(top = 6.dp), enabled = !hands.busy,
+                    shape = RoundedCornerShape(9.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) { Text(label, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -628,14 +652,14 @@ private fun EntryRow(label: String, hint: String, value: String, password: Boole
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, info: String = "", onChange: (String) -> Unit) {
+internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, String>>, value: String, info: String = "", enabled: Boolean = true, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val chosen = options.firstOrNull { it.first == value }?.second ?: value
     // a long one (a sentence) stands under the title: beside it, it would leave the title one letter's width
     val below = chosen.length > 24
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // the menu opens under the whole row and is as wide: never a box beside its arrow
-        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = Modifier.weight(1f)) {
+        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it && enabled }, modifier = Modifier.weight(1f)) {
             Row(
                 Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

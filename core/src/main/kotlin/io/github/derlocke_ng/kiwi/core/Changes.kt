@@ -26,7 +26,13 @@ class Changes(private val api: ControlApi) : AutoCloseable {
      * out (ten minutes), which says nothing of the login. Opened again it gets a new token as every request does, and only
      * where the control node refuses that one is it [Problem.LoggedOut].
      */
-    fun watch(onDown: (List<Down>) -> Unit = {}, onWaiting: (List<Wait>) -> Unit = {}, onChange: (mark: String) -> Unit) {
+    fun watch(
+        onDown: (List<Down>) -> Unit = {},
+        onWaiting: (List<Wait>) -> Unit = {},
+        /** The applying bar changed (kiwi-server 2.439, `applying` {bar}): it is read again, its end with the page's word. */
+        onApplying: () -> Unit = {},
+        onChange: (mark: String) -> Unit,
+    ) {
         var event = ""
         var data = ""
         var over = false
@@ -39,6 +45,7 @@ class Changes(private val api: ControlApi) : AutoCloseable {
                         "change" -> onChange(markOf(data))
                         "down" -> jsonOfEvent(data)?.let { Down.of(it) }?.let(onDown)
                         "waiting" -> jsonOfEvent(data)?.let { onWaiting(Watch.waitingOf(it)) }
+                        "applying" -> onApplying()
                         "gone" -> over = true
                     }
                     event = ""
