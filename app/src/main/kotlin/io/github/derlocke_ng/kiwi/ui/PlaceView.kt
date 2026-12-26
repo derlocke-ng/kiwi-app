@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.ui.theme.tone
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -211,16 +212,18 @@ internal fun InfoMark(text: String, open: MutableState<Boolean> = remember { mut
 /** ⋮ with its entries, a line between sections, each with its line under it; greyed where it cannot be now. */
 @Composable
 internal fun AdwMenu(entries: List<JsonObject>, hands: PlaceHands, title: String) {
+    // in its sections, as ui.menu_lines has them: Remove… and the like (`apart`) last, in one of their own
     val shown = entries.filter { it.s("do").isNotEmpty() && hands.has(it.s("do")) }
+        .withIndex().sortedWith(compareBy({ menuSection(it.value) }, { it.index })).map { it.value }
     if (shown.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, Modifier.size(40.dp)) { Icon(Icons.Filled.MoreVert, contentDescription = title) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            var section: String? = null
+            var section = 0
             shown.forEachIndexed { i, e ->
-                val s = e["section"]?.str()
-                if (i > 0 && s != null && s != section) HorizontalDivider()
+                val s = menuSection(e)
+                if (i > 0 && s != section) HorizontalDivider()
                 section = s
                 DropdownMenuItem(
                     enabled = !e.b("off") && !hands.busy,
@@ -230,6 +233,8 @@ internal fun AdwMenu(entries: List<JsonObject>, hands: PlaceHands, title: String
                             if (e.s("line").isNotEmpty()) Text(e.s("line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
+                    // (Kiwi Server's submenu: a place of its own with its entries)
+                    trailingIcon = if (e.b("more")) ({ Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }) else null,
                     onClick = { open = false; hands.doIt(e.s("do"), emptyList(), askOf(e)) },
                 )
             }
@@ -297,7 +302,8 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
 
 /** A row the page would leave out: a button row, or a row that is only its action, where the page has no way; a hidden field. */
 private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
-    if (r.o("field")?.s("kind") == "hidden") false
+    // (`where: app`: about the computer Kiwi Server runs on, never this phone)
+    if (r.o("field")?.s("kind") == "hidden" || r.s("where") == "app") false
     else if (r.b("button_row") || r.b("act")) r.s("go").isNotEmpty() && hands.has(r.s("go")) else true
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -542,6 +548,17 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
     val doing = p.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
     val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), f.s("value")) } } }
+    // a field that takes a file (another network's link file): read as the share sheet's are, bounded and not on the screen's thread
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var filling by remember { mutableStateOf<String?>(null) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val name = filling ?: return@rememberLauncherForActivityResult
+        if (uri != null) scope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FORM_FILE.text { context.contentResolver.openInputStream(uri) } }
+            if (text != null) values[name] = text.trim()
+        }
+    }
     GroupHead(p, hands)
     BoxedList {
         p.objs("fields").forEachIndexed { i, f ->
@@ -556,13 +573,21 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
                     Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = { values[name] = if (it) "1" else "" })
                 }
                 "choice" -> ChoiceRow(f.s("label"), "", f.a("options").mapNotNull { o -> (o as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }, values[name].orEmpty()) { values[name] = it }
-                else -> EntryRow(f.s("label"), f.s("hint"), values[name].orEmpty(), password = f.s("kind") == "password", number = f.b("number"), lines = if (f.s("kind") == "text") 6 else 1) { values[name] = it }
+                else -> Column {
+                    EntryRow(f.s("label"), f.s("hint"), values[name].orEmpty(), password = f.s("kind") == "password", number = f.b("number"), lines = if (f.s("kind") == "text") 6 else 1) { values[name] = it }
+                    if (f.b("file")) {
+                        OutlinedButton(onClick = { filling = name; pick.launch(arrayOf("*/*")) }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Text(stringResource(R.string.link_open_file))
+                        }
+                    }
+                }
             }
         }
     }
     val submit = p.o("submit") ?: JsonObject(mapOf("label" to JsonPrimitive(stringResource(R.string.save)), "do" to JsonPrimitive(doing), "style" to JsonPrimitive("suggested")))
     Row(Modifier.padding(horizontal = Side, vertical = 8.dp)) {
-        AdwButton(JsonObject(submit + ("do" to JsonPrimitive(doing))), hands, typed = {
+        val ready = p.objs("fields").all { f -> fieldFits(f, values[f.s("name")].orEmpty()) }
+        AdwButton(JsonObject(submit + ("do" to JsonPrimitive(doing))), if (ready) hands else hands.copy(busy = true), typed = {
             p.objs("fields").mapNotNull { f ->
                 val v = values[f.s("name")].orEmpty()
                 if (f.s("kind") == "check" && v.isEmpty()) null else f.s("name") to v
@@ -955,3 +980,19 @@ internal fun MachineDetails(m: io.github.derlocke_ng.kiwi.core.Machine) {
 
 /** A `do` of Kiwi's own: what follows is the address of something shown once (a group's `secret`). */
 internal const val SECRET = "kiwi:secret:"
+
+/** A menu entry's section, as ui.menu_lines sorts it: its number, what stands `apart` last. */
+private fun menuSection(e: JsonObject): Int = if (e.b("apart")) 99 else e["section"]?.str()?.toIntOrNull() ?: 0
+
+/** Whether what is typed in a form's field is what the page's form asks before it sends (required, minlength, pattern). */
+internal fun fieldFits(f: JsonObject, v: String): Boolean {
+    if (f.s("kind") == "check") return true
+    if (v.isEmpty()) return !f.b("required")
+    f["minlength"]?.str()?.toIntOrNull()?.let { if (v.length < it) return false }
+    // as the browser takes a pattern: the whole value
+    f.s("pattern").takeIf { it.isNotEmpty() }?.let { p -> runCatching { Regex(p) }.getOrNull()?.let { if (!it.matches(v)) return false } }
+    return true
+}
+
+/** One file read into a form at a time, at most 64 KiB, given up after ten seconds. */
+private val FORM_FILE = io.github.derlocke_ng.kiwi.SharedRead(64 * 1024)
