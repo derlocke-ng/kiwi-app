@@ -179,20 +179,47 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
                 Controller.ask(j.invite, j.fleet, j.name, j.key, lookup)
             } catch (e: KiwiException) {
                 if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
-                (listOf(j.name) + (2..5).map { "${j.name}-$it" }).firstNotNullOfOrNull { n ->
-                    val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
-                    // one that waits with this very key is this phone's, as one this key logs in as
-                    when (runCatching { Controller.hold(maybe, mine, lookup) }.getOrNull()) {
-                        Hold.Waits -> Joined(maybe, true, mine)
-                        Hold.Allowed -> maybe.takeIf { runCatching { Controller.login(it, j.key, lookup) }.isSuccess }?.let { Joined(it, false, mine) }
-                        else -> null
-                    }
-                } ?: throw e
+                pickUp(j, mine) ?: throw e
             }
             write(Kept(joined.membership, mapOf(j.lock to j.wrapped)))
             return joined
         }
     }
+
+    /**
+     * The controller a try made though its answer was lost: under the name asked or one the control node gave
+     * instead, waiting with this very key or logging in with it. A control node that answers nothing meanwhile (it
+     * may be busy for minutes with the job the join started) is asked again every [pickUpEveryMs] for
+     * [pickUpForMs]; one that answers and knows no such controller ends it at once.
+     */
+    private fun pickUp(j: Joining, mine: String): Joined? {
+        val until = System.currentTimeMillis() + pickUpForMs
+        while (true) {
+            var deaf = false
+            for (n in listOf(j.name) + (2..5).map { "${j.name}-$it" }) {
+                val maybe = Membership(j.fleet.url, n, j.fleet.store, j.fleet.caPem)
+                val hold = try {
+                    Controller.hold(maybe, mine, lookup)
+                } catch (e: KiwiException) {
+                    // silent: the other names would be too; asked again in a moment
+                    if (e.problem == Problem.NoAnswer) { deaf = true; break }
+                    null
+                }
+                // one that waits with this very key is this phone's, as one this key logs in as
+                when (hold) {
+                    Hold.Waits -> return Joined(maybe, true, mine)
+                    Hold.Allowed -> if (runCatching { Controller.login(maybe, j.key, lookup) }.isSuccess) return Joined(maybe, false, mine)
+                    else -> {}
+                }
+            }
+            if (!deaf || System.currentTimeMillis() + pickUpEveryMs > until) return null
+            Thread.sleep(pickUpEveryMs)
+        }
+    }
+
+    /** How long, and how often, a join whose answer was lost is looked for while the control node is silent. */
+    internal var pickUpForMs = 180_000L
+    internal var pickUpEveryMs = 5_000L
 
     /**
      * Keep a membership made elsewhere than by an invite: a network this phone made itself (its

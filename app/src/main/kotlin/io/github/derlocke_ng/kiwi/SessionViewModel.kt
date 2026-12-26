@@ -2522,13 +2522,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // the key made once: a try whose answer was lost is then known by it (Phone.finishJoin)
         var joining: Phone.Joining? = null
         while (true) {
+            val began = System.currentTimeMillis()
             try {
                 val j = joining ?: io { phone.prepareJoin(link, name, password) }.also { joining = it }
                 // shown before it is sent: the device that allows it shows the same
                 (session as? Session.Out)?.let { session = it.copy(fingerprint = j.fingerprint) }
                 return io { phone.finishAsked(j) } to j.key
             } catch (e: KiwiException) {
-                if (!again || ++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
+                // a try that waited minutes for a silent control node (Phone.pickUp) is not made again
+                val long = System.currentTimeMillis() - began > 30_000
+                if (!again || long || ++tries >= 5 || e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
                 delay(3000)
             }
         }

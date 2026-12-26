@@ -385,6 +385,10 @@ class FakeControlNode(
     @Volatile
     var helloStarting = false
 
+    /** So many hellos answered by the gateway alone (the control node busy with a job, kiwi-server's backlog 547). */
+    @Volatile
+    var hellosDeaf = 0
+
     /** So many logins are turned away with a 429, as too many at once are (kiwi-server 2.410). */
     @Volatile
     var hellosTurnedAway = 0
@@ -406,6 +410,11 @@ class FakeControlNode(
             fun text(key: String) = (body[key] as? JsonPrimitive)?.content ?: ""
             if (vpnOnly) {
                 x.sendText(403, door)
+                return@createContext
+            }
+            if (hellosDeaf > 0 && x.requestURI.path == "/api/controller/hello") {
+                hellosDeaf--
+                x.sendText(502, "<html><body>nginx</body></html>")
                 return@createContext
             }
             if (starting || helloStarting && x.requestURI.path == "/api/controller/hello") {
