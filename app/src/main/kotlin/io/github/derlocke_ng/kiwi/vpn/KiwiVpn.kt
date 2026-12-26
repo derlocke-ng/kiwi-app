@@ -268,10 +268,15 @@ class KiwiVpn(
      * For joining with a phone's one code: first its one-time place, then its own. The owner
      * allowed the app to be the phone's VPN before ([consent]).
      */
-    suspend fun use(config: String, name: String, sum: String = ""): Boolean {
+    suspend fun use(config: String, name: String, sum: String = "", next: List<NextKey> = emptyList(), one: OneAddress? = null): Boolean {
         removedName = null
-        // on by itself only where it was for this same place: another network's sites are not this one's
-        val up = change { VpnKept(mine(config, it), name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }) }
+        // on by itself only where it was for this same place: another network's sites are not this one's;
+        // [one] at once, as the login's look would bring it, else the interface is made again a few seconds later
+        val up = change {
+            val full = mine(config, it)
+            val keys = runCatching { Wire.keysFor(Wire.parse(full), next, emptyMap()) }.getOrDefault(emptyMap())
+            VpnKept(full, name = name, sum = sum, on = true, home = it?.home?.takeIf { _ -> it.name == name }, next = next, keys = keys, one = one)
+        }
         if (up) withContext(Dispatchers.IO) { runCatching { if (store.readPending()?.first == name) store.clearPending() } }
         return up && seen.problem == null
     }

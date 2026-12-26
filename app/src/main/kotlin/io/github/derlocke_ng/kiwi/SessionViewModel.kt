@@ -2422,7 +2422,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         while (true) {
             try {
                 val (config, sum) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
-                if (!vpn.use(config, placeName, sum)) return now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
+                // one address with every master and the keys being rotated: with the first config, not a look later
+                val info = io { runCatching { Devices.find(now.api, placeName) }.getOrNull() }
+                if (!vpn.use(config, placeName, sum, info?.next.orEmpty(), info?.one)) return now.copy(problem = vpn.seen.problem ?: Problem.VpnFailed)
                 // the one-time place is no longer needed: the control node would take it off within the hour too
                 io { runCatching { Devices.remove(now.api, joinPlace) } }
                 return now
