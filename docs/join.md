@@ -52,7 +52,9 @@ in, and the request is there. You may close Kiwi on the new phone while it waits
 goes on waiting when you open it again.
 
 The QR code brings a one-time VPN along, so this works from anywhere. Kiwi then
-puts the phone on the VPN with a key of its own.
+puts the phone on the VPN with a key of its own. It switches to that key once the
+master it uses has loaded it. Until then the one-time VPN carries the phone, so
+the connection does not drop in between.
 
 If the control page is open in the phone's own browser, *Open in Kiwi app* there
 does the scanning for you.

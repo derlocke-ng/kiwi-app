@@ -1,9 +1,27 @@
 # Unlock a machine from the phone
 
 A machine whose disk is encrypted may wait for its password after a restart. While
-the control node runs, *Unlock disk* on the machine's page is enough. Most of this
-page is about the other case: the control node itself waits, or is down. Then Kiwi
-sends the password to the machine itself.
+the control node runs, *Unlock disk* on *Overview* or on the machine's page is
+enough. Most of this page is about the other case: the control node itself waits,
+or is down. Then Kiwi sends the password to the machine itself.
+
+## Choose how each machine unlocks
+
+*Disk unlock*, in the menu under *Recovery*, shows every machine with an encrypted
+disk and how it unlocks after a restart. It is the control page's own place, with
+the same words. Open a machine there to change its way:
+
+| Setting | What it does |
+|---|---|
+| *At boot* | *Automatic* unlocks after every restart, *Planned restarts* only after one that Kiwi made, *On demand* never without *Unlock disk* |
+| *Tang* | the Tang servers that unlock its disk without a person. A Tang server is a small service on another of your machines: the disk opens by itself only while it reaches enough of them. |
+| *Boot SSH* | lets *Unlock disk* send the disk's password to the machine while it starts |
+| *LUKS password* | *Show…* shows the disk's password, for its own screen |
+
+*Pause automatic unlock* makes every *Automatic* machine wait like *Planned
+restarts*, for example while you are away. It changes no machine's setting. Under
+*Tang servers*, each one can be turned off: the machines it unlocks then wait for
+*Unlock disk*. Kiwi asks before it turns off Tang, Boot SSH or a Tang server.
 
 ## Kiwi tells you
 
@@ -33,9 +51,10 @@ Removing the phone under *Controllers* withdraws it.
 
 - The phone is a controller and has been logged in since the machine was set up.
   Kiwi fetched what it needs then.
-- *Boot SSH* is on in the machine's settings. It is off unless you turn it on.
-  After you turn it on and apply it, the machine has to restart once before it
-  works. Without it, a machine takes its password only at its own screen.
+- *Boot SSH* is on for the machine. It is on for every encrypted machine unless
+  someone turned it off under *Disk unlock*. After you turn it on again and apply
+  it, the machine has to restart once before it works. Without it, a machine takes
+  its password only at its own screen.
 - The phone is on the Wi-Fi of the place where the machine stands, or its VPN is
   on: see *From anywhere else*.
 

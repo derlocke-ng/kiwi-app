@@ -30,6 +30,13 @@ button that fixes it. A machine has one of these states:
 | *Waiting for unlock* | its encrypted disk waits for its password after a restart |
 | *Pending* | it has not been checked yet |
 
+Machines that wait for unlock stand first, under *Waiting for unlock*. Each has
+*Unlock disk*. *Unlock all* unlocks every one of them, in the order in which they
+need each other.
+
+The *Network* card at the end shows the domain, the VPN subnet, the master and how
+many tunnels are connected. A line with an arrow leads to where it is set.
+
 *Check now* asks the machines again.
 
 An *Incident* is a failure of something the whole network needs, such as its DNS
@@ -62,17 +69,33 @@ An app that needs something from you first says what. *Settings* leads there.
 
 1. Open the machine, then *Settings*. What all machines share is in the menu under
    *Network settings*.
-2. Change it. *Find a setting* helps in a long list.
-3. *Save* keeps the change for later. *Save and apply* brings it to the machine.
+2. The settings are in sections, as on the control page. Open a section, or type
+   in *Find a setting*.
+3. Change it. *Save* keeps the change for later. *Save and apply* brings it to the
+   machine.
 
 Until it is applied, a change shows on *Overview* with *Apply*. *Preview* on the
 machine's page shows what an apply would change, and changes nothing.
+
+### Documents for audits
+
+*Network settings* has a section *Documents for audits*. It writes drafts of what
+an audit asks for, from what the network knows, such as the technical and
+organisational measures and the record of processing activities. Choose *Deutsch* or
+*English*, then *Download…*, and choose where the zip file goes. The drafts hold no
+password, key or address. Your data protection officer checks them before anyone
+signs them.
 
 ## Follow a job
 
 Every action runs as a job on the control node, and Kiwi shows how far it is. If
 one stops with an error, it says why and offers *Retry*. *Stop* ends a running job
 and leaves what it has not reached as it was. Earlier jobs are in the *Activity*.
+
+While a job runs, a bar under the header shows what runs and how far it has come,
+on every screen. *Show* opens the job. If the job fails, the bar turns red and
+stays until you open that job. A job that ends well leaves one line at the foot of
+the screen.
 
 ## Update
 
@@ -99,6 +122,13 @@ Apps are backed up every night. Under *Backups*:
 
 More about backups:
 [Backups](https://kiwi-network.eu/docs/server/kiwi-server/backups/).
+
+## Sign-up requests
+
+People who ask for an account on the network's sign-up page wait under *Accounts*,
+in *Waiting for you*. *Review* opens a request: the name, what the person wrote,
+when they asked and what the account gets. *Accept* and *Deny* are only there, so
+nobody is accepted by a slip. Kiwi asks before *Deny*.
 
 ## Add something
 
