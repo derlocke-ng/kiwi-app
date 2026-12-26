@@ -1482,7 +1482,7 @@ class PicturesTest {
     }
 
     @Test
-    fun erase() = picture("erase") {
+    fun erase() = picture("erase", dark = true) {
         EraseScreen(
             "dora",
             Shown(
@@ -1497,7 +1497,7 @@ class PicturesTest {
                     "30 days", emptyList(), true, null, backupsAt = "lychee",
                 ),
             ),
-            false, {}, {},
+            false, {}, onErase = {},
         )
     }
 
