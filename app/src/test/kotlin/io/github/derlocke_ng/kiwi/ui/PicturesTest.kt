@@ -398,6 +398,20 @@ class PicturesTest {
     fun onAComputer() = picture("on-a-computer", dark = true) { OnAComputerScreen {} }
 
     @Test
+    fun appLog() = picture("app-log", dark = true) {
+        val at = 1_798_300_000_000L
+        AppLogScreen(
+            listOf(
+                at to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Back, id = "nashi"),
+                at - 240_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Said, id = "The invite is revoked."),
+                at - 900_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Allowed, id = "pixel"),
+                at - 3_600_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Saved),
+            ),
+            {}, {},
+        )
+    }
+
+    @Test
     fun placeCompliance() = picture("place-compliance") {
         PlaceScreen("/compliance?rule=NIS2", io.github.derlocke_ng.kiwi.Shown(value = place("compliance")), {}, noWays)
     }

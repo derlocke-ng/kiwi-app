@@ -291,6 +291,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
         const val JOIN_WAITS_MS = 16 * 60 * 1000L
         const val JOIN_ASK_EVERY_S = 3
+        const val APP_LOG = 100
         const val PERSON_ASK_MS = 5_000L
         /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
         private const val SAVED_STARTER = "first-run-starter"
@@ -1781,8 +1782,21 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private var following: kotlinx.coroutines.Job? = null
 
     /** How what the owner did ended, until it was shown. */
-    var notice: Notice? by mutableStateOf(null)
-        private set
+    private var noticeNow: Notice? by mutableStateOf(null)
+    var notice: Notice?
+        get() = noticeNow
+        private set(told) {
+            noticeNow = told
+            if (told != null) {
+                appLog.add(0, System.currentTimeMillis() to told)
+                if (appLog.size > APP_LOG) appLog.removeRange(APP_LOG, appLog.size)
+            }
+        }
+
+    /** Every notice since Kiwi was opened, newest first (Kiwi Server's App log): only in memory. */
+    val appLog = androidx.compose.runtime.mutableStateListOf<Pair<Long, Notice>>()
+
+    fun clearAppLog() = appLog.clear()
 
     fun noticeSeen(shown: Notice) {
         if (notice === shown) notice = null
