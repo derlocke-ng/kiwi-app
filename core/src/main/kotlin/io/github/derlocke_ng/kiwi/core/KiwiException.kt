@@ -85,6 +85,9 @@ enum class Problem {
     /** The Wi-Fi is wider than a /22: too many addresses to ask; a name is typed instead. */
     LanTooBig,
 
+    /** The Wi-Fi has IPv6 addresses only: too many to ask; a name is typed, or the network's QR code scanned. */
+    LanV6Only,
+
     /** The text is no first machine's QR code or address. */
     NotAStarter,
 

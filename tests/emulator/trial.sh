@@ -37,7 +37,10 @@ store_after_update() {
 }
 
 vpn_on() {
-  menu VPN; U tap "Add this phone"; sleep 5; let_in; U tap OK; sleep 8
+  # Android's question stays open while Kiwi's activity is made anew twice (dark mode off and on): its yes still counts
+  menu VPN; U tap "Add this phone"; sleep 5; let_in
+  adb shell cmd uimode night no >/dev/null; sleep 3; adb shell cmd uimode night yes >/dev/null; sleep 3
+  U tap OK; sleep 8
   U has "Your Internet goes through" || { U tap "Full tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; }
   U shot vpn
   adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss" && U has "Your Internet goes through cobbler."
@@ -213,6 +216,9 @@ if [ "$2" = restore ]; then
   exit $bad
 fi
 lan_names || exit 1
+# what a test build of Kiwi does with storage on the screen's thread, all through the trial (a restart ends adb's log)
+( while :; do adb wait-for-device; adb logcat -v brief 'StrictMode:D' '*:S' >> "$W/strict.txt" 2>/dev/null; sleep 2; done ) &
+strict=$!
 check "the phone joins $OLD" join "$1"
 node $NEW; check "updated to $NEW: Kiwi opens the closed store" store_after_update
 masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
@@ -237,4 +243,9 @@ check "Auto-connect turned on" by_itself
 check "the VPN is back after a restart, with Auto-connect" restarted
 check "a master by name followed to its new address" moved_by_name
 check "the VPN up after a start without the master's name" named_late
+kill $strict 2>/dev/null
+# each violation by the first frame of Kiwi's own in its stack: said, not judged
+say "      storage on the screen's thread: $(grep -c 'policy violation' "$W/strict.txt" 2>/dev/null || echo 0) times"
+awk '/policy violation/{v=$0; sub(/.*strictmode\./,"",v); sub(/[: ].*/,"",v); seen=0} /at io\.github\.derlocke_ng\.kiwi/ && !seen {f=$0; sub(/.*at /,"",f); print v" "f; seen=1}' "$W/strict.txt" 2>/dev/null \
+  | sort | uniq -c | sort -rn | head -12 | while read -r line; do say "        $line"; done
 exit $bad

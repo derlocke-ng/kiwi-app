@@ -40,7 +40,20 @@ import java.util.concurrent.TimeoutException
  * Android ends every connection of an interface it replaces, even where the new one has the same address (netd,
  * "Destroyed 5 sockets", emulator, Android 16, 22 Dec 2026); so they live on, and nothing gets past.
  */
-class Engine(private val app: Context, private val onChange: (up: Boolean) -> Unit) {
+/** What [KiwiVpn] asks of the tunnel: [Engine] on a phone, another in a test. */
+interface Tunnels {
+    /** Whether the handshakes still wait for the first thing sent (no keepalive set). */
+    var unasked: Boolean
+    fun up(text: String)
+    fun down()
+    fun stats(): Map<String, PeerStats>
+    fun blocks(): Boolean?
+    fun alwaysOn(): Boolean?
+    fun dialled(host: String): String?
+    fun moved(host: String, address: String): Boolean
+}
+
+class Engine(private val app: Context, private val onChange: (up: Boolean) -> Unit) : Tunnels {
     private var handle = NONE
 
     /** Android's interface of the tunnel up now, held here too: it is there until this is closed. */
@@ -48,7 +61,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /** The tunnel up now has no keepalives ([held]): whoever watches it asks each master now and then. */
     @Volatile
-    var unasked = false
+    override var unasked = false
         private set
 
     /** What Android was told of it ([shape]). */
@@ -75,7 +88,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
      * At home the only peer is a node (`Wire.athome`), and what Android is told must not change with it. Blocks.
      */
     @Synchronized
-    fun up(text: String) {
+    override fun up(text: String) {
         if (handle != NONE && text == now && running.getNow(null) === serving) return
         if (VpnService.prepare(app) != null) throw BackendException(Reason.VPN_NOT_AUTHORIZED)
         val service = service()
@@ -181,7 +194,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /** The tunnel gone, where there is one. */
     @Synchronized
-    fun down() {
+    override fun down() {
         if (handle == NONE) return
         Native.turnOff(handle)
         tun?.close()
@@ -195,13 +208,13 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /** What passed so far, by each master's public key; empty while it is down. */
     @Synchronized
-    fun stats(): Map<String, PeerStats> = if (handle == NONE) emptyMap() else WireStats.parse(Native.config(handle).orEmpty())
+    override fun stats(): Map<String, PeerStats> = if (handle == NONE) emptyMap() else WireStats.parse(Native.config(handle).orEmpty())
 
     /** Whether the phone blocks every connection without a VPN; null while there is no tunnel to ask with, or before Android 10. */
-    fun blocks(): Boolean? = if (Build.VERSION.SDK_INT >= 29) running.getNow(null)?.isLockdownEnabled else null
+    override fun blocks(): Boolean? = if (Build.VERSION.SDK_INT >= 29) running.getNow(null)?.isLockdownEnabled else null
 
     /** Whether Android starts and holds the VPN by itself (Always-on); null as [blocks]. */
-    fun alwaysOn(): Boolean? = if (Build.VERSION.SDK_INT >= 29) running.getNow(null)?.isAlwaysOn else null
+    override fun alwaysOn(): Boolean? = if (Build.VERSION.SDK_INT >= 29) running.getNow(null)?.isAlwaysOn else null
 
     /** Android ended the service: another app's VPN, or the owner in the phone's settings. */
     @Synchronized
@@ -217,14 +230,14 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /** The address the tunnel up now dials for the master named [host] (lower case); null where it dials none by that name. */
     @Synchronized
-    fun dialled(host: String): String? = known.entries.firstOrNull { it.key.lowercase().trimEnd('.') == host }?.value.takeIf { handle != NONE }
+    override fun dialled(host: String): String? = known.entries.firstOrNull { it.key.lowercase().trimEnd('.') == host }?.value.takeIf { handle != NONE }
 
     /**
      * The master named [host] is at [address] now (`Follow`): the tunnel up now goes there, behind the interface that is there
      * where it can, so Android ends no connection. False where no tunnel is up or nothing changed. Blocks.
      */
     @Synchronized
-    fun moved(host: String, address: String): Boolean {
+    override fun moved(host: String, address: String): Boolean {
         val key = known.keys.firstOrNull { it.lowercase().trimEnd('.') == host } ?: return false
         if (handle == NONE || known[key] == address) return false
         known[key] = address

@@ -37,6 +37,9 @@ import kotlinx.coroutines.withContext
  * leaving. That is why it is a foreground service with a note of its own.
  */
 class AutoService : Service() {
+    /** Where Auto-connect stands: watching the networks, on its way, or refused by the phone. */
+    enum class State { Off, Starting, Watching, Refused }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val nets = HashMap<Network, NetworkCapabilities>()
     private var looking: Job? = null
@@ -62,19 +65,31 @@ class AutoService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        // not allowed at this moment (started from the background): it watches on as long as the phone lets it
-        runCatching { inFront() }
-        // every network that is not a VPN: the phone's own way out, whatever the tunnel does
-        runCatching {
-            getSystemService(ConnectivityManager::class.java)
-                ?.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), watch)
+        // not allowed at this moment (started from the background), or no way to watch the networks: stopped, and said
+        // on the VPN's screen; the next time Kiwi is opened starts it again ([KiwiVpn.inSight])
+        val watching = runCatching {
+            inFront()
+            // every network that is not a VPN: the phone's own way out, whatever the tunnel does
+            getSystemService(ConnectivityManager::class.java)!!
+                .registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), watch)
+        }
+        if (watching.isSuccess) {
+            stands(State.Watching)
+        } else {
+            registered = false
+            stands(State.Refused)
+            stopSelf()
         }
     }
+
+    /** Whether the networks are watched by this one, to be let go of. */
+    private var registered = true
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(watch) }
+        if (registered) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(watch) }
+        if (state == State.Watching) stands(State.Off)
         scope.cancel()
         super.onDestroy()
     }
@@ -141,12 +156,28 @@ class AutoService : Service() {
         private const val SETTLE_MS = 2_000L
         private const val AGAIN_MS = 5 * 60_000L
 
+        @Volatile
+        var state: State = State.Off
+            private set
+
+        /** Told of every change of [state] (the VPN shows it). */
+        @Volatile
+        var told: () -> Unit = {}
+
+        private fun stands(now: State) {
+            if (state == now) return
+            state = now
+            told()
+        }
+
         fun start(context: Context) {
-            // from the background the phone may say no: the next time the app is opened starts it
-            runCatching { context.startForegroundService(Intent(context, AutoService::class.java)) }
+            if (state == State.Watching) return
+            // from the background the phone may say no: said, and the next time Kiwi is opened starts it
+            stands(if (runCatching { context.startForegroundService(Intent(context, AutoService::class.java)) }.isSuccess) State.Starting else State.Refused)
         }
 
         fun stop(context: Context) {
+            stands(State.Off)
             runCatching { context.stopService(Intent(context, AutoService::class.java)) }
         }
     }

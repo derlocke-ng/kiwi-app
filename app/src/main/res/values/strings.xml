@@ -387,6 +387,7 @@
     <string name="vpn_auto_what_home">On with mobile data, Wi-Fi and at home. Off at a site without a gateway node.</string>
     <string name="vpn_auto_what">On with mobile data and Wi-Fi away from the network\'s sites. Off at a site.</string>
     <string name="vpn_auto_needs">Join as controller or use a network first: its sites are known by its CA.</string>
+    <string name="vpn_auto_refused">Android did not let Auto-connect start.</string>
     <string name="vpn_auto_note">Kiwi turns the VPN on or off by the network the phone is on.</string>
     <string name="where_site">At a site of the network</string>
     <string name="where_site_held">At a site of the network, on while Kiwi is open</string>
@@ -1101,6 +1102,7 @@
     <string name="linked_ca_not">Its CA is not taken here: %1$s</string>
     <string name="move_unread">Where its apps can go could not be read.</string>
     <string name="ring_off_ask">Turn network unlock off for %1$s? Its machines then wait for a password.</string>
+    <string name="problem_lan_v6_only">This Wi-Fi has IPv6 only, too many addresses to scan. Type a machine\'s name.</string>
     <string name="problem_lan_too_big">This Wi-Fi is too big to scan. Type a machine\'s name or address.</string>
     <!-- a reinstall over the network (kiwi-server's netboot), in the page's words -->
     <string name="netboot_menu">Reinstall over the network…</string>

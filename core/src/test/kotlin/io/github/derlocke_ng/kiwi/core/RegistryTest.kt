@@ -316,4 +316,15 @@ class RegistryTest {
         assertTrue(rogue.has("status.gate.home"))
         assertTrue(Registry("Kiwi", "home", null, emptyList(), emptyList(), "", "", "").has("cloud.papaya.home"))
     }
+
+    @Test
+    fun `a Wi-Fi with IPv6 alone is said as that, not as none`() {
+        val v6 = InetAddress.getByName("fd00:1::5") to 64
+        val local = InetAddress.getByName("fe80::5") to 64
+        val v4 = InetAddress.getByName("192.168.2.66") to 24
+        assertEquals(v4, lanToScan(listOf(local, v6, v4)))
+        assertEquals(Problem.LanV6Only, assertThrows(KiwiException::class.java) { lanToScan(listOf(local, v6)) }.problem)
+        assertEquals(Problem.NoLan, assertThrows(KiwiException::class.java) { lanToScan(emptyList()) }.problem)
+        assertEquals(Problem.LanTooBig, assertThrows(KiwiException::class.java) { lanToScan(listOf(InetAddress.getByName("10.0.0.9") to 16)) }.problem)
+    }
 }

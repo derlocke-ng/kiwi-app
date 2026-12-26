@@ -14,6 +14,10 @@ class KiwiApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // a test build says what reads or writes storage on the screen's thread (the emulator's trial counts it)
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
+        }
         PhoneClock.steady = SystemClock::elapsedRealtime
         // Android's own network time (13 and newer): there without the VPN, and with a clock set by hand
         if (Build.VERSION.SDK_INT >= 33) PhoneClock.network = { runCatching { SystemClock.currentNetworkTimeClock().millis() }.getOrNull() }

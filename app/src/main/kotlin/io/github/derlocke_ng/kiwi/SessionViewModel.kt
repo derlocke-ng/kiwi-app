@@ -123,6 +123,7 @@ import io.github.derlocke_ng.kiwi.core.Visit
 import io.github.derlocke_ng.kiwi.core.Visitor
 import io.github.derlocke_ng.kiwi.core.WireKey
 import io.github.derlocke_ng.kiwi.core.lanAround
+import io.github.derlocke_ng.kiwi.core.lanToScan
 import io.github.derlocke_ng.kiwi.core.registryPlaces
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.ui.AccountOp
@@ -2205,12 +2206,17 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private val crashFile = File(app.filesDir, MainActivity.CRASH_FILE)
 
     /** What the app said when it last stopped by itself, until the owner has seen it. */
-    var crash: String? by mutableStateOf(runCatching { crashFile.takeIf { it.isFile }?.readText() }.getOrNull())
+    var crash: String? by mutableStateOf(null)
         private set
 
+    init {
+        // read away from the screen's thread: a slow phone's storage never holds Kiwi's first frame
+        viewModelScope.launch { crash = withContext(Dispatchers.IO) { runCatching { crashFile.takeIf { it.isFile }?.readText() }.getOrNull() } }
+    }
+
     fun crashSeen() {
-        crashFile.delete()
         crash = null
+        viewModelScope.launch(Dispatchers.IO) { crashFile.delete() }
     }
 
     init {
@@ -2269,6 +2275,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
      * the app's choice), switches to that and takes the one-time place off. The owner allowed
      * the app to be the phone's VPN before ([KiwiVpn.consent]).
      */
+    /** A join that waits for Android's yes to Kiwi as the phone's VPN: here, not in a screen Android may make anew. Never saved. */
+    var askedJoin: Triple<String, String, String?>? = null
+
     fun join(link: String, name: String, password: String?) {
         if ((session as? Session.Out)?.busy != false) return
         val invite = runCatching { Invite.parse(link) }.getOrNull()
@@ -2554,13 +2563,19 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun firstRunBack() {
         val code = restore.get<String>(SAVED_STARTER) ?: return
         val starter = runCatching { Starter.parse(code) }.getOrNull()
-        if (starter == null || phone.membership() != null) {
+        if (starter == null) {
             firstRunForget()
             return
         }
         firstRun = FirstRunState(starter = starter, busy = true)
         val handle = restore.get<String>(SAVED_HOSTER)
         viewModelScope.launch {
+            // the phone is in a network by now (a Keystore read: not on the screen's thread)
+            if (io { phone.membership() } != null) {
+                firstRun = FirstRunState()
+                firstRunForget()
+                return@launch
+            }
             readFirstRun()
             val api = starterApi() ?: return@launch
             if (handle.isNullOrEmpty() || firstRun.form == null) return@launch
@@ -3623,15 +3638,21 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         letGo?.cancel()
         if (on) {
             watchChanges()
+            // Auto-connect that the phone did not let start from the background starts from here
+            getApplication<KiwiApplication>().vpn.inSight()
             // what was said before Kiwi left the screen may be long over
             (session as? Session.In)?.takeIf { silentSince != null || down.isNotEmpty() }?.let { if (silentSince != null) silent(it) else refresh(quiet = true) }
             return
         }
         stopWatching()
-        // it waits for a person soon, or does already: looked for again before the quarter of an hour is over
+        // it waits for a person soon, or does already: looked for again before the quarter of an hour is over (the watch
+        // token is read for it, from the Keystore: not on the screen's thread, which Android is ending the activity on)
         if (downNow().isNotEmpty() || silentSince != null || session is Session.Away) {
-            io.github.derlocke_ng.kiwi.unlock.Watcher.waitedFor(getApplication(), awayMachines.firstOrNull { it.shows == Shows.Opened }?.name ?: goingDown?.name)
-            io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
+            val back = awayMachines.firstOrNull { it.shows == Shows.Opened }?.name ?: goingDown?.name
+            viewModelScope.launch(Dispatchers.IO) {
+                io.github.derlocke_ng.kiwi.unlock.Watcher.waitedFor(getApplication(), back)
+                io.github.derlocke_ng.kiwi.unlock.Watcher.soon(getApplication(), first = true)
+            }
         }
         // a VPN held on at home goes off a while after Kiwi is out of sight, or after a download it still makes
         letGo = viewModelScope.launch {
@@ -4066,11 +4087,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                                     (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
                             } == true
                         } ?: throw KiwiException(Problem.NoLan)
-                        val own = networks?.getLinkProperties(lan)?.linkAddresses.orEmpty().firstOrNull { it.address is java.net.Inet4Address }
-                            ?: throw KiwiException(Problem.NoLan)
-                        // wider than a /22 (1022 addresses): too many to ask, said
-                        if (own.prefixLength < 22) throw KiwiException(Problem.LanTooBig)
-                        visitor.look(lanAround(own.address, own.prefixLength), socket = { lan.socketFactory.createSocket() }, sockets = lan.socketFactory)
+                        val (own, prefix) = lanToScan(networks?.getLinkProperties(lan)?.linkAddresses.orEmpty().map { it.address to it.prefixLength })
+                        visitor.look(lanAround(own, prefix), socket = { lan.socketFactory.createSocket() }, sockets = lan.socketFactory)
                     },
                 )
             } catch (e: KiwiException) {
@@ -4429,8 +4447,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val now = session as? Session.Away ?: return
         if (awayOpening != null) return
         awayLooking?.cancel()
-        if (!quiet || awayMachines.isEmpty()) awayMachines = kits.read()?.second.orEmpty().map { AwayMachine(it, Shows.Looking) }
         awayLooking = viewModelScope.launch {
+            if (!quiet || awayMachines.isEmpty()) awayMachines = io { kits.read()?.second.orEmpty() }.map { AwayMachine(it, Shows.Looking) }
             val seen = runCatching { lookAtBoots(now.key) }.getOrDefault(emptyList())
             // another look took its place (the VPN came on): what this one did not finish is no answer
             if (!isActive || session !is Session.Away || awayOpening != null) return@launch
@@ -4448,8 +4466,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun awayWatch() {
         awayBack?.cancel()
         // the machine a note was tapped for is on this very screen
-        if (machineAsked in kits.read()?.second.orEmpty()) machineAsked = null
         awayBack = viewModelScope.launch {
+            if (machineAsked in io { kits.read()?.second.orEmpty() }) machineAsked = null
             launch {
                 while (session is Session.Away) {
                     if (inFront) tryBack()

@@ -72,6 +72,8 @@ data class VpnSeen(
     val unread: Boolean = false,
     /** On at a site as well, for as long as Kiwi is open ([KiwiVpn.hold]). */
     val held: Boolean = false,
+    /** Auto-connect is set, and the phone did not let it start ([AutoService.State.Refused]). */
+    val autoRefused: Boolean = false,
     /**
      * The phone blocks every connection without a VPN ("Block connections without VPN", on by
      * default on GrapheneOS): with Kiwi's VPN off or failing, the phone has no network at all.
@@ -98,7 +100,12 @@ data class VpnSeen(
  * What goes through the tunnel is the config's word, which is the control node's; the app only
  * moves "everything" to another master while the config's own is gone.
  */
-class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(File(app.filesDir, "vpn.bin"))) {
+class KiwiVpn(
+    private val app: Context,
+    private val store: VpnStore = VpnStore(File(app.filesDir, "vpn.bin")),
+    /** The tunnel, told when it went up or down; [Engine] but in a test. */
+    private val tunnels: (onChange: (up: Boolean) -> Unit) -> Tunnels = { Engine(app, it) },
+) {
     private var shown: VpnSeen by mutableStateOf(VpnSeen())
 
     /** What the VPN's screen and the tile show. A change the tile shows refreshes it, where the shade is open. */
@@ -123,6 +130,20 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     private val oneAtATime = Mutex()
     @Volatile
     private var kept: VpnKept? = null
+
+    /**
+     * What the tunnel up now was made from: [kept] but after a change that could not start, where the tunnel before
+     * runs on. What is shown is this one then, with why the change waits ([failed]).
+     */
+    @Volatile
+    private var applied: VpnKept? = null
+
+    /** Why the last change could not start while the tunnel before runs on; gone once one fits. */
+    @Volatile
+    private var failed: KiwiException? = null
+
+    /** What the tunnel runs with while it is up: [kept], or the one before where a change could not start. */
+    private val running: VpnKept? get() = applied.takeIf { failed != null } ?: kept
 
     /** Whether the tunnel is up now, as the backend last said: the owner's wish ([VpnKept.on]) is not that. */
     @Volatile
@@ -155,7 +176,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     }.getOrDefault(true)
 
     private val engine by lazy {
-        Engine(app) { now ->
+        tunnels { now ->
             up = now
             if (!now && always) backFromAlwaysOn()
             scope.launch {
@@ -171,6 +192,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     val settled = kotlinx.coroutines.CompletableDeferred<Unit>()
 
     init {
+        AutoService.told = { scope.launch { seen = seen.copy(autoRefused = seen.auto && AutoService.state == AutoService.State.Refused) } }
         scope.launch {
             oneAtATime.withLock {
                 load()
@@ -370,7 +392,7 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
 
     /** The phone's address to reach [address] from through the VPN ("": any); null while it does not lead there, or is off. */
     fun sourceTo(address: String): String? {
-        val now = kept?.takeIf { up } ?: return null
+        val now = running?.takeIf { up } ?: return null
         return runCatching { now.wire().let { it.source(address, now.exit ?: it.exit) } }.getOrNull()
     }
 
@@ -468,6 +490,11 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         seen = seen.copy(busy = false, problem = Problem.VpnNotAllowed, detail = null)
     }
 
+    /** Kiwi came to the screen: Auto-connect that the phone stopped or refused is started again from here, where it may. */
+    fun inSight() {
+        if (kept?.home != null && AutoService.state != AutoService.State.Watching) AutoService.start(app)
+    }
+
     fun switch(on: Boolean) {
         scope.launch { change { it?.copy(on = on) } }
     }
@@ -516,8 +543,9 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             show()
             next != null
         } catch (e: Exception) {
+            // one that was up before may still be: only a new one that started takes its place, and is shown
+            failed = told(e).takeIf { up && applied != null }
             show(told(e))
-            // (one that was up before may still be: only a new one that started takes its place)
             if (!up) seen = seen.copy(on = false)
             false
         }
@@ -709,6 +737,8 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
             // one that is up is handed over to the new one, with nothing sent beside the VPN in between
             engine.up(wire.text(now.exit ?: wire.exit))
         }
+        applied = now.takeIf { it.on }
+        failed = null
     }
 
     private fun told(e: Exception): KiwiException = when {
@@ -735,9 +765,12 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     }
 
     /** Show what is kept; and while the tunnel is up, watch its masters. */
-    private fun show(trouble: KiwiException? = null) {
+    private fun show(said: KiwiException? = null) {
         val now = kept
-        val wire = now?.let { runCatching { it.wire() }.getOrNull() }
+        val trouble = said ?: failed.takeIf { up }
+        // what runs, where a change could not start: its masters, its addresses, its exit
+        val runs = if (up) running else now
+        val wire = runs?.let { runCatching { it.wire() }.getOrNull() }
         seen = if (now == null || wire == null) {
             VpnSeen(problem = trouble?.problem ?: Problem.KeptUnread.takeIf { store.unreadable }, detail = trouble?.detail, blocks = blocks, unread = store.unreadable)
         } else {
@@ -749,12 +782,13 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 through = wire.through,
                 addresses = wire.addresses.map { it.substringBefore('/') },
                 masters = wire.peers.mapIndexed { i, peer -> MasterSeen(peer.endpoint, seen.masters.getOrNull(i)?.heard.takeIf { now.on }, wire.one?.masters?.getOrNull(i)?.name.orEmpty()) },
-                exit = now.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
+                exit = runs?.exit?.takeIf { it in wire.peers.indices } ?: wire.exit,
                 atHome = carried?.takeIf { now.on && up }?.let { MasterSeen(it.lan, seen.atHome?.heard ?: System.currentTimeMillis(), it.name) },
                 // (known until a master answers: another look at the same thing changes nothing of it)
                 quiet = now.on && up && carried == null && seen.quiet && seen.name == now.name,
                 hasHome = wire.goesHome && homes.isNotEmpty(),
                 auto = now.home != null,
+                autoRefused = now.home != null && AutoService.state == AutoService.State.Refused,
                 where = seen.where,
                 held = held,
                 blocks = blocks,

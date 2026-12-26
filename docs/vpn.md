@@ -31,6 +31,9 @@ network stand, for example your home. There you are on the network already.
   a network* it can be turned on.
 - A notification stays visible, because Android lets an app watch the networks in
   the background only with one.
+- Android may refuse to start Auto-connect while Kiwi is in the background. The
+  VPN's screen then says so. Kiwi starts it again when you open Kiwi, or when you
+  press *Try again*.
 - The control page often opens on the VPN only, at home too. Then Kiwi keeps the
   VPN on while you use Kiwi and turns it off about two minutes after you leave it.
 
