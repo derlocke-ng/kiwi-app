@@ -534,7 +534,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             // Remove… of a machine: the page has it as a fold of its page, Kiwi asks here
             var removing by rememberSaveable { mutableStateOf("") }
             if (removing.isNotEmpty()) RemoveMachineDialog(removing, onRemove = { model.run("remove", listOf(removing), toJob); removing = "" }, onNo = { removing = "" })
-            val openPlace: (String) -> Unit = { asked ->
+            val openPlace: (String) -> Unit = { linked ->
+                // a spot on the page that is a section of Kiwi's settings (Compliance's Documents for audits)
+                val asked = settingsSpot(linked)
+                // a spot on a place (a desktop's #install, /access#tor): the place opens there
+                val spot = asked.substringAfter('#', "").takeIf { Regex("[A-Za-z0-9_-]{1,64}").matches(it) }?.let { "#$it" }.orEmpty()
                 // a place on a page (/settings#documents): the page itself, as Kiwi has no place within one
                 // and a setup step's "Fetch the install media" is a file: the place that has its Fetch
                 val path = installMediaPlace(asked.substringBefore('#').ifEmpty { "/" })
@@ -557,7 +561,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     path == "/" || path == "/services" -> toTab(if (path == "/") Destination.Home else Destination.Services)
                     // Settings: Kiwi's own until the page's sections come as a place on every control node
                     route != null && (route.substringBefore('?').endsWith("settings") || route.endsWith("/snapshots")) -> navController.navigate(route)
-                    else -> navController.navigate(placeRoute(path))
+                    else -> navController.navigate(placeRoute(path + spot))
                 }
             }
             // a setup step's link: Kiwi's own Settings, or its place (install media, Devices); only an older control
@@ -1169,7 +1173,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     // a machine's install media being fetched into Downloads: how far, with Stop, above its page
                     val mediaOf = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/install-media$").find(path.substringBefore('?'))?.groupValues?.get(1)
                     PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot, onTab = { to ->
-                        if (kiwiRoute(to)?.substringBefore('?')?.endsWith("settings") == true) openPlace(to) else path = to
+                        if (kiwiRoute(to.substringBefore('#'))?.substringBefore('?')?.endsWith("settings") == true) openPlace(to) else path = to
                     }, above = {
                         model.mediaFetch?.takeIf { mediaOf != null && it.name == model.mediaKey(mediaOf, false) }?.let { MediaFetchLine(it, model::stopMediaFetch) }
                     })

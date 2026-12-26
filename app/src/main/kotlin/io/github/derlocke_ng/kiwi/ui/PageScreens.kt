@@ -481,6 +481,21 @@ internal fun kiwiRoute(to: String): String? {
     return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" + sectionOf(to) else "machines/$name"
 }
 
+/**
+ * A spot on a page that is a settings section in Kiwi (Compliance's `/settings#documents`): the section's address; any
+ * other path as it is.
+ */
+internal fun settingsSpot(to: String): String {
+    val spot = to.substringAfter('#', "")
+    val path = to.substringBefore('#')
+    val section = SETTINGS_SPOTS[spot] ?: return to
+    if (path.substringBefore('?') != "/settings" || "section=" in path) return to
+    return path + (if ('?' in path) "&" else "?") + "section=" + java.net.URLEncoder.encode(section, "UTF-8")
+}
+
+/** The page's `<section id>` in Network settings, by the section's key. */
+private val SETTINGS_SPOTS = mapOf("documents" to "base:Documents")
+
 /** The settings section a link of the page names (`?section=base:Machine`), for Kiwi's route: "" where it names none. */
 internal fun sectionOf(to: String): String {
     val raw = Regex("[?&]section=([^&#]*)").find(to)?.groupValues?.get(1) ?: return ""

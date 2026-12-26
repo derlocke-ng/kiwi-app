@@ -16,4 +16,14 @@ class SettingsRouteTest {
         assertEquals("more/settings", kiwiRoute("/settings?section=" + "x".repeat(90)))
         assertEquals("more/settings?section=a%26b%3Fc", kiwiRoute("/settings?section=a%26b%3Fc"))
     }
+
+    @Test
+    fun `Compliance's Documents for audits opens that section`() {
+        assertEquals("/settings?section=base%3ADocuments", settingsSpot("/settings#documents"))
+        assertEquals("more/settings?section=base%3ADocuments", kiwiRoute(settingsSpot("/settings#documents")))
+        // another spot, or one on another page: as it is
+        assertEquals("/settings#other", settingsSpot("/settings#other"))
+        assertEquals("/desktops/desk?tab=settings#install", settingsSpot("/desktops/desk?tab=settings#install"))
+        assertEquals("/settings?section=role#documents", settingsSpot("/settings?section=role#documents"))
+    }
 }
