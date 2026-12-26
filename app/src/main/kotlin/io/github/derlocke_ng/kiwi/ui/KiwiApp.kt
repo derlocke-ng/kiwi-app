@@ -660,6 +660,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val homeAdd: (String) -> Unit = { what ->
                 when (what) {
                     "device" -> navController.navigate("add")
+                    // at the kind tapped, as the page's + does
+                    "phone", "pc" -> navController.navigate("add/kind/$what")
+                    "node", "board", "master", "router" -> navController.navigate("add/machine/" + machineKind(what))
                     "controller" -> navController.navigate("add/controller")
                     "account" -> if (usePlaces) openPlace("/accounts") else navController.navigate("${Destination.More.route}/accounts")
                     "machine" -> navController.navigate("add/machine")
@@ -837,7 +840,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         )
                     }
                 }
-                composable("add/machine") {
+                // the + menu's Node, Board, Master and Router open at their kind (kiwi-server's addflow kinds)
+                for (route in listOf("add/machine", "add/machine/{kind}")) composable(route) { entry ->
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.machineAddAgain(); fresh = false } }
                     AddMachineScreen(
@@ -848,13 +852,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
+                        startKind = entry.arguments?.getString("kind").orEmpty(),
                     )
                 }
-                composable("add") {
+                // the + menu's Smartphone and PC or laptop open at their kind
+                for (route in listOf("add", "add/kind/{kind}")) composable(route) { entry ->
                     // a new Add starts empty; turning the phone keeps what was given
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn) }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn, startKind = entry.arguments?.getString("kind").orEmpty()) }
                 composable("add/controller") {
                     // a new Add starts empty: what another Add gave once is not shown again here
                     var fresh by rememberSaveable { mutableStateOf(true) }
@@ -1568,4 +1574,11 @@ private fun BackBar(label: String) {
             }
         }
     }
+}
+
+/** The + menu's entry (areas.py's ADD) as the kind of the control node's Add a machine form (addflow's KINDS). */
+internal fun machineKind(entry: String): String = when (entry) {
+    "node" -> "home"
+    "master" -> "rented"
+    else -> entry
 }

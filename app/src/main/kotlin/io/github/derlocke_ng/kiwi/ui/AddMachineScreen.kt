@@ -78,10 +78,16 @@ fun AddMachineScreen(
     onStep: (StepAction, String) -> Unit,
     onPage: (String) -> Unit,
     onMachine: (String) -> Unit,
+    /** The kind tapped in the + menu (home, rented, board, router): its step first, the others one Back away. */
+    startKind: String = "",
 ) {
     LaunchedEffect(Unit) { if (form.value == null) onRead() }
-    var kind by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf(startKind) }
     var wayName by rememberSaveable { mutableStateOf("") }
+    // a kind with one way needs no question about it, as when it is tapped here
+    LaunchedEffect(form.value, kind) {
+        if (wayName.isEmpty()) form.value?.kinds?.firstOrNull { it.kind == kind }?.ways?.singleOrNull()?.let { wayName = it.way }
+    }
     BackHandler(enabled = kind.isNotEmpty() && added == null) { if (wayName.isNotEmpty()) wayName = "" else kind = "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.add_machine))

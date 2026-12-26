@@ -6,22 +6,21 @@ VPN, or a first machine.
 
 Without a code, the ways in stand under it:
 
-![Kiwi's first screen: Start a network, Join as controller, Use a network, VPN](images/start.png)
+![Kiwi's first screen: Start a new network, Join as controller, Use a network, VPN](images/start.png)
 
 | You want to | Choose |
 |---|---|
 | manage the network from this phone | *Join as controller* |
 | be on the network's VPN, with a QR code you were given | *VPN* |
 | use the network's services | *Use a network* |
-| make a new network | *Start a network*, see [Start a network](start-a-network.md) |
+| make a new network | *Start a new network*, see [Start a new network](start-a-network.md) |
 
 ## As a controller
 
 A controller is a phone or computer that may manage the network. You need a
 controller invite, which another controller makes:
 
-1. On the control page or in Kiwi on another phone: **+**, *Smartphone or PC*,
-   *Smartphone*.
+1. On the control page or in Kiwi on another phone: **+**, *Smartphone*.
 2. Give the phone a name and choose a *Group* that opens the control page. Turn
    *Controller* on, then press *Add* (*Make QR code* on the control page).
 3. A QR code appears. It is shown once and works once, for 15 minutes.

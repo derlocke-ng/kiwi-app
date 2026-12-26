@@ -14,7 +14,7 @@ control node.
 | [The phone's VPN](vpn.md) | everyone | on and off, Auto-connect, what goes through it |
 | [Open your services](services.md) | everyone | the service directory, signing up, game servers |
 | [When something does not work](troubleshooting.md) | everyone | what Kiwi says, and what to do about it |
-| [Start a network](start-a-network.md) | who runs a network | the first machine, set up from the phone |
+| [Start a new network](start-a-network.md) | who runs a network | the first machine, set up from the phone |
 | [Look after the machines](machines.md) | who runs a network | states, applying changes, updates, backups, adding |
 | [Unlock a machine from the phone](unlock.md) | who runs a network | a disk that waits while the control node is down |
 | [App lock](lock.md) | who runs a network | what opens Kiwi, and how the phone's key is kept |

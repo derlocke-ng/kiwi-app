@@ -1839,15 +1839,21 @@ fun AddMenu(onAdd: (what: String) -> Unit) {
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_title)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // the same entries, order, lines and sections as the control page's + (kiwi-server's areas.py, ADD and ADD_SECTION):
+            // what a person has, the network's machines, then the rest
             listOf(
-                // the same entries, order and lines as the control page's + (kiwi-server's areas.py)
-                Triple("device", R.string.menu_phone_pc, R.string.menu_phone_pc_what),
-                Triple("machine", R.string.menu_machine, R.string.menu_machine_what),
+                Triple("phone", R.string.menu_phone, R.string.menu_phone_what),
+                Triple("pc", R.string.menu_pc, R.string.menu_pc_what),
+                Triple("node", R.string.menu_node, R.string.menu_node_what),
+                Triple("board", R.string.menu_board, R.string.menu_board_what),
+                Triple("master", R.string.menu_master, R.string.menu_master_what),
+                Triple("router", R.string.menu_router, R.string.menu_router_what),
                 Triple("app", R.string.menu_app, R.string.menu_app_what),
                 Triple("account", R.string.menu_account, R.string.menu_account_what),
                 Triple("linked", R.string.menu_linked, R.string.menu_linked_what),
                 Triple("controller", R.string.menu_controller, R.string.menu_controller_what),
             ).forEach { (what, title, line) ->
+                if (what == "node" || what == "app") HorizontalDivider()
                 DropdownMenuItem(
                     text = {
                         Column {
