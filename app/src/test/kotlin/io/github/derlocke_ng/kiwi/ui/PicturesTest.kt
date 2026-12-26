@@ -1110,6 +1110,16 @@ class PicturesTest {
         SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "pa")
     }
 
+    /** With what the page's Find adds: actions, apps and settings (kiwi-server's shared index). */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun searchFoundOnPage() = picture("search-found-page", dark = true) {
+        val found = io.github.derlocke_ng.kiwi.core.Find.of(
+            kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/find.json")!!.readText()) as kotlinx.serialization.json.JsonObject,
+        )!!
+        SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "backup", pageFound = "backup" to found)
+    }
+
     @Test
     fun services() = picture("services") { ServicesScreen(seen, {}) }
 

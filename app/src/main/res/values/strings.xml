@@ -632,6 +632,9 @@
     <string name="problem_join_waits">Waits for a yes from a device that is in.</string>
     <string name="problem_join_refused">A device that is in refused it.</string>
     <string name="problem_join_gone">Nobody allowed it in 15 minutes. Ask for a new code.</string>
+    <string name="find_actions">Actions</string>
+    <string name="find_apps">Apps</string>
+    <string name="find_settings">Settings</string>
     <string name="app_log">App log</string>
     <string name="app_log_what">What went by at the foot since Kiwi was opened.</string>
     <string name="app_log_empty">Nothing yet since Kiwi was opened.</string>

@@ -2457,6 +2457,31 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         searches.edit().putString("recent", recentSearches.joinToString("\n")).apply()
     }
 
+    /** What the page's Find found for a search: its text and the found, asked once per search; none from an older control node. */
+    var pageFound: Pair<String, List<io.github.derlocke_ng.kiwi.core.Found>> by mutableStateOf("" to emptyList())
+        private set
+    private var finding: kotlinx.coroutines.Job? = null
+
+    fun findOnPage(text: String) {
+        val now = session as? Session.In ?: return
+        if (text.length < 2) {
+            finding?.cancel()
+            pageFound = "" to emptyList()
+            return
+        }
+        if (pageFound.first == text) return
+        finding?.cancel()
+        finding = viewModelScope.launch {
+            val found = try {
+                io { io.github.derlocke_ng.kiwi.core.Find.ask(now.api, text) }.orEmpty()
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                emptyList()
+            }
+            if (stillIn(now)) pageFound = text to found
+        }
+    }
+
     fun clearSearches() {
         recentSearches = emptyList()
         searches.edit().remove("recent").apply()

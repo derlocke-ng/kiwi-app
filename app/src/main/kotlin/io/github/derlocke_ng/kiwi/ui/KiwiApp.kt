@@ -571,6 +571,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
+            var foundAsked by remember { mutableStateOf<io.github.derlocke_ng.kiwi.core.Found?>(null) }
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
@@ -878,7 +879,38 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         sitesOf = { m -> placed[m.name] ?: m.site },
                         areas = everyArea(model.menuAreas),
                         onArea = { to -> navController.popBackStack(); openPlace(to) },
+                        pageFound = model.pageFound,
+                        onFindOnPage = model::findOnPage,
+                        onFound = { f ->
+                            when (val act = f.act) {
+                                is io.github.derlocke_ng.kiwi.core.Act.Open -> { navController.popBackStack(); openPlace(act.to) }
+                                is io.github.derlocke_ng.kiwi.core.Act.Download -> placeWays.save(act.path)
+                                // a job or a form the page sends: asked first, in the page's words where it has some
+                                is io.github.derlocke_ng.kiwi.core.Act.Send -> foundAsked = f
+                                else -> {}
+                            }
+                        },
                     )
+                    foundAsked?.let { f ->
+                        val act = f.act as io.github.derlocke_ng.kiwi.core.Act.Send
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { foundAsked = null },
+                            text = { Text(act.confirm.ifEmpty { f.title.trimEnd('…') + "?" }) },
+                            confirmButton = {
+                                androidx.compose.material3.Button(onClick = {
+                                    foundAsked = null
+                                    model.placeSend("/", act, emptyList()) { sent ->
+                                        when (sent) {
+                                            is io.github.derlocke_ng.kiwi.core.Sent.Job -> toJob(sent.id)
+                                            is io.github.derlocke_ng.kiwi.core.Sent.Place -> { navController.popBackStack(); openPlace(sent.to) }
+                                            else -> {}
+                                        }
+                                    }
+                                }) { Text(stringResource(R.string.yes)) }
+                            },
+                            dismissButton = { androidx.compose.material3.TextButton(onClick = { foundAsked = null }) { Text(stringResource(R.string.cancel)) } },
+                        )
+                    }
                 }
                 composable(Destination.Services.route) {
                     if (usePlaces) {
