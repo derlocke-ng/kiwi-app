@@ -175,7 +175,13 @@ forgotten_password() {
   U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
   U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1; U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1
-  U tap "Set password"; gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
+  U tap "Set password"; sleep 3
+  # a long key typed by adb may lose a letter on a busy runner: typed again once, where Kiwi says it is not this network's
+  if U has "Not this network's recovery key"; then
+    U edit 0 ""; adb shell "input keyevent 123; for i in \$(seq 90); do input keyevent 67; done"; U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1
+    U tap "Set password"
+  fi
+  gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 

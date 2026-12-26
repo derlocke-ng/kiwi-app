@@ -51,6 +51,7 @@ elif what == "edit":
     time.sleep(1)
     for i in range(0, len(more[1]), 5):         # typed whole, letters get lost
         sh("input", "text", more[1][i:i + 5])
+        time.sleep(0.05)
 elif what == "shot":
     os.makedirs(W + "/shots", exist_ok=True)
     open("%s/shots/%s.png" % (W, more[0]), "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
