@@ -15,6 +15,15 @@ class PlacesTest {
     private fun problem(block: () -> Unit): KiwiException = org.junit.Assert.assertThrows(KiwiException::class.java) { block() }
 
     @Test
+    fun `the network's CA certificate is a file to fetch, as a board's image is`() {
+        val act = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"download": "/api/client/ca?download=1", "name": "kiwiCA.pem", "size": 2034, "sha256": "${"ab".repeat(32)}",
+               "href": "/api/client/ca?download=1", "type": "download"}""",
+        ))
+        assertEquals(Act.Fetch("/api/client/ca?download=1", "kiwiCA.pem", 2034, "ab".repeat(32)), act)
+    }
+
+    @Test
     fun `a drop-down's form takes the value chosen where it says so, and nothing else`() {
         val act = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(
             """{"post": "/unlock/set", "fields": {"what": "need", "value": "%s", "name": "lychee"}, "type": "form"}""",

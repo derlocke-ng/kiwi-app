@@ -1,0 +1,64 @@
+{
+ "place": {
+  "key": "disk-use",
+  "title": "Use for data",
+  "sub": "WDC WD20EFAX, 2.0 TB",
+  "back": {
+   "to": "/hosts/quince/disks",
+   "label": "Disks"
+  },
+  "parts": [
+   {
+    "kind": "group",
+    "title": "",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "title": "Name",
+      "sub": "ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80"
+     }
+    ]
+   },
+   {
+    "kind": "note",
+    "text": "On it: empty.",
+    "links": []
+   },
+   {
+    "kind": "note",
+    "text": "At the next apply: xfs, mounted at /mnt/data, not encrypted.",
+    "links": []
+   },
+   {
+    "kind": "form",
+    "title": "Use it",
+    "key": "use-use",
+    "do": "disk-use:use::ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80:quince",
+    "info": "Not encrypted: this machine's system disk is not.",
+    "fields": [],
+    "submit": {
+     "label": "Use for data",
+     "do": "disk-use:use::ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80:quince",
+     "style": "suggested",
+     "ask": null,
+     "icon": ""
+    }
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/quince/disks/use?disk=ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80",
+ "acts": {
+  "disk-use:use::ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80:quince": {
+   "post": "/hosts/quince/disks/use",
+   "fields": {
+    "disk": "ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80",
+    "how": "use",
+    "mark": ""
+   },
+   "type": "form"
+  }
+ }
+}

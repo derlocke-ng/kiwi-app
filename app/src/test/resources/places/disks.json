@@ -1,0 +1,239 @@
+{
+ "place": {
+  "key": "disks",
+  "title": "Disks",
+  "sub": "quince",
+  "back": {
+   "to": "/hosts/quince/settings",
+   "label": "Settings"
+  },
+  "parts": [
+   {
+    "kind": "group",
+    "title": "Disks",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "pills": [
+       [
+        "system",
+        "dim"
+       ]
+      ],
+      "value": "250 GB",
+      "lines": 0,
+      "info": "",
+      "buttons": [],
+      "title": "Samsung SSD 980 250GB",
+      "sub": "nvme-Samsung_SSD_980_250GB_S64DNX0R"
+     },
+     {
+      "pills": [
+       [
+        "no filesystem",
+        "acc"
+       ]
+      ],
+      "value": "2.0 TB",
+      "lines": 0,
+      "info": "On it: empty.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "WDC WD20EFAX",
+      "sub": "ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80"
+     },
+     {
+      "pills": [
+       [
+        "has data",
+        "warn"
+       ]
+      ],
+      "value": "1.0 TB",
+      "lines": 0,
+      "info": "On it: 2 partitions: ext4 \"home\", 500 GB; ntfs \"Windows\", 500 GB.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=ata-Samsung_SSD_870_EVO_1TB_S5Y1NX0R",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "Samsung SSD 870",
+      "sub": "ata-Samsung_SSD_870_EVO_1TB_S5Y1NX0R"
+     },
+     {
+      "pills": [
+       [
+        "has data",
+        "warn"
+       ]
+      ],
+      "value": "4.0 TB",
+      "lines": 0,
+      "info": "On it: xfs \"archive\", 4.0 TB.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=ata-ST4000VN008-2DR166_ZDH1ABCD",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "ST4000VN008",
+      "sub": "ata-ST4000VN008-2DR166_ZDH1ABCD"
+     },
+     {
+      "pills": [
+       [
+        "data disk",
+        "ok"
+       ]
+      ],
+      "value": "1.0 TB",
+      "lines": 0,
+      "info": "",
+      "buttons": [],
+      "title": "Data",
+      "sub": "ata-Data_1"
+     },
+     {
+      "pills": [
+       [
+        "no filesystem",
+        "acc"
+       ]
+      ],
+      "value": "11 GB",
+      "lines": 0,
+      "info": "On it: empty.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=virtio-pci-0000%3A04%3A00.0",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "vdb",
+      "sub": "virtio-pci-0000:04:00.0"
+     },
+     {
+      "pills": [
+       [
+        "has data",
+        "warn"
+       ]
+      ],
+      "value": "500 GB",
+      "lines": 0,
+      "info": "On it: 1 partition.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=ata-Old_1",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "Old",
+      "sub": "ata-Old_1"
+     },
+     {
+      "pills": [
+       [
+        "has data",
+        "warn"
+       ]
+      ],
+      "value": "500 GB",
+      "lines": 0,
+      "info": "On it: a partition table, no partition.",
+      "buttons": [
+       {
+        "label": "Use for data…",
+        "do": "/hosts/quince/disks/use?disk=wwn-0x5000c500a1b2c3d4",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "Table",
+      "sub": "wwn-0x5000c500a1b2c3d4"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "Block devices",
+    "desc": "",
+    "info": "A filesystem that is not mounted can become a data disk: mounted before the containers start, never erased.",
+    "link": "",
+    "rows": [
+     {
+      "buttons": [
+       {
+        "label": "Add data disk",
+        "do": "data-disk:/srv/archive UUID=6666-ffff xfs:quince",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "sdc1",
+      "sub": "3.6T · part · xfs · archive"
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/quince/disks",
+ "acts": {
+  "/hosts/quince/disks/use?disk=ata-Old_1": {
+   "href": "/hosts/quince/disks/use?disk=ata-Old_1",
+   "type": "page"
+  },
+  "/hosts/quince/disks/use?disk=ata-ST4000VN008-2DR166_ZDH1ABCD": {
+   "href": "/hosts/quince/disks/use?disk=ata-ST4000VN008-2DR166_ZDH1ABCD",
+   "type": "page"
+  },
+  "/hosts/quince/disks/use?disk=ata-Samsung_SSD_870_EVO_1TB_S5Y1NX0R": {
+   "href": "/hosts/quince/disks/use?disk=ata-Samsung_SSD_870_EVO_1TB_S5Y1NX0R",
+   "type": "page"
+  },
+  "/hosts/quince/disks/use?disk=ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80": {
+   "href": "/hosts/quince/disks/use?disk=ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80",
+   "type": "page"
+  },
+  "/hosts/quince/disks/use?disk=virtio-pci-0000%3A04%3A00.0": {
+   "href": "/hosts/quince/disks/use?disk=virtio-pci-0000%3A04%3A00.0",
+   "type": "page"
+  },
+  "/hosts/quince/disks/use?disk=wwn-0x5000c500a1b2c3d4": {
+   "href": "/hosts/quince/disks/use?disk=wwn-0x5000c500a1b2c3d4",
+   "type": "page"
+  },
+  "data-disk:/srv/archive UUID=6666-ffff xfs:quince": {
+   "post": "/hosts/quince/disks",
+   "fields": {
+    "line": "/srv/archive UUID=6666-ffff xfs"
+   },
+   "type": "form"
+  }
+ }
+}

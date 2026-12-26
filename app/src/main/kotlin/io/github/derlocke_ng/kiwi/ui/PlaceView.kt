@@ -622,7 +622,8 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
         }
     }
     GroupHead(p, hands)
-    BoxedList {
+    // a form of a button alone (Use for data's Use it): no empty box above it
+    if (p.objs("fields").isNotEmpty()) BoxedList {
         p.objs("fields").forEachIndexed { i, f ->
             if (i > 0) RowLine()
             val name = f.s("name")
