@@ -1,4 +1,4 @@
-# Kiwi's lock
+# App lock
 
 This is for phones that manage a network. Such a phone holds a controller key, and
 whoever can use that key can manage the network. So Kiwi has a lock of its own. A
@@ -6,7 +6,7 @@ phone that only uses the network's services or its VPN has no such key and no lo
 
 ## Choose what opens Kiwi
 
-Open the menu with *More*, then *Lock and notifications*. You can turn on one way or several;
+Open the menu with *More*, then *App lock and notifications*. You can turn on one way or several;
 any one of them then opens Kiwi. One has to stay on.
 
 | Way | What it means |
@@ -43,7 +43,7 @@ lock screen.
 
 ## Block screenshots
 
-*Block screenshots*, under *Lock and notifications*, keeps all of Kiwi out of screenshots and
+*Block screenshots*, under *App lock and notifications*, keeps all of Kiwi out of screenshots and
 screen recordings, and hides it in the list of recent apps. It is off until you
 turn it on. Screens that show a password, a code or a key are always kept out.
 
