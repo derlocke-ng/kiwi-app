@@ -19,11 +19,13 @@ class DownTest {
     fun `the stream says what goes down and what waits, whole`() {
         FakeControlNode().use { node ->
             node.events = "event: change\ndata: {\"mark\": \"a1\"}\n\nevent: waiting\ndata: {\"waiting\": [{\"name\": \"quince\", \"since\": 5}]}\n\n" +
-                "event: down\ndata: {\"down\": [$said]}\n\nevent: down\ndata: {\"down\": []}\n\nevent: down\ndata: nonsense\n\n"
+                "event: down\ndata: {\"down\": [$said]}\n\nevent: down\ndata: {\"down\": []}\n\nevent: down\ndata: nonsense\n\nevent: applying\ndata: {\"bar\": null}\n\n"
             val down = mutableListOf<List<Down>>()
             val waiting = mutableListOf<List<Wait>>()
             val marks = mutableListOf<String>()
-            Changes(loggedIn(node)).watch(onDown = { down += it }, onWaiting = { waiting += it }) { marks += it }
+            var applying = 0
+            Changes(loggedIn(node)).watch(onDown = { down += it }, onWaiting = { waiting += it }, onApplying = { applying++ }) { marks += it }
+            assertEquals(1, applying)
             assertEquals(listOf(listOf(damson), emptyList()), down)
             assertEquals(listOf(listOf(Wait("quince", 5))), waiting)
             assertEquals(listOf("a1"), marks)

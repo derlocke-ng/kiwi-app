@@ -3782,6 +3782,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         stream.watch(
                             onDown = { list -> viewModelScope.launch { heardDown(now, list) } },
                             onWaiting = { list -> viewModelScope.launch { if (stillIn(now)) waits = list } },
+                            onApplying = { viewModelScope.launch { if (stillIn(now)) readApplying(now) } },
                         ) { mark ->
                             // the first mark is the one it starts with (who waits is said after it): something changed only
                             // where it is not the last one of the stream before
