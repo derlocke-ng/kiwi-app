@@ -394,6 +394,20 @@ class PicturesTest {
     fun licence() = picture("licence", dark = true) { LicenceScreen("kiwi") }
 
     @Test
+    @Config(qualifiers = "w822dp-h900dp-420dpi")
+    fun onAComputer() = picture("on-a-computer", dark = true) {
+        // the entry in the menu, and the list it opens, beside each other
+        androidx.compose.foundation.layout.Row {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.width(411.dp)) {
+                TopBar("damson.internal", back = false, onMenu = {})
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { MenuPanel(null, "/activity", {}) {} }
+            }
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(411.dp)) { OnAComputerScreen {} }
+        }
+    }
+
+
+    @Test
     fun appLog() = picture("app-log", dark = true) {
         val at = 1_798_300_000_000L
         AppLogScreen(
