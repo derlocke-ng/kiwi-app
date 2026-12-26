@@ -14,8 +14,8 @@ import kotlinx.serialization.json.booleanOrNull
 /** A number in a tile: its value as the page writes it ("7/9", "3 d"), its words, its level (ok, warn, bad, plain), the page it leads to ("" for none) and its tip. */
 data class PageTile(val value: String, val words: String, val level: String, val to: String, val tip: String = "")
 
-/** Home's first sentence, in its level (ok, warn, bad, dim). */
-data class PageBanner(val level: String, val text: String)
+/** Home's first sentence, in its level (ok, warn, bad, dim), and the machines it counts in the table ([to], "" for none). */
+data class PageBanner(val level: String, val text: String, val to: String = "")
 
 /** A service that does not answer, as Home's "Services down" says it, with its machine. */
 data class DownService(val title: String, val text: String, val machine: String, val url: String)
@@ -42,8 +42,11 @@ data class MapZone(val label: String, val away: Boolean, val partner: String, va
 /** The network map at a phone's width, as the page draws it ([w] by [h] in its units). */
 data class NetworkMap(val w: Float, val h: Float, val boxes: List<MapBox>, val lines: List<MapLine>, val zones: List<MapZone>)
 
-/** One line of a card of facts ("Domain", ".example"). */
-data class PageFact(val label: String, val value: String)
+/** One line of a card of facts ("Domain", ".example"), and where it is set ([to], "" for nowhere). */
+data class PageFact(val label: String, val value: String, val to: String = "")
+
+/** A machine that waits for unlock at boot, as Overview lists it first: its line and its buttons (Unlock disk). */
+data class PageWaiting(val machine: String, val text: String, val buttons: List<PageButton>)
 
 /** A shortcut of Home: a page path, or an action the page knows ("add:device"); its title and its line. */
 data class PageShortcut(val to: String, val title: String, val text: String)
@@ -58,6 +61,9 @@ data class HomePage(
     val facts: List<PageFact>,
     val shortcuts: List<PageShortcut>,
     val map: NetworkMap? = null,
+    /** The machines that wait for unlock (kiwi-server's next UI batch), and Unlock all where several wait. */
+    val waiting: List<PageWaiting> = emptyList(),
+    val waitingAll: PageButton? = null,
 )
 
 /** A service's onion address, with the page's words for who reaches it; [answers] null where nobody asked. */
@@ -107,7 +113,7 @@ object Pages {
     private fun homeOf(j: JsonObject): HomePage {
         return HomePage(
             sub = j.text("sub").orEmpty(),
-            banner = (j["banner"] as? JsonObject)?.let { b -> b.text("text")?.takeIf { it.isNotEmpty() }?.let { PageBanner(b.text("level").orEmpty(), it) } },
+            banner = (j["banner"] as? JsonObject)?.let { b -> b.text("text")?.takeIf { it.isNotEmpty() }?.let { PageBanner(b.text("level").orEmpty(), it, target(b.text("to"))) } },
             tiles = tiles(j),
             down = j.objects("down").mapNotNull { d ->
                 val title = d.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
@@ -115,17 +121,15 @@ object Pages {
             },
             problems = j.objects("problems").mapNotNull { p ->
                 val text = p.text("text")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                val buttons = p.objects("buttons").mapNotNull { b ->
-                    val label = b.text("label")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                    val act = b.text("do")?.takeIf { it.startsWith("/") || Regex("(run|mute|add):[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?").matches(it) } ?: return@mapNotNull null
-                    // what is asked first: [question, detail, the confirm button's word] (ui.button), or a question alone
-                    val ask = (b["ask"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content.orEmpty() }
-                        ?: listOf(b.text("ask").orEmpty())
-                    PageButton(label, act, ask.getOrElse(0) { "" }, ask.getOrElse(1) { "" }, ask.getOrElse(2) { "" })
-                }
+                val buttons = p.objects("buttons").mapNotNull(::button)
                 PageProblem(p.text("machine").orEmpty(), p.text("level").orEmpty(), p.text("key").orEmpty(), text, p.text("hint").orEmpty(), buttons)
             },
             facts = facts(j, "facts"),
+            waiting = j.objects("waiting").mapNotNull { w ->
+                val machine = w.text("machine")?.takeIf { Regex("[a-z0-9][a-z0-9-]{0,62}").matches(it) } ?: return@mapNotNull null
+                PageWaiting(machine, w.text("text").orEmpty(), w.objects("buttons").mapNotNull(::button))
+            },
+            waitingAll = (j["waiting_all"] as? JsonObject)?.let(::button),
             shortcuts = j.objects("shortcuts").mapNotNull { s ->
                 val title = s.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 PageShortcut(target(s.text("to")), title, s.text("text").orEmpty())
@@ -233,7 +237,20 @@ object Pages {
         to?.takeIf { it.startsWith("/") || it.startsWith("https://") || Regex("(add|logins):[A-Za-z0-9._-]{1,64}").matches(it) }.orEmpty()
 
     private fun facts(j: JsonObject, key: String) = j.objects(key).mapNotNull { f ->
-        f.text("label")?.takeIf { it.isNotEmpty() }?.let { PageFact(it, (f["value"] as? JsonPrimitive)?.content.orEmpty()) }
+        f.text("label")?.takeIf { it.isNotEmpty() }?.let { PageFact(it, (f["value"] as? JsonPrimitive)?.content.orEmpty(), target(f.text("to"))) }
+    }
+
+    /** A button of the page with what Kiwi takes of it: a page path, or `run:`, `mute:`, `add:`, `unlock-all:` with names. */
+    private fun button(b: JsonObject): PageButton? {
+        val label = b.text("label")?.takeIf { it.isNotEmpty() } ?: return null
+        val act = b.text("do")?.takeIf {
+            it.startsWith("/") || Regex("(run|mute|add):[A-Za-z0-9._-]{1,64}(:[A-Za-z0-9._-]{1,64})?").matches(it) ||
+                Regex("unlock-all:[a-z0-9][a-z0-9-]{0,62}(,[a-z0-9][a-z0-9-]{0,62}){0,63}").matches(it)
+        } ?: return null
+        // what is asked first: [question, detail, the confirm button's word] (ui.button), or a question alone
+        val ask = (b["ask"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content.orEmpty() }
+            ?: listOf(b.text("ask").orEmpty())
+        return PageButton(label, act, ask.getOrElse(0) { "" }, ask.getOrElse(1) { "" }, ask.getOrElse(2) { "" })
     }
 
     private fun links(j: JsonObject, key: String) = j.objects(key).mapNotNull { l ->

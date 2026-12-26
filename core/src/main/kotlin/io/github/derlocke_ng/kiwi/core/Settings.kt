@@ -58,7 +58,8 @@ data class Group(
 data class SettingsForm(val host: String?, val groups: List<Group>)
 
 /** What saving said: how many settings were written, the job that applies them, and what was wrong (then nothing was saved). */
-data class Saved(val saved: Int, val job: String?, val error: String?, val wrong: Map<String, String>)
+/** [said]: what brings it to the machines, in the page's words ("The machines take it within a minute"); "" from an older control node. */
+data class Saved(val saved: Int, val job: String?, val error: String?, val wrong: Map<String, String>, val said: String = "")
 
 /** A field changed in the app: text, yes or no, a module list; or a secret cleared. */
 sealed interface Change {
@@ -123,7 +124,7 @@ object Settings {
             is JsonPrimitive -> s.content.toIntOrNull() ?: 0
             else -> 0
         }
-        return Saved(saved, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap())
+        return Saved(saved, j.text("job")?.takeIf { Jobs.isJobId(it) }, j.text("error"), emptyMap(), j.text("said").orEmpty())
     }
 
     private fun field(f: JsonObject): Field? {
