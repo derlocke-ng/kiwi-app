@@ -1287,6 +1287,41 @@ class PicturesTest {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("devices", "family", "guests"), "family", closed = setOf("family", "guests")), {}, {}, { _, _, _ -> }, {}, {})
     }
 
+    /** Settings with the made-up network's data (kiwi-server's): Kiwi's own layout before, the page's sections now. */
+    private fun settingsOf(name: String, layout: Boolean): SettingsForm {
+        fun json(n: String) = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/settings/$n.json")!!.readText()) as kotlinx.serialization.json.JsonObject
+        val form = io.github.derlocke_ng.kiwi.core.Settings.of(json(name))
+        return if (layout) form.copy(layout = io.github.derlocke_ng.kiwi.core.SettingsPages.of(json("$name-place")["place"] as kotlinx.serialization.json.JsonObject)) else form
+    }
+
+    @Composable
+    private fun SettingsOf(host: String?, name: String, layout: Boolean, start: String? = null) =
+        SettingsScreen(host, Shown(value = settingsOf(name, layout)), false, null, {}, { _, _ -> }, start = start)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsBefore() = picture("settings-before", dark = true) { SettingsOf("quince", "quince", false) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsSections() = picture("settings-sections", dark = true) { SettingsOf("quince", "quince", true) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsMachine() = picture("settings-machine", dark = true) { SettingsOf("quince", "quince", true, "base:Machine") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsApp() = picture("settings-app", dark = true) { SettingsOf("quince", "quince", true, "mod:vault") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun networkSettingsBefore() = picture("network-settings-before", dark = true) { SettingsOf(null, "network", false) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun networkSettingsSections() = picture("network-settings-sections", dark = true) { SettingsOf(null, "network", true) }
+
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
     fun settings() = picture("settings") {

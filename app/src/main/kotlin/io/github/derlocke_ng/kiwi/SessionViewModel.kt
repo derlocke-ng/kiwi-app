@@ -1421,7 +1421,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The settings screen's machine (null: every machine): a read for another one is dropped. */
     private var settingsHost: String? = null
 
-    fun readSettings(host: String?) {
+    fun readSettings(host: String?, section: String? = null) {
         val now = session as? Session.In ?: return
         if (settings.loading && settingsHost == host) return
         settingsRead?.cancel()
@@ -1430,7 +1430,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         saved = null
         settingsRead = viewModelScope.launch {
             val read = try {
-                Shown(value = io { Settings.read(now.api, host) })
+                Shown(value = io { Settings.read(now.api, host, section) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else settings.copy(loading = false, problem = e.told(), detail = e.detail)
             }

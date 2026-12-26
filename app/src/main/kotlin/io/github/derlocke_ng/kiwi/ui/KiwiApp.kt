@@ -551,7 +551,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     path.startsWith("/machines") -> { model.machinesPlace(path); toTab(Destination.Machines) }
                     path == "/" || path == "/services" -> toTab(if (path == "/") Destination.Home else Destination.Services)
                     // Settings: Kiwi's own until the page's sections come as a place on every control node
-                    route != null && (route.endsWith("settings") || route.endsWith("/snapshots")) -> navController.navigate(route)
+                    route != null && (route.substringBefore('?').endsWith("settings") || route.endsWith("/snapshots")) -> navController.navigate(route)
                     else -> navController.navigate(placeRoute(path))
                 }
             }
@@ -602,7 +602,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 replace = { path ->
                     if (path.startsWith("/machines")) {
                         model.machinesPlace(path)
-                    } else if (kiwiRoute(path)?.endsWith("settings") == true) {
+                    } else if (kiwiRoute(path)?.substringBefore('?')?.endsWith("settings") == true) {
                         openPlace(path)
                     } else if (navController.previousBackStackEntry?.arguments?.getString("to") == path) {
                         // a form's page sends back where it came from (New account → Accounts): back to it, read again
@@ -1023,11 +1023,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.run("restore", listOf(name), time, part, toJob)
                     }
                 }
-                composable("${Destination.Machines.route}/{name}/settings") { entry ->
+                composable(
+                    "${Destination.Machines.route}/{name}/settings?section={section}",
+                    arguments = listOf(androidx.navigation.navArgument("section") { defaultValue = "" }),
+                ) { entry ->
                     val name = entry.arguments?.getString("name").orEmpty()
-                    SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name) }, { changes, apply ->
+                    val section = entry.arguments?.getString("section").orEmpty()
+                    SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name, section.ifEmpty { null }) }, { changes, apply ->
                         model.saveSettings(name, changes, apply, toJob)
-                    }, saves = model.settingsSaves)
+                    }, saves = model.settingsSaves, start = section.ifEmpty { null })
                 }
                 composable("${Destination.More.route}/controllers") {
                     LaunchedEffect(Unit) { model.readInvites(); model.readStore(); model.readSshCa() }
@@ -1124,10 +1128,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.changeAccess({ api -> Access.save(api, who) }) { navController.popIfOn(entry) }
                     }
                 }
-                composable("${Destination.More.route}/settings") {
-                    SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null) }, { changes, apply ->
+                composable(
+                    "${Destination.More.route}/settings?section={section}",
+                    arguments = listOf(androidx.navigation.navArgument("section") { defaultValue = "" }),
+                ) { entry ->
+                    val section = entry.arguments?.getString("section").orEmpty()
+                    SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null, section.ifEmpty { null }) }, { changes, apply ->
                         model.saveSettings(null, changes, apply, toJob)
-                    }, saves = model.settingsSaves)
+                    }, saves = model.settingsSaves, start = section.ifEmpty { null })
                 }
                 composable("${Destination.More.route}/activity") {
                     // the page's Audit log by day; an older control node: its jobs and lines as before
@@ -1150,7 +1158,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     // a machine's install media being fetched into Downloads: how far, with Stop, above its page
                     val mediaOf = Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/install-media$").find(path.substringBefore('?'))?.groupValues?.get(1)
                     PlaceScreen(path, model.placeShown[path], { model.readPlace(path) }, placeWays, placeSlot, onTab = { to ->
-                        if (kiwiRoute(to)?.endsWith("settings") == true) openPlace(to) else path = to
+                        if (kiwiRoute(to)?.substringBefore('?')?.endsWith("settings") == true) openPlace(to) else path = to
                     }, above = {
                         model.mediaFetch?.takeIf { mediaOf != null && it.name == model.mediaKey(mediaOf, false) }?.let { MediaFetchLine(it, model::stopMediaFetch) }
                     })
