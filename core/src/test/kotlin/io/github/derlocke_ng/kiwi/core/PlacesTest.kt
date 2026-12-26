@@ -15,6 +15,15 @@ class PlacesTest {
     private fun problem(block: () -> Unit): KiwiException = org.junit.Assert.assertThrows(KiwiException::class.java) { block() }
 
     @Test
+    fun `a drop-down's form takes the value chosen where it says so, and nothing else`() {
+        val act = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"post": "/unlock/set", "fields": {"what": "need", "value": "%s", "name": "lychee"}, "type": "form"}""",
+        )) as Act.Send
+        assertEquals(listOf("what" to "need", "value" to "2", "name" to "lychee"), act.filled("2").fields)
+        assertEquals("/unlock/set", act.filled("2").path)
+    }
+
+    @Test
     fun `a place is read as the page has it, with what its buttons do`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
