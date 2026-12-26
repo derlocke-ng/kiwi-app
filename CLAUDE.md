@@ -95,7 +95,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   and the screen stays on while one waits (`KeepAwake`, ten minutes at most; the owner, 20 Dec 2026).
 - **An unlock from the phone is written down** (`UnlockLog`; the owner, 20 Dec 2026): the control node is away while it
   happens, so Kiwi keeps machine, time, way and how it ended, and hands it over after the next login
-  (`POST /api/unlock/done`, not in kiwi-server yet: kept until it is).
+  (`POST /api/unlock/done`, kiwi-server 2.4xx; kept until it is taken).
 - **A closed Kiwi is told emergencies and what is odd** (kiwi-server 2.412: `emergencies` and `odd` in
   `GET /api/watch`; `Alert`, `AlertNews` in core): the control node's own short sentences, one note per key, two channels.
 - **Notifications only where a person is needed** (the owner, 20 Dec 2026: "I don't want to be bombarded if something

@@ -871,6 +871,8 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                             if (tags.isNotEmpty()) Text("  " + tags.joinToString(" · "), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // its load, the table's column the phone has no room for (kiwi-server 2.439: "CPU 10 % · RAM 32 % · Disk 23 %")
+                        if (r.s("load").isNotEmpty()) Text(r.s("load"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         (r["backup"] as? JsonArray)?.let { bk ->
                             val text = bk.getOrNull(0)?.str().orEmpty()
                             if (text.isNotEmpty() && text != "–") Text(text, style = MaterialTheme.typography.bodySmall, color = levelText(bk.getOrNull(1)?.str().orEmpty()).takeIf { bk.getOrNull(1)?.str() in setOf("warn", "bad") } ?: MaterialTheme.colorScheme.onSurfaceVariant)
