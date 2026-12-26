@@ -148,7 +148,8 @@ internal fun ApplyingRow(b: ApplyingBar, onGo: () -> Unit) {
                         if (b.count.isNotEmpty()) append(" · " + b.count)
                         if (b.failed.isNotEmpty()) {
                             append(" · ")
-                            withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)) { append(b.failed) }
+                            // (on the red bar its own ink: the error colour would not stand out there)
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = if (bad) ink else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)) { append(b.failed) }
                         }
                     },
                     Modifier.weight(1f),
@@ -157,7 +158,7 @@ internal fun ApplyingRow(b: ApplyingBar, onGo: () -> Unit) {
                 )
                 if (b.button.isNotEmpty()) androidx.compose.material3.FilledTonalButton(onClick = onGo) { Text(b.button) }
             }
-            b.fraction?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth(), color = ink, trackColor = back) }
+            b.fraction?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth(), color = ink, trackColor = ink.copy(alpha = 0.2f), drawStopIndicator = {}) }
         }
     }
 }

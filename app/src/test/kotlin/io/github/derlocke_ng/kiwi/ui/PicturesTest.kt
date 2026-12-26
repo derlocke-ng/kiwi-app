@@ -534,7 +534,7 @@ class PicturesTest {
         androidx.compose.foundation.layout.Column {
             TopBar("damson.internal", back = false, onMenu = {})
             NowBar(applying = io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "6 of 9", "1 failed", 0.66f, "/jobs/a1", "Open job", "a1"))
-            HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home-1248")), onRun = { _, _ -> }, onAdd = {})
+            HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home-1248")), onRun = { _, _ -> }, onAdd = {}, onUnlock = {})
         }
     }
 
