@@ -156,11 +156,12 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     found = model.foundNetwork, onSame = model::foundSame,
                 )
                 "run" -> {
-                    // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN
-                    var waiting by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+                    // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN. The join
+                    // waits in the model, which outlives a new activity (dark mode at night); after Kiwi's process ended, the form is
+                    // there again to join from
                     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
-                        waiting?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
-                        waiting = null
+                        model.askedJoin?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
+                        model.askedJoin = null
                     }
                     JoinScreen(session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken, onCancel = model::cancelJoin) { link, name, password ->
                         onLocalNetwork {
@@ -168,7 +169,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             if (question == null) {
                                 model.join(link, name, password)
                             } else {
-                                waiting = Triple(link, name, password)
+                                model.askedJoin = Triple(link, name, password)
                                 allow.launch(question)
                             }
                         }
@@ -1383,6 +1384,16 @@ private fun CrashReport(text: String, onSeen: () -> Unit) {
 }
 
 /**
+ * What waits for Android's answer about the local network: one question at a time, and kept apart from the screen that
+ * asked, which Android may make anew while its dialog is open (another theme, the font's size). After Kiwi's process
+ * ended it is gone, and the screen that asked is there to tap again.
+ */
+internal object LocalNetworkAsked {
+    @Volatile
+    var then: (() -> Unit)? = null
+}
+
+/**
  * Runs what talks to the control node, after the phone was asked to let the app onto the local
  * network where it has to be asked (Android 17 and newer). A no does not stop it: the control
  * node may be reached another way, and if not, the problem says what to allow.
@@ -1390,10 +1401,10 @@ private fun CrashReport(text: String, onSeen: () -> Unit) {
 @Composable
 internal fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
     val context = LocalContext.current
-    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        waiting?.invoke()
-        waiting = null
+        val then = LocalNetworkAsked.then
+        LocalNetworkAsked.then = null
+        then?.invoke()
     }
     return { then ->
         val allowed = Build.VERSION.SDK_INT < SessionViewModel.LOCAL_NETWORK_SINCE ||
@@ -1401,7 +1412,7 @@ internal fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
         if (allowed) {
             then()
         } else {
-            waiting = then
+            LocalNetworkAsked.then = then
             ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
     }

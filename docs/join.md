@@ -90,7 +90,8 @@ other off the VPN.
 Without a QR code:
 
 1. Press *Scan this Wi-Fi* and choose your network. Or type the name of one of
-   its machines, or of its status page, and press *Find*.
+   its machines, or of its status page, and press *Find*. A Wi-Fi with IPv6
+   addresses only, or one bigger than 1024 addresses, cannot be scanned: type a name.
 2. Kiwi shows a code and asks *Is it this network?* Ask whoever runs the network
    for theirs. Press *Same* only if every group is the same.
 

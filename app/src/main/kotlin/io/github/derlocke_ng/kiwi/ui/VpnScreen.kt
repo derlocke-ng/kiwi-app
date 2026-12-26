@@ -38,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -210,6 +211,7 @@ fun VpnPane(
             if (!on) vpn.byItself(null) else onLocalNetwork { if (asks) notes.launch(Manifest.permission.POST_NOTIFICATIONS) else byItself() }
         },
         onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        onAutoAgain = vpn::inSight,
     )
 }
 
@@ -227,6 +229,7 @@ fun VpnScreen(
     onPhoneSettings: () -> Unit = {},
     mayBeByItself: Boolean = false,
     onByItself: (Boolean) -> Unit = {},
+    onAutoAgain: () -> Unit = {},
 ) {
     var forgetting by rememberSaveable { mutableStateOf(false) }
     // off by hand on a phone that blocks everything without a VPN: asked first
@@ -323,6 +326,13 @@ fun VpnScreen(
                 supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) if (seen.hasHome) R.string.vpn_auto_what_home else R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
                 trailingContent = { Switch(checked = seen.auto, onCheckedChange = onByItself, enabled = !seen.busy && (mayBeByItself || seen.auto)) },
             )
+            // the phone did not let it start: nothing watches where the phone is, so it is said, with a way to start it
+            if (seen.autoRefused) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.vpn_auto_refused), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    FilledTonalButton(onClick = onAutoAgain) { Text(stringResource(R.string.try_again)) }
+                }
+            }
             if (seen.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Trouble(seen.problem, seen.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 

@@ -118,4 +118,56 @@ class KeptVpnTest {
         store.forget()
         assertFalse(file.exists())
     }
+
+    /** A tunnel that comes up with every config but those it is told to refuse, the one before running on then. */
+    private class Refusing(private val onChange: (Boolean) -> Unit) : Tunnels {
+        var refuse: (String) -> Boolean = { false }
+        var running: String? = null
+        override val unasked = false
+        override fun up(text: String) {
+            if (refuse(text)) throw com.wireguard.android.backend.BackendException(com.wireguard.android.backend.BackendException.Reason.TUN_CREATION_ERROR)
+            running = text
+            onChange(true)
+        }
+        override fun down() { running = null; onChange(false) }
+        override fun stats(): Map<String, io.github.derlocke_ng.kiwi.core.PeerStats> = emptyMap()
+        override fun blocks(): Boolean? = null
+        override fun alwaysOn(): Boolean? = null
+        override fun dialled(host: String): String? = null
+        override fun moved(host: String, address: String) = false
+    }
+
+    @Test
+    fun `a change that cannot start shows the tunnel that runs on, and why, until it can`() {
+        var tunnel: Refusing? = null
+        val vpn = KiwiVpn(app, VpnStore(file, FakeSealer())) { Refusing(it).also { made -> tunnel = made } }
+        until { vpn.loaded }
+        vpn.take(config(5), "pixel")
+        until { vpn.seen.has && !vpn.seen.busy }
+        vpn.switch(true)
+        until { vpn.seen.on && !vpn.seen.busy }
+        assertEquals(listOf("10.8.0.5"), vpn.seen.addresses)
+        // the control node's new config (another address) cannot start: the one before runs on, and is what is shown
+        tunnel!!.refuse = { "10.8.0.6" in it }
+        vpn.take(config(6), "pixel")
+        until { !vpn.seen.busy && vpn.seen.problem != null }
+        assertTrue("10.8.0.5" in tunnel!!.running.orEmpty())
+        assertTrue(vpn.seen.on)
+        assertEquals(listOf("10.8.0.5"), vpn.seen.addresses)
+        assertEquals(Problem.VpnFailed, vpn.seen.problem)
+        // anything else kept meanwhile (the network's domain, after a login) keeps both
+        vpn.domainIs("papaya.home")
+        until { !vpn.seen.busy }
+        assertEquals("10.8.0.5", vpn.sourceTo("10.8.0.1"))
+        assertEquals(listOf("10.8.0.5"), vpn.seen.addresses)
+        assertEquals(Problem.VpnFailed, vpn.seen.problem)
+        // the new config is the one kept: tried again, it starts, and is shown
+        tunnel!!.refuse = { false }
+        vpn.switch(true)
+        until { !vpn.seen.busy && vpn.seen.problem == null }
+        assertTrue("10.8.0.6" in tunnel!!.running.orEmpty())
+        assertEquals(listOf("10.8.0.6"), vpn.seen.addresses)
+        vpn.switch(false)
+        until { !vpn.seen.on && !vpn.seen.busy }
+    }
 }

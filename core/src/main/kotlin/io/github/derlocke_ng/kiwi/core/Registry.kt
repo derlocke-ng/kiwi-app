@@ -330,6 +330,18 @@ fun lanAround(address: InetAddress, prefix: Int): List<InetAddress> {
     }
 }
 
+/**
+ * Of the phone's own [addresses] on a Wi-Fi (each with its prefix), the one whose LAN is scanned: its IPv4 one. A Wi-Fi
+ * with IPv6 alone is said as that ([Problem.LanV6Only]: its addresses are too many to ask), not as no Wi-Fi.
+ */
+fun lanToScan(addresses: List<Pair<InetAddress, Int>>): Pair<InetAddress, Int> {
+    val own = addresses.firstOrNull { it.first is java.net.Inet4Address }
+        ?: throw KiwiException(if (addresses.any { it.first is java.net.Inet6Address }) Problem.LanV6Only else Problem.NoLan)
+    // wider than a /22 (1022 addresses): too many to ask, said
+    if (own.second < 22) throw KiwiException(Problem.LanTooBig)
+    return own
+}
+
 /** The name or address in what was typed: with or without `https://`, a path, a port. */
 internal fun hostOf(typed: String): String {
     val host = typed.trim().lowercase().removePrefix("https://").removePrefix("http://")
