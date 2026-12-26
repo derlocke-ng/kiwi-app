@@ -2458,7 +2458,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     /** What the page's Find found for a search: its text and the found, asked once per search; none from an older control node. */
-    var pageFound: Pair<String, List<io.github.derlocke_ng.kiwi.core.Found>> by mutableStateOf("" to emptyList())
+    var pageFound: Pair<String, List<io.github.derlocke_ng.kiwi.core.PageFound>> by mutableStateOf("" to emptyList())
         private set
     private var finding: kotlinx.coroutines.Job? = null
 

@@ -53,7 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
-import io.github.derlocke_ng.kiwi.core.Found
+import io.github.derlocke_ng.kiwi.core.PageFound
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.Service
@@ -113,9 +113,9 @@ fun SearchScreen(
     areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry> = emptyList(),
     onArea: (String) -> Unit = {},
     /** The page's Find: what it found for a text (actions, apps, settings), asking it, and doing one. */
-    pageFound: Pair<String, List<Found>> = "" to emptyList(),
+    pageFound: Pair<String, List<PageFound>> = "" to emptyList(),
     onFindOnPage: (String) -> Unit = {},
-    onFound: (Found) -> Unit = {},
+    onFound: (PageFound) -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf(startText) }
     // what is searched: the text a moment after the last key, or at once on the keyboard's search key

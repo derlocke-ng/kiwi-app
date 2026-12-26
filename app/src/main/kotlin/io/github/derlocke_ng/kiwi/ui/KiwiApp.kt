@@ -571,7 +571,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
-            var foundAsked by remember { mutableStateOf<io.github.derlocke_ng.kiwi.core.Found?>(null) }
+            var foundAsked by remember { mutableStateOf<io.github.derlocke_ng.kiwi.core.PageFound?>(null) }
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
