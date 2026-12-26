@@ -651,13 +651,8 @@
     <string name="pc_compare_what">What two controllers changed, and which one counts.</string>
     <string name="pc_restore">Restore from a file</string>
     <string name="pc_restore_what">A backup file or offsite copy; Kiwi restores onto a first machine.</string>
-    <string name="pc_render">Render every machine</string>
-    <string name="pc_render_what">Each machine\'s files, to look at; nothing is applied.</string>
-    <string name="pc_media">Make all media</string>
-    <string name="pc_media_what">Install media for every machine; Kiwi makes one at a time.</string>
     <string name="kiwi_server_get">For Linux: how to install it</string>
     <string name="kiwi_server">Kiwi Server</string>
-    <string name="in_kiwi_server">On a computer, in Kiwi Server.</string>
     <string name="problem_admin_only">Only an admin may do this.</string>
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
     <string name="person_wait">You are in</string>

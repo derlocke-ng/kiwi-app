@@ -112,8 +112,6 @@ internal data class PlaceHands(
     val slot: @Composable (name: String, part: JsonObject) -> Unit = { _, _ -> },
     /** Whether something is being sent now: the buttons wait. */
     val busy: Boolean = false,
-    /** Where a `do` this phone has no way for is done instead (Kiwi Server, another role): shown greyed with it; null: left out. */
-    val elsewhere: (String) -> String? = { null },
 )
 
 /** The parts of a place, in their order. */
@@ -218,7 +216,7 @@ internal fun InfoMark(text: String, open: MutableState<Boolean> = remember { mut
 @Composable
 internal fun AdwMenu(entries: List<JsonObject>, hands: PlaceHands, title: String) {
     // in its sections, as ui.menu_lines has them: Remove… and the like (`apart`) last, in one of their own
-    val shown = entries.filter { it.s("do").isNotEmpty() && (hands.has(it.s("do")) || hands.elsewhere(it.s("do")) != null) }
+    val shown = entries.filter { it.s("do").isNotEmpty() && hands.has(it.s("do")) }
         .withIndex().sortedWith(compareBy({ menuSection(it.value) }, { it.index })).map { it.value }
     if (shown.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -230,15 +228,12 @@ internal fun AdwMenu(entries: List<JsonObject>, hands: PlaceHands, title: String
                 val s = menuSection(e)
                 if (i > 0 && s != section) HorizontalDivider()
                 section = s
-                // (what only Kiwi Server or another role does: greyed, and where it is done in place of its line)
-                val there = if (hands.has(e.s("do"))) null else hands.elsewhere(e.s("do"))
                 DropdownMenuItem(
-                    enabled = there == null && !e.b("off") && !hands.busy,
+                    enabled = !e.b("off") && !hands.busy,
                     text = {
                         Column {
                             Text(e.s("label"), fontWeight = FontWeight.SemiBold)
-                            val line = there ?: e.s("line")
-                            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (e.s("line").isNotEmpty()) Text(e.s("line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                     // (Kiwi Server's submenu: a place of its own with its entries)

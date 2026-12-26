@@ -23,8 +23,6 @@ internal val ON_A_COMPUTER = listOf(
     R.string.pc_folder to R.string.pc_folder_what,
     R.string.pc_compare to R.string.pc_compare_what,
     R.string.pc_restore to R.string.pc_restore_what,
-    R.string.pc_render to R.string.pc_render_what,
-    R.string.pc_media to R.string.pc_media_what,
 )
 
 internal const val KIWI_SERVER_SOURCE = "https://github.com/${io.github.derlocke_ng.kiwi.BuildConfig.KIWI_ORG}/kiwi-server"
