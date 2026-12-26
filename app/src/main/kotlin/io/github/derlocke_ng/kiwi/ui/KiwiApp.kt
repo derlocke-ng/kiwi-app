@@ -794,6 +794,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onMute = model::mute,
                         onCheckNow = model::checkNow,
                         onOpenStore = openStore,
+                        onUnlock = model::unlockHere,
                         onAdd = homeAdd,
                     )
                 }

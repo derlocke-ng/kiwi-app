@@ -386,6 +386,7 @@ fun HomeScreen(
     onMute: ((machine: String, key: String) -> Unit)? = null,
     onCheckNow: (() -> Unit)? = null,
     onOpenStore: (() -> Unit)? = null,
+    onUnlock: ((machine: String) -> Unit)? = null,
 ) {
     val mastersLabel = stringResource(R.string.masters)
     val elsewhere = stringResource(R.string.elsewhere)
@@ -401,6 +402,9 @@ fun HomeScreen(
         val (verb, what, host) = (b.act.split(':') + listOf("", "")).take(3)
         when {
             b.act.startsWith("/") -> ({ onTo(b.act) })
+            // Unlock disk, and Unlock all: as Kiwi's line under the header bar sends it (through the control node, or itself while it is silent)
+            verb == "run" && what == "unlock" && host.isNotEmpty() && onUnlock != null -> ({ onUnlock(host) })
+            verb == "unlock-all" && onUnlock != null -> ({ what.split(',').filter { it.isNotEmpty() }.forEach(onUnlock) })
             // the jobs the page starts from a problem, asked where the page asks; the others on the machine's page
             verb == "run" && what in DIRECT_JOBS && host.isNotEmpty() && onRun != null ->
                 if (b.ask.isNotEmpty()) ({ asking = listOf(listOf(b.ask, b.askDetail).filter { it.isNotEmpty() }.joinToString("\n\n"), what, host) }) else ({ onRun(what, host) })
@@ -449,6 +453,7 @@ fun HomeScreen(
                         // what went wrong at the last look, as Kiwi's own Home says it
                         seen.look?.error?.let { Text(it, Modifier.padding(horizontal = Gutter, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         // what waits for a person first, then the counts (kiwi-server 1248)
+                        WaitingForUnlock(page.waiting, page.waitingAll, onMachine, problemButton)
                         PageProblems(page.problems, onMachine, problemButton)
                         TileChips(page.tiles, onTo)
                     } else {
@@ -490,7 +495,7 @@ fun HomeScreen(
                             PageSection(stringResource(R.string.network_map))
                             MapView(map, onTo)
                         }
-                        Facts(stringResource(R.string.home_network), page.facts)
+                        Facts(stringResource(R.string.home_network), page.facts, onTo)
                         Shortcuts(stringResource(R.string.shortcuts), page.shortcuts, onTo) { !pageInKiwi(it) }
                         Spacer(Modifier.height(16.dp))
                         return@Column

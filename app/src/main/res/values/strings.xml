@@ -449,6 +449,7 @@
     <string name="state_unknown">Pending</string>
     <string name="next">Next</string>
     <string name="problems">Problems</string>
+    <string name="waiting_for_unlock">Waiting for unlock</string>
     <string name="notes">Notes</string>
     <string name="modules">Apps</string>
     <string name="admin">admin</string>

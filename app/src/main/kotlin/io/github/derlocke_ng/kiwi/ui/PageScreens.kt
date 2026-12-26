@@ -51,6 +51,7 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.DownService
 import io.github.derlocke_ng.kiwi.core.PageBanner
 import io.github.derlocke_ng.kiwi.core.PageFact
+import io.github.derlocke_ng.kiwi.core.PageWaiting
 import io.github.derlocke_ng.kiwi.core.PageProblem
 import io.github.derlocke_ng.kiwi.core.PageService
 import io.github.derlocke_ng.kiwi.core.PageShortcut
@@ -251,13 +252,48 @@ internal fun PageProblems(problems: List<PageProblem>, onMachine: (String) -> Un
 
 /** A card of facts: a label on the left, its value on the right. */
 @Composable
-internal fun Facts(title: String, facts: List<PageFact>) {
+internal fun Facts(title: String, facts: List<PageFact>, onTo: (String) -> Unit = {}) {
     if (facts.isEmpty()) return
     PageSection(title)
     Rows(facts.size) { i ->
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(facts[i].label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(facts[i].value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        val f = facts[i]
+        // a fact leads to where it is set (kiwi-server 1248)
+        Row(
+            Modifier.fillMaxWidth().let { if (f.to.isNotEmpty()) it.clickable { onTo(f.to) } else it }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(f.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(f.value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+            if (f.to.isNotEmpty()) Icon(AreaIcons["go"], contentDescription = null)
+        }
+    }
+}
+
+/** Overview's "Waiting for unlock", first after its first line: each machine with Unlock disk, and Unlock all for several. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WaitingForUnlock(waiting: List<PageWaiting>, all: PageButton?, onMachine: (String) -> Unit, onButton: (machine: String, PageButton) -> (() -> Unit)?) {
+    if (waiting.isEmpty()) return
+    val everyOne = all?.let { onButton("", it) }
+    PageSection(stringResource(R.string.waiting_for_unlock)) {
+        if (all != null && everyOne != null) OutlinedButton(onClick = everyOne) { Text(all.label) }
+    }
+    Rows(waiting.size) { i ->
+        val w = waiting[i]
+        Row(
+            Modifier.fillMaxWidth().clickable { onMachine(w.machine) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Dot(State.Warn)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(w.machine, style = MaterialTheme.typography.bodyLarge)
+                if (w.text.isNotEmpty()) Text(w.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            w.buttons.mapNotNull { b -> onButton(w.machine, b)?.let { b.label to it } }.forEach { (label, go) ->
+                androidx.compose.material3.Button(onClick = go) { Text(label) }
+            }
         }
     }
 }

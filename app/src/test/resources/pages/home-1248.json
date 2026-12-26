@@ -233,19 +233,23 @@
  "facts": [
   {
    "label": "Domain",
-   "value": ".example"
+   "value": ".example",
+   "to": "/settings?section=base:Machine"
   },
   {
    "label": "VPN subnet",
-   "value": "10.9.0.0/24"
+   "value": "10.9.0.0/24",
+   "to": "/hosts/lychee?tab=settings&section=role"
   },
   {
    "label": "Master",
-   "value": "sorbet, 10.9.0.1"
+   "value": "sorbet, 10.9.0.1",
+   "to": "/hosts/lychee"
   },
   {
    "label": "Standby master",
-   "value": "sorbet-b, 192.168.1.70"
+   "value": "sorbet-b, 192.168.1.70",
+   "to": "/hosts/lime"
   }
  ],
  "shortcuts": [
@@ -933,5 +937,33 @@
     "nets": []
    }
   ]
+ },
+ "waiting": [
+  {
+   "machine": "quince",
+   "text": "Restarted 02:36. On demand.",
+   "buttons": [
+    {
+     "label": "Unlock disk",
+     "do": "run:unlock:quince",
+     "ask": null
+    }
+   ]
+  },
+  {
+   "machine": "papaya",
+   "text": "Restarted 02:40. Tang did not answer.",
+   "buttons": [
+    {
+     "label": "Unlock disk",
+     "do": "run:unlock:papaya",
+     "ask": null
+    }
+   ]
+  }
+ ],
+ "waiting_all": {
+  "label": "Unlock all",
+  "do": "unlock-all:quince,papaya"
  }
 }

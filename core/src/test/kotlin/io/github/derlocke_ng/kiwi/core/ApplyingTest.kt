@@ -42,3 +42,29 @@ class ApplyingTest {
         assertEquals("", of("""{"bar": {"level": "bad", "title": "Apply failed", "go": "https://elsewhere", "job": "../x"}}""").bar!!.go)
     }
 }
+
+class OverviewTest {
+    @Test
+    fun waitingFirstAndFactsThatLeadOn() {
+        val home = Pages.homeOf(
+            """{"sub": "", "banner": {"text": "1 waiting for unlock", "level": "warn", "to": "/machines?q=state:unlock"},
+            "tiles": [], "problems": [], "down": [], "shortcuts": [],
+            "waiting": [{"machine": "quince", "text": "Restarted 02:36. On demand.", "buttons": [{"label": "Unlock disk", "do": "run:unlock:quince", "ask": null}]},
+                        {"machine": "../x", "text": "", "buttons": []}],
+            "waiting_all": {"label": "Unlock all", "do": "unlock-all:quince,papaya"},
+            "facts": [{"label": "Domain", "value": ".home", "to": "/settings?section=base:Machine"}, {"label": "Tunnels", "value": "2 of 2 connected"}]}""",
+        )
+        assertEquals("/machines?q=state:unlock", home.banner!!.to)
+        assertEquals(listOf("quince"), home.waiting.map { it.machine })
+        assertEquals("run:unlock:quince", home.waiting.single().buttons.single().act)
+        assertEquals("unlock-all:quince,papaya", home.waitingAll!!.act)
+        assertEquals(listOf("/settings?section=base:Machine", ""), home.facts.map { it.to })
+    }
+
+    @Test
+    fun beforeTheFieldsCame() {
+        val home = Pages.homeOf("""{"sub": "", "tiles": [], "facts": [{"label": "Domain", "value": ".home"}]}""")
+        assertEquals(emptyList<PageWaiting>(), home.waiting)
+        assertNull(home.waitingAll)
+    }
+}
