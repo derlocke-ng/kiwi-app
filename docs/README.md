@@ -17,7 +17,7 @@ control node.
 | [Start a network](start-a-network.md) | who runs a network | the first machine, set up from the phone |
 | [Look after the machines](machines.md) | who runs a network | states, applying changes, updates, backups, adding |
 | [Unlock a machine from the phone](unlock.md) | who runs a network | a disk that waits while the control node is down |
-| [Kiwi's lock](lock.md) | who runs a network | what opens Kiwi, and how the phone's key is kept |
+| [App lock](lock.md) | who runs a network | what opens Kiwi, and how the phone's key is kept |
 | [A lost or new phone](lost-phone.md) | who runs a network | taking a phone off, moving to another one |
 | [Development](development.md) | contributors | building, testing, releases |
 | [App stores](stores.md) | contributors | F-Droid, Google Play |

@@ -46,7 +46,7 @@ Only what needs you, also while Kiwi is closed. It looks every 15 minutes.
 | *Incident* | a machine or a service your network depends on is gone; *Acknowledge* on Overview ends it |
 | *Something odd* | a new controller joined, the network password was changed or typed wrong too often, a machine restarted though nobody asked for it |
 
-Nothing that was planned is in it. *More notifications*, under *Lock and notifications*, adds
+Nothing that was planned is in it. *More notifications*, under *App lock and notifications*, adds
 when a restart you waited for is done. Incidents and what is odd need kiwi-server
 2.412.0 or newer. Each kind can be turned off in Android's settings for Kiwi.
 
@@ -91,8 +91,8 @@ versions, one after the other. This takes a while, and some services restart.
 Apps are backed up every night. Under *Backups*:
 
 - *Back up now* makes a backup of a machine at once.
-- A machine's ⋮, *Restore…* lists its snapshots. A restore replaces what the app
-  has now. *Restore all…* at the end takes the newest snapshot of every app; it
+- A machine's ⋮, *Restore…* lists its backups. A restore replaces what the app
+  has now. *Restore all…* at the end takes the newest backup of every app; it
   shows them with their dates first.
 - *Back up…* at *Backup to file* saves the network backup where you choose. Kiwi
   says *Saved.* after it has read the file again. Only the recovery key opens it.

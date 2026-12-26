@@ -47,7 +47,7 @@ class RestoreTest {
     @Test
     fun aBackupMachineThatDidNotAnswerIsNoNoneYet() {
         compose.setContent { SnapshotsScreen("papaya", Shown(value = Snapshots("papaya", emptyMap(), listOf("mango"))), false, {}) { _, _ -> } }
-        compose.onAllNodesWithText("No snapshots yet", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("No backups yet", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Try again").assertExists()
     }
 
