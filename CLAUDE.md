@@ -17,7 +17,8 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A phone's one QR code** (kiwi-server's pull request 563, `docs/design/phone-vpn.md`):
   `#join=CODE&as=NAME&group=GROUP&vpn=CONFIG`. The app starts its VPN with the one-time
   config (`NAME-join`), joins through it, makes its own VPN peer (`POST /api/devices` with its
-  public key, full tunnel), switches to it and takes `NAME-join` off. Without
+  public key, full tunnel), switches to it and takes `NAME-join` off. The answer says which masters loaded its key (`masters`, kiwi-server 543):
+  the master it leaves through not ready, it stays on `NAME-join` ten seconds first (`Devices.waitsFor`). Without
   `vpn` (no master) it joins on the home Wi-Fi as before.
 - **The phone is a controller**, like a second computer. It joins ("Join as controller") with
   the controller invite, link or QR code, from "Add controller" (`POST /api/join`) and keeps its

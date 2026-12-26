@@ -304,6 +304,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** How long a join's own key may go without a handshake before the one-time place carries the phone again. */
         const val OWN_KEY_WAIT_MS = 20_000L
 
+        /** A master that did not load the own key at once takes it within ten seconds (kiwi-server 543). */
+        const val OWN_KEY_LATE_MS = 10_000L
+
         /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
         const val JOIN_WAITS_MS = 16 * 60 * 1000L
         const val JOIN_ASK_EVERY_S = 3
@@ -2125,22 +2128,25 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
      * straight [to] the VPN and is kept nowhere else.
      */
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
-        device({ api -> ownPlace(api, name, group, everything, devices.value?.devices) }) { (config, sum) -> to(config, sum) }
+        device({ api -> ownPlace(api, name, group, everything, devices.value?.devices) }) { (config, sum, _) -> to(config, sum) }
+
+    /** This phone's own place: its config, its sum, and what each master said of its key (null: not known). */
+    private data class OwnPlace(val config: String, val sum: String, val masters: List<io.github.derlocke_ng.kiwi.core.MasterReady>? = null)
 
     /**
      * This phone's own place on the VPN, made by the control node with this phone's key, or the
      * place a device by that [name] has already ([known]: the devices known to be there). Blocks.
      */
-    private fun ownPlace(api: ControlApi, name: String, group: String, everything: Boolean, known: List<String>?): Pair<String, String> {
+    private fun ownPlace(api: ControlApi, name: String, group: String, everything: Boolean, known: List<String>?): OwnPlace {
         val vpn = getApplication<KiwiApplication>().vpn
         // a place already there: as it is; with an empty key, this phone's only if it made that key
         // a key this phone made for that name before (an add whose answer was lost), or none
         val before = vpn.pendingFor(name)
-        fun taken(): Pair<String, String> {
+        fun taken(): OwnPlace {
             val there = Devices.get(api, name)
-            if (WireKey.privateOf(there.config) != null) return there.config to there.sum
+            if (WireKey.privateOf(there.config) != null) return OwnPlace(there.config, there.sum)
             val mine = before ?: throw KiwiException(Problem.KeyElsewhere)
-            return WireKey.fill(there.config, mine) to there.sum
+            return OwnPlace(WireKey.fill(there.config, mine), there.sum)
         }
         if (known != null && name in known) return taken()
         // no group chosen (the groups could not be read): one that opens the control page, or the phone loses it on the VPN
@@ -2148,7 +2154,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // the key is made here, and kept until its config is taken; only its public half goes to the control node
         val mine = before ?: vpn.keyFor(name)
         return try {
-            WireKey.fill(Devices.add(api, name, into, split = !everything, publicKey = WireKey.publicOf(mine)), mine) to ""
+            val added = Devices.added(api, name, into, split = !everything, publicKey = WireKey.publicOf(mine))
+            OwnPlace(WireKey.fill(added.config, mine), "", added.masters)
         } catch (e: KiwiException) {
             if (e.problem != Problem.DeviceExists) throw e
             // made before, its answer lost: the place is there with the key made then; a key made just
@@ -2425,7 +2432,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         var tries = 0
         while (true) {
             try {
-                val (config, sum) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
+                val (config, sum, masters) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
                 // the config as the login's look reads it (POST's answer is written otherwise), with one address with every
                 // master and the keys being rotated: else that look takes it again a few seconds later, on a new interface
                 val info = io { runCatching { Devices.find(now.api, placeName) }.getOrNull() }
@@ -2433,6 +2440,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val same = if (info != null && key != null) WireKey.fill(info.config, key) else null
                 // the one-time place as it runs: back to it while no master takes the own key yet
                 val onJoin = vpn.keptNow()?.takeIf { it.name == joinPlace }
+                // the master the one-time place leaves through has not said it loaded the own key: a while on the one-time place
+                if (onJoin != null && Devices.waitsFor(masters, vpn.seen.exit)) delay(OWN_KEY_LATE_MS)
                 var waited = 0
                 while (true) {
                     if (!vpn.use(same ?: config, placeName, if (same != null) info?.sum ?: sum else sum, info?.next.orEmpty(), info?.one, keepKey = true)) {

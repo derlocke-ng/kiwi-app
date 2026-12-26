@@ -26,6 +26,12 @@ data class DeviceList(val devices: List<String>, val groups: List<String>, val d
  * A device as the control node hands it to the app that carries its VPN: its config (with its
  * key), whether only the network goes through it, and a sum that changes with the config.
  */
+/** A master as `POST /api/devices` answers (kiwi-server 543): [ready] false, it was off or slow; null, not known. */
+data class MasterReady(val name: String, val ready: Boolean?)
+
+/** A device just made: its config, and what each master said of its key. */
+data class DeviceAdded(val config: String, val masters: List<MasterReady>?)
+
 class DeviceInfo(val name: String, val config: String, val split: Boolean, val sum: String, val next: List<NextKey> = emptyList(), val one: OneAddress? = null) {
     override fun toString(): String = "DeviceInfo($name, sum $sum)"
 }
@@ -61,7 +67,11 @@ object Devices {
      * Put a new device on the VPN and get its WireGuard config, with its key. [split]: only the
      * network goes through it, not everything.
      */
-    fun add(api: ControlApi, name: String, group: String = "", split: Boolean = true, publicKey: String? = null): String {
+    fun add(api: ControlApi, name: String, group: String = "", split: Boolean = true, publicKey: String? = null): String =
+        added(api, name, group, split, publicKey).config
+
+    /** As [add], with what each master said of the new key (kiwi-server 543); null from an older control node. */
+    fun added(api: ControlApi, name: String, group: String = "", split: Boolean = true, publicKey: String? = null): DeviceAdded {
         if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
         // with the phone's own public key the control node makes no private key; an older one ignores it and makes one
         val body = JsonObject(
@@ -70,8 +80,22 @@ object Devices {
         )
         val answer = api.call("POST", "/api/devices", body)
         if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
-        return answered(answer).text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
+        val json = answered(answer)
+        val config = json.text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
+        return DeviceAdded(config, mastersOf(json))
     }
+
+    /** `masters` in the config's order: whether each loaded the new key on its running VPN server; null where not known. */
+    fun mastersOf(json: JsonObject): List<MasterReady>? = (json["masters"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { m ->
+        val o = m as? JsonObject ?: return@mapNotNull null
+        MasterReady(o.text("name").orEmpty(), (o["ready"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBooleanStrictOrNull())
+    }
+
+    /**
+     * Whether a join stays on its one-time place before it takes its own: the master it leaves through ([exit], the
+     * config's order) has not said it loaded the new key. Without the field (an older control node): as before, no.
+     */
+    fun waitsFor(masters: List<MasterReady>?, exit: Int): Boolean = !masters.isNullOrEmpty() && masters.getOrNull(exit)?.ready != true
 
     /**
      * A device's config as the control node has it now (`GET /api/devices/<name>`): to take a
