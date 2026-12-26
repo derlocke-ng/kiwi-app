@@ -130,6 +130,7 @@
     <string name="units_failed">kiwi-server units: %1$d, %2$d failed</string>
     <string name="confirm_stop">Stop %1$s on %2$s? It stays stopped until you start it, or the machine reboots.</string>
     <string name="backups">Backups</string>
+    <string name="row_backup">Backup %1$s</string>
     <string name="backups_what">Every app is backed up by itself, every night.</string>
     <string name="bring_something_back">Restore</string>
     <string name="bring_back_on">Restore on %1$s</string>

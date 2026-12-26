@@ -875,7 +875,7 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                         if (r.s("load").isNotEmpty()) Text(r.s("load"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         (r["backup"] as? JsonArray)?.let { bk ->
                             val text = bk.getOrNull(0)?.str().orEmpty()
-                            if (text.isNotEmpty() && text != "–") Text(text, style = MaterialTheme.typography.bodySmall, color = levelText(bk.getOrNull(1)?.str().orEmpty()).takeIf { bk.getOrNull(1)?.str() in setOf("warn", "bad") } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (text.isNotEmpty() && text != "–") Text(stringResource(R.string.row_backup, text), style = MaterialTheme.typography.bodySmall, color = levelText(bk.getOrNull(1)?.str().orEmpty()).takeIf { bk.getOrNull(1)?.str() in setOf("warn", "bad") } ?: MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     (r["state"] as? JsonArray)?.let { st -> AdwPill(st.getOrNull(0)?.str().orEmpty(), st.getOrNull(1)?.str().orEmpty()) }
