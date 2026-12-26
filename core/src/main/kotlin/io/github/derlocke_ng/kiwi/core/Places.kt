@@ -63,7 +63,8 @@ object Places {
     /** A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). */
     fun read(api: ControlApi, path: String): PlaceAnswer? {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
-        val answer = api.call("GET", path)
+        // (`/access#tor`: the spot on the page is Kiwi's to scroll to, never asked)
+        val answer = api.call("GET", path.substringBefore('#'))
         return when (answer.status) {
             200 -> of(answer.json) ?: throw KiwiException(Problem.OldControlNode)
             401, 403 -> throw KiwiException(Problem.LoggedOut)

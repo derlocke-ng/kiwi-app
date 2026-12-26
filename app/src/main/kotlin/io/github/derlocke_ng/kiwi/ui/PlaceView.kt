@@ -49,6 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -178,7 +180,8 @@ internal fun AdwPill(text: String, kind: String) {
 private fun AdwButton(b: JsonObject, hands: PlaceHands, typed: () -> List<Pair<String, String>> = { emptyList() }, small: Boolean = false) {
     val doing = b.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
-    val label = b.s("label")
+    // a button that is only its icon on the page (the onion address's copy): its one short word here
+    val label = if (b.b("only_icon") && b.s("icon") == "edit-copy-symbolic") stringResource(R.string.copy) else b.s("label")
     val ask = askOf(b)
     val onClick = { hands.doIt(doing, typed(), ask) }
     val pad = if (small) PaddingValues(horizontal = 12.dp, vertical = 4.dp) else ButtonDefaults.ContentPadding
@@ -280,20 +283,32 @@ private fun RowLine() = HorizontalDivider(color = MaterialTheme.colorScheme.outl
 private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = null) {
     val fold = p.b("fold")
     var folded by rememberSaveable(p.s("key"), p.s("title")) { mutableStateOf(fold) }
+    val anchor = LocalAnchor.current
+    Column(Modifier.anchored(p.s("key").replace(':', '-'), anchor)) {
     GroupHead(p, hands, if (fold) folded else null) { folded = !folded }
     // a group of something shown once (a rescue system's root password): its Show asks the address that shows it
     // once, out of screenshots and kept in no place, instead of the page that puts it into itself
     val secret = p.s("secret").takeIf { it.startsWith("/api/") }
     val hands = if (secret == null) hands else hands.copy(has = { true }, doIt = { _, _, _ -> hands.doIt(SECRET + secret, emptyList(), null) })
     val rows = p.objs("rows").filter { rowShown(it, hands) }
-    if (rows.isEmpty() || (fold && folded)) return
+    if (rows.isEmpty() || (fold && folded)) return@Column
     BoxedList {
         rows.forEachIndexed { i, r ->
             if (i > 0) RowLine()
-            PlaceRow(r, hands, sheet)
+            if (anchor != null && r.s("anchor") == anchor.name) Box(Modifier.anchored(r.s("anchor"), anchor)) { PlaceRow(r, hands, sheet) } else PlaceRow(r, hands, sheet)
         }
     }
+    }
 }
+
+/** Where an address's `#…` leads (`/access#tor`, `/help#about`): the group or row so named says where it stands. */
+internal class Anchor(val name: String, val at: (y: Float) -> Unit)
+
+internal val LocalAnchor = androidx.compose.runtime.staticCompositionLocalOf<Anchor?> { null }
+
+private fun Modifier.anchored(name: String, anchor: Anchor?): Modifier =
+    if (anchor == null || name.isEmpty() || name != anchor.name) this
+    else onGloballyPositioned { anchor.at(it.positionInRoot().y) }
 
 /** A row the page would leave out: a button row, or a row that is only its action, where the page has no way; a hidden field. */
 private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
