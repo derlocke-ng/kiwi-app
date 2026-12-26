@@ -165,7 +165,7 @@ object FirstRun {
         help = q.text("help").orEmpty(),
         type = q.text("type") ?: "text",
         default = q["default"] ?: JsonNull,
-        options = q.objects("options").map { Choice(it.text("value").orEmpty(), it.text("label").orEmpty(), it.text("help").orEmpty()) },
+        options = q.objects("options").map { Choice(it.text("value").orEmpty(), it.text("label").orEmpty(), (it.text("help") ?: it.text("sub")).orEmpty()) },
         advanced = q.flag("advanced"),
         required = q.flag("required"),
         secret = q.flag("secret"),

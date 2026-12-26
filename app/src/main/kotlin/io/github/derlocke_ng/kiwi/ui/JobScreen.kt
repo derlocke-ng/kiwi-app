@@ -62,6 +62,9 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "window", "ring-window" -> R.string.job_window
     "ring-on" -> R.string.ring_on
     "ring-off" -> R.string.ring_off
+    "self-unlock-on" -> R.string.job_self_unlock_on
+    "self-unlock-off" -> R.string.job_self_unlock_off
+    "nbde-tang" -> R.string.job_nbde_tang
     "firmware" -> R.string.job_firmware
     "firmware-now" -> R.string.job_firmware_now
     "mtu" -> R.string.job_mtu
