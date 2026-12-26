@@ -60,7 +60,10 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     /** The service the tunnel up now was made with. */
     private var serving: Service? = null
 
-    /** Where each master's name led the last time: asked again for a tunnel that starts from nothing, or by [moved]. */
+    /**
+     * Where each master's name led the last time: asked again for a tunnel that starts from nothing, or by [moved]. Empty:
+     * not found when it started (a phone just started, without its network yet); that master waits for [moved].
+     */
     private val known = mutableMapOf<String, String>()
 
     init {
@@ -243,15 +246,16 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /**
      * The config with each master's name as an address. While a tunnel is up, names are asked through it, perhaps of
-     * a master that is gone: the address a name had is used then, and only a name not known yet is asked for.
+     * a master that is gone: the address a name had is used then, and only a name not known yet is asked for. A name not
+     * found leaves its master without an address: the tunnel comes up all the same, and `Follow` finds it later.
      */
     private fun resolved(text: String, fresh: Boolean): Config {
         val lines = text.lines().map { line ->
             val endpoint = line.substringAfter("Endpoint = ", "")
             val host = endpoint.substringBeforeLast(':')
             if (endpoint.isEmpty() || host.startsWith("[")) return@map line
-            val at = known[host].takeIf { !fresh } ?: address(host).also { known[host] = it }
-            "Endpoint = $at:${endpoint.substringAfterLast(':')}"
+            val at = known[host].takeIf { !fresh } ?: (runCatching { address(host) }.getOrNull() ?: "").also { known[host] = it }
+            if (at.isEmpty()) return@map "" else "Endpoint = $at:${endpoint.substringAfterLast(':')}"
         }
         return Config.parse(lines.joinToString("\n").byteInputStream())
     }

@@ -80,7 +80,7 @@ class KeptVpnTest {
     }
 
     @Test
-    fun `a VPN that could not be read at the start comes by itself`() {
+    fun `a VPN that could not be read at the start is read again by itself`() {
         val sealer = FakeSealer()
         VpnStore(file, sealer).write(VpnKept(config(5), name = "pixel", sum = "s"))
         sealer.busy = 2

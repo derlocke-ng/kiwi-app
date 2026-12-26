@@ -85,6 +85,27 @@ moved_by_name() {
   sleep 10; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"
 }
 
+# the phone starts while the first master's name is found nowhere (no network yet, say): the VPN comes up with the
+# second one all the same, and takes the first one as soon as its name answers
+named_late() {
+  local b n
+  $P stop -t 1 kiwi-dns >/dev/null || return 1
+  adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+  adb shell input keyevent 82; b=$SECONDS
+  until adb shell dumpsys connectivity 2>/dev/null | grep -q 'InterfaceName: tun'; do
+    [ $((SECONDS - b)) -gt 90 ] && { $P start kiwi-dns >/dev/null; return 1; }
+    sleep 2
+  done
+  say "      up $((SECONDS - b)) s after the start, the first master's name not found"
+  sleep 20; $P start kiwi-dns >/dev/null || return 1
+  n=$($P exec kiwi-a iptables -L INPUT -n -v -x | grep -F " 10.89.1.21 " | awk '{print $1}'); b=$SECONDS
+  until m=$($P exec kiwi-a iptables -L INPUT -n -v -x | grep -F " 10.89.1.21 " | awk '{print $1}'); [ "${m:-0}" -gt "${n:-0}" ]; do
+    [ $((SECONDS - b)) -gt 120 ] && return 1; sleep 2
+  done
+  say "      the first master taken $((SECONDS - b)) s after its name answered"
+  sleep 5; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"
+}
+
 split() { U tap "Split tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; U shot split; U has "Your Internet goes through" && return 1; adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
 
 takeover() {
@@ -215,4 +236,5 @@ check "the VPN is back after a restart of the phone" restarted
 check "Auto-connect turned on" by_itself
 check "the VPN is back after a restart, with Auto-connect" restarted
 check "a master by name followed to its new address" moved_by_name
+check "the VPN up after a start without the master's name" named_late
 exit $bad

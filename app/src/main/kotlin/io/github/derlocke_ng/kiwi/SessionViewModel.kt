@@ -4434,8 +4434,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             val seen = runCatching { lookAtBoots(now.key) }.getOrDefault(emptyList())
             // another look took its place (the VPN came on): what this one did not finish is no answer
             if (!isActive || session !is Session.Away || awayOpening != null) return@launch
-            // one that was opened boots on: silent now, as it should be
-            val opened = awayMachines.filter { it.shows == Shows.Opened }.map { it.name }
+            // one that was opened boots on: silent now, as it should be, for two minutes; after that what is seen is said
+            val opened = awayMachines.filter { it.shows == Shows.Opened && justOpened(it.name) }.map { it.name }
             awayMachines = seen.ifEmpty { awayMachines.map { it.copy(shows = Shows.Silent) } }
                 .map { if (it.name in opened && it.shows != Shows.Waits) it.copy(shows = Shows.Opened) else it }
         }

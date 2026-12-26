@@ -102,7 +102,8 @@ everything off the network while the VPN is off. GrapheneOS has the second one o
 by default.
 
 While it blocks, the phone has no Internet without the VPN. So Kiwi asks before
-it turns the VPN off, and Auto-connect leaves it on at home.
+it turns the VPN off, and Auto-connect leaves it on at home. With *Always-on VPN*
+alone, Auto-connect leaves it on at home too.
 
 Use it with *Full tunnel* only. With *Split tunnel* the Internet goes beside the
 VPN, and Android blocks that too. Kiwi asks before you change to it.
@@ -118,6 +119,9 @@ A master at home gets a new address from its Internet line now and then, so the
 network gives it a name. While such a master does not answer, Kiwi asks its name
 again, through your other master first, and goes to the new address by itself.
 The VPN stays on, and with a second master nothing stops meanwhile.
+
+A phone that starts before it has a network does the same: the VPN comes up with
+the masters it can find, and takes the others as soon as their names answer.
 
 ## Limits
 

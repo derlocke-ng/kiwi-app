@@ -110,8 +110,12 @@ object Watcher {
         store.read()?.takeIf { it.first == from.url }?.let { store.write(to.url, it.second) }
     }
 
-    /** Whether a watch token is kept for [membership]'s control node. */
-    fun has(context: Context, membership: Membership): Boolean = WatchStore(context).read()?.first == membership.url
+    /**
+     * Whether a watch token is kept for [membership]'s control node; where it is, its looks are begun again where the phone
+     * dropped them (Kiwi stopped by hand ends them, the token stays).
+     */
+    fun has(context: Context, membership: Membership): Boolean =
+        (WatchStore(context).read()?.first == membership.url).also { if (it) schedule(context) }
 
     /** Leaving the network: the token, the looks and the notes go. */
     fun forget(context: Context) {
@@ -197,9 +201,10 @@ object Watcher {
             return
         }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!mayTell(notes)) return
         val (news, told) = Watch.news(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
         prefs.edit().putStringSet("told", told).apply()
-        val notes = context.getSystemService(NotificationManager::class.java) ?: return
         val names = waiting.map { it.name }.toSet()
         notes.activeNotifications.filter { it.tag?.startsWith(TAG) == true && it.tag.removePrefix(TAG) !in names }
             .forEach { notes.cancel(it.tag, it.id) }
@@ -225,11 +230,13 @@ object Watcher {
         }
         val waiting = shown.filterValues { it == Shows.Waits }.keys.toList()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val (news, told) = Watch.newsByItself(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
-        prefs.edit().putStringSet("told", told).apply()
         val notes = context.getSystemService(NotificationManager::class.java) ?: return
-        news.forEach { tell(context, notes, it) }
-        lookAtDials(context, boot, notes)
+        if (mayTell(notes)) {
+            val (news, told) = Watch.newsByItself(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
+            prefs.edit().putStringSet("told", told).apply()
+            news.forEach { tell(context, notes, it) }
+            lookAtDials(context, boot, notes)
+        }
         // it may still be on its way down, or up to where it waits
         if (waiting.isEmpty()) soon(context)
     }
@@ -253,6 +260,7 @@ object Watcher {
      * that is taken or over takes its note with it. More than [ODD_AT_ONCE] odd ones at once are one note.
      */
     private fun tellAlerts(context: Context, now: List<Alert>) {
+        if (context.getSystemService(NotificationManager::class.java)?.let(::mayTell) != true) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val before = prefs.getString("alerts", null)?.let { kept ->
             runCatching { org.json.JSONObject(kept).let { j -> j.keys().asSequence().associateWith { k -> j.getString(k) } } }.getOrNull()
@@ -279,6 +287,7 @@ object Watcher {
      */
     private fun tellJoining(context: Context, now: List<JoinWait>) {
         val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!mayTell(notes)) return
         val keys = now.map { JOIN + it.key }.toSet()
         notes.activeNotifications.filter { it.tag?.startsWith(JOIN) == true && it.tag !in keys }.forEach { notes.cancel(it.tag, it.id) }
         val there = notes.activeNotifications.mapNotNull { it.tag }.toSet()
@@ -301,6 +310,12 @@ object Watcher {
             runCatching { notes.notify(JOIN + ask.key, 1, note) }
         }
     }
+
+    /**
+     * Whether Android lets Kiwi show notifications at all. Where it does not, nothing counts as told: allowed later, what
+     * still waits is told then. (A channel the owner turned off is their answer: it counts.)
+     */
+    private fun mayTell(notes: NotificationManager): Boolean = notes.areNotificationsEnabled()
 
     private fun show(context: Context, notes: NotificationManager, tag: String, text: String, emergency: Boolean) {
         val channel = if (emergency) CHANNEL_EMERGENCY else CHANNEL_ODD

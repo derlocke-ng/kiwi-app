@@ -157,6 +157,18 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // after a start of the phone, and after an update of Kiwi (which ended its process and the tunnel)
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        // creating the app's process is all it takes: KiwiApplication starts the VPN's part
+        // creating the app's process starts the VPN's part (KiwiApplication); the process is held until it did, as the
+        // phone may end one that has nothing running the moment this returns
+        val vpn = (context.applicationContext as? KiwiApplication)?.vpn ?: return
+        val done = goAsync()
+        Thread {
+            runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(SETTLE_MS) { vpn.settled.await() } } }
+            done.finish()
+        }.start()
+    }
+
+    private companion object {
+        /** Within Android's limit for a receiver in the background, a minute. */
+        const val SETTLE_MS = 40_000L
     }
 }
