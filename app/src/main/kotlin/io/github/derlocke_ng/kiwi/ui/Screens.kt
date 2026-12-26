@@ -119,6 +119,7 @@ import io.github.derlocke_ng.kiwi.core.State
 import io.github.derlocke_ng.kiwi.ui.theme.Tone
 import io.github.derlocke_ng.kiwi.ui.theme.tone
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.withLink
 import java.text.DateFormat
 import java.util.Date
 
