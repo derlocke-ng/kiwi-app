@@ -1,0 +1,101 @@
+{
+ "place": {
+  "key": "disk-use",
+  "title": "Use for data",
+  "sub": "ST4000VN008, 4.0 TB",
+  "back": {
+   "to": "/hosts/quince/disks",
+   "label": "Disks"
+  },
+  "parts": [
+   {
+    "kind": "group",
+    "title": "",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "title": "Name",
+      "sub": "ata-ST4000VN008-2DR166_ZDH1ABCD"
+     }
+    ]
+   },
+   {
+    "kind": "note",
+    "text": "On it: xfs \"archive\", 4.0 TB.",
+    "links": []
+   },
+   {
+    "kind": "note",
+    "text": "At the next apply: mounted at /mnt/data as it is, not encrypted.",
+    "links": []
+   },
+   {
+    "kind": "form",
+    "title": "Keep its data",
+    "key": "use-keep",
+    "do": "disk-use:keep:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
+    "info": "",
+    "fields": [],
+    "submit": {
+     "label": "Use for data",
+     "do": "disk-use:keep:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
+     "style": "suggested",
+     "ask": null,
+     "icon": ""
+    }
+   },
+   {
+    "kind": "note",
+    "text": "Erased now. At the next apply: xfs, mounted at /mnt/data, not encrypted.",
+    "links": []
+   },
+   {
+    "kind": "form",
+    "title": "Erase it",
+    "key": "use-erase",
+    "do": "disk-use:erase:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
+    "info": "Erasing cannot be undone. Not encrypted: this machine's system disk is not.",
+    "fields": [
+     {
+      "name": "typed",
+      "label": "Its name",
+      "hint": "ata-ST4000VN008-2DR166_ZDH1ABCD",
+      "required": true,
+      "pattern": "ata\\-ST4000VN008\\-2DR166_ZDH1ABCD"
+     }
+    ],
+    "submit": {
+     "label": "Use for data",
+     "do": "disk-use:erase:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
+     "style": "destructive",
+     "ask": null,
+     "icon": ""
+    }
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/quince/disks/use?disk=ata-ST4000VN008-2DR166_ZDH1ABCD",
+ "acts": {
+  "disk-use:erase:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince": {
+   "post": "/hosts/quince/disks/use",
+   "fields": {
+    "disk": "ata-ST4000VN008-2DR166_ZDH1ABCD",
+    "how": "erase",
+    "mark": "9ab5e30c0befb482"
+   },
+   "type": "form"
+  },
+  "disk-use:keep:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince": {
+   "post": "/hosts/quince/disks/use",
+   "fields": {
+    "disk": "ata-ST4000VN008-2DR166_ZDH1ABCD",
+    "how": "keep",
+    "mark": "9ab5e30c0befb482"
+   },
+   "type": "form"
+  }
+ }
+}

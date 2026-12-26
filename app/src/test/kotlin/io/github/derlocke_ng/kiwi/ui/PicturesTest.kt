@@ -388,6 +388,26 @@ class PicturesTest {
         PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
     }
 
+    /** A machine's Disks (kiwi-server 1271), with tests/test_datadisk.py's drives: Use for data… and Add data disk. */
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-420dpi")
+    fun placeDisks() = picture("place-disks", dark = true) {
+        PlaceScreen("/hosts/quince/disks", io.github.derlocke_ng.kiwi.Shown(value = place("disks")), {}, noWays)
+    }
+
+    /** Use for data… of an empty disk: one way, said before it. */
+    @Test
+    fun placeDiskUse() = picture("place-disk-use", dark = true) {
+        PlaceScreen("/hosts/quince/disks/use?disk=ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80", io.github.derlocke_ng.kiwi.Shown(value = place("disk_use")), {}, noWays)
+    }
+
+    /** Use for data… of a disk with data: Keep its data, or Erase it with its name typed. */
+    @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
+    fun placeDiskErase() = picture("place-disk-erase", dark = true) {
+        PlaceScreen("/hosts/quince/disks/use?disk=ata-ST4000VN008-2DR166_ZDH1ABCD", io.github.derlocke_ng.kiwi.Shown(value = place("disk_erase")), {}, noWays)
+    }
+
     @Test
     fun placeInspect() = picture("place-inspect", dark = true) {
         PlaceScreen("/hosts/crumble/inspect", io.github.derlocke_ng.kiwi.Shown(value = place("inspect")), {}, noWays)
