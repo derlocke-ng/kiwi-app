@@ -547,7 +547,7 @@ private fun PagesBody(
     layout.items.forEach { it ->
         when (it) {
             is SettingsItem.Heading -> heading = it.text
-            is SettingsItem.Section -> if (shown(it) && layout.fieldsOf(it).any(::kept)) {
+            is SettingsItem.Section -> if (shown(it) && (layout.fieldsOf(it).any(::kept) || !onlySet && onDownload != null && SettingsPart.Documents in it.parts)) {
                 if (groups.lastOrNull()?.first != heading || groups.isEmpty()) groups.add(heading to mutableListOf())
                 groups.last().second.add(it)
             }
