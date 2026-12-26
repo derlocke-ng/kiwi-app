@@ -25,10 +25,14 @@ class MainActivity : FragmentActivity() {
     private val model: SessionViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        keepCrashes(File(filesDir, CRASH_FILE))
+        atStart { keepCrashes(File(filesDir, CRASH_FILE)) }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        Screenshots.block(window, Screenshots.isBlocked(this))
+        // the window's flag before its first frame; and the model, which finds what Kiwi keeps
+        atStart {
+            Screenshots.block(window, Screenshots.isBlocked(this))
+            model
+        }
         setContent {
             KiwiTheme {
                 // under every screen: one that draws no ground of its own had black words on the window's grey

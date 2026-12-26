@@ -712,12 +712,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val context = LocalContext.current
             val askNotes = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(model.watching) {
-                val prefs = context.getSharedPreferences("watch-asked", android.content.Context.MODE_PRIVATE)
                 if (model.watching && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
                     androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-                    !prefs.getBoolean("asked", false)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val prefs = context.getSharedPreferences("watch-asked", android.content.Context.MODE_PRIVATE)
+                        !prefs.getBoolean("asked", false) && prefs.edit().putBoolean("asked", true).commit()
+                    }
                 ) {
-                    prefs.edit().putBoolean("asked", true).apply()
                     askNotes.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
