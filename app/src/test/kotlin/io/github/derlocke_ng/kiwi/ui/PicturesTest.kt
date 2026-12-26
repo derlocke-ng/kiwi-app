@@ -458,6 +458,14 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h4200dp-420dpi")
+    fun placeAccountsReview() = picture("place-accounts-review", dark = true) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalRowsOpen provides setOf("Review")) {
+            PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("accounts")), {}, noWays)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp-420dpi")
     fun placeAccess() = picture("place-access", dark = true) {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("access")), {}, noWays)
@@ -992,7 +1000,7 @@ class PicturesTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp-420dpi")
-    fun homeSteps() = picture("home-steps") {
+    fun homeSteps() = picture("home-steps", dark = true) {
         HomeScreen(
             seen, "control.gate.home", {}, {}, {},
             steps = listOf(
@@ -1003,6 +1011,15 @@ class PicturesTest {
                 ),
                 SetupCard(
                     "papaya", "node", "enroll", "Its turn comes when the master is set up.", emptyList(), true, emptyList(), "https://control.papaya.home", false,
+                ),
+                SetupCard(
+                    "lychee", "node", "media", "Its install media are ready.",
+                    listOf("Start the machine from the USB stick. It erases its disk, installs itself and reboots."), false, emptyList(), null, false,
+                    links = listOf("reboots" to "/hosts/lychee?tab=settings&section=base:Machine"),
+                ),
+                SetupCard(
+                    "kumquat", "", "bare", "No role yet.", listOf("Set it in its settings, under Role."), false, emptyList(), null, false,
+                    links = listOf("Role" to "/hosts/kumquat?tab=settings&section=role"),
                 ),
             ),
         )
@@ -1465,7 +1482,7 @@ class PicturesTest {
     }
 
     @Test
-    fun erase() = picture("erase") {
+    fun erase() = picture("erase", dark = true) {
         EraseScreen(
             "dora",
             Shown(
@@ -1477,10 +1494,10 @@ class PicturesTest {
                         EraseRow("papaya:vault", "Vaultwarden", "papaya", "vault", "", false, false, "", false),
                         EraseRow("gate:accounts", "Accounts", "gate", "accounts", "the account", true, false, "", true),
                     ),
-                    "30 days", emptyList(), true, null,
+                    "30 days", emptyList(), true, null, backupsAt = "lychee",
                 ),
             ),
-            false, {}, {},
+            false, {}, onErase = {},
         )
     }
 

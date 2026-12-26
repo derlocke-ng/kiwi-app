@@ -201,6 +201,9 @@ private fun AdwButton(b: JsonObject, hands: PlaceHands, typed: () -> List<Pair<S
     }
 }
 
+/** The rows that start open, by their `opens` (only for the pictures: a person opens them). */
+internal val LocalRowsOpen = androidx.compose.runtime.staticCompositionLocalOf { emptySet<String>() }
+
 /** A button's question ([heading, body, verb]) where the page asks one. */
 internal fun askOf(o: JsonObject): List<String>? = (o["ask"] as? JsonArray)?.take(3)?.map { it.str() }?.takeIf { it.isNotEmpty() && it[0].isNotEmpty() }
 
@@ -353,7 +356,8 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         return
     }
     val expand = r.objs("expand")
-    var open by rememberSaveable(title, r.a("mark").joinToString()) { mutableStateOf(false) }
+    val startsOpen = LocalRowsOpen.current.let { it.isNotEmpty() && r.s("opens") in it }
+    var open by rememberSaveable(title, r.a("mark").joinToString()) { mutableStateOf(startsOpen) }
     // a row that leads nowhere tells its ⓘ wherever it is tapped
     val telling = remember { mutableStateOf(false) }
     val onRow: (() -> Unit)? = when {
@@ -363,6 +367,15 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         else -> null
     }
     val buttons = r.objs("buttons").filter { it.s("do").isNotEmpty() && hands.has(it.s("do")) }
+    // a row that is only its buttons (Deny and Accept at a sign-up request's foot): them alone, at the end
+    if (title.isEmpty() && r.s("sub").isEmpty() && buttons.isNotEmpty() && expand.isEmpty()) {
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp).padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            buttons.forEach { AdwButton(it, hands, small = true) }
+        }
+        return
+    }
+    // the one button that opens the row (`opens`: Review on a sign-up request, whose Accept and Deny stand only inside)
+    val opens = r.s("opens").takeIf { expand.isNotEmpty() }.orEmpty()
     // one short button stands at the row's end; more, or a long one, or a row full already, get a line of their own
     val beside = buttons.singleOrNull()?.takeIf {
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
@@ -407,6 +420,16 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             beside?.let { AdwButton(it, hands, small = true); Spacer(Modifier.width(8.dp)) }
             AdwMenu(r.objs("menu"), hands, title)
             when {
+                opens.isNotEmpty() -> {
+                    val shape = RoundedCornerShape(9.dp)
+                    val pad = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    if (open) {
+                        OutlinedButton({ open = false }, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(opens, fontWeight = FontWeight.Bold) }
+                    } else {
+                        FilledTonalButton({ open = true }, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(opens, fontWeight = FontWeight.Bold) }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 expand.isNotEmpty() -> Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 go != null && go.startsWith("/") && buttons.none { it.s("do") == go } -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 go != null && r.b("link") -> Icon(AreaIcons["out"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))

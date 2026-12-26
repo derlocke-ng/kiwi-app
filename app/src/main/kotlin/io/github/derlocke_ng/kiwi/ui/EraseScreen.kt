@@ -33,7 +33,15 @@ import io.github.derlocke_ng.kiwi.core.EraseRow
  * the ticked parts delete it, then the account goes, as a job. Cannot be undone.
  */
 @Composable
-fun EraseScreen(name: String, plan: Shown<ErasePlan>, busy: Boolean, onRead: () -> Unit, onErase: (parts: List<String>) -> Unit) {
+fun EraseScreen(
+    name: String,
+    plan: Shown<ErasePlan>,
+    busy: Boolean,
+    onRead: () -> Unit,
+    /** The backup server's retention, where it is set (its settings). */
+    onRetention: (machine: String) -> Unit = {},
+    onErase: (parts: List<String>) -> Unit,
+) {
     LaunchedEffect(name) { if (plan.value?.name != name) onRead() }
     val seen = plan.value?.takeIf { it.name == name }
     var ticked by remember(seen) { mutableStateOf(seen?.rows.orEmpty().filter { it.choosable && it.tick }.map { it.key }.toSet()) }
@@ -63,11 +71,15 @@ fun EraseScreen(name: String, plan: Shown<ErasePlan>, busy: Boolean, onRead: () 
                 },
             )
         }
+        // how long they keep it is set at that backup server: the page's words lead there
+        val where = stringResource(R.string.erase_backup_settings)
+        val kept = if (seen.backups.isNotEmpty()) stringResource(R.string.erase_backups, seen.backups, where) else stringResource(R.string.erase_no_backups)
         Text(
-            listOf(
-                if (seen.backups.isNotEmpty()) stringResource(R.string.erase_backups, seen.backups) else stringResource(R.string.erase_no_backups),
-                stringResource(R.string.erase_audit),
-            ).joinToString(" "),
+            linked(
+                kept + " " + stringResource(R.string.erase_audit),
+                if (seen.backups.isNotEmpty() && seen.backupsAt.isNotEmpty()) listOf(where to seen.backupsAt) else emptyList(),
+                onRetention,
+            ),
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
         )

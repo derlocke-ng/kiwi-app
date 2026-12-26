@@ -339,7 +339,8 @@
     <string name="erase_retention">kept: a legal duty to keep it (GDPR 17(3)(b)); tick to erase anyway</string>
     <string name="erase_own">kept: only the same name, it may be someone else; tick it if it is them</string>
     <string name="erase_orgs">kept: sole owner of Forgejo organisations; erasing deletes them</string>
-    <string name="erase_backups">The backups keep it until they age out: %1$s.</string>
+    <string name="erase_backup_settings">the backup settings</string>
+    <string name="erase_backups">The backups keep it until they are pruned: %1$s (%2$s).</string>
     <string name="erase_no_backups">No backup holds it.</string>
     <string name="erase_audit">The audit log keeps the account\'s name and what was done.</string>
     <string name="erase_failing">%1$s did not answer. The account stays until they do: erase again then.</string>
