@@ -108,6 +108,7 @@ import io.github.derlocke_ng.kiwi.core.NetbootState
 import io.github.derlocke_ng.kiwi.core.MoveChoice
 import io.github.derlocke_ng.kiwi.core.ProblemAction
 import io.github.derlocke_ng.kiwi.core.HomePage
+import io.github.derlocke_ng.kiwi.core.PageButton
 import io.github.derlocke_ng.kiwi.core.ServicesPage
 import io.github.derlocke_ng.kiwi.core.Trouble
 import io.github.derlocke_ng.kiwi.core.Login
@@ -395,6 +396,20 @@ fun HomeScreen(
         ConfirmAction(question, onYes = { asking = null; onRun?.invoke(action, machine) }, onNo = { asking = null })
     }
     val uris = LocalUriHandler.current
+    // a problem's button: the page's own way where Kiwi has it, else left out
+    val problemButton: (String, PageButton) -> (() -> Unit)? = { _, b ->
+        val (verb, what, host) = (b.act.split(':') + listOf("", "")).take(3)
+        when {
+            b.act.startsWith("/") -> ({ onTo(b.act) })
+            // the jobs the page starts from a problem, asked where the page asks; the others on the machine's page
+            verb == "run" && what in DIRECT_JOBS && host.isNotEmpty() && onRun != null ->
+                if (b.ask.isNotEmpty()) ({ asking = listOf(listOf(b.ask, b.askDetail).filter { it.isNotEmpty() }.joinToString("\n\n"), what, host) }) else ({ onRun(what, host) })
+            verb == "run" && host.isNotEmpty() -> ({ onMachine(host) })
+            // mute:MACHINE:KEY, as the page: at once, the warning then stays a note
+            verb == "mute" && what.isNotEmpty() && host.isNotEmpty() && onMute != null -> ({ onMute(what, host) })
+            else -> null
+        }
+    }
     Refreshing(seen, onRefresh, skeletons = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             // the control page's header bar: Check now, the title and when the machines were checked; then search and the +
@@ -430,10 +445,12 @@ fun HomeScreen(
                     network.restored?.let { RestoredCard(it.controllers - me, onPublishRestored, publishing) }
                     seen.look?.emergencies.orEmpty().forEach { EmergencyCard(it, onHaveIt) }
                     if (page != null) {
-                        page.banner?.let { BannerCard(it) }
+                        page.banner?.let { BannerCard(it, onTo) }
                         // what went wrong at the last look, as Kiwi's own Home says it
                         seen.look?.error?.let { Text(it, Modifier.padding(horizontal = Gutter, vertical = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                        TileGrid(page.tiles, onTo)
+                        // what waits for a person first, then the counts (kiwi-server 1248)
+                        PageProblems(page.problems, onMachine, problemButton)
+                        TileChips(page.tiles, onTo)
                     } else {
                         Summary(seen, title)
                     }
@@ -467,21 +484,8 @@ fun HomeScreen(
                     // the machines still to set up, the master first: the control page's own cards and buttons
                     if (steps.isNotEmpty()) SetupSteps(steps, onStep, onPage)
                     if (page != null) {
-                        // the rest as the page has it on a phone: what does not answer, the problems, the network, the shortcuts
+                        // the rest as the page has it on a phone: what does not answer, the network, the shortcuts
                         DownServices(page.down, onMachine)
-                        PageProblems(page.problems, onMachine) { machine, b ->
-                            val (verb, what, host) = (b.act.split(':') + listOf("", "")).take(3)
-                            when {
-                                b.act.startsWith("/") -> ({ onTo(b.act) })
-                                // the jobs the page starts from a problem, asked where the page asks; the others on the machine's page
-                                verb == "run" && what in DIRECT_JOBS && host.isNotEmpty() && onRun != null ->
-                                    if (b.ask.isNotEmpty()) ({ asking = listOf(listOf(b.ask, b.askDetail).filter { it.isNotEmpty() }.joinToString("\n\n"), what, host) }) else ({ onRun(what, host) })
-                                verb == "run" && host.isNotEmpty() -> ({ onMachine(host) })
-                                // mute:MACHINE:KEY, as the page: at once, the warning then stays a note
-                                verb == "mute" && what.isNotEmpty() && host.isNotEmpty() && onMute != null -> ({ onMute(what, host) })
-                                else -> null
-                            }
-                        }
                         page.map?.let { map ->
                             PageSection(stringResource(R.string.network_map))
                             MapView(map, onTo)

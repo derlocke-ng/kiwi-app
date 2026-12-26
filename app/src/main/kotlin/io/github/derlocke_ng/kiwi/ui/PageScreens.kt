@@ -130,11 +130,15 @@ private fun Rows(count: Int, row: @Composable (Int) -> Unit) {
     }
 }
 
-/** Home's first sentence, in its level. */
+/** Home's first sentence, in its level; where it counts machines with problems, a tap shows them in the table. */
 @Composable
-internal fun BannerCard(banner: PageBanner) {
+internal fun BannerCard(banner: PageBanner, onTo: (String) -> Unit = {}) {
     PageCard(Modifier.padding(top = 8.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().let { if (banner.to.isNotEmpty()) it.clickable { onTo(banner.to) } else it }.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             when (banner.level) {
                 "warn", "bad" -> Icon(Icons.Filled.Warning, contentDescription = null, tint = State.Warn.tone().color)
                 "ok" -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = State.Ok.tone().color)
@@ -142,9 +146,11 @@ internal fun BannerCard(banner: PageBanner) {
             }
             Text(
                 banner.text,
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (banner.level == "dim") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
+            if (banner.to.isNotEmpty()) Icon(AreaIcons["go"], contentDescription = null)
         }
     }
 }
@@ -168,6 +174,27 @@ internal fun TileGrid(tiles: List<PageTile>, onTo: (String) -> Unit) {
                     }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Overview's counts as chips under the problems (kiwi-server 1248: the tiles were big on a phone): its number in its level, then its words. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TileChips(tiles: List<PageTile>, onTo: (String) -> Unit) {
+    if (tiles.isEmpty()) return
+    FlowRow(Modifier.padding(horizontal = Side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.forEach { t ->
+            Card(
+                Modifier.let { if (t.to.isNotEmpty()) it.clip(RoundedCornerShape(50)).clickable { onTo(t.to) } else it },
+                shape = RoundedCornerShape(50),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = levelColor(t.level), maxLines = 1)
+                    Text(t.words, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

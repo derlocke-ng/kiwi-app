@@ -528,6 +528,28 @@ class PicturesTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun overview1248() = picture("overview-1248", dark = true) {
+        // kiwi-server 1248: the first line leads to the machines it counts, Problems before the counts, the counts as chips, the bar of a job
+        androidx.compose.foundation.layout.Column {
+            TopBar("damson.internal", back = false, onMenu = {})
+            NowBar(applying = io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "6 of 9", "1 failed", 0.66f, "/jobs/a1", "Open job", "a1"))
+            HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home-1248")), onRun = { _, _ -> }, onAdd = {})
+        }
+    }
+
+    @Test
+    fun applyingBars() = picture("applying-bars", dark = true) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "waiting", "", null, "/jobs/a1", "Open job", "a1")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Updating", "2 of 9", "", 0.22f, "/jobs/a2", "Open job", "a2")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "3 of 5", "", 0.6f, "/", "Show", "")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("bad", "Applied", "8 of 9", "1 failed", null, "/jobs/a3", "Open job", "a3")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("bad", "Reboot failed", "", "", null, "/jobs/a4", "Open job", "a4")) {}
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h4200dp-420dpi")
     fun homePage() = picture("home-page", dark = true) {
         HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onRun = { _, _ -> }, onAdd = {})

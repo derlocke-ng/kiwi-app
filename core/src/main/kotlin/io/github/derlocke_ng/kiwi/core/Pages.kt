@@ -14,8 +14,8 @@ import kotlinx.serialization.json.booleanOrNull
 /** A number in a tile: its value as the page writes it ("7/9", "3 d"), its words, its level (ok, warn, bad, plain), the page it leads to ("" for none) and its tip. */
 data class PageTile(val value: String, val words: String, val level: String, val to: String, val tip: String = "")
 
-/** Home's first sentence, in its level (ok, warn, bad, dim). */
-data class PageBanner(val level: String, val text: String)
+/** Home's first sentence, in its level (ok, warn, bad, dim), and the machines it counts in the table ([to], "" for none). */
+data class PageBanner(val level: String, val text: String, val to: String = "")
 
 /** A service that does not answer, as Home's "Services down" says it, with its machine. */
 data class DownService(val title: String, val text: String, val machine: String, val url: String)
@@ -107,7 +107,7 @@ object Pages {
     private fun homeOf(j: JsonObject): HomePage {
         return HomePage(
             sub = j.text("sub").orEmpty(),
-            banner = (j["banner"] as? JsonObject)?.let { b -> b.text("text")?.takeIf { it.isNotEmpty() }?.let { PageBanner(b.text("level").orEmpty(), it) } },
+            banner = (j["banner"] as? JsonObject)?.let { b -> b.text("text")?.takeIf { it.isNotEmpty() }?.let { PageBanner(b.text("level").orEmpty(), it, target(b.text("to"))) } },
             tiles = tiles(j),
             down = j.objects("down").mapNotNull { d ->
                 val title = d.text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null

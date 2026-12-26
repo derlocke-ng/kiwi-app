@@ -199,6 +199,8 @@ fun SettingsScreen(
                     saved == null -> null
                     saved.wrong.isNotEmpty() -> saved.error ?: stringResource(R.string.settings_not_saved)
                     saved.error != null -> saved.error
+                    // what brings it to the machines, as the page says it after Save (kiwi-server 1248)
+                    saved.said.isNotEmpty() -> saved.said
                     else -> stringResource(R.string.settings_saved, saved.saved)
                 }
                 said?.let { Text(it, color = if (saved?.wrong?.isNotEmpty() == true || saved?.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }

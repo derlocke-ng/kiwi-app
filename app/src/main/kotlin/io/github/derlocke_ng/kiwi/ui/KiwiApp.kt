@@ -449,6 +449,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onSpare = model::askTakeOver,
                     dialing = model.dials?.addresses.orEmpty().filter { it.may },
                     onDialing = model::askAllow,
+                    // the job's own screen needs no bar
+                    applying = model.applying?.takeUnless { b -> current?.route == "job/{id}" && navController.currentBackStackEntry?.arguments?.getString("id") == b.job },
+                    onApplying = { b -> if (b.job.isNotEmpty()) navController.navigate("job/${b.job}") else { menuOpen = false; toTab(Destination.Home) } },
                 )
             }
         },
