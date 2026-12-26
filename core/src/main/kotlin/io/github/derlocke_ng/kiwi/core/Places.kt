@@ -33,7 +33,10 @@ sealed interface Act {
 
     /** A file of the control node ([path]): saved where the owner says, never shown as a place. */
     data class Download(val path: String) : Act
-    data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act
+    data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act {
+        /** The form of a drop-down that acts at once, with the value chosen where its fields say `%s` (kiwi-server 1228). */
+        fun filled(value: String) = copy(fields = fields.map { (k, v) -> k to if (v == "%s") value else v })
+    }
     data class Copy(val text: String) : Act
 }
 

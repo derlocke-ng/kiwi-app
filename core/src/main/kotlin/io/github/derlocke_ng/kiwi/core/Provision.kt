@@ -75,7 +75,7 @@ object Provision {
         val name = f.text("name")?.takeIf { it.isNotEmpty() } ?: return null
         val choices = (f["choices"] as? JsonArray).orEmpty().mapNotNull { c ->
             when (c) {
-                is JsonObject -> c.text("value")?.let { Choice(it, c.text("label").orEmpty().ifEmpty { it }, c.text("help").orEmpty()) }
+                is JsonObject -> c.text("value")?.let { Choice(it, c.text("label").orEmpty().ifEmpty { it }, (c.text("help") ?: c.text("sub")).orEmpty()) }
                 is JsonPrimitive -> Choice(c.content, c.content)
                 else -> null
             }
