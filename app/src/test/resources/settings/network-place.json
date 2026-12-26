@@ -1,0 +1,857 @@
+{
+"place":{
+"key":"settings",
+"title":"Network settings",
+"sub":"",
+"parts":[
+{
+"kind":"pages",
+"items":[
+{
+"heading":"Every machine"
+},
+{
+"key":"base:Machine",
+"title":"Machine",
+"parts":[
+{
+"kind":"group",
+"title":"Machine",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Role",
+"sub":"",
+"field":{
+"name":"role"
+}
+},
+{
+"title":"Domain",
+"sub":"",
+"field":{
+"name":"domain"
+}
+},
+{
+"title":"App naming",
+"sub":"",
+"field":{
+"name":"names"
+}
+},
+{
+"title":"Time zone",
+"sub":"",
+"field":{
+"name":"timezone"
+}
+},
+{
+"title":"MOTD",
+"sub":"",
+"field":{
+"name":"motd"
+}
+},
+{
+"title":"Next install",
+"sub":"Operating system, disks, keyboard and language",
+"expand":[
+{
+"title":"Operating system",
+"sub":"",
+"field":{
+"name":"target"
+}
+},
+{
+"title":"Install disk",
+"sub":"",
+"field":{
+"name":"disk"
+}
+},
+{
+"title":"After install",
+"sub":"",
+"field":{
+"name":"install.on_done"
+}
+},
+{
+"title":"Locale",
+"sub":"",
+"field":{
+"name":"locale"
+}
+},
+{
+"title":"Keyboard layout",
+"sub":"",
+"field":{
+"name":"keyboard"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"role",
+"title":"Role",
+"parts":[
+{
+"kind":"group",
+"title":"Bare machine",
+"desc":"",
+"info":"Admin user, SSH, automatic updates \u2014 a clean machine to build on by hand.",
+"rows":[
+{
+"title":"Extra packages",
+"sub":"",
+"field":{
+"name":"bare.packages"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:LAN",
+"title":"LAN",
+"parts":[
+{
+"kind":"group",
+"title":"LAN",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"DHCP",
+"sub":"",
+"field":{
+"name":"network.dhcp"
+}
+},
+{
+"title":"Static IP (CIDR)",
+"sub":"",
+"field":{
+"name":"network.address"
+}
+},
+{
+"title":"Default gateway",
+"sub":"",
+"field":{
+"name":"network.gateway"
+}
+},
+{
+"title":"DNS servers",
+"sub":"",
+"field":{
+"name":"network.dns"
+}
+},
+{
+"title":"Site",
+"sub":"",
+"field":{
+"name":"network.site"
+}
+},
+{
+"title":"Network interface",
+"sub":"",
+"field":{
+"name":"network.interface"
+}
+},
+{
+"title":"Wake-on-LAN",
+"sub":"",
+"field":{
+"name":"network.wol"
+}
+},
+{
+"title":"Static address pool",
+"sub":"",
+"field":{
+"name":"network.iprange"
+}
+},
+{
+"title":"Pool prefix length",
+"sub":"",
+"field":{
+"name":"network.mask"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:OS updates",
+"title":"OS updates",
+"parts":[
+{
+"kind":"group",
+"title":"OS updates",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Automatic OS updates",
+"sub":"",
+"field":{
+"name":"updates.enabled"
+}
+},
+{
+"title":"Maintenance window days",
+"sub":"",
+"field":{
+"name":"updates.days"
+}
+},
+{
+"title":"Maintenance window start",
+"sub":"",
+"field":{
+"name":"updates.time"
+}
+},
+{
+"title":"Window length (min)",
+"sub":"",
+"field":{
+"name":"updates.length_minutes"
+}
+},
+{
+"title":"Auto-update kiwi-server",
+"sub":"",
+"field":{
+"name":"updates.release"
+}
+},
+{
+"title":"Hardware watchdog",
+"sub":"",
+"field":{
+"name":"watchdog"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Runbook",
+"title":"Runbook",
+"parts":[
+{
+"kind":"group",
+"title":"Runbook",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Master down",
+"sub":"",
+"field":{
+"name":"recovery.master.do"
+}
+},
+{
+"title":"Master delay (min)",
+"sub":"",
+"field":{
+"name":"recovery.master.after"
+}
+},
+{
+"title":"Node down",
+"sub":"",
+"field":{
+"name":"recovery.node.do"
+}
+},
+{
+"title":"Node delay (min)",
+"sub":"",
+"field":{
+"name":"recovery.node.after"
+}
+},
+{
+"title":"Moved app data (d)",
+"sub":"",
+"field":{
+"name":"recovery.old_data_days"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Disk unlock",
+"title":"Disk unlock",
+"parts":[
+{
+"kind":"group",
+"title":"Disk unlock",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"At boot",
+"sub":"",
+"field":{
+"name":"unlock.at_boot"
+}
+},
+{
+"title":"Tang servers",
+"sub":"",
+"field":{
+"name":"unlock.rings"
+}
+},
+{
+"title":"Required responses",
+"sub":"",
+"field":{
+"name":"unlock.threshold"
+}
+},
+{
+"title":"Tang URLs",
+"sub":"",
+"field":{
+"name":"unlock.via"
+}
+},
+{
+"title":"Unlock disk (min)",
+"sub":"",
+"field":{
+"name":"unlock.minutes"
+}
+},
+{
+"title":"Boot SSH",
+"sub":"",
+"field":{
+"name":"unlock.ssh"
+}
+},
+{
+"title":"Allowed networks",
+"sub":"",
+"field":{
+"name":"unlock.ssh_from"
+}
+},
+{
+"title":"Reboot on Tang loss (min)",
+"sub":"",
+"field":{
+"name":"unlock.leash"
+}
+},
+{
+"title":"Self-unlock for updates",
+"sub":"",
+"field":{
+"name":"unlock.self"
+}
+},
+{
+"title":"Self-unlock limit (h)",
+"sub":"",
+"field":{
+"name":"unlock.self_hours"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Secret store",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Tang servers",
+"sub":"",
+"field":{
+"name":"unlock.control"
+}
+},
+{
+"title":"Required responses",
+"sub":"",
+"field":{
+"name":"unlock.control_threshold"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Notifications",
+"title":"Notifications",
+"parts":[
+{
+"kind":"group",
+"title":"Notifications",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Mail to",
+"sub":"",
+"field":{
+"name":"notify.mail.to"
+}
+},
+{
+"title":"SMTP server",
+"sub":"",
+"field":{
+"name":"notify.mail.host"
+}
+},
+{
+"title":"SMTP user",
+"sub":"",
+"field":{
+"name":"notify.mail.user"
+}
+},
+{
+"title":"SMTP password",
+"sub":"",
+"field":{
+"name":"notify.mail.password"
+}
+},
+{
+"title":"Sender",
+"sub":"",
+"field":{
+"name":"notify.mail.from"
+}
+},
+{
+"title":"SMTP encryption",
+"sub":"",
+"field":{
+"name":"notify.mail.tls"
+}
+},
+{
+"title":"SMTP port",
+"sub":"",
+"field":{
+"name":"notify.mail.port"
+}
+},
+{
+"title":"ntfy topic",
+"sub":"",
+"field":{
+"name":"notify.ntfy.url"
+}
+},
+{
+"title":"ntfy token",
+"sub":"",
+"field":{
+"name":"notify.ntfy.token"
+}
+},
+{
+"title":"Webhook",
+"sub":"",
+"field":{
+"name":"notify.webhook.url"
+}
+},
+{
+"title":"Heartbeat",
+"sub":"",
+"field":{
+"name":"notify.heartbeat"
+}
+},
+{
+"title":"Alert after (min)",
+"sub":"",
+"field":{
+"name":"notify.after"
+}
+},
+{
+"title":"Alert mail",
+"sub":"",
+"field":{
+"name":"notify.team.mail"
+}
+},
+{
+"title":"Alert ntfy",
+"sub":"",
+"field":{
+"name":"notify.team.ntfy"
+}
+},
+{
+"title":"Send test notification",
+"sub":""
+},
+{
+"title":"Status page",
+"sub":""
+}
+]
+}
+]
+},
+{
+"key":"base:Privacy",
+"title":"Privacy",
+"parts":[
+{
+"kind":"group",
+"title":"Privacy",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Log retention (d)",
+"sub":"",
+"field":{
+"name":"privacy.logs_days"
+}
+},
+{
+"title":"DNS retention (d)",
+"sub":"",
+"field":{
+"name":"privacy.dns_days"
+}
+},
+{
+"title":"Audit retention (d)",
+"sub":"",
+"field":{
+"name":"privacy.audit_days"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Firewall",
+"title":"Firewall",
+"parts":[
+{
+"kind":"group",
+"title":"Firewall",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Firewall",
+"sub":"",
+"field":{
+"name":"firewall"
+}
+},
+{
+"title":"Open ports",
+"sub":"",
+"field":{
+"name":"open_ports"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Advanced",
+"title":"Advanced",
+"parts":[
+{
+"kind":"group",
+"title":"Local admin user",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"User name",
+"sub":"",
+"field":{
+"name":"admin.user"
+}
+},
+{
+"title":"Console password",
+"sub":"",
+"field":{
+"name":"admin.password"
+}
+},
+{
+"title":"Crypt hash",
+"sub":"",
+"field":{
+"name":"admin.password_hash"
+}
+},
+{
+"title":"SSH public keys",
+"sub":"",
+"field":{
+"name":"admin.ssh_keys"
+}
+},
+{
+"title":"Extra groups",
+"sub":"",
+"field":{
+"name":"admin.groups"
+}
+},
+{
+"title":"SSH port",
+"sub":"",
+"field":{
+"name":"admin.ssh_port"
+}
+},
+{
+"title":"SSH passwords",
+"sub":"",
+"field":{
+"name":"admin.ssh_password_auth"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"uCore",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"OS image",
+"sub":"",
+"field":{
+"name":"ucore.image"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"RAM",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"OS in RAM",
+"sub":"",
+"field":{
+"name":"ram.copy_to_ram"
+}
+},
+{
+"title":"Scratch disk",
+"sub":"",
+"field":{
+"name":"ram.scratch_disk"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Debian",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Release",
+"sub":"",
+"field":{
+"name":"debian.release"
+}
+},
+{
+"title":"Mirror",
+"sub":"",
+"field":{
+"name":"debian.mirror"
+}
+},
+{
+"title":"Partitioning",
+"sub":"",
+"field":{
+"name":"debian.partitioning"
+}
+},
+{
+"title":"LUKS encryption",
+"sub":"",
+"field":{
+"name":"debian.encrypt"
+}
+},
+{
+"title":"LUKS password",
+"sub":"",
+"field":{
+"name":"debian.passphrase"
+}
+},
+{
+"title":"Extra packages",
+"sub":"",
+"field":{
+"name":"debian.packages"
+}
+},
+{
+"title":"APT proxy",
+"sub":"",
+"field":{
+"name":"debian.proxy"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"CoreOS",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Stream",
+"sub":"",
+"field":{
+"name":"coreos.stream"
+}
+},
+{
+"title":"Kernel arguments",
+"sub":"",
+"field":{
+"name":"coreos.kernel_arguments"
+}
+},
+{
+"title":"Units to enable",
+"sub":"",
+"field":{
+"name":"coreos.services"
+}
+},
+{
+"title":"Console",
+"sub":"",
+"field":{
+"name":"coreos.console"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Post script",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Post script",
+"sub":"",
+"field":{
+"name":"post_script"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Documents",
+"title":"Documents for audits",
+"parts":[
+{
+"kind":"slot",
+"title":"Documents for audits"
+}
+]
+}
+],
+"said":"",
+"at":"",
+"only":null,
+"buttons":[
+{
+"label":"Save",
+"do":"settings-save:",
+"style":"suggested",
+"ask":null,
+"icon":""
+},
+{
+"label":"Save and apply",
+"do":"settings-apply:",
+"style":"",
+"ask":null,
+"icon":""
+}
+]
+}
+]
+},
+"acts":{
+"/status":{
+"href":"/status",
+"type":"page"
+},
+"settings-apply:":{
+"post":"/settings",
+"type":"form"
+},
+"settings-save:":{
+"post":"/settings",
+"type":"form"
+},
+"tell-test":{
+"post":"/run",
+"fields":{
+"action":"tell-test"
+},
+"type":"job"
+}
+}
+}

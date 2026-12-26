@@ -1,6 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.ui.res.pluralStringResource
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
@@ -59,6 +60,9 @@ import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Field
 import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.SettingsForm
+import io.github.derlocke_ng.kiwi.core.SettingsItem
+import io.github.derlocke_ng.kiwi.core.SettingsLayout
+import io.github.derlocke_ng.kiwi.core.SettingsPart
 
 /**
  * The settings of one machine ([host]) or of every machine (null), as the control page's form
@@ -75,6 +79,8 @@ fun SettingsScreen(
     onRead: () -> Unit,
     onSave: (changes: Map<String, Change>, apply: Boolean) -> Unit,
     saves: Int = 0,
+    /** The section shown first (the pictures'). */
+    start: String? = null,
 ) {
     LaunchedEffect(host) { onRead() }
     // only this machine's form: one of another machine, read before, is not shown here
@@ -89,14 +95,30 @@ fun SettingsScreen(
     fun flip(id: String) {
         opened = if (id in opened) opened - id else opened + id
     }
+    // the page's layout: a section opened from the list of sections, back to the list first
+    val layout = read?.layout
+    var section by rememberSaveable(host) { mutableStateOf(start) }
+    val inSection = layout?.sections?.firstOrNull { it.key == section }
+    BackHandler(inSection != null) { section = null }
+    // what was wrong is shown: its section open, as the page does (`at`)
+    LaunchedEffect(saved) { wrong.keys.firstNotNullOfOrNull { layout?.sectionOf(it) }?.let { section = it.key } }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        // (a section opened starts at its top, and the list stays where it was left)
+        val listScroll = rememberScrollState()
+        val sectionScroll = androidx.compose.runtime.key(section) { rememberScrollState() }
+        val scroll = if (inSection == null) listScroll else sectionScroll
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Title(host ?: stringResource(R.string.settings_every), if (host != null) stringResource(R.string.settings) else "")
-                Text(
-                    stringResource(if (host == null) R.string.settings_every_what else R.string.settings_what),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val whose = host ?: stringResource(R.string.settings_every)
+                if (inSection != null) {
+                    Title(inSection.title, whose)
+                } else {
+                    Title(whose, if (host != null) stringResource(R.string.settings) else "")
+                    Text(
+                        stringResource(if (host == null) R.string.settings_every_what else R.string.settings_what),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (form.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             Trouble(form.problem, form.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -106,6 +128,10 @@ fun SettingsScreen(
                 return@Column
             }
             if (read == null) return@Column
+            if (layout != null) {
+                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it })
+                return@Column
+            }
             if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -381,4 +407,164 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
             )
         }
     }
+}
+
+/**
+ * Settings as the control page lays them out (kiwi-server's sections): the list of sections under their headings, each
+ * with what was changed or set here; a section opened shows its groups, a fold ("More") opens in place. Each field is
+ * drawn as Kiwi's own, from `/api/settings`, and only what was changed is saved there. An app's section shows while it is on.
+ */
+@Composable
+private fun PagesBody(
+    read: SettingsForm,
+    layout: SettingsLayout,
+    open: SettingsItem.Section?,
+    onOpen: (String) -> Unit,
+    edits: MutableMap<String, Change>,
+    wrong: Map<String, String>,
+    busy: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    onlySet: Boolean,
+    onOnlySet: (Boolean) -> Unit,
+) {
+    val fields = remember(read) { read.groups.flatMap { it.fields }.associateBy { it.name } }
+    val partsField = fields.values.firstOrNull { it.type == "modules" }
+    val partsOn = partsField?.let { f -> (edits[f.name] as? Change.Modules)?.names ?: f.modules ?: f.inheritedModules.orEmpty() }
+    fun shown(s: SettingsItem.Section) = s.module.isEmpty() || (partsOn?.let { s.module in it } ?: !s.off)
+    fun kept(name: String) = !onlySet || name in edits || fields[name]?.set == true
+    val ofOne = read.host != null
+    @Composable
+    fun FieldOf(name: String) {
+        val f = fields[name] ?: return
+        FieldRow(f, edits[name], ofOne, wrong[name], enabled = !busy) { change -> if (change == null) edits.remove(name) else edits[name] = change }
+    }
+    if (open != null) {
+        var folds by rememberSaveable(open.key) { mutableStateOf(listOf<String>()) }
+        open.parts.forEach { part ->
+            when (part) {
+                is SettingsPart.Apps -> Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { FieldOf(part.field) }
+                is SettingsPart.Group -> {
+                    val rows = part.rows.filter { r -> r.field.isEmpty() && r.expand.isEmpty() && !onlySet || r.field.isNotEmpty() && kept(r.field) || r.expand.any { kept(it.field) } }
+                    if (rows.isEmpty()) return@forEach
+                    if (part.title.isNotEmpty() || part.desc.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                if (part.title.isNotEmpty()) Text(part.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (part.desc.isNotEmpty()) Text(part.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (part.info.isNotEmpty()) InfoMark(part.info)
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        rows.forEachIndexed { i, r ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            when {
+                                r.field.isNotEmpty() -> FieldOf(r.field)
+                                r.expand.isNotEmpty() -> {
+                                    val id = part.title + "/" + r.title
+                                    val inner = r.expand.filter { kept(it.field) }
+                                    val unfolded = onlySet || id in folds || inner.any { it.field in wrong }
+                                    val changed = inner.count { it.field in edits }
+                                    ListItem(
+                                        headlineContent = { Text(r.title) },
+                                        supportingContent = listOfNotNull(r.sub.takeIf { it.isNotEmpty() }, stringResource(R.string.settings_changed, changed).takeIf { changed > 0 })
+                                            .joinToString(" · ").takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                                        trailingContent = { Icon(if (unfolded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null) },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        modifier = Modifier.clickable { folds = if (id in folds) folds - id else folds + id },
+                                    )
+                                    if (unfolded) inner.forEach { FieldOf(it.field) }
+                                }
+                                else -> ListItem(
+                                    headlineContent = { Text(r.title) },
+                                    supportingContent = r.sub.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+    val visible = layout.sections.filter(::shown)
+    val many = visible.sumOf { layout.fieldsOf(it).size } > 12
+    if (many || query.isNotEmpty()) OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        placeholder = { Text(stringResource(R.string.settings_find)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+        singleLine = true,
+        shape = CircleShape,
+    )
+    if (layout.only != null) {
+        FilterChip(
+            selected = onlySet,
+            onClick = { onOnlySet(!onlySet) },
+            label = { Text(layout.only) },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    val q = query.trim()
+    if (q.isNotEmpty()) {
+        // found: the settings themselves, under their section's title
+        var found = 0
+        visible.forEach { s ->
+            val hits = layout.fieldsOf(s).filter { n -> kept(n) && fields[n]?.let { f -> f.label.contains(q, true) || f.help.contains(q, true) || f.name.contains(q, true) } == true }
+            if (hits.isEmpty()) return@forEach
+            found++
+            Text(s.title, Modifier.padding(start = 16.dp, top = 16.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { hits.forEach { FieldOf(it) } }
+        }
+        if (found == 0) Text(stringResource(R.string.settings_none_found), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    // the list of sections, under their headings
+    var listed = 0
+    var heading = ""
+    val groups = mutableListOf<Pair<String, MutableList<SettingsItem.Section>>>()
+    layout.items.forEach { it ->
+        when (it) {
+            is SettingsItem.Heading -> heading = it.text
+            is SettingsItem.Section -> if (shown(it) && layout.fieldsOf(it).any(::kept)) {
+                if (groups.lastOrNull()?.first != heading || groups.isEmpty()) groups.add(heading to mutableListOf())
+                groups.last().second.add(it)
+            }
+        }
+    }
+    groups.forEach { (title, sections) ->
+        if (title.isNotEmpty()) Text(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            sections.forEachIndexed { i, s ->
+                listed++
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                val names = layout.fieldsOf(s)
+                val changed = names.count { it in edits }
+                val bad = names.count { it in wrong }
+                val set = if (ofOne) names.count { fields[it]?.set == true } else 0
+                // an app's own title says what it is for ("Passwords (Vaultwarden)"): its first words, where they say more than its name
+                val what = if (s.tip.endsWith(" (${s.title})")) s.tip.removeSuffix(" (${s.title})") else ""
+                val line = listOfNotNull(
+                    what.takeIf { it.isNotEmpty() },
+                    stringResource(R.string.settings_set_here, set).takeIf { set > 0 },
+                    stringResource(R.string.settings_changed, changed).takeIf { changed > 0 },
+                ).joinToString(" · ")
+                ListItem(
+                    headlineContent = { Text(s.title) },
+                    supportingContent = when {
+                        bad > 0 -> ({ Text(stringResource(R.string.settings_not_saved), color = MaterialTheme.colorScheme.error) })
+                        line.isNotEmpty() -> ({ Text(line) })
+                        else -> null
+                    },
+                    trailingContent = { Icon(AreaIcons["go"], contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onOpen(s.key) },
+                )
+            }
+        }
+    }
+    if (listed == 0) Text(stringResource(R.string.settings_none_set), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

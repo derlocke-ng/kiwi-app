@@ -1,0 +1,5828 @@
+{
+"place":{
+"key":"settings",
+"title":"quince",
+"sub":"quince.example",
+"parts":[
+{
+"kind":"pages",
+"items":[
+{
+"heading":"This machine"
+},
+{
+"key":"base:Machine",
+"title":"Machine",
+"parts":[
+{
+"kind":"group",
+"title":"Machine",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"hostname"
+}
+},
+{
+"title":"Role",
+"sub":"",
+"field":{
+"name":"role"
+}
+},
+{
+"title":"Muted warnings",
+"sub":"",
+"field":{
+"name":"quiet"
+}
+},
+{
+"title":"Suspend from",
+"sub":"",
+"field":{
+"name":"asleep.from"
+}
+},
+{
+"title":"Suspend until",
+"sub":"",
+"field":{
+"name":"asleep.until"
+}
+},
+{
+"title":"Install over VPN",
+"sub":"",
+"field":{
+"name":"install.over_vpn"
+}
+},
+{
+"title":"App naming",
+"sub":"",
+"field":{
+"name":"names"
+}
+},
+{
+"title":"Time zone",
+"sub":"",
+"field":{
+"name":"timezone"
+}
+},
+{
+"title":"MOTD",
+"sub":"",
+"field":{
+"name":"motd"
+}
+},
+{
+"title":"Next install",
+"sub":"Operating system, disks, keyboard and language",
+"expand":[
+{
+"title":"Operating system",
+"sub":"",
+"field":{
+"name":"target"
+}
+},
+{
+"title":"Install disk",
+"sub":"",
+"field":{
+"name":"disk"
+}
+},
+{
+"title":"Disk encryption",
+"sub":"",
+"field":{
+"name":"encryption"
+}
+},
+{
+"title":"Data disks",
+"sub":"",
+"field":{
+"name":"mounts"
+}
+},
+{
+"title":"After install",
+"sub":"",
+"field":{
+"name":"install.on_done"
+}
+},
+{
+"title":"Locale",
+"sub":"",
+"field":{
+"name":"locale"
+}
+},
+{
+"title":"Keyboard layout",
+"sub":"",
+"field":{
+"name":"keyboard"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"role",
+"title":"Role",
+"parts":[
+{
+"kind":"group",
+"title":"Node",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Preset",
+"sub":"",
+"field":{
+"name":"node.preset"
+}
+},
+{
+"title":"Stack directory",
+"sub":"",
+"field":{
+"name":"node.docker_dir"
+}
+},
+{
+"title":"Service user",
+"sub":"",
+"field":{
+"name":"node.service_user"
+}
+},
+{
+"title":"Docker subnet",
+"sub":"",
+"field":{
+"name":"node.docker_subnet"
+}
+},
+{
+"title":"WireGuard MTU",
+"sub":"",
+"field":{
+"name":"node.wg_mtu"
+}
+},
+{
+"title":"Stack network MTU",
+"sub":"",
+"field":{
+"name":"node.bridge_mtu"
+}
+},
+{
+"title":"A master at home",
+"sub":"",
+"field":{
+"name":"node.at_home"
+}
+},
+{
+"title":"On the VPN",
+"sub":"",
+"field":{
+"name":"node.vpn"
+}
+},
+{
+"title":"Mesh address",
+"sub":"",
+"field":{
+"name":"node.vpn_ip"
+}
+},
+{
+"title":"Master's mesh address",
+"sub":"",
+"field":{
+"name":"node.master_ip"
+}
+},
+{
+"title":"Mesh subnet",
+"sub":"",
+"field":{
+"name":"node.mesh_subnet"
+}
+},
+{
+"title":"LAN interface",
+"sub":"",
+"field":{
+"name":"node.pub_iface"
+}
+},
+{
+"title":"Automatic image updates",
+"sub":"",
+"field":{
+"name":"node.auto_update"
+}
+},
+{
+"title":"Container runtime",
+"sub":"",
+"field":{
+"name":"node.runtime"
+}
+},
+{
+"title":"Docker packages (Debian)",
+"sub":"",
+"field":{
+"name":"node.docker_source"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Advanced",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Network MTU (old name)",
+"sub":"",
+"field":{
+"name":"node.mtu"
+}
+},
+{
+"title":"Registry mirrors",
+"sub":"",
+"field":{
+"name":"node.registry_mirrors"
+}
+},
+{
+"title":"Package proxy",
+"sub":"",
+"field":{
+"name":"node.apt_proxy"
+}
+},
+{
+"title":"Extra template variables",
+"sub":"",
+"field":{
+"name":"node.variables"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Generated",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Groups of the home network",
+"sub":"",
+"field":{
+"name":"node.lan_rules"
+}
+},
+{
+"title":"Tagged interfaces (VLANs)",
+"sub":"",
+"field":{
+"name":"node.vlans"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Maintenance",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Daily VPN client restart (HH:MM)",
+"sub":"",
+"field":{
+"name":"node.daily_vpn_restart"
+}
+},
+{
+"title":"Weekly image update",
+"sub":"",
+"field":{
+"name":"node.weekly_update"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:LAN",
+"title":"LAN",
+"parts":[
+{
+"kind":"group",
+"title":"LAN",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"DHCP",
+"sub":"",
+"field":{
+"name":"network.dhcp"
+}
+},
+{
+"title":"Static IP (CIDR)",
+"sub":"",
+"field":{
+"name":"network.address"
+}
+},
+{
+"title":"Default gateway",
+"sub":"",
+"field":{
+"name":"network.gateway"
+}
+},
+{
+"title":"DNS servers",
+"sub":"",
+"field":{
+"name":"network.dns"
+}
+},
+{
+"title":"Site",
+"sub":"",
+"field":{
+"name":"network.site"
+}
+},
+{
+"title":"Network interface",
+"sub":"",
+"field":{
+"name":"network.interface"
+}
+},
+{
+"title":"Wake-on-LAN",
+"sub":"",
+"field":{
+"name":"network.wol"
+}
+},
+{
+"title":"MAC address",
+"sub":"",
+"field":{
+"name":"network.mac"
+}
+},
+{
+"title":"Warm standby",
+"sub":"",
+"field":{
+"name":"keep_ready"
+}
+},
+{
+"title":"Tagged VLANs",
+"sub":"",
+"field":{
+"name":"network.vlans"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:OS updates",
+"title":"OS updates",
+"parts":[
+{
+"kind":"group",
+"title":"OS updates",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Automatic OS updates",
+"sub":"",
+"field":{
+"name":"updates.enabled"
+}
+},
+{
+"title":"Maintenance window days",
+"sub":"",
+"field":{
+"name":"updates.days"
+}
+},
+{
+"title":"Maintenance window start",
+"sub":"",
+"field":{
+"name":"updates.time"
+}
+},
+{
+"title":"Window length (min)",
+"sub":"",
+"field":{
+"name":"updates.length_minutes"
+}
+},
+{
+"title":"Hardware watchdog",
+"sub":"",
+"field":{
+"name":"watchdog"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Disk unlock",
+"title":"Disk unlock",
+"parts":[
+{
+"kind":"group",
+"title":"Disk unlock",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"At boot",
+"sub":"",
+"field":{
+"name":"unlock.at_boot"
+}
+},
+{
+"title":"Tang servers",
+"sub":"",
+"field":{
+"name":"unlock.rings"
+}
+},
+{
+"title":"Required responses",
+"sub":"",
+"field":{
+"name":"unlock.threshold"
+}
+},
+{
+"title":"Tang URLs",
+"sub":"",
+"field":{
+"name":"unlock.via"
+}
+},
+{
+"title":"Unlock disk (min)",
+"sub":"",
+"field":{
+"name":"unlock.minutes"
+}
+},
+{
+"title":"Boot SSH",
+"sub":"",
+"field":{
+"name":"unlock.ssh"
+}
+},
+{
+"title":"Allowed networks",
+"sub":"",
+"field":{
+"name":"unlock.ssh_from"
+}
+},
+{
+"title":"Reboot on Tang loss (min)",
+"sub":"",
+"field":{
+"name":"unlock.leash"
+}
+},
+{
+"title":"Self-unlock for updates",
+"sub":"",
+"field":{
+"name":"unlock.self"
+}
+},
+{
+"title":"Self-unlock limit (h)",
+"sub":"",
+"field":{
+"name":"unlock.self_hours"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Secret store",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Tang servers",
+"sub":"",
+"field":{
+"name":"unlock.control"
+}
+},
+{
+"title":"Required responses",
+"sub":"",
+"field":{
+"name":"unlock.control_threshold"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Privacy",
+"title":"Privacy",
+"parts":[
+{
+"kind":"group",
+"title":"Privacy",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Log retention (d)",
+"sub":"",
+"field":{
+"name":"privacy.logs_days"
+}
+},
+{
+"title":"DNS retention (d)",
+"sub":"",
+"field":{
+"name":"privacy.dns_days"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Firewall",
+"title":"Firewall",
+"parts":[
+{
+"kind":"group",
+"title":"Firewall",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Open ports",
+"sub":"",
+"field":{
+"name":"open_ports"
+}
+}
+]
+}
+]
+},
+{
+"key":"base:Advanced",
+"title":"Advanced",
+"parts":[
+{
+"kind":"group",
+"title":"Local admin user",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"User name",
+"sub":"",
+"field":{
+"name":"admin.user"
+}
+},
+{
+"title":"Console password",
+"sub":"",
+"field":{
+"name":"admin.password"
+}
+},
+{
+"title":"Crypt hash",
+"sub":"",
+"field":{
+"name":"admin.password_hash"
+}
+},
+{
+"title":"SSH public keys",
+"sub":"",
+"field":{
+"name":"admin.ssh_keys"
+}
+},
+{
+"title":"Extra groups",
+"sub":"",
+"field":{
+"name":"admin.groups"
+}
+},
+{
+"title":"SSH port",
+"sub":"",
+"field":{
+"name":"admin.ssh_port"
+}
+},
+{
+"title":"SSH passwords",
+"sub":"",
+"field":{
+"name":"admin.ssh_password_auth"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"uCore",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"OS image",
+"sub":"",
+"field":{
+"name":"ucore.image"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"CoreOS",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Stream",
+"sub":"",
+"field":{
+"name":"coreos.stream"
+}
+},
+{
+"title":"Kernel arguments",
+"sub":"",
+"field":{
+"name":"coreos.kernel_arguments"
+}
+},
+{
+"title":"Units to enable",
+"sub":"",
+"field":{
+"name":"coreos.services"
+}
+},
+{
+"title":"Console",
+"sub":"",
+"field":{
+"name":"coreos.console"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Post script",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Post script",
+"sub":"",
+"field":{
+"name":"post_script"
+}
+}
+]
+}
+]
+},
+{
+"heading":"Apps"
+},
+{
+"key":"parts",
+"title":"Add or remove",
+"parts":[
+{
+"kind":"apps",
+"name":"node.modules"
+}
+]
+},
+{
+"key":"mod:vpn-client",
+"title":"VPN client",
+"tip":"VPN client (gluetun)",
+"module":"vpn-client",
+"off":false,
+"parts":[
+{
+"kind":"group",
+"title":"VPN client (gluetun)",
+"desc":"",
+"info":"Gluetun \u2014 the tunnel every node hangs off: to the master (custom WireGuard config) or to a commercial VPN (the master's exit)",
+"rows":[
+{
+"title":"VPN provider",
+"sub":"",
+"field":{
+"name":"node.vpn-client.vpn_provider"
+}
+},
+{
+"title":"Keepalive (seconds)",
+"sub":"",
+"field":{
+"name":"node.vpn-client.keepalive"
+}
+},
+{
+"title":"VPN type",
+"sub":"",
+"field":{
+"name":"node.vpn-client.vpn_type"
+}
+},
+{
+"title":"WireGuard config file",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_config"
+}
+},
+{
+"title":"OpenVPN config file",
+"sub":"",
+"field":{
+"name":"node.vpn-client.openvpn_config"
+}
+},
+{
+"title":"WireGuard private key",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_private_key"
+}
+},
+{
+"title":"WireGuard addresses",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_addresses"
+}
+},
+{
+"title":"WireGuard pre-shared key",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_preshared_key"
+}
+},
+{
+"title":"Server countries",
+"sub":"",
+"field":{
+"name":"node.vpn-client.server_countries"
+}
+},
+{
+"title":"Server regions",
+"sub":"",
+"field":{
+"name":"node.vpn-client.server_regions"
+}
+},
+{
+"title":"Server cities",
+"sub":"",
+"field":{
+"name":"node.vpn-client.server_cities"
+}
+},
+{
+"title":"Daily reconnect",
+"sub":"",
+"field":{
+"name":"node.vpn-client.reconnect"
+}
+},
+{
+"title":"DNS-over-TLS provider",
+"sub":"",
+"field":{
+"name":"node.vpn-client.dot_providers"
+}
+},
+{
+"title":"SSH over the VPN",
+"sub":"",
+"field":{
+"name":"node.vpn-client.mesh_ssh"
+}
+},
+{
+"title":"The machine's SSH port",
+"sub":"",
+"field":{
+"name":"node.vpn-client.ssh_port"
+}
+},
+{
+"title":"Clamp TCP MSS to the tunnel",
+"sub":"",
+"field":{
+"name":"node.vpn-client.mss_clamp"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Server public key",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_public_key"
+}
+},
+{
+"title":"Server address",
+"sub":"",
+"field":{
+"name":"node.vpn-client.wireguard_endpoint_ip"
+}
+},
+{
+"title":"Server names",
+"sub":"",
+"field":{
+"name":"node.vpn-client.server_hostnames"
+}
+},
+{
+"title":"Endpoint port",
+"sub":"",
+"field":{
+"name":"node.vpn-client.vpn_endpoint_port"
+}
+},
+{
+"title":"Ports allowed in from the tunnel",
+"sub":"",
+"field":{
+"name":"node.vpn-client.vpn_input_ports"
+}
+},
+{
+"title":"LAN subnets reachable from the tunnel namespace",
+"sub":"",
+"field":{
+"name":"node.vpn-client.outbound_subnets"
+}
+},
+{
+"title":"Published ports",
+"sub":"",
+"field":{
+"name":"node.vpn-client.published_ports"
+}
+},
+{
+"title":"Extra DNAT rules",
+"sub":"",
+"field":{
+"name":"node.vpn-client.extra_dnat_rules"
+}
+},
+{
+"title":"More ports on the VPN",
+"sub":"",
+"field":{
+"name":"node.vpn-client.vpn_ports"
+}
+},
+{
+"title":"The master and its standby masters",
+"sub":"",
+"field":{
+"name":"node.vpn-client.standby_endpoints"
+}
+},
+{
+"title":"The master is named",
+"sub":"",
+"field":{
+"name":"node.vpn-client.endpoint_named"
+}
+},
+{
+"title":"The master's VPN address",
+"sub":"",
+"field":{
+"name":"node.vpn-client.standby_ping"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.vpn-client.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.vpn-client.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.vpn-client.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:reverse-proxy",
+"title":"nginx",
+"tip":"Reverse proxy (nginx)",
+"module":"reverse-proxy",
+"off":false,
+"parts":[
+{
+"kind":"group",
+"title":"Reverse proxy (nginx)",
+"desc":"",
+"info":"Nginx with TLS \u2014 one server block per service the other apps announce; certificates from the network's CA unless you bring your own.",
+"rows":[
+{
+"title":"Send HSTS headers",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.hsts"
+}
+},
+{
+"title":"Requests per second from one address",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.rate_limit"
+}
+},
+{
+"title":"TLS profile",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.tls_profile"
+}
+},
+{
+"title":"Public",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.public"
+}
+},
+{
+"title":"Email for Let's Encrypt",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.acme_email"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Linked network access",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.federation"
+}
+},
+{
+"title":"Group access",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.access"
+}
+},
+{
+"title":"TLS passthrough to nodes",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.exposed"
+}
+},
+{
+"title":"The machine's own page",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.machine_page"
+}
+},
+{
+"title":"The machine's service directory",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.machine_registry"
+}
+},
+{
+"title":"The master that hands on",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.via"
+}
+},
+{
+"title":"Log files kept, in days",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.logs_days"
+}
+},
+{
+"title":"Onion addresses",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.onion"
+}
+},
+{
+"title":"Network mode",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.network_mode"
+}
+},
+{
+"title":"TLS certificate chain (fullchain.pem)",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.tls_fullchain"
+}
+},
+{
+"title":"TLS private key (privkey.pem)",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.tls_privkey"
+}
+},
+{
+"title":"Certificate chain for the onion services",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.onion_fullchain"
+}
+},
+{
+"title":"Certificate for a linked network's name of this machine",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.alias_fullchain"
+}
+},
+{
+"title":"Its private key",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.onion_privkey"
+}
+},
+{
+"title":"Let's Encrypt's test service",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.acme_staging"
+}
+},
+{
+"title":"acme image",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.acme_image"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.reverse-proxy.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:vault",
+"title":"Vaultwarden",
+"tip":"Passwords (Vaultwarden)",
+"module":"vault",
+"off":false,
+"parts":[
+{
+"kind":"group",
+"title":"Passwords (Vaultwarden)",
+"desc":"",
+"info":"Vaultwarden \u2014 the Bitwarden-compatible password manager, behind the reverse proxy.",
+"rows":[
+{
+"title":"URL",
+"sub":"",
+"field":{
+"name":"node.vault.vault_domain"
+}
+},
+{
+"title":"Registration",
+"sub":"",
+"field":{
+"name":"node.vault.signups_allowed"
+}
+},
+{
+"title":"Invitations",
+"sub":"",
+"field":{
+"name":"node.vault.invitations_allowed"
+}
+},
+{
+"title":"Show password hint",
+"sub":"",
+"field":{
+"name":"node.vault.show_password_hint"
+}
+},
+{
+"title":"Log level",
+"sub":"",
+"field":{
+"name":"node.vault.log_level"
+}
+},
+{
+"title":"Admin page token",
+"sub":"",
+"field":{
+"name":"node.vault.admin_token"
+}
+},
+{
+"title":"Single sign-on only",
+"sub":"",
+"field":{
+"name":"node.vault.sso_only"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"accounts client",
+"sub":"",
+"field":{
+"name":"node.vault.accounts_client"
+}
+},
+{
+"title":"accounts issuer",
+"sub":"",
+"field":{
+"name":"node.vault.accounts_issuer"
+}
+},
+{
+"title":"accounts secret",
+"sub":"",
+"field":{
+"name":"node.vault.accounts_secret"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.vault.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.vault.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.vault.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.vault.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"vault.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.vault.vault.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:gateway",
+"title":"Gateway",
+"tip":"Gateway (policy routing)",
+"module":"gateway",
+"off":false,
+"parts":[
+{
+"kind":"group",
+"title":"Gateway (policy routing)",
+"desc":"",
+"info":"Leads the local network into the VPN",
+"rows":[
+{
+"title":"VPN subnet the LAN may reach",
+"sub":"",
+"field":{
+"name":"node.gateway.vpn_subnet"
+}
+},
+{
+"title":"LAN subnet",
+"sub":"",
+"field":{
+"name":"node.gateway.lan_subnet"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"LAN groups",
+"sub":"",
+"field":{
+"name":"node.gateway.lan_groups"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.gateway.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:backup",
+"title":"Backup client",
+"tip":"Backup client (restic)",
+"module":"backup",
+"off":false,
+"parts":[
+{
+"kind":"group",
+"title":"Backup client (restic)",
+"desc":"",
+"info":"This machine's data with restic, encrypted, to a backup server: every night, and with kiwi-stack backup.",
+"rows":[
+{
+"title":"Backup servers",
+"sub":"",
+"field":{
+"name":"node.backup.servers"
+}
+},
+{
+"title":"Backup server",
+"sub":"",
+"field":{
+"name":"node.backup.server"
+}
+},
+{
+"title":"Restore after rebuild",
+"sub":"",
+"field":{
+"name":"node.backup.restore"
+}
+},
+{
+"title":"Restore test",
+"sub":"",
+"field":{
+"name":"node.backup.restore_test"
+}
+},
+{
+"title":"Backup time",
+"sub":"",
+"field":{
+"name":"node.backup.at"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Had backups",
+"sub":"",
+"field":{
+"name":"node.backup.had_backups"
+}
+},
+{
+"title":"repo password",
+"sub":"",
+"field":{
+"name":"node.backup.repo_password"
+}
+},
+{
+"title":"server password",
+"sub":"",
+"field":{
+"name":"node.backup.server_password"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.backup.image"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:accounts",
+"title":"Kanidm",
+"tip":"Accounts (Kanidm)",
+"module":"accounts",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Accounts (Kanidm)",
+"desc":"",
+"info":"One login for all your apps",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.accounts.accounts_hostname"
+}
+},
+{
+"title":"LDAP for other apps",
+"sub":"",
+"field":{
+"name":"node.accounts.ldap"
+}
+},
+{
+"title":"People change their user name",
+"sub":"",
+"field":{
+"name":"node.accounts.self_rename"
+}
+},
+{
+"title":"Sign-up page",
+"sub":"",
+"field":{
+"name":"node.accounts.signup"
+}
+},
+{
+"title":"The network's name",
+"sub":"",
+"field":{
+"name":"node.accounts.brand"
+}
+},
+{
+"title":"Terms",
+"sub":"",
+"field":{
+"name":"node.accounts.terms"
+}
+},
+{
+"title":"Require 2FA",
+"sub":"",
+"field":{
+"name":"node.accounts.second_factor"
+}
+},
+{
+"title":"Minimum password length",
+"sub":"",
+"field":{
+"name":"node.accounts.password_min_length"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.accounts.image"
+}
+},
+{
+"title":"signup image",
+"sub":"",
+"field":{
+"name":"node.accounts.signup_image"
+}
+},
+{
+"title":"tools image",
+"sub":"",
+"field":{
+"name":"node.accounts.tools_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.accounts.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.accounts.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"id.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.accounts.id.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:accounts-public",
+"title":"Public accounts",
+"tip":"Public accounts (Kanidm)",
+"module":"accounts-public",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Public accounts (Kanidm)",
+"desc":"",
+"info":"Accounts for people from the Internet, apart from your own",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.accounts-public.accounts_hostname"
+}
+},
+{
+"title":"People change their user name",
+"sub":"",
+"field":{
+"name":"node.accounts-public.self_rename"
+}
+},
+{
+"title":"Sign-up page",
+"sub":"",
+"field":{
+"name":"node.accounts-public.signup"
+}
+},
+{
+"title":"The network's name",
+"sub":"",
+"field":{
+"name":"node.accounts-public.brand"
+}
+},
+{
+"title":"Terms",
+"sub":"",
+"field":{
+"name":"node.accounts-public.terms"
+}
+},
+{
+"title":"Require 2FA",
+"sub":"",
+"field":{
+"name":"node.accounts-public.second_factor"
+}
+},
+{
+"title":"Minimum password length",
+"sub":"",
+"field":{
+"name":"node.accounts-public.password_min_length"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.accounts-public.image"
+}
+},
+{
+"title":"signup image",
+"sub":"",
+"field":{
+"name":"node.accounts-public.signup_image"
+}
+},
+{
+"title":"tools image",
+"sub":"",
+"field":{
+"name":"node.accounts-public.tools_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.accounts-public.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.accounts-public.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:ai",
+"title":"Local AI",
+"tip":"",
+"module":"ai",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Local AI",
+"desc":"",
+"info":"A language model at home, at ai.<hostname>, on the LAN and/or the VPN only, with an API key.",
+"rows":[
+{
+"title":"Engine",
+"sub":"",
+"field":{
+"name":"node.ai.engine"
+}
+},
+{
+"title":"Graphics card",
+"sub":"",
+"field":{
+"name":"node.ai.gpu"
+}
+},
+{
+"title":"Listen on",
+"sub":"",
+"field":{
+"name":"node.ai.listen"
+}
+},
+{
+"title":"Studio's own tools",
+"sub":"",
+"field":{
+"name":"node.ai.tools"
+}
+},
+{
+"title":"Studio's Top-K for every request",
+"sub":"",
+"field":{
+"name":"node.ai.top_k"
+}
+},
+{
+"title":"Model",
+"sub":"",
+"field":{
+"name":"node.ai.model"
+}
+},
+{
+"title":"Studio's context",
+"sub":"",
+"field":{
+"name":"node.ai.studio_context"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"llama.cpp",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Models",
+"sub":"",
+"field":{
+"name":"node.ai.models"
+}
+},
+{
+"title":"Context",
+"sub":"",
+"field":{
+"name":"node.ai.context"
+}
+},
+{
+"title":"Minutes until a model leaves the memory",
+"sub":"",
+"field":{
+"name":"node.ai.idle_minutes"
+}
+},
+{
+"title":"Processor threads",
+"sub":"",
+"field":{
+"name":"node.ai.threads"
+}
+},
+{
+"title":"Left free on the card (MiB)",
+"sub":"",
+"field":{
+"name":"node.ai.card_free_mb"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Allowed addresses",
+"sub":"",
+"field":{
+"name":"node.ai.allow"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.ai.models_dir"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.ai.image"
+}
+},
+{
+"title":"Studio's password",
+"sub":"",
+"field":{
+"name":"node.ai.studio_password"
+}
+},
+{
+"title":"Studio's API key",
+"sub":"",
+"field":{
+"name":"node.ai.studio_key"
+}
+},
+{
+"title":"llama.cpp's API key",
+"sub":"",
+"field":{
+"name":"node.ai.api_key"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.ai.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:authenticator",
+"title":"2FAuth",
+"tip":"Authenticator (2FAuth)",
+"module":"authenticator",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Authenticator (2FAuth)",
+"desc":"",
+"info":"The six-digit codes of your two-factor logins",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.authenticator.auth_hostname"
+}
+},
+{
+"title":"App key",
+"sub":"",
+"field":{
+"name":"node.authenticator.app_key"
+}
+},
+{
+"title":"Title",
+"sub":"",
+"field":{
+"name":"node.authenticator.title"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.authenticator.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.authenticator.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.authenticator.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"auth.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.authenticator.auth.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:backup-server",
+"title":"Backup server",
+"tip":"Backup server (restic)",
+"module":"backup-server",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Backup server (restic)",
+"desc":"",
+"info":"Where the backup client of other machines stores its backups: restic's REST server behind the reverse proxy at backup.<hostname>.",
+"rows":[
+{
+"title":"Backup clients",
+"sub":"",
+"field":{
+"name":"node.backup-server.clients"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.backup-server.data_dir"
+}
+},
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.backup-server.backup_domain"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Offsite copy",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Offsite URL",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_url"
+}
+},
+{
+"title":"Offsite user name",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_user"
+}
+},
+{
+"title":"Offsite password",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_password"
+}
+},
+{
+"title":"Offsite CA certificate",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_ca"
+}
+},
+{
+"title":"Offsite host key",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_host_key"
+}
+},
+{
+"title":"Offsite copy time",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_time"
+}
+},
+{
+"title":"Copy until",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_until"
+}
+},
+{
+"title":"Offsite space",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_size"
+}
+},
+{
+"title":"Bandwidth limit",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_bwlimit"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Retention",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Days to keep",
+"sub":"",
+"field":{
+"name":"node.backup-server.keep_daily"
+}
+},
+{
+"title":"Weeks to keep",
+"sub":"",
+"field":{
+"name":"node.backup-server.keep_weekly"
+}
+},
+{
+"title":"Months to keep",
+"sub":"",
+"field":{
+"name":"node.backup-server.keep_monthly"
+}
+},
+{
+"title":"Years to keep",
+"sub":"",
+"field":{
+"name":"node.backup-server.keep_yearly"
+}
+},
+{
+"title":"Prune",
+"sub":"",
+"field":{
+"name":"node.backup-server.prune_every"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"offsite key",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_key"
+}
+},
+{
+"title":"offsite image",
+"sub":"",
+"field":{
+"name":"node.backup-server.offsite_image"
+}
+},
+{
+"title":"Password hashes of the backup clients",
+"sub":"",
+"field":{
+"name":"node.backup-server.client_hashes"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.backup-server.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.backup-server.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.backup-server.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:btcpay",
+"title":"BTCPay Server",
+"tip":"",
+"module":"btcpay",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"BTCPay Server",
+"desc":"",
+"info":"BTCPay Server: take Bitcoin payments yourself, with its own Bitcoin node, invoices, a point-of-sale page as a shop.",
+"rows":[
+{
+"title":"Bitcoin network",
+"sub":"",
+"field":{
+"name":"node.btcpay.network"
+}
+},
+{
+"title":"Prune target (MB)",
+"sub":"",
+"field":{
+"name":"node.btcpay.prune_mb"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.btcpay.data_dir"
+}
+},
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.btcpay.pay_hostname"
+}
+},
+{
+"title":"Admin email",
+"sub":"",
+"field":{
+"name":"node.btcpay.admin_email"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.btcpay.admin_password"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.btcpay.image"
+}
+},
+{
+"title":"Image of NBXplorer",
+"sub":"",
+"field":{
+"name":"node.btcpay.nbxplorer_image"
+}
+},
+{
+"title":"Image of Bitcoin Core",
+"sub":"",
+"field":{
+"name":"node.btcpay.bitcoin_image"
+}
+},
+{
+"title":"Image of the database",
+"sub":"",
+"field":{
+"name":"node.btcpay.postgres_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.btcpay.listen"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"pay.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.btcpay.pay.tor"
+}
+},
+{
+"title":"pay.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.btcpay.pay.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:cache",
+"title":"Package and image cache",
+"tip":"",
+"module":"cache",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Package and image cache",
+"desc":"",
+"info":"Keeps downloads on site, so updates are faster",
+"rows":[
+{
+"title":"Registries",
+"sub":"",
+"field":{
+"name":"node.cache.registries"
+}
+},
+{
+"title":"Debian packages",
+"sub":"",
+"field":{
+"name":"node.cache.apt"
+}
+},
+{
+"title":"Package cache size",
+"sub":"",
+"field":{
+"name":"node.cache.apt_size"
+}
+},
+{
+"title":"Installer images",
+"sub":"",
+"field":{
+"name":"node.cache.files"
+}
+},
+{
+"title":"Image cache size",
+"sub":"",
+"field":{
+"name":"node.cache.files_size"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.cache.data_dir"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.cache.image"
+}
+},
+{
+"title":"apt image",
+"sub":"",
+"field":{
+"name":"node.cache.apt_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.cache.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.cache.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:cloud",
+"title":"Nextcloud",
+"tip":"Files (Nextcloud)",
+"module":"cloud",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Files (Nextcloud)",
+"desc":"",
+"info":"Files, calendar and contacts (Nextcloud)",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.cloud.nc_hostname"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.cloud.admin_password"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.cloud.nextcloud_datadir"
+}
+},
+{
+"title":"External storage directory",
+"sub":"",
+"field":{
+"name":"node.cloud.nextcloud_mount"
+}
+},
+{
+"title":"Shared folders",
+"sub":"",
+"field":{
+"name":"node.cloud.shared_folders"
+}
+},
+{
+"title":"Read-only shared folders",
+"sub":"",
+"field":{
+"name":"node.cloud.read_only_folders"
+}
+},
+{
+"title":"For a company (GoBD)",
+"sub":"",
+"field":{
+"name":"node.cloud.company"
+}
+},
+{
+"title":"Audit log",
+"sub":"",
+"field":{
+"name":"node.cloud.audit_log"
+}
+},
+{
+"title":"Keep file versions (days)",
+"sub":"",
+"field":{
+"name":"node.cloud.versions_keep_days"
+}
+},
+{
+"title":"Keep deleted files (days)",
+"sub":"",
+"field":{
+"name":"node.cloud.trash_keep_days"
+}
+},
+{
+"title":"Keep the activity (days)",
+"sub":"",
+"field":{
+"name":"node.cloud.activity_keep_days"
+}
+},
+{
+"title":"Rotate logs at (MB)",
+"sub":"",
+"field":{
+"name":"node.cloud.log_rotate_mb"
+}
+},
+{
+"title":"CORS allowed origins",
+"sub":"",
+"field":{
+"name":"node.cloud.cors_origins"
+}
+},
+{
+"title":"Upload limit",
+"sub":"",
+"field":{
+"name":"node.cloud.upload_limit"
+}
+},
+{
+"title":"Request time limit (seconds)",
+"sub":"",
+"field":{
+"name":"node.cloud.max_time"
+}
+},
+{
+"title":"PHP memory limit",
+"sub":"",
+"field":{
+"name":"node.cloud.memory_limit"
+}
+},
+{
+"title":"Apps installed on first start",
+"sub":"",
+"field":{
+"name":"node.cloud.startup_apps"
+}
+},
+{
+"title":"Hardware transcoding (/dev/dri)",
+"sub":"",
+"field":{
+"name":"node.cloud.enable_dri_device"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Optional containers",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Collabora Online",
+"sub":"",
+"field":{
+"name":"node.cloud.collabora"
+}
+},
+{
+"title":"OnlyOffice",
+"sub":"",
+"field":{
+"name":"node.cloud.onlyoffice"
+}
+},
+{
+"title":"Talk (calls)",
+"sub":"",
+"field":{
+"name":"node.cloud.talk"
+}
+},
+{
+"title":"Talk recording",
+"sub":"",
+"field":{
+"name":"node.cloud.talk_recording"
+}
+},
+{
+"title":"Imaginary (previews)",
+"sub":"",
+"field":{
+"name":"node.cloud.imaginary"
+}
+},
+{
+"title":"ClamAV (virus scan of uploads)",
+"sub":"",
+"field":{
+"name":"node.cloud.clamav"
+}
+},
+{
+"title":"Full-text search",
+"sub":"",
+"field":{
+"name":"node.cloud.fulltextsearch"
+}
+},
+{
+"title":"Whiteboard",
+"sub":"",
+"field":{
+"name":"node.cloud.whiteboard"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"apache port",
+"sub":"",
+"field":{
+"name":"node.cloud.apache_port"
+}
+},
+{
+"title":"additional apks",
+"sub":"",
+"field":{
+"name":"node.cloud.additional_apks"
+}
+},
+{
+"title":"additional php extensions",
+"sub":"",
+"field":{
+"name":"node.cloud.additional_php_extensions"
+}
+},
+{
+"title":"keep disabled apps",
+"sub":"",
+"field":{
+"name":"node.cloud.keep_disabled_apps"
+}
+},
+{
+"title":"Install the latest major version on first start",
+"sub":"",
+"field":{
+"name":"node.cloud.install_latest_major"
+}
+},
+{
+"title":"Update Nextcloud apps on Saturdays",
+"sub":"",
+"field":{
+"name":"node.cloud.update_nextcloud_apps"
+}
+},
+{
+"title":"talk port",
+"sub":"",
+"field":{
+"name":"node.cloud.talk_port"
+}
+},
+{
+"title":"collabora dictionaries",
+"sub":"",
+"field":{
+"name":"node.cloud.collabora_dictionaries"
+}
+},
+{
+"title":"collabora log level",
+"sub":"",
+"field":{
+"name":"node.cloud.collabora_log_level"
+}
+},
+{
+"title":"fulltextsearch java options",
+"sub":"",
+"field":{
+"name":"node.cloud.fulltextsearch_java_options"
+}
+},
+{
+"title":"log level",
+"sub":"",
+"field":{
+"name":"node.cloud.log_level"
+}
+},
+{
+"title":"database password",
+"sub":"",
+"field":{
+"name":"node.cloud.database_password"
+}
+},
+{
+"title":"redis password",
+"sub":"",
+"field":{
+"name":"node.cloud.redis_password"
+}
+},
+{
+"title":"turn secret",
+"sub":"",
+"field":{
+"name":"node.cloud.turn_secret"
+}
+},
+{
+"title":"signaling secret",
+"sub":"",
+"field":{
+"name":"node.cloud.signaling_secret"
+}
+},
+{
+"title":"talk internal secret",
+"sub":"",
+"field":{
+"name":"node.cloud.talk_internal_secret"
+}
+},
+{
+"title":"recording secret",
+"sub":"",
+"field":{
+"name":"node.cloud.recording_secret"
+}
+},
+{
+"title":"onlyoffice secret",
+"sub":"",
+"field":{
+"name":"node.cloud.onlyoffice_secret"
+}
+},
+{
+"title":"imaginary secret",
+"sub":"",
+"field":{
+"name":"node.cloud.imaginary_secret"
+}
+},
+{
+"title":"fulltextsearch password",
+"sub":"",
+"field":{
+"name":"node.cloud.fulltextsearch_password"
+}
+},
+{
+"title":"whiteboard secret",
+"sub":"",
+"field":{
+"name":"node.cloud.whiteboard_secret"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.cloud.extra_env"
+}
+},
+{
+"title":"accounts client",
+"sub":"",
+"field":{
+"name":"node.cloud.accounts_client"
+}
+},
+{
+"title":"accounts issuer",
+"sub":"",
+"field":{
+"name":"node.cloud.accounts_issuer"
+}
+},
+{
+"title":"accounts secret",
+"sub":"",
+"field":{
+"name":"node.cloud.accounts_secret"
+}
+},
+{
+"title":"public accounts client",
+"sub":"",
+"field":{
+"name":"node.cloud.public_accounts_client"
+}
+},
+{
+"title":"public accounts issuer",
+"sub":"",
+"field":{
+"name":"node.cloud.public_accounts_issuer"
+}
+},
+{
+"title":"public accounts secret",
+"sub":"",
+"field":{
+"name":"node.cloud.public_accounts_secret"
+}
+},
+{
+"title":"image prefix",
+"sub":"",
+"field":{
+"name":"node.cloud.image_prefix"
+}
+},
+{
+"title":"image tag",
+"sub":"",
+"field":{
+"name":"node.cloud.image_tag"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.cloud.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.cloud.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"cloud.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.cloud.cloud.tor"
+}
+},
+{
+"title":"cloud.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.cloud.cloud.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:control",
+"title":"Control node",
+"tip":"Control node (kiwi-server)",
+"module":"control",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Control node (kiwi-server)",
+"desc":"",
+"info":"The control node (design/control-plane.md in kiwi-server): kiwi-server with the control page at control.<domain>, for the VPN only.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.control.control_hostname"
+}
+},
+{
+"title":"Status page",
+"sub":"",
+"field":{
+"name":"node.control.status_page"
+}
+},
+{
+"title":"Status page host name",
+"sub":"",
+"field":{
+"name":"node.control.status_hostname"
+}
+},
+{
+"title":"The network's name",
+"sub":"",
+"field":{
+"name":"node.control.brand_name"
+}
+},
+{
+"title":"Accent colour",
+"sub":"",
+"field":{
+"name":"node.control.brand_accent"
+}
+},
+{
+"title":"About",
+"sub":"",
+"field":{
+"name":"node.control.about"
+}
+},
+{
+"title":"Contact",
+"sub":"",
+"field":{
+"name":"node.control.contact"
+}
+},
+{
+"title":"Public status page host name",
+"sub":"",
+"field":{
+"name":"node.control.public_status_hostname"
+}
+},
+{
+"title":"Website host name",
+"sub":"",
+"field":{
+"name":"node.control.website_hostname"
+}
+},
+{
+"title":"Website repository",
+"sub":"",
+"field":{
+"name":"node.control.website_repo"
+}
+},
+{
+"title":"Website CDN host name",
+"sub":"",
+"field":{
+"name":"node.control.website_cdn_hostname"
+}
+},
+{
+"title":"Website commit",
+"sub":"",
+"field":{
+"name":"node.control.website_commit"
+}
+},
+{
+"title":"Check interval (minutes)",
+"sub":"",
+"field":{
+"name":"node.control.status_minutes"
+}
+},
+{
+"title":"RAM for the open secret store (MiB)",
+"sub":"",
+"field":{
+"name":"node.control.ram_mb"
+}
+},
+{
+"title":"Game page",
+"sub":"",
+"field":{
+"name":"node.control.play_page"
+}
+},
+{
+"title":"Game page host name",
+"sub":"",
+"field":{
+"name":"node.control.play_hostname"
+}
+},
+{
+"title":"Account group",
+"sub":"",
+"field":{
+"name":"node.control.play_group"
+}
+},
+{
+"title":"More containers on the game page",
+"sub":"",
+"field":{
+"name":"node.control.play_extra"
+}
+},
+{
+"title":"Allowed network",
+"sub":"",
+"field":{
+"name":"node.control.allow_from"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.control.image"
+}
+},
+{
+"title":"Former host names",
+"sub":"",
+"field":{
+"name":"node.control.former_hostnames"
+}
+},
+{
+"title":"Controllers from the LAN",
+"sub":"",
+"field":{
+"name":"node.control.controller_lans"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.control.listen"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"status.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.control.status.tor"
+}
+},
+{
+"title":"status.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.control.status.public"
+}
+},
+{
+"title":"play.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.control.play.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:control-spare",
+"title":"Spare control node",
+"tip":"",
+"module":"control-spare",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Spare control node",
+"desc":"",
+"info":"A second machine that can become the control node (docs/design/control-twice.md in kiwi-server).",
+"rows":[
+{
+"title":"RAM for the open secret store (MiB)",
+"sub":"",
+"field":{
+"name":"node.control-spare.ram_mb"
+}
+},
+{
+"title":"Allowed network",
+"sub":"",
+"field":{
+"name":"node.control-spare.allow_from"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.control-spare.image"
+}
+},
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.control-spare.spare_hostname"
+}
+},
+{
+"title":"Control page host name",
+"sub":"",
+"field":{
+"name":"node.control-spare.control_hostname"
+}
+},
+{
+"title":"Former host names",
+"sub":"",
+"field":{
+"name":"node.control-spare.former_hostnames"
+}
+},
+{
+"title":"Controllers from the LAN",
+"sub":"",
+"field":{
+"name":"node.control-spare.controller_lans"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.control-spare.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.control-spare.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:dhcp-relay",
+"title":"DHCP relay",
+"tip":"",
+"module":"dhcp-relay",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"DHCP relay",
+"desc":"",
+"info":"Relays the LAN's DHCP broadcasts to the Pi-hole container, so Pi-hole can be the LAN's DHCP server although it sits in a bridge network.",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.dhcp-relay.image"
+}
+},
+{
+"title":"Follow the virtual IP",
+"sub":"",
+"field":{
+"name":"node.dhcp-relay.follow"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.dhcp-relay.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:dns",
+"title":"Pi-hole",
+"tip":"DNS server (Pi-hole)",
+"module":"dns",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"DNS server (Pi-hole)",
+"desc":"",
+"info":"DNS server that blocks ads and trackers",
+"rows":[
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.dns.pihole_password"
+}
+},
+{
+"title":"Upstream resolvers",
+"sub":"",
+"field":{
+"name":"node.dns.upstream_dns"
+}
+},
+{
+"title":"Fallback resolvers",
+"sub":"",
+"field":{
+"name":"node.dns.fallback_dns"
+}
+},
+{
+"title":"Fallback resolvers over TLS",
+"sub":"",
+"field":{
+"name":"node.dns.fallback_tls_name"
+}
+},
+{
+"title":"Publish the admin page on a port",
+"sub":"",
+"field":{
+"name":"node.dns.expose_web_ui"
+}
+},
+{
+"title":"Admin page listen address",
+"sub":"",
+"field":{
+"name":"node.dns.web_ui_bind"
+}
+},
+{
+"title":"Serve the time (NTP)",
+"sub":"",
+"field":{
+"name":"node.dns.ntp"
+}
+},
+{
+"title":"Admin page host name",
+"sub":"",
+"field":{
+"name":"node.dns.pihole_hostname"
+}
+},
+{
+"title":"Local DNS records",
+"sub":"",
+"field":{
+"name":"node.dns.fleet_records"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"DHCP",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"DHCP server",
+"sub":"",
+"field":{
+"name":"node.dns.dhcp_enabled"
+}
+},
+{
+"title":"First address",
+"sub":"",
+"field":{
+"name":"node.dns.dhcp_start"
+}
+},
+{
+"title":"Last address",
+"sub":"",
+"field":{
+"name":"node.dns.dhcp_end"
+}
+},
+{
+"title":"Default gateway",
+"sub":"",
+"field":{
+"name":"node.dns.dhcp_router"
+}
+},
+{
+"title":"Lease time",
+"sub":"",
+"field":{
+"name":"node.dns.dhcp_lease_time"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Mullvad SOCKS5",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Mullvad SOCKS5 DNS records",
+"sub":"",
+"field":{
+"name":"node.dns.mullvad_socks"
+}
+},
+{
+"title":"Proxy list",
+"sub":"",
+"field":{
+"name":"node.dns.mullvad_socks_url"
+}
+},
+{
+"title":"Short names under",
+"sub":"",
+"field":{
+"name":"node.dns.mullvad_socks_domain"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Linked networks' domains",
+"sub":"",
+"field":{
+"name":"node.dns.partner_domains"
+}
+},
+{
+"title":"Query log kept, in days",
+"sub":"",
+"field":{
+"name":"node.dns.query_days"
+}
+},
+{
+"title":"Image of the resolver in front of Pi-hole",
+"sub":"",
+"field":{
+"name":"node.dns.up_image"
+}
+},
+{
+"title":"Network mode",
+"sub":"",
+"field":{
+"name":"node.dns.network_mode"
+}
+},
+{
+"title":"web ui port",
+"sub":"",
+"field":{
+"name":"node.dns.web_ui_port"
+}
+},
+{
+"title":"Web server port inside the container",
+"sub":"",
+"field":{
+"name":"node.dns.web_port"
+}
+},
+{
+"title":"Extra local DNS records",
+"sub":"",
+"field":{
+"name":"node.dns.extra_records"
+}
+},
+{
+"title":"Pi-hole 5 variables",
+"sub":"",
+"field":{
+"name":"node.dns.legacy_env"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.dns.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.dns.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.dns.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:downloader",
+"title":"Transmission, JDownloader",
+"tip":"Downloads (Transmission, JDownloader)",
+"module":"downloader",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Downloads (Transmission, JDownloader)",
+"desc":"",
+"info":"Torrents and downloads, through the VPN only",
+"rows":[
+{
+"title":"Data directory *",
+"sub":"",
+"field":{
+"name":"node.downloader.download_dir"
+}
+},
+{
+"title":"Back up the downloads",
+"sub":"",
+"field":{
+"name":"node.downloader.backup_downloads"
+}
+},
+{
+"title":"Transmission user",
+"sub":"",
+"field":{
+"name":"node.downloader.transmission_user"
+}
+},
+{
+"title":"Transmission password",
+"sub":"",
+"field":{
+"name":"node.downloader.transmission_password"
+}
+},
+{
+"title":"Transmission host name",
+"sub":"",
+"field":{
+"name":"node.downloader.transmission_hostname"
+}
+},
+{
+"title":"Run JDownloader",
+"sub":"",
+"field":{
+"name":"node.downloader.jdownloader"
+}
+},
+{
+"title":"JDownloader host name",
+"sub":"",
+"field":{
+"name":"node.downloader.jd_hostname"
+}
+},
+{
+"title":"JDownloader user",
+"sub":"",
+"field":{
+"name":"node.downloader.jd_web_user"
+}
+},
+{
+"title":"JDownloader password",
+"sub":"",
+"field":{
+"name":"node.downloader.jd_web_password"
+}
+},
+{
+"title":"MyJDownloader account",
+"sub":"",
+"field":{
+"name":"node.downloader.myjd_email"
+}
+},
+{
+"title":"MyJDownloader password",
+"sub":"",
+"field":{
+"name":"node.downloader.myjd_password"
+}
+},
+{
+"title":"MyJDownloader device name",
+"sub":"",
+"field":{
+"name":"node.downloader.myjd_device_name"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"puid",
+"sub":"",
+"field":{
+"name":"node.downloader.puid"
+}
+},
+{
+"title":"pgid",
+"sub":"",
+"field":{
+"name":"node.downloader.pgid"
+}
+},
+{
+"title":"Extra Transmission environment variables",
+"sub":"",
+"field":{
+"name":"node.downloader.extra_env"
+}
+},
+{
+"title":"Extra JDownloader environment variables",
+"sub":"",
+"field":{
+"name":"node.downloader.jd_extra_env"
+}
+},
+{
+"title":"transmission image",
+"sub":"",
+"field":{
+"name":"node.downloader.transmission_image"
+}
+},
+{
+"title":"jdownloader image",
+"sub":"",
+"field":{
+"name":"node.downloader.jdownloader_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.downloader.listen"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"dl.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.downloader.dl.public"
+}
+},
+{
+"title":"jd.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.downloader.jd.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:fail2ban",
+"title":"fail2ban",
+"tip":"",
+"module":"fail2ban",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"fail2ban",
+"desc":"",
+"info":"Locks out addresses that guess passwords",
+"rows":[
+{
+"title":"SSH port",
+"sub":"",
+"field":{
+"name":"node.fail2ban.ssh_port"
+}
+},
+{
+"title":"Max retries",
+"sub":"",
+"field":{
+"name":"node.fail2ban.maxretry"
+}
+},
+{
+"title":"Find time",
+"sub":"",
+"field":{
+"name":"node.fail2ban.findtime"
+}
+},
+{
+"title":"Ban time",
+"sub":"",
+"field":{
+"name":"node.fail2ban.bantime"
+}
+},
+{
+"title":"Max ban time",
+"sub":"",
+"field":{
+"name":"node.fail2ban.bantime_max"
+}
+},
+{
+"title":"Never ban home networks",
+"sub":"",
+"field":{
+"name":"node.fail2ban.ignore_home"
+}
+},
+{
+"title":"New SSH connections per minute",
+"sub":"",
+"field":{
+"name":"node.fail2ban.ratelimit"
+}
+},
+{
+"title":"Ignored IPs",
+"sub":"",
+"field":{
+"name":"node.fail2ban.ignore"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Banned addresses kept, in days",
+"sub":"",
+"field":{
+"name":"node.fail2ban.logs_days"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.fail2ban.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.fail2ban.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:firefox-sync",
+"title":"Firefox Sync",
+"tip":"",
+"module":"firefox-sync",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Firefox Sync",
+"desc":"",
+"info":"Your own Firefox Sync server: bookmarks, tabs, passwords and history of your Firefox browsers are kept on this machine, not at Mozilla.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.sync_hostname"
+}
+},
+{
+"title":"Server secret",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.master_secret"
+}
+},
+{
+"title":"Database password",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.db_password"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.image"
+}
+},
+{
+"title":"Image of the database",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.postgres_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.firefox-sync.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"ffsync.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.firefox-sync.ffsync.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:games",
+"title":"Game servers",
+"tip":"",
+"module":"games",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Game servers",
+"desc":"",
+"info":"Game servers for you and your friends",
+"rows":[
+{
+"title":"Servers",
+"sub":"",
+"field":{
+"name":"node.games.servers"
+}
+},
+{
+"title":"Accept EULA",
+"sub":"",
+"field":{
+"name":"node.games.eula"
+}
+},
+{
+"title":"Catalog",
+"sub":"",
+"field":{
+"name":"node.games.catalog"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Generated passwords",
+"sub":"",
+"field":{
+"name":"node.games.server_passwords"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.games.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.games.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:git",
+"title":"Forgejo",
+"tip":"Git (Forgejo)",
+"module":"git",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Git (Forgejo)",
+"desc":"",
+"info":"Forgejo, git hosting with a web page, behind the reverse proxy at git.<hostname>; git over SSH on a port of its own.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.git.git_hostname"
+}
+},
+{
+"title":"Admin user",
+"sub":"",
+"field":{
+"name":"node.git.admin_user"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.git.admin_password"
+}
+},
+{
+"title":"Admin email",
+"sub":"",
+"field":{
+"name":"node.git.admin_email"
+}
+},
+{
+"title":"Registration",
+"sub":"",
+"field":{
+"name":"node.git.registration"
+}
+},
+{
+"title":"Require sign-in",
+"sub":"",
+"field":{
+"name":"node.git.private"
+}
+},
+{
+"title":"SSH port",
+"sub":"",
+"field":{
+"name":"node.git.ssh_port"
+}
+},
+{
+"title":"Public accounts see all",
+"sub":"",
+"field":{
+"name":"node.git.public_accounts_open"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"secret key",
+"sub":"",
+"field":{
+"name":"node.git.secret_key"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.git.extra_env"
+}
+},
+{
+"title":"accounts client",
+"sub":"",
+"field":{
+"name":"node.git.accounts_client"
+}
+},
+{
+"title":"accounts issuer",
+"sub":"",
+"field":{
+"name":"node.git.accounts_issuer"
+}
+},
+{
+"title":"accounts secret",
+"sub":"",
+"field":{
+"name":"node.git.accounts_secret"
+}
+},
+{
+"title":"public accounts client",
+"sub":"",
+"field":{
+"name":"node.git.public_accounts_client"
+}
+},
+{
+"title":"public accounts issuer",
+"sub":"",
+"field":{
+"name":"node.git.public_accounts_issuer"
+}
+},
+{
+"title":"public accounts secret",
+"sub":"",
+"field":{
+"name":"node.git.public_accounts_secret"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.git.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.git.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.git.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"git.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.git.git.tor"
+}
+},
+{
+"title":"git.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.git.git.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:hub",
+"title":"Hub",
+"tip":"Hub (kiwi-framework)",
+"module":"hub",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Hub (kiwi-framework)",
+"desc":"",
+"info":"A marketplace, feed and chat for a community",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.hub.hub_domain"
+}
+},
+{
+"title":"The hub's own relays",
+"sub":"",
+"field":{
+"name":"node.hub.relays"
+}
+},
+{
+"title":"Nextcloud for the calendar",
+"sub":"",
+"field":{
+"name":"node.hub.caldav"
+}
+},
+{
+"title":"Servers for calls (STUN, TURN)",
+"sub":"",
+"field":{
+"name":"node.hub.ice"
+}
+},
+{
+"title":"TURN shared secret",
+"sub":"",
+"field":{
+"name":"node.hub.ice_secret"
+}
+},
+{
+"title":"TURN login lifetime (hours)",
+"sub":"",
+"field":{
+"name":"node.hub.ice_hours"
+}
+},
+{
+"title":"TURN user name",
+"sub":"",
+"field":{
+"name":"node.hub.ice_username"
+}
+},
+{
+"title":"TURN password",
+"sub":"",
+"field":{
+"name":"node.hub.ice_credential"
+}
+},
+{
+"title":"Locked relays",
+"sub":"",
+"field":{
+"name":"node.hub.relays_locked"
+}
+},
+{
+"title":"Require the hub's relays",
+"sub":"",
+"field":{
+"name":"node.hub.require_hub"
+}
+},
+{
+"title":"Signed notes only",
+"sub":"",
+"field":{
+"name":"node.hub.require_signed"
+}
+},
+{
+"title":"Public area relays",
+"sub":"",
+"field":{
+"name":"node.hub.public_relays"
+}
+},
+{
+"title":"Public area mounts",
+"sub":"",
+"field":{
+"name":"node.hub.public_mounts"
+}
+},
+{
+"title":"Account mounts",
+"sub":"",
+"field":{
+"name":"node.hub.account_mounts"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Every mount asks for an account",
+"sub":"",
+"field":{
+"name":"node.hub.require_account"
+}
+},
+{
+"title":"A space's own relays",
+"sub":"",
+"field":{
+"name":"node.hub.space_relays"
+}
+},
+{
+"title":"User mounts",
+"sub":"",
+"field":{
+"name":"node.hub.user_mounts"
+}
+},
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.hub.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.hub.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.hub.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"hub.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.hub.hub.tor"
+}
+},
+{
+"title":"hub.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.hub.hub.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:immich",
+"title":"Immich",
+"tip":"Photos (Immich)",
+"module":"immich",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Photos (Immich)",
+"desc":"",
+"info":"Immich, photos and videos from your phone, behind the reverse proxy at immich.<hostname>.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.immich.immich_domain"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.immich.library_dir"
+}
+},
+{
+"title":"Folders with photos already on this machine",
+"sub":"",
+"field":{
+"name":"node.immich.external_dirs"
+}
+},
+{
+"title":"Machine learning",
+"sub":"",
+"field":{
+"name":"node.immich.machine_learning"
+}
+},
+{
+"title":"Admin's address",
+"sub":"",
+"field":{
+"name":"node.immich.admin_email"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.immich.admin_password"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"db password",
+"sub":"",
+"field":{
+"name":"node.immich.db_password"
+}
+},
+{
+"title":"accounts client",
+"sub":"",
+"field":{
+"name":"node.immich.accounts_client"
+}
+},
+{
+"title":"accounts issuer",
+"sub":"",
+"field":{
+"name":"node.immich.accounts_issuer"
+}
+},
+{
+"title":"accounts secret",
+"sub":"",
+"field":{
+"name":"node.immich.accounts_secret"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.immich.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.immich.image"
+}
+},
+{
+"title":"ml image",
+"sub":"",
+"field":{
+"name":"node.immich.ml_image"
+}
+},
+{
+"title":"db image",
+"sub":"",
+"field":{
+"name":"node.immich.db_image"
+}
+},
+{
+"title":"redis image",
+"sub":"",
+"field":{
+"name":"node.immich.redis_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.immich.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.immich.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"immich.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.immich.immich.tor"
+}
+},
+{
+"title":"immich.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.immich.immich.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:mesh",
+"title":"WireGuard interfaces",
+"tip":"",
+"module":"mesh",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"WireGuard interfaces",
+"desc":"",
+"info":"One VPN address, through each master and directly at a site",
+"rows":[
+{
+"title":"WireGuard config of the first master",
+"sub":"",
+"field":{
+"name":"node.mesh.config_a"
+}
+},
+{
+"title":"VPN subnet",
+"sub":"",
+"field":{
+"name":"node.mesh.mesh_a"
+}
+},
+{
+"title":"WireGuard config of the second master",
+"sub":"",
+"field":{
+"name":"node.mesh.config_b"
+}
+},
+{
+"title":"The second master's VPN address",
+"sub":"",
+"field":{
+"name":"node.mesh.master_b"
+}
+},
+{
+"title":"The second master's range for phones",
+"sub":"",
+"field":{
+"name":"node.mesh.mesh_b"
+}
+},
+{
+"title":"Direct connections",
+"sub":"",
+"field":{
+"name":"node.mesh.direct"
+}
+},
+{
+"title":"SSH over the VPN",
+"sub":"",
+"field":{
+"name":"node.mesh.mesh_ssh"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"The master and its standby masters",
+"sub":"",
+"field":{
+"name":"node.mesh.standby_endpoints"
+}
+},
+{
+"title":"More ports on the VPN",
+"sub":"",
+"field":{
+"name":"node.mesh.vpn_ports"
+}
+},
+{
+"title":"SSH port",
+"sub":"",
+"field":{
+"name":"node.mesh.ssh_port"
+}
+},
+{
+"title":"Port for direct connections",
+"sub":"",
+"field":{
+"name":"node.mesh.site_port"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:netboot",
+"title":"PXE",
+"tip":"Netboot (PXE)",
+"module":"netboot",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Netboot (PXE)",
+"desc":"",
+"info":"Installs machines over the network, without a stick",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"interface",
+"sub":"",
+"field":{
+"name":"node.netboot.interface"
+}
+},
+{
+"title":"http port",
+"sub":"",
+"field":{
+"name":"node.netboot.http_port"
+}
+},
+{
+"title":"https port",
+"sub":"",
+"field":{
+"name":"node.netboot.https_port"
+}
+},
+{
+"title":"address",
+"sub":"",
+"field":{
+"name":"node.netboot.address"
+}
+},
+{
+"title":"noswap",
+"sub":"",
+"field":{
+"name":"node.netboot.noswap"
+}
+},
+{
+"title":"TLS certificate chain (fullchain.pem)",
+"sub":"",
+"field":{
+"name":"node.netboot.tls_fullchain"
+}
+},
+{
+"title":"TLS private key (privkey.pem)",
+"sub":"",
+"field":{
+"name":"node.netboot.tls_privkey"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.netboot.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.netboot.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:nostr-relay",
+"title":"strfry",
+"tip":"Nostr relay (strfry)",
+"module":"nostr-relay",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Nostr relay (strfry)",
+"desc":"",
+"info":"Strfry, a nostr relay, behind the reverse proxy at relay.<hostname>: the relay a hub built on kiwi-framework keeps its events on.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.relay_domain"
+}
+},
+{
+"title":"Admins",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.write_pubkeys"
+}
+},
+{
+"title":"Write access",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.members"
+}
+},
+{
+"title":"Relay name (NIP-11)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.relay_name"
+}
+},
+{
+"title":"Description (NIP-11)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.relay_description"
+}
+},
+{
+"title":"Operator pubkey (NIP-11, hex)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.relay_pubkey"
+}
+},
+{
+"title":"Contact (NIP-11)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.relay_contact"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"Limits",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"Largest event (bytes)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.max_event_bytes"
+}
+},
+{
+"title":"Max events per query",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.max_filter_limit"
+}
+},
+{
+"title":"Max subscriptions per connection",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.max_subs_per_connection"
+}
+},
+{
+"title":"Proof of work for a new account (bits)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.register_pow"
+}
+},
+{
+"title":"New accounts per address and hour",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.register_per_hour"
+}
+},
+{
+"title":"Sealed notes from strangers per address and hour",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.notes_per_hour"
+}
+},
+{
+"title":"Oldest event accepted (days)",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.keep_days"
+}
+}
+]
+},
+{
+"kind":"group",
+"title":"",
+"desc":"",
+"info":"",
+"rows":[
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Open writes",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.open_writes"
+}
+},
+{
+"title":"Negentropy sync",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.negentropy"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.image"
+}
+},
+{
+"title":"Config path in the image",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.config_path"
+}
+},
+{
+"title":"Database path in the image",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.db_path"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.nostr-relay.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"relay.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.nostr-relay.relay.tor"
+}
+},
+{
+"title":"relay.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.nostr-relay.relay.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:onion",
+"title":"Onion services",
+"tip":"Onion services (Tor)",
+"module":"onion",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Onion services (Tor)",
+"desc":"",
+"info":"Services of this machine as Tor onion services, for people who are not on the VPN.",
+"rows":[
+{
+"title":"Onion services",
+"sub":"",
+"field":{
+"name":"node.onion.services"
+}
+},
+{
+"title":"Answer https too",
+"sub":"",
+"field":{
+"name":"node.onion.tls"
+}
+},
+{
+"title":"Tor without a VPN",
+"sub":"",
+"field":{
+"name":"node.onion.without_vpn"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Keys and addresses",
+"sub":"",
+"field":{
+"name":"node.onion.keys"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.onion.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.onion.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:opencloud",
+"title":"OpenCloud",
+"tip":"Files (OpenCloud)",
+"module":"opencloud",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Files (OpenCloud)",
+"desc":"",
+"info":"OpenCloud, files and sharing in one Go binary, behind the reverse proxy at opencloud.<hostname>.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.opencloud.opencloud_domain"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.opencloud.admin_password"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.opencloud.data_dir"
+}
+},
+{
+"title":"Log level",
+"sub":"",
+"field":{
+"name":"node.opencloud.log_level"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Skip certificate checks inside OpenCloud",
+"sub":"",
+"field":{
+"name":"node.opencloud.insecure"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.opencloud.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.opencloud.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.opencloud.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.opencloud.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"opencloud.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.opencloud.opencloud.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:paperless",
+"title":"Paperless",
+"tip":"Documents (Paperless)",
+"module":"paperless",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Documents (Paperless)",
+"desc":"",
+"info":"Paperless-ngx, scanned documents with OCR and full-text search, behind the reverse proxy at paperless.<hostname>.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.paperless.paperless_domain"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.paperless.admin_password"
+}
+},
+{
+"title":"OCR language",
+"sub":"",
+"field":{
+"name":"node.paperless.ocr_language"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.paperless.store_dir"
+}
+},
+{
+"title":"Consume folder",
+"sub":"",
+"field":{
+"name":"node.paperless.consume_dir"
+}
+},
+{
+"title":"Office documents and email",
+"sub":"",
+"field":{
+"name":"node.paperless.office_documents"
+}
+},
+{
+"title":"File names",
+"sub":"",
+"field":{
+"name":"node.paperless.filename_format"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"User and group ID",
+"sub":"",
+"field":{
+"name":"node.paperless.user_id"
+}
+},
+{
+"title":"secret key",
+"sub":"",
+"field":{
+"name":"node.paperless.secret_key"
+}
+},
+{
+"title":"db password",
+"sub":"",
+"field":{
+"name":"node.paperless.db_password"
+}
+},
+{
+"title":"Extra environment variables",
+"sub":"",
+"field":{
+"name":"node.paperless.extra_env"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.paperless.image"
+}
+},
+{
+"title":"db image",
+"sub":"",
+"field":{
+"name":"node.paperless.db_image"
+}
+},
+{
+"title":"redis image",
+"sub":"",
+"field":{
+"name":"node.paperless.redis_image"
+}
+},
+{
+"title":"gotenberg image",
+"sub":"",
+"field":{
+"name":"node.paperless.gotenberg_image"
+}
+},
+{
+"title":"tika image",
+"sub":"",
+"field":{
+"name":"node.paperless.tika_image"
+}
+},
+{
+"title":"accounts client",
+"sub":"",
+"field":{
+"name":"node.paperless.accounts_client"
+}
+},
+{
+"title":"accounts issuer",
+"sub":"",
+"field":{
+"name":"node.paperless.accounts_issuer"
+}
+},
+{
+"title":"accounts secret",
+"sub":"",
+"field":{
+"name":"node.paperless.accounts_secret"
+}
+},
+{
+"title":"Onion addresses",
+"sub":"",
+"field":{
+"name":"node.paperless.onion"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.paperless.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.paperless.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"paperless.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.paperless.paperless.tor"
+}
+},
+{
+"title":"paperless.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.paperless.paperless.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:paste",
+"title":"PrivateBin",
+"tip":"Pastebin (PrivateBin)",
+"module":"paste",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Pastebin (PrivateBin)",
+"desc":"",
+"info":"A pastebin: a page to put a text (or a file) on and pass its link along.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.paste.paste_domain"
+}
+},
+{
+"title":"Title",
+"sub":"",
+"field":{
+"name":"node.paste.title"
+}
+},
+{
+"title":"Default expiry",
+"sub":"",
+"field":{
+"name":"node.paste.default_expire"
+}
+},
+{
+"title":"Largest paste (MB)",
+"sub":"",
+"field":{
+"name":"node.paste.size_mb"
+}
+},
+{
+"title":"File upload",
+"sub":"",
+"field":{
+"name":"node.paste.file_upload"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.paste.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.paste.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.paste.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"paste.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.paste.paste.tor"
+}
+},
+{
+"title":"paste.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.paste.paste.public"
+}
+}
+]
+}
+]
+},
+{
+"key":"mod:portainer",
+"title":"Portainer",
+"tip":"",
+"module":"portainer",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Portainer",
+"desc":"",
+"info":"Portainer CE \u2014 a web UI for the containers on this machine; local port 9443, and portainer.<hostname> behind the reverse proxy.",
+"rows":[
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.portainer.admin_password"
+}
+},
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.portainer.portainer_hostname"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.portainer.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.portainer.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.portainer.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:sftp",
+"title":"SFTP",
+"tip":"File transfer (SFTP)",
+"module":"sftp",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"File transfer (SFTP)",
+"desc":"",
+"info":"An SFTP server on its own port for fetching downloads from the LAN or the VPN.",
+"rows":[
+{
+"title":"User name",
+"sub":"",
+"field":{
+"name":"node.sftp.sftp_user"
+}
+},
+{
+"title":"Password",
+"sub":"",
+"field":{
+"name":"node.sftp.sftp_password"
+}
+},
+{
+"title":"SFTP port",
+"sub":"",
+"field":{
+"name":"node.sftp.sftp_port"
+}
+},
+{
+"title":"Data directory",
+"sub":"",
+"field":{
+"name":"node.sftp.sftp_dir"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"sftp uid",
+"sub":"",
+"field":{
+"name":"node.sftp.sftp_uid"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.sftp.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.sftp.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.sftp.through_vpn"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:tang",
+"title":"Tang server",
+"tip":"Tang server (NBDE)",
+"module":"tang",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Tang server (NBDE)",
+"desc":"",
+"info":"Unlocks your other machines' disks at boot",
+"rows":[
+{
+"title":"Tang servers",
+"sub":"",
+"field":{
+"name":"node.tang.rings"
+}
+},
+{
+"title":"Stopped Tang servers",
+"sub":"",
+"field":{
+"name":"node.tang.stopped"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.tang.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.tang.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:tor",
+"title":"Tor SOCKS proxy",
+"tip":"",
+"module":"tor",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Tor SOCKS proxy",
+"desc":"",
+"info":"A Tor SOCKS5 proxy for the VPN, pinned to a set of countries; shares the WireGuard server's network on a master.",
+"rows":[
+{
+"title":"Tor without a VPN",
+"sub":"",
+"field":{
+"name":"node.tor.without_vpn"
+}
+},
+{
+"title":"SOCKS listen address",
+"sub":"",
+"field":{
+"name":"node.tor.socks_bind"
+}
+},
+{
+"title":"Allowed clients",
+"sub":"",
+"field":{
+"name":"node.tor.socks_policy_accept"
+}
+},
+{
+"title":"Entry and exit countries",
+"sub":"",
+"field":{
+"name":"node.tor.countries"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Network mode",
+"sub":"",
+"field":{
+"name":"node.tor.network_mode"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.tor.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.tor.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:vip",
+"title":"Virtual IP",
+"tip":"Virtual IP (VRRP)",
+"module":"vip",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"Virtual IP (VRRP)",
+"desc":"",
+"info":"One address that a second machine takes over",
+"rows":[
+{
+"title":"Virtual IP",
+"sub":"",
+"field":{
+"name":"node.vip.address"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"interface",
+"sub":"",
+"field":{
+"name":"node.vip.interface"
+}
+},
+{
+"title":"peers",
+"sub":"",
+"field":{
+"name":"node.vip.peers"
+}
+},
+{
+"title":"priority",
+"sub":"",
+"field":{
+"name":"node.vip.priority"
+}
+},
+{
+"title":"router id",
+"sub":"",
+"field":{
+"name":"node.vip.router_id"
+}
+},
+{
+"title":"password",
+"sub":"",
+"field":{
+"name":"node.vip.password"
+}
+},
+{
+"title":"check dns",
+"sub":"",
+"field":{
+"name":"node.vip.check_dns"
+}
+},
+{
+"title":"check ping",
+"sub":"",
+"field":{
+"name":"node.vip.check_ping"
+}
+},
+{
+"title":"image",
+"sub":"",
+"field":{
+"name":"node.vip.image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.vip.listen"
+}
+}
+]
+}
+]
+}
+]
+},
+{
+"key":"mod:xmpp",
+"title":"ejabberd",
+"tip":"XMPP (ejabberd)",
+"module":"xmpp",
+"off":true,
+"parts":[
+{
+"kind":"group",
+"title":"XMPP (ejabberd)",
+"desc":"",
+"info":"An XMPP (Jabber) server for your people: chats, group rooms, files, message history across devices.",
+"rows":[
+{
+"title":"Host name",
+"sub":"",
+"field":{
+"name":"node.xmpp.xmpp_hostname"
+}
+},
+{
+"title":"Public domain",
+"sub":"",
+"field":{
+"name":"node.xmpp.xmpp_domain"
+}
+},
+{
+"title":"Invite codes",
+"sub":"",
+"field":{
+"name":"node.xmpp.invites"
+}
+},
+{
+"title":"Sign-up requests",
+"sub":"",
+"field":{
+"name":"node.xmpp.requests"
+}
+},
+{
+"title":"Terms",
+"sub":"",
+"field":{
+"name":"node.xmpp.terms"
+}
+},
+{
+"title":"Two separate servers",
+"sub":"",
+"field":{
+"name":"node.xmpp.separate"
+}
+},
+{
+"title":"Registration",
+"sub":"",
+"field":{
+"name":"node.xmpp.registration"
+}
+},
+{
+"title":"Files kept (days)",
+"sub":"",
+"field":{
+"name":"node.xmpp.file_days"
+}
+},
+{
+"title":"Room creators",
+"sub":"",
+"field":{
+"name":"node.xmpp.room_creators"
+}
+},
+{
+"title":"More admins",
+"sub":"",
+"field":{
+"name":"node.xmpp.admins"
+}
+},
+{
+"title":"Admin",
+"sub":"",
+"field":{
+"name":"node.xmpp.admin_user"
+}
+},
+{
+"title":"Admin password",
+"sub":"",
+"field":{
+"name":"node.xmpp.admin_password"
+}
+},
+{
+"title":"Largest file (MB)",
+"sub":"",
+"field":{
+"name":"node.xmpp.upload_mb"
+}
+},
+{
+"title":"History (days)",
+"sub":"",
+"field":{
+"name":"node.xmpp.history_days"
+}
+},
+{
+"title":"Onion addresses",
+"sub":"",
+"field":{
+"name":"node.xmpp.onion"
+}
+},
+{
+"title":"More",
+"sub":"Images, versions, rare settings",
+"expand":[
+{
+"title":"Image",
+"sub":"",
+"field":{
+"name":"node.xmpp.image"
+}
+},
+{
+"title":"join image",
+"sub":"",
+"field":{
+"name":"node.xmpp.join_image"
+}
+},
+{
+"title":"Listen address",
+"sub":"",
+"field":{
+"name":"node.xmpp.listen"
+}
+},
+{
+"title":"Through the VPN",
+"sub":"",
+"field":{
+"name":"node.xmpp.through_vpn"
+}
+}
+]
+}
+]
+},
+{
+"kind":"group",
+"title":"Exposure",
+"desc":"Always on the VPN; over Tor and the Internet as set here.",
+"info":"Over Tor: an onion service. From the Internet: a public name whose DNS record points at the master; Apply the master, then this machine.",
+"rows":[
+{
+"title":"jabber.quince over Tor",
+"sub":"",
+"field":{
+"name":"open.xmpp.jabber.tor"
+}
+},
+{
+"title":"jabber.quince from the Internet",
+"sub":"",
+"field":{
+"name":"open.xmpp.jabber.public"
+}
+}
+]
+}
+]
+}
+],
+"said":"",
+"at":"",
+"only":{
+"label":"Overrides only",
+"on":false,
+"do":"/hosts/quince?tab=settings&only=set"
+},
+"buttons":[
+{
+"label":"Save",
+"do":"settings-save:quince",
+"style":"suggested",
+"ask":null,
+"icon":""
+},
+{
+"label":"Save and apply",
+"do":"settings-apply:quince",
+"style":"",
+"ask":null,
+"icon":""
+}
+]
+}
+]
+},
+"acts":{
+"/hosts/quince?tab=settings&only=set":{
+"href":"/hosts/quince/settings?only=set",
+"type":"page"
+},
+"disks:quince":{
+"href":"/hosts/quince/disks",
+"type":"page"
+},
+"settings-apply:quince":{
+"post":"/hosts/quince/settings",
+"type":"form"
+},
+"settings-save:quince":{
+"post":"/hosts/quince/settings",
+"type":"form"
+}
+}
+}
