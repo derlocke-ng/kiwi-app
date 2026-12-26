@@ -50,4 +50,20 @@ class SettingsPagesTest {
             {"key": "base:Disk unlock", "title": "Disk unlock", "parts": [{"kind": "group", "rows": [{"title": "At boot", "field": {"name": "nbde.leash"}}]}]}]}]}"""))!!
         assertEquals("base:Disk unlock", layout.at)
     }
+
+    @Test
+    fun `Documents for audits: the page's slot, a language of the page's, a zip`() {
+        val place = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"parts": [{"kind": "pages", "items": [{"key": "base:Documents", "title": "Documents for audits",
+            "parts": [{"kind": "slot", "name": "documents", "title": "Documents for audits"}]},
+            {"key": "x", "title": "X", "parts": [{"kind": "slot", "name": "other"}]}]}]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        val layout = SettingsPages.of(place)!!
+        org.junit.Assert.assertEquals(listOf("base:Documents"), layout.sections.map { it.key })
+        org.junit.Assert.assertEquals(listOf(SettingsPart.Documents), layout.sections[0].parts)
+        org.junit.Assert.assertEquals("/settings/documents.zip?lang=en", SettingsPages.documents("en"))
+        org.junit.Assert.assertEquals("/settings/documents.zip?lang=de", SettingsPages.documents("&x=1"))
+        org.junit.Assert.assertTrue(SettingsPages.isZip(byteArrayOf(0x50, 0x4b, 3, 4, 0)))
+        org.junit.Assert.assertFalse(SettingsPages.isZip("<!doctype".toByteArray()))
+    }
 }

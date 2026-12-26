@@ -13,6 +13,9 @@ sealed interface SettingsPart {
     /** [desc]: its line; [info]: what the group is, behind its ⓘ. */
     data class Group(val title: String, val desc: String, val info: String, val rows: List<SettingsRow>) : SettingsPart
     data class Apps(val field: String) : SettingsPart
+
+    /** Network settings' Documents for audits: drafts for an auditor, as a zip ([SettingsPages.documents]). */
+    data object Documents : SettingsPart
 }
 
 /** The list of sections: a heading ("This machine", "Apps"), or a section with its parts. An app's own ([module]) shows only while it is on. */
@@ -34,6 +37,7 @@ data class SettingsLayout(val items: List<SettingsItem>, val only: String?, val 
     fun fieldsOf(s: SettingsItem.Section): List<String> = s.parts.flatMap { p ->
         when (p) {
             is SettingsPart.Apps -> listOf(p.field)
+            SettingsPart.Documents -> emptyList()
             is SettingsPart.Group -> p.rows.flatMap { r -> listOf(r.field) + r.expand.map { it.field } }.filter { it.isNotEmpty() }
         }
     }
@@ -49,6 +53,15 @@ object SettingsPages {
 
     fun path(host: String?): String = host?.let { "/hosts/$it/settings" } ?: "/settings"
 
+    /** The languages Documents for audits are written in, as the page offers them: (its value, its name). */
+    val DOCUMENT_LANGUAGES = listOf("de" to "Deutsch", "en" to "English")
+
+    /** Where the documents for audits in [lang] are fetched (a zip). */
+    fun documents(lang: String): String = "/settings/documents.zip?lang=" + (lang.takeIf { l -> DOCUMENT_LANGUAGES.any { it.first == l } } ?: "de")
+
+    /** Whether [head] begins as a zip does. */
+    fun isZip(head: ByteArray): Boolean = head.size >= 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() && head[2] == 3.toByte() && head[3] == 4.toByte()
+
     /** The layout in a place's parts; null where it has none (a control node from before, or none at all). */
     fun of(place: JsonObject?): SettingsLayout? {
         val pages = (place?.get("parts") as? JsonArray)?.filterIsInstance<JsonObject>()?.firstOrNull { it.str("kind") == "pages" } ?: return null
@@ -60,7 +73,8 @@ object SettingsPages {
                 when (p.str("kind")) {
                     "apps" -> p.str("name").takeIf { n -> n.isNotEmpty() }?.let { n -> SettingsPart.Apps(n) }
                     "group" -> SettingsPart.Group(p.str("title"), p.str("desc"), p.str("info"), rows(p["rows"])).takeIf { g -> g.rows.isNotEmpty() }
-                    // (a slot of the page's own, as Documents for audits: Kiwi has no way for it)
+                    // the page's slot: the form is Kiwi's own, the file the control node's
+                    "slot" -> SettingsPart.Documents.takeIf { _ -> p.str("name") == "documents" }
                     else -> null
                 }
             }

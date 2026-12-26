@@ -81,6 +81,8 @@ fun SettingsScreen(
     saves: Int = 0,
     /** The section shown first (the pictures'). */
     start: String? = null,
+    /** Fetch and save the file at this path (Documents for audits); null: not offered. */
+    onSave: ((path: String) -> Unit)? = null,
 ) {
     LaunchedEffect(host) { onRead() }
     // only this machine's form: one of another machine, read before, is not shown here
@@ -454,6 +456,7 @@ private fun PagesBody(
         open.parts.forEach { part ->
             when (part) {
                 is SettingsPart.Apps -> Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { FieldOf(part.field) }
+                SettingsPart.Documents -> if (onSave != null) DocumentsCard(busy, onSave)
                 is SettingsPart.Group -> {
                     val rows = part.rows.filter { r -> r.field.isEmpty() && r.expand.isEmpty() && !onlySet || r.field.isNotEmpty() && kept(r.field) || r.expand.any { kept(it.field) } }
                     if (rows.isEmpty()) return@forEach
@@ -577,4 +580,29 @@ private fun PagesBody(
         }
     }
     if (listed == 0) Text(stringResource(R.string.settings_none_set), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Documents for audits: drafts written from what the network knows, in the language chosen, saved where the owner says. */
+@Composable
+private fun DocumentsCard(busy: Boolean, onSave: (String) -> Unit) {
+    var lang by rememberSaveable { mutableStateOf(SettingsPages.DOCUMENT_LANGUAGES.first().first) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.documents_what), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.documents_who), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.documents_language), Modifier.weight(1f))
+                androidx.compose.material3.SingleChoiceSegmentedButtonRow {
+                    SettingsPages.DOCUMENT_LANGUAGES.forEachIndexed { i, (value, name) ->
+                        androidx.compose.material3.SegmentedButton(
+                            selected = lang == value,
+                            onClick = { lang = value },
+                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, SettingsPages.DOCUMENT_LANGUAGES.size),
+                        ) { Text(name) }
+                    }
+                }
+            }
+            androidx.compose.material3.FilledTonalButton({ onSave(SettingsPages.documents(lang)) }, enabled = !busy) { Text(stringResource(R.string.documents_download)) }
+        }
+    }
 }

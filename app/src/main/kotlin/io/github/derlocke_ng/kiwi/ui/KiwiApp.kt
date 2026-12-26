@@ -625,7 +625,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 save = { path ->
                     saving = path
                     val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
-                    val name = if (path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP) "kiwi-network-$day.tar" else path.substringBefore('?').substringAfterLast('/')
+                    val name = when {
+                        path == io.github.derlocke_ng.kiwi.core.Places.NETWORK_BACKUP -> "kiwi-network-$day.tar"
+                        path.startsWith("/settings/documents.zip") -> "audit-documents-$day.zip"
+                        else -> path.substringBefore('?').substringAfterLast('/')
+                    }
                     runCatching { savePlace.launch(name) }
                 },
             )
@@ -1142,7 +1146,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val section = entry.arguments?.getString("section").orEmpty()
                     SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null, section.ifEmpty { null }) }, { changes, apply ->
                         model.saveSettings(null, changes, apply, toJob)
-                    }, saves = model.settingsSaves, start = section.ifEmpty { null })
+                    }, saves = model.settingsSaves, start = section.ifEmpty { null }, onSave = placeWays.save)
                 }
                 composable("${Destination.More.route}/activity") {
                     // the page's Audit log by day; an older control node: its jobs and lines as before
