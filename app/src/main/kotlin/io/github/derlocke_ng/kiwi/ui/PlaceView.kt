@@ -195,7 +195,8 @@ private fun AdwButton(b: JsonObject, hands: PlaceHands, typed: () -> List<Pair<S
             onClick, enabled = !hands.busy, shape = shape, contentPadding = pad,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
         ) { Text(label, fontWeight = FontWeight.Bold) }
-        "flat" -> TextButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
+        // (the page's flat button is a button here too: an action never looks like plain text)
+        "flat" -> OutlinedButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
         else -> FilledTonalButton(onClick, enabled = !hands.busy, shape = shape, contentPadding = pad) { Text(label, fontWeight = FontWeight.Bold) }
     }
 }
@@ -521,7 +522,10 @@ private fun PlaceNote(p: JsonObject, hands: PlaceHands) {
             val label = pair.getOrNull(0)?.str().orEmpty()
             val go = pair.getOrNull(1)?.str().orEmpty()
             if (go.isNotEmpty() && hands.has(go)) {
-                Text(label, Modifier.clickable { hands.doIt(go, emptyList(), null) }.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(
+                    { hands.doIt(go, emptyList(), null) }, Modifier.padding(top = 6.dp), enabled = !hands.busy,
+                    shape = RoundedCornerShape(9.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) { Text(label, fontWeight = FontWeight.Bold) }
             }
         }
     }
