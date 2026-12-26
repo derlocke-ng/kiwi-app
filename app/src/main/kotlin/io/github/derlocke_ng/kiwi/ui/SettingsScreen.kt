@@ -106,15 +106,20 @@ fun SettingsScreen(
     var section by rememberSaveable(host) { mutableStateOf<String?>(null) }
     // a link of the page to one section (`?section=`): opened once its layout came, by the name the page gives it now
     var started by rememberSaveable(host) { mutableStateOf(start.isNullOrEmpty()) }
+    // the section a link opened: back from it leads back where the link was (Overview's Domain), not to the list
+    var linked by rememberSaveable(host) { mutableStateOf<String?>(null) }
     LaunchedEffect(layout) {
         if (!started && layout != null) {
             started = true
             val key = layout.at.ifEmpty { start.orEmpty() }
-            if (layout.sections.any { it.key == key }) section = key
+            if (layout.sections.any { it.key == key }) {
+                section = key
+                linked = key
+            }
         }
     }
     val inSection = layout?.sections?.firstOrNull { it.key == section }
-    BackHandler(inSection != null) { section = null }
+    BackHandler(inSection != null && section != linked) { section = null }
     // what was wrong is shown: its section open, as the page does (`at`)
     LaunchedEffect(saved) { wrong.keys.firstNotNullOfOrNull { layout?.sectionOf(it) }?.let { section = it.key } }
     Column(Modifier.fillMaxSize()) {
