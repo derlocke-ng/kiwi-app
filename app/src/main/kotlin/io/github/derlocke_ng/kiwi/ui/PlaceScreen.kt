@@ -19,6 +19,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +33,7 @@ import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Act
 import io.github.derlocke_ng.kiwi.core.PlaceAnswer
 import io.github.derlocke_ng.kiwi.core.Sent
+import kotlinx.coroutines.launch
 
 /** What a place's buttons lead to in Kiwi: another place, the browser, a job, Kiwi's own screens. */
 internal class PlaceWays(
@@ -169,7 +172,21 @@ internal fun PlaceScreen(
         val scroll = rememberScrollState()
         // what is said after a button stands at the top: brought into sight from further down
         LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp)) {
+        // an address with `#…` (Services' "Onion services" leads to /access#tor): brought into sight once, as the page's browser does
+        val spot = path.substringAfter('#', "")
+        var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        var found by remember(path) { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val anchor = remember(path) {
+            if (spot.isEmpty()) null else Anchor(spot) { y ->
+                if (!found) {
+                    found = true
+                    scope.launch { scroll.animateScrollTo((y - top + scroll.value).toInt().coerceAtLeast(0)) }
+                }
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalAnchor provides anchor) {
+        Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.verticalScroll(scroll).padding(bottom = 32.dp)) {
             above()
             Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             (said ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
@@ -197,6 +214,7 @@ internal fun PlaceScreen(
             place.o("hero")?.let { PlaceHero(it) }
             PlaceTabs(place.objs("tabs"), place.s("tab")) { if (onTab != null) onTab(it) else ways.replace(it) }
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
+        }
         }
     }
 }
