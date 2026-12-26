@@ -291,6 +291,30 @@ class PasswordBoxTest {
     }
 
     @Test
+    fun `a lost answer is found once the control node answers again, minutes later`() {
+        FakeControlNode().use { node ->
+            node.joinAnswerLost = true
+            node.hellosDeaf = 3
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "deaf.json"), FakeVault()).apply { pickUpEveryMs = 10 }
+            val (me, key) = phone.join(node.newInvite(), "pixel", "a long password")
+            assertEquals("pixel", me.name)
+            assertEquals(0, node.hellosDeaf)
+            phone.login(me, key)
+        }
+    }
+
+    @Test
+    fun `a control node that stays silent is given up after a while`() {
+        FakeControlNode().use { node ->
+            node.joinAnswerLost = true
+            node.hellosDeaf = 1000
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "silent.json"), FakeVault()).apply { pickUpEveryMs = 10; pickUpForMs = 200 }
+            assertEquals(Problem.InviteRefused, problem { phone.join(node.newInvite(), "pixel", "a long password") })
+            assertNull(phone.membership())
+        }
+    }
+
+    @Test
     fun `a lost answer under a name that was taken finds the name the control node gave`() {
         FakeControlNode().use { node ->
             node.controllers["pixel"] = AgeKey.new().public
