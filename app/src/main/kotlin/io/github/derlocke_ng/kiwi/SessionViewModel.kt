@@ -2456,8 +2456,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     delay(3000)
                 }
                 io { vpn.forgetPending(placeName) }
-                // the one-time place is no longer needed: the control node would take it off within the hour too
-                io { runCatching { Devices.remove(now.api, joinPlace) } }
+                // the one-time place is no longer needed: the control node would take it off within the hour too. Not waited
+                // for: each master forgets its key in turn, some seconds that kept Overview away after a join (26 Dec 2026)
+                viewModelScope.launch { io { runCatching { Devices.remove(now.api, joinPlace) } } }
                 return now
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return now
