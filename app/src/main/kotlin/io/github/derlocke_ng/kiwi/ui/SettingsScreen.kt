@@ -62,6 +62,7 @@ import io.github.derlocke_ng.kiwi.core.Saved
 import io.github.derlocke_ng.kiwi.core.SettingsForm
 import io.github.derlocke_ng.kiwi.core.SettingsItem
 import io.github.derlocke_ng.kiwi.core.SettingsLayout
+import io.github.derlocke_ng.kiwi.core.SettingsPages
 import io.github.derlocke_ng.kiwi.core.SettingsPart
 
 /**
@@ -82,7 +83,7 @@ fun SettingsScreen(
     /** The section shown first (the pictures'). */
     start: String? = null,
     /** Fetch and save the file at this path (Documents for audits); null: not offered. */
-    onSave: ((path: String) -> Unit)? = null,
+    onDownload: ((path: String) -> Unit)? = null,
 ) {
     LaunchedEffect(host) { onRead() }
     // only this machine's form: one of another machine, read before, is not shown here
@@ -140,7 +141,7 @@ fun SettingsScreen(
             }
             if (read == null) return@Column
             if (layout != null) {
-                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it })
+                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it }, onDownload)
                 return@Column
             }
             if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
@@ -438,6 +439,7 @@ private fun PagesBody(
     onQuery: (String) -> Unit,
     onlySet: Boolean,
     onOnlySet: (Boolean) -> Unit,
+    onDownload: ((String) -> Unit)?,
 ) {
     val fields = remember(read) { read.groups.flatMap { it.fields }.associateBy { it.name } }
     val partsField = fields.values.firstOrNull { it.type == "modules" }
@@ -456,7 +458,7 @@ private fun PagesBody(
         open.parts.forEach { part ->
             when (part) {
                 is SettingsPart.Apps -> Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { FieldOf(part.field) }
-                SettingsPart.Documents -> if (onSave != null) DocumentsCard(busy, onSave)
+                SettingsPart.Documents -> if (onDownload != null) DocumentsCard(busy, onDownload)
                 is SettingsPart.Group -> {
                     val rows = part.rows.filter { r -> r.field.isEmpty() && r.expand.isEmpty() && !onlySet || r.field.isNotEmpty() && kept(r.field) || r.expand.any { kept(it.field) } }
                     if (rows.isEmpty()) return@forEach

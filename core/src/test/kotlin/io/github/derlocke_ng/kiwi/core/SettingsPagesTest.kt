@@ -52,7 +52,7 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun `Documents for audits: the page's slot, a language of the page's, a zip`() {
+    fun `Documents for audits - the page's slot, a language of the page's, a zip`() {
         val place = kotlinx.serialization.json.Json.parseToJsonElement(
             """{"parts": [{"kind": "pages", "items": [{"key": "base:Documents", "title": "Documents for audits",
             "parts": [{"kind": "slot", "name": "documents", "title": "Documents for audits"}]},

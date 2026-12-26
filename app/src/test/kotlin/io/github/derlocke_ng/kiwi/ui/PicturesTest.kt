@@ -1342,7 +1342,7 @@ class PicturesTest {
     @Test
     @Config(qualifiers = "w411dp-h1200dp-420dpi")
     fun networkSettingsDocuments() = picture("network-settings-documents", dark = true) {
-        SettingsScreen(null, Shown(value = settingsOf("network", true)), false, null, {}, { _, _ -> }, start = "base:Documents", onSave = {})
+        SettingsScreen(null, Shown(value = settingsOf("network", true)), false, null, {}, { _, _ -> }, start = "base:Documents", onDownload = {})
     }
 
     @Test
