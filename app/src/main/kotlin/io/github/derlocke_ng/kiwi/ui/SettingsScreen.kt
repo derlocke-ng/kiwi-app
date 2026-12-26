@@ -500,11 +500,11 @@ private fun PagesBody(
         singleLine = true,
         shape = CircleShape,
     )
-    if (layout.only != null) {
+    layout.only?.let { only ->
         FilterChip(
             selected = onlySet,
             onClick = { onOnlySet(!onlySet) },
-            label = { Text(layout.only) },
+            label = { Text(only) },
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
