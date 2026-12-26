@@ -224,6 +224,10 @@ class FakeControlNode(
     val addedBodies = mutableListOf<JsonObject>()
     var media = ByteArray(0)
 
+    /** A board's image behind the download act (`board-image:papaya`), and where a fetch of it breaks off once. */
+    var board = ByteArray(0)
+    var boardBreaksAt = -1
+
     /** A desktop's install settings, and what was put (`/api/desktops/{name}/install`). */
     var desktopInstall = "{}"
     val desktopPuts = mutableListOf<JsonObject>()
@@ -1017,6 +1021,8 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
+                        text("do") == "board-image:papaya" -> x.sendText(200,
+                            """{"download": "/api/files/papaya-board.img.xz", "name": "papaya-board.img.xz", "size": ${board.size}, "sha256": "${sha256Hex(board)}"}""")
                         text("do") == "device-remove:laptop" ->
                             x.sendText(200, """{"post": "/devices/remove", "fields": {"name": "laptop"}, "confirm": "Remove laptop? It cannot reach the network then."}""")
                         else -> x.send(404, "error" to "the page has no way for that")
@@ -1224,6 +1230,21 @@ class FakeControlNode(
                     }
                 } else if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {
                     x.sendText(200, """{"provider": "netcup", "state": "listed", "url": "", "user_code": "", "error": "", "servers": [{"id": "v1", "name": "v2202612", "address": "188.68.1.2"}]}""")
+                } else if (x.requestURI.path == "/api/files/papaya-board.img.xz") {
+                    val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
+                    val from = (x.requestHeaders.getFirst("Range") ?: "").removePrefix("bytes=").removeSuffix("-").toIntOrNull() ?: 0
+                    when {
+                        who == null -> x.send(401, "error" to "who?")
+                        board.isEmpty() -> x.send(404, "error" to "no such file")
+                        from >= board.size -> { x.sendResponseHeaders(416, -1); x.close() }
+                        else -> {
+                            x.responseHeaders.add("X-Content-SHA256", sha256Hex(board))
+                            x.sendResponseHeaders(if (from > 0) 206 else 200, (board.size - from).toLong())
+                            val end = if (boardBreaksAt in (from + 1) until board.size) boardBreaksAt.also { boardBreaksAt = -1 } else board.size
+                            // a break: fewer bytes than said, and the connection gone
+                            runCatching { x.responseBody.use { it.write(board, from, end - from) } }
+                        }
+                    }
                 } else if (x.requestURI.path == "/api/machines/papaya/media") {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val sum = sha256Hex(media)

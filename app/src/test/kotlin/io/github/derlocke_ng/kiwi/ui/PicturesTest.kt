@@ -1578,6 +1578,20 @@ class PicturesTest {
         AllowDialog(io.github.derlocke_ng.kiwi.SessionViewModel.Allowing(dials.addresses[0]), dials, {}, {})
     }
 
+    // a board's image by the download act: under way, done (Open with, Share), stopped, its sum wrong
+    @Test
+    fun fetchLines() = picture("fetch-lines") {
+        val act = io.github.derlocke_ng.kiwi.core.Act.Fetch("/api/files/papaya-board.img.xz", "papaya-board.img.xz", 2_380_000_000, "")
+        val f = io.github.derlocke_ng.kiwi.MediaFetch("file:" + act.path, act.name, 912_000_000, act.size, "running", again = act)
+        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            FetchRow(f, {}, {}, {})
+            FetchRow(f.copy(done = act.size, state = "done", uri = "content://media/external/downloads/41"), {}, {}, {})
+            FetchRow(f.copy(state = "stopped"), {}, {}, {})
+            FetchRow(f.copy(state = "failed", problem = io.github.derlocke_ng.kiwi.core.Problem.WrongSum), {}, {}, {})
+            FetchRow(f.copy(state = "failed", problem = io.github.derlocke_ng.kiwi.core.Problem.NoFile), {}, {}, {})
+        }
+    }
+
     @Test
     fun spareLine() = picture("spare-line") { NowBar(silent = true, seenAt = "10:42", spare = theSpare) }
 

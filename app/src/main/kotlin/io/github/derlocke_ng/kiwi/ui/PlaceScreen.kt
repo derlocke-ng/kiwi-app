@@ -50,6 +50,8 @@ internal class PlaceWays(
     val fetch: ((name: String) -> Unit)? = null,
     /** A file of the control node (the network backup): saved where the owner says. */
     val save: (path: String) -> Unit = {},
+    /** A big file of the download act (a board's image): into Downloads, resumed and checked. */
+    val fetchFile: (Act.Fetch) -> Unit = {},
 )
 
 /**
@@ -112,6 +114,7 @@ internal fun PlaceScreen(
                 }
                 // a machine's install media are a GB: fetched from their own place, resumed and checked
                 is Act.Download -> if (installMediaPlace(act.path) != act.path) ways.open(act.path) else ways.save(act.path)
+                is Act.Fetch -> ways.fetchFile(act)
                 // (a code or a certificate as well as an address: which one it is, only the page knows)
                 is Act.Copy -> copy(context, "Kiwi", act.text)
                 is Act.Send -> {

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -70,12 +71,18 @@ internal fun NowBar(
     /** Machines that wait behind an address no master knows, and may be allowed once: each a line, its Look asks. */
     dialing: List<io.github.derlocke_ng.kiwi.core.NewAddress> = emptyList(),
     onDialing: (io.github.derlocke_ng.kiwi.core.NewAddress) -> Unit = {},
+    /** A big file coming into Downloads (the download act), and how it ended. */
+    fetch: io.github.derlocke_ng.kiwi.MediaFetch? = null,
+    onFetchStop: () -> Unit = {},
+    onFetchAgain: (io.github.derlocke_ng.kiwi.core.Act.Fetch) -> Unit = {},
+    onFetchSeen: () -> Unit = {},
     /** The page's own bar of a running job (kiwi-server 1248), and where its button leads. */
     applying: ApplyingBar? = null,
     onApplying: (ApplyingBar) -> Unit = {},
 ) {
     Column {
         applying?.let { b -> ApplyingRow(b) { onApplying(b) } }
+        fetch?.let { FetchRow(it, onFetchStop, onFetchAgain, onFetchSeen) }
         joining.forEach { name ->
             NowRow(stringResource(R.string.join_asks, name), "", warn = true, busy = false, button = stringResource(R.string.join_look) to { onJoining(name) }) { onJoining(name) }
         }
@@ -193,4 +200,99 @@ private fun NowRow(
             more.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
+}
+
+/**
+ * A big file coming into the phone's Downloads (a board's image): how far, with Stop; then where it is, with Open with… and
+ * Share… for an image writer; or what went wrong, with Again (it goes on where it stopped). ✕ puts the line away.
+ */
+@Composable
+internal fun FetchRow(f: io.github.derlocke_ng.kiwi.MediaFetch, onStop: () -> Unit, onAgain: (io.github.derlocke_ng.kiwi.core.Act.Fetch) -> Unit, onSeen: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bad = f.state == "failed"
+    val tone = State.Bad.tone().takeIf { bad }
+    val ink = tone?.onContainer ?: MaterialTheme.colorScheme.onSurface
+    Surface(color = tone?.container ?: MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = ink) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (f.state) {
+                    "running" -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ink)
+                    "failed" -> Icon(Icons.Filled.Warning, contentDescription = null, Modifier.size(20.dp))
+                    else -> {}
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(
+                            when (f.state) {
+                                "running" -> R.string.fetch_running
+                                "done", "done-own" -> R.string.fetch_done
+                                "stopped" -> R.string.fetch_stopped
+                                else -> R.string.fetch_failed
+                            },
+                            f.file,
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                    )
+                    val line = when (f.state) {
+                        "running" -> if (f.total > 0) stringResource(R.string.fetch_how_far, sizeWords(f.done), sizeWords(f.total)) else sizeWords(f.done)
+                        "done" -> stringResource(R.string.fetch_done_line)
+                        "done-own" -> stringResource(R.string.media_fetched_own, f.file)
+                        "stopped" -> stringResource(R.string.fetch_stopped_line)
+                        else -> if (f.problem == io.github.derlocke_ng.kiwi.core.Problem.WrongSum) stringResource(R.string.fetch_wrong_sum) else f.problem?.let { stringResource(it.text()) }.orEmpty()
+                    }
+                    if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall)
+                }
+                if (f.state != "running") {
+                    androidx.compose.material3.IconButton(onClick = onSeen) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close)) }
+                }
+            }
+            if (f.state == "running" && f.total > 0) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { (f.done.toFloat() / f.total).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                    color = ink,
+                    trackColor = ink.copy(alpha = 0.2f),
+                    drawStopIndicator = {},
+                )
+            }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    f.state == "running" -> androidx.compose.material3.OutlinedButton(onClick = onStop) { Text(stringResource(R.string.media_stop)) }
+                    f.state == "done" && f.uri.isNotEmpty() -> {
+                        androidx.compose.material3.Button(onClick = { openWith(context, f) }) { Text(stringResource(R.string.fetch_open)) }
+                        androidx.compose.material3.FilledTonalButton(onClick = { shareFile(context, f) }) { Text(stringResource(R.string.fetch_share)) }
+                    }
+                    f.again != null -> androidx.compose.material3.FilledTonalButton(onClick = { onAgain(f.again) }) { Text(stringResource(R.string.fetch_again)) }
+                }
+            }
+        }
+    }
+}
+
+/** What the file is, by its ending, for the app that takes it: an image writer reads any of these. */
+private fun mimeOf(file: String): String = when (file.substringAfterLast('.', "").lowercase()) {
+    "xz" -> "application/x-xz"
+    "gz" -> "application/gzip"
+    "zip" -> "application/zip"
+    "zst" -> "application/zstd"
+    "iso" -> "application/x-iso9660-image"
+    "tar" -> "application/x-tar"
+    "pdf" -> "application/pdf"
+    else -> "application/octet-stream"
+}
+
+/** Open with…: the phone's own chooser, the file lent for reading only. */
+private fun openWith(context: android.content.Context, f: io.github.derlocke_ng.kiwi.MediaFetch) {
+    val uri = android.net.Uri.parse(f.uri)
+    val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, mimeOf(f.file)).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(android.content.Intent.createChooser(view, f.file).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Share…: to an image writer, a file manager, another phone. */
+private fun shareFile(context: android.content.Context, f: io.github.derlocke_ng.kiwi.MediaFetch) {
+    val uri = android.net.Uri.parse(f.uri)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mimeOf(f.file)).putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, f.file).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

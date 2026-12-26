@@ -214,7 +214,20 @@ data class FirstRunState(
 )
 
 /** A download of install media to the phone: how far, and how it ended. */
-data class MediaFetch(val name: String, val file: String, val done: Long, val total: Long, val state: String, val problem: Problem? = null)
+/**
+ * A big file fetched into Downloads: install media ([name] its machine), or a file of the download act ([name] `file:PATH`,
+ * [again] the act, for Again). [uri]: where it is once done, for Open with and Share.
+ */
+data class MediaFetch(
+    val name: String,
+    val file: String,
+    val done: Long,
+    val total: Long,
+    val state: String,
+    val problem: Problem? = null,
+    val uri: String = "",
+    val again: io.github.derlocke_ng.kiwi.core.Act.Fetch? = null,
+)
 
 /** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
 enum class JoinStep {
@@ -983,45 +996,84 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 return@launch
             }
             val file = info.file.ifEmpty { "$name.${info.kind.ifEmpty { "iso" }}" }
-            mediaFetch = MediaFetch(mediaKey(name, desktop), file, 0, info.size ?: 0, "running")
-            val resolver = getApplication<Application>().contentResolver
-            val key = "${mediaKey(name, desktop)} ${info.sha256}"
-            try {
-                val (uri, from) = io { downloadTarget(resolver, key, file) }
-                val got = io {
-                    now.api.download(
-                        Provision.mediaPath(name, desktop), from,
-                        open = { append -> resolver.openOutputStream(uri, if (append) "wa" else "wt") ?: throw KiwiException(Problem.Unexpected) },
-                        // how far is the file's own size (resumed from it): nothing written per megabyte besides
-                        onProgress = { done, total ->
-                            mediaFetch = mediaFetch?.copy(done = done, total = if (total > 0) total else info.size ?: 0)
-                        },
-                        // stopped by the owner, by a lock, or with the app
-                        stop = { stopFetch || fetching?.isCancelled == true },
-                        sha256 = info.sha256,
-                    )
-                }
-                // the whole file, checked against the control node's sum before it is shown in Downloads
-                val sum = io { resolver.openInputStream(uri)?.use { sha256Of(it) }.orEmpty() }
-                val expected = got.sha256.ifEmpty { info.sha256 }
-                if (expected.isNotEmpty() && sum != expected) {
-                    io { runCatching { if (uri.scheme == "file") File(uri.path.orEmpty()).delete() else resolver.delete(uri, null, null) } }
-                    forgetTarget(key)
-                    mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.WrongSum)
-                    return@launch
-                }
-                io { publishTarget(resolver, uri) }
-                forgetTarget(key)
-                // before Android 10 the file is in Kiwi's own folder, not in Downloads: said so
-                mediaFetch = mediaFetch?.copy(state = if (Build.VERSION.SDK_INT >= 29) "done" else "done-own")
-            } catch (e: KiwiException) {
-                mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // the file went away under it, or Downloads refused: said, never a crash
-                mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.Unexpected)
+            fetchInto(now, mediaKey(name, desktop), Provision.mediaPath(name, desktop), file, info.size ?: 0, info.sha256, Problem.NoMedia)
+        }
+    }
+
+    /** A file of the control node's download act (a board's image, a backup) into Downloads: as install media are. */
+    fun fetchFile(f: io.github.derlocke_ng.kiwi.core.Act.Fetch) {
+        val now = session as? Session.In ?: return
+        if (fetching?.isActive == true) return
+        stopFetch = false
+        fetching = viewModelScope.launch {
+            fetchInto(now, "file:" + f.path, f.path, f.name, f.size, f.sha256, Problem.NoFile, again = f)
+        }
+    }
+
+    /**
+     * A big file into the phone's Downloads, from where it stopped before, never held in memory; its SHA-256 checked
+     * against the control node's before it is shown there, and deleted where it differs. Kept alive by [FetchService]
+     * meanwhile, its progress in a notification.
+     */
+    private suspend fun fetchInto(
+        now: Session.In,
+        name: String,
+        path: String,
+        file: String,
+        size: Long,
+        sha256: String,
+        missing: Problem,
+        again: io.github.derlocke_ng.kiwi.core.Act.Fetch? = null,
+    ) {
+        mediaFetch = MediaFetch(name, file, 0, size, "running", again = again)
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+        val key = "$name $sha256"
+        FetchService.begin(app, file, size)
+        var noted = 0L
+        try {
+            val (uri, from) = io { downloadTarget(resolver, key, file) }
+            val got = io {
+                now.api.download(
+                    path, from,
+                    open = { append -> resolver.openOutputStream(uri, if (append) "wa" else "wt") ?: throw KiwiException(Problem.Unexpected) },
+                    // how far is the file's own size (resumed from it): nothing written per megabyte besides
+                    onProgress = { done, total ->
+                        val all = if (total > 0) total else size
+                        mediaFetch = mediaFetch?.copy(done = done, total = all)
+                        val at = System.currentTimeMillis()
+                        if (at - noted >= 1000) {
+                            noted = at
+                            FetchService.progress(app, file, done, all)
+                        }
+                    },
+                    // stopped by the owner (here or in the notification), by a lock, or with the app
+                    stop = { stopFetch || FetchService.stopAsked || fetching?.isCancelled == true },
+                    sha256 = sha256,
+                    missing = missing,
+                )
             }
+            // the whole file, checked against the control node's sum before it is shown in Downloads
+            val sum = io { resolver.openInputStream(uri)?.use { sha256Of(it) }.orEmpty() }
+            val expected = got.sha256.ifEmpty { sha256 }
+            if (expected.isNotEmpty() && sum != expected) {
+                io { runCatching { if (uri.scheme == "file") File(uri.path.orEmpty()).delete() else resolver.delete(uri, null, null) } }
+                forgetTarget(key)
+                mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.WrongSum)
+                return
+            }
+            io { publishTarget(resolver, uri) }
+            // before Android 10 the file is in Kiwi's own folder, not in Downloads: said so
+            mediaFetch = mediaFetch?.copy(state = if (Build.VERSION.SDK_INT >= 29) "done" else "done-own", uri = uri.toString())
+        } catch (e: KiwiException) {
+            mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // the file went away under it, or Downloads refused: said, never a crash
+            mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.Unexpected)
+        } finally {
+            FetchService.end(app)
         }
     }
 

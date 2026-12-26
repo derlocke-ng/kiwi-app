@@ -403,6 +403,8 @@ class ControlApi(
         onProgress: (done: Long, total: Long) -> Unit,
         stop: () -> Boolean,
         sha256: String = "",
+        /** What a 404 says: no install media yet, or (for a file of the download act) no such file now. */
+        missing: Problem = Problem.NoMedia,
     ): Fetched {
         val request = Request.Builder()
             .url(base + path)
@@ -419,8 +421,8 @@ class ControlApi(
                 when (response.code) {
                     200, 206 -> Unit
                     401, 403 -> throw KiwiException(Problem.LoggedOut)
-                    404 -> throw KiwiException(Problem.NoMedia)
-                    409 -> throw KiwiException(Problem.MediaBuilding)
+                    404 -> throw KiwiException(missing)
+                    409 -> throw KiwiException(if (missing == Problem.NoMedia) Problem.MediaBuilding else Problem.NoFile)
                     416 -> return Fetched(response.header("X-Content-SHA256").orEmpty(), from, restarted = false)
                     else -> throw KiwiException(Problem.BadAnswer)
                 }

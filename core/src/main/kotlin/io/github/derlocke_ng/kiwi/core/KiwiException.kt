@@ -64,6 +64,9 @@ enum class Problem {
     /** The machine has no install media: make it first. */
     NoMedia,
 
+    /** The control node has no such file (now): a download it offered went away. */
+    NoFile,
+
     /** Its install media is being made: in a few minutes. */
     MediaBuilding,
 
