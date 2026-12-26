@@ -435,8 +435,9 @@ private fun PagesBody(
     fun kept(name: String) = !onlySet || name in edits || fields[name]?.set == true
     val ofOne = read.host != null
     @Composable
-    fun FieldOf(name: String) {
-        val f = fields[name] ?: return
+    fun FieldOf(name: String, title: String = "") {
+        // in a section the row's own title ("URL"), as the page has it; the form's label names its group too ("Settings: URL")
+        val f = fields[name]?.let { if (title.isNotEmpty()) it.copy(label = title) else it } ?: return
         FieldRow(f, edits[name], ofOne, wrong[name], enabled = !busy) { change -> if (change == null) edits.remove(name) else edits[name] = change }
     }
     if (open != null) {
@@ -460,7 +461,7 @@ private fun PagesBody(
                         rows.forEachIndexed { i, r ->
                             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             when {
-                                r.field.isNotEmpty() -> FieldOf(r.field)
+                                r.field.isNotEmpty() -> FieldOf(r.field, r.title)
                                 r.expand.isNotEmpty() -> {
                                     val id = part.title + "/" + r.title
                                     val inner = r.expand.filter { kept(it.field) }
@@ -474,7 +475,7 @@ private fun PagesBody(
                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         modifier = Modifier.clickable { folds = if (id in folds) folds - id else folds + id },
                                     )
-                                    if (unfolded) inner.forEach { FieldOf(it.field) }
+                                    if (unfolded) inner.forEach { FieldOf(it.field, it.title) }
                                 }
                                 else -> ListItem(
                                     headlineContent = { Text(r.title) },
