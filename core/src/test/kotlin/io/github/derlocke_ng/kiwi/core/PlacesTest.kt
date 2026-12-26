@@ -31,6 +31,7 @@ class PlacesTest {
                     is Act.Download -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Send -> assertTrue(a.path, Places.pathOk(a.path))
                     is Act.Copy -> Unit
+                    is Act.Fetch -> assertTrue(a.path, Places.pathOk(a.path))
                 }
             }
         }
