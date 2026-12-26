@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Card
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.Icons
@@ -585,6 +588,7 @@ private fun PagesBody(
 }
 
 /** Documents for audits: drafts written from what the network knows, in the language chosen, saved where the owner says. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun DocumentsCard(busy: Boolean, onSave: (String) -> Unit) {
     var lang by rememberSaveable { mutableStateOf(SettingsPages.DOCUMENT_LANGUAGES.first().first) }
@@ -594,12 +598,12 @@ private fun DocumentsCard(busy: Boolean, onSave: (String) -> Unit) {
             Text(stringResource(R.string.documents_who), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.documents_language), Modifier.weight(1f))
-                androidx.compose.material3.SingleChoiceSegmentedButtonRow {
+                SingleChoiceSegmentedButtonRow {
                     SettingsPages.DOCUMENT_LANGUAGES.forEachIndexed { i, (value, name) ->
-                        androidx.compose.material3.SegmentedButton(
+                        SegmentedButton(
                             selected = lang == value,
                             onClick = { lang = value },
-                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, SettingsPages.DOCUMENT_LANGUAGES.size),
+                            shape = SegmentedButtonDefaults.itemShape(i, SettingsPages.DOCUMENT_LANGUAGES.size),
                         ) { Text(name) }
                     }
                 }
