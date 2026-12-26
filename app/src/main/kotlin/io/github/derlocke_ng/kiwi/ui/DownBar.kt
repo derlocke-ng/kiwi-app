@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.ApplyingBar
 import io.github.derlocke_ng.kiwi.core.Down
 import io.github.derlocke_ng.kiwi.core.Job
 import io.github.derlocke_ng.kiwi.core.State
@@ -74,8 +76,12 @@ internal fun NowBar(
     onFetchStop: () -> Unit = {},
     onFetchAgain: (io.github.derlocke_ng.kiwi.core.Act.Fetch) -> Unit = {},
     onFetchSeen: () -> Unit = {},
+    /** The page's own bar of a running job (kiwi-server 1248), and where its button leads. */
+    applying: ApplyingBar? = null,
+    onApplying: (ApplyingBar) -> Unit = {},
 ) {
     Column {
+        applying?.let { b -> ApplyingRow(b) { onApplying(b) } }
         fetch?.let { FetchRow(it, onFetchStop, onFetchAgain, onFetchSeen) }
         joining.forEach { name ->
             NowRow(stringResource(R.string.join_asks, name), "", warn = true, busy = false, button = stringResource(R.string.join_look) to { onJoining(name) }) { onJoining(name) }
@@ -124,8 +130,42 @@ internal fun NowBar(
                 onClick = if (has) ({ more = !more }) else null,
             )
         }
-        running.forEach { j ->
+        running.filter { it.id != applying?.job }.forEach { j ->
             NowRow(actionText(j.action, j.machines, j.module), if (j.waits.isEmpty()) stringResource(jobState(j.state).first) else stringResource(R.string.job_waits, j.waits), icon = Icons.AutoMirrored.Filled.KeyboardArrowRight) { onJob(j.id) }
+        }
+    }
+}
+
+/**
+ * The page's bar of a running job: what runs, how far, what failed, Open job; blue while it runs, red once it failed
+ * (the owner, 26 Dec 2026: "I like the applying bar ... that it gets blue").
+ */
+@Composable
+internal fun ApplyingRow(b: ApplyingBar, onGo: () -> Unit) {
+    val bad = b.level == "bad"
+    val back = if (bad) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+    val ink = if (bad) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(color = back, contentColor = ink) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onGo)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (bad) Icon(Icons.Filled.Warning, contentDescription = null) else CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ink)
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(b.title) }
+                        if (b.count.isNotEmpty()) append(" · " + b.count)
+                        if (b.failed.isNotEmpty()) {
+                            append(" · ")
+                            // (on the red bar its own ink: the error colour would not stand out there)
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = if (bad) ink else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)) { append(b.failed) }
+                        }
+                    },
+                    Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (b.button.isNotEmpty()) androidx.compose.material3.FilledTonalButton(onClick = onGo) { Text(b.button) }
+            }
+            b.fraction?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth(), color = ink, trackColor = ink.copy(alpha = 0.2f), drawStopIndicator = {}) }
         }
     }
 }

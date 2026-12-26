@@ -1473,7 +1473,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The settings screen's machine (null: every machine): a read for another one is dropped. */
     private var settingsHost: String? = null
 
-    fun readSettings(host: String?) {
+    fun readSettings(host: String?, section: String? = null) {
         val now = session as? Session.In ?: return
         if (settings.loading && settingsHost == host) return
         settingsRead?.cancel()
@@ -1482,7 +1482,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         saved = null
         settingsRead = viewModelScope.launch {
             val read = try {
-                Shown(value = io { Settings.read(now.api, host) })
+                Shown(value = io { Settings.read(now.api, host, section) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else settings.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -1868,7 +1868,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private fun tellEnd(id: String, job: Job?, state: String) {
         if (job?.action == "unlock" && state == "ok") job.machines.forEach { openedAt[it] = System.currentTimeMillis() }
         running.remove(id)
-        if (mine.remove(id)) notice = Notice(Notice.What.JobEnded, job, id, state)
+        if (mine.remove(id)) {
+            jobsTold += id
+            notice = Notice(Notice.What.JobEnded, job, id, state)
+        }
     }
 
     /** A job started here whose screen was left before its end: how it ended is told all the same. */
@@ -1928,6 +1931,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** Follow a job's log until it ends; when it changed something, the machines are read again. */
     fun follow(id: String) {
         val now = session as? Session.In ?: return
+        jobsOpened += id
+        if (applying?.level == "bad" && applying?.job == id) applying = null
         following?.cancel()
         running.remove(id)
         followed = Followed(id)
@@ -3194,6 +3199,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 readTable(quiet = true)
                 readSteps(now)
                 readPages(now)
+                readApplying(now)
                 readStore(now)
                 caFresh(now)
                 pageFresh(now)
@@ -3610,6 +3616,51 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
 
+    /** The page's bar of a running job, under the header bar of every screen but the job's own (kiwi-server 1248). */
+    var applying: io.github.derlocke_ng.kiwi.core.ApplyingBar? by mutableStateOf(null)
+        private set
+
+    /** The control node has no `/api/applying`: Kiwi's own line of the jobs started here, as before. */
+    private var noApplying = false
+
+    /** The jobs opened here: a failed one's bar goes once its job was looked at, as the page remembers it. */
+    private val jobsOpened = mutableSetOf<String>()
+
+    /** The jobs whose end was told already: the page's word for it is not said twice. */
+    private val jobsTold = mutableSetOf<String>()
+    private var applyingLoop: kotlinx.coroutines.Job? = null
+
+    private suspend fun readApplying(now: Session.In) {
+        if (noApplying) return
+        val shown = applying?.job.orEmpty()
+        val answer = try {
+            io { io.github.derlocke_ng.kiwi.core.Applyings.ask(now.api, shown) }
+        } catch (e: KiwiException) {
+            if (loggedOut(now, e)) return
+            return
+        }
+        if (!stillIn(now)) return
+        if (answer == null) {
+            noApplying = true
+            applying = null
+            return
+        }
+        applying = answer.bar?.takeUnless { it.level == "bad" && it.job in jobsOpened }
+        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself
+        if (answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
+        if (shown.isNotEmpty()) jobsTold += shown
+        // asked again every 3 seconds while it runs, as the page does
+        if (applying?.level == "run" && applyingLoop?.isActive != true) {
+            applyingLoop = viewModelScope.launch {
+                while (applying?.level == "run") {
+                    delay(3_000)
+                    if (session !== now) return@launch
+                    readApplying(now)
+                }
+            }
+        }
+    }
+
     private suspend fun readPages(now: Session.In) {
         if (noPages) return
         try {
@@ -3783,6 +3834,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                         stream.watch(
                             onDown = { list -> viewModelScope.launch { heardDown(now, list) } },
                             onWaiting = { list -> viewModelScope.launch { if (stillIn(now)) waits = list } },
+                            onApplying = { viewModelScope.launch { if (stillIn(now)) readApplying(now) } },
                         ) { mark ->
                             // the first mark is the one it starts with (who waits is said after it): something changed only
                             // where it is not the last one of the stream before

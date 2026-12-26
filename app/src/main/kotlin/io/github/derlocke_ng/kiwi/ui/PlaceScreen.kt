@@ -84,7 +84,8 @@ internal fun PlaceScreen(
     val answer = shown?.value ?: last.takeIf { shown == null || shown.loading }
     val place = answer?.place
     val acts = answer?.acts
-    val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? ->
+    // fill: the value a row's drop-down chose, for the `%s` of its `do` and of the form it sends (kiwi-server 1228)
+    val doWith = { doing: String, typed: List<Pair<String, String>>, ask: List<String>?, fill: String? ->
         // a machine's LUKS password (its ⋮, kiwi-server 702): shown once, out of screenshots, and kept in no
         // place (the page shows it on its page; Kiwi asks the address that only shows it once)
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
@@ -101,7 +102,8 @@ internal fun PlaceScreen(
             Unit
         } else if (doing == "/controllers/recovery") {
             ways.open(doing)
-        } else ways.act(path, doing) { act ->
+        } else ways.act(path, doing) { found ->
+            val act = if (fill != null && found is Act.Send) found.filled(fill) else found
             when (act) {
                 null -> Unit
                 is Act.Open -> when {
@@ -140,6 +142,7 @@ internal fun PlaceScreen(
             }
         }
     }
+    val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? -> doWith(doing, typed, ask, null) }
     asking?.let { (q, go) ->
         val verb = q.getOrNull(2).orEmpty().ifEmpty { verbOf(q[0]) ?: stringResource(R.string.yes) }
         // the page's red verbs (uihtml.DESTRUCTIVE): what cannot be taken back
@@ -163,6 +166,7 @@ internal fun PlaceScreen(
         doIt = doIt,
         slot = slot,
         busy = ways.busy,
+        pick = { doing, value -> doWith(doing, emptyList(), null, value) },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull
     val checkLabel = stringResource(R.string.check_now)

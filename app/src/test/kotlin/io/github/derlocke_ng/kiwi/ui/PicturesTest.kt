@@ -381,6 +381,13 @@ class PicturesTest {
 
     private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
 
+    /** Disk unlock as kiwi-server 1228 has it: quince waits, every machine with At boot, Tang, Boot SSH and Self-unlock. */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun placeUnlock() = picture("place-unlock", dark = true) {
+        PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
+    }
+
     @Test
     fun placeInspect() = picture("place-inspect", dark = true) {
         PlaceScreen("/hosts/crumble/inspect", io.github.derlocke_ng.kiwi.Shown(value = place("inspect")), {}, noWays)
@@ -525,6 +532,28 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun placeLinked() = picture("place-linked", dark = true) {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("federation")), {}, noWays)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-420dpi")
+    fun overview1248() = picture("overview-1248", dark = true) {
+        // kiwi-server 1248: the first line leads to the machines it counts, Problems before the counts, the counts as chips, the bar of a job
+        androidx.compose.foundation.layout.Column {
+            TopBar("damson.internal", back = false, onMenu = {})
+            NowBar(applying = io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "6 of 9", "1 failed", 0.66f, "/jobs/a1", "Open job", "a1"))
+            HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home-1248")), onRun = { _, _ -> }, onAdd = {}, onUnlock = {})
+        }
+    }
+
+    @Test
+    fun applyingBars() = picture("applying-bars", dark = true) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "waiting", "", null, "/jobs/a1", "Open job", "a1")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Updating", "2 of 9", "", 0.22f, "/jobs/a2", "Open job", "a2")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("run", "Applying", "3 of 5", "", 0.6f, "/", "Show", "")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("bad", "Applied", "8 of 9", "1 failed", null, "/jobs/a3", "Open job", "a3")) {}
+            ApplyingRow(io.github.derlocke_ng.kiwi.core.ApplyingBar("bad", "Reboot failed", "", "", null, "/jobs/a4", "Open job", "a4")) {}
+        }
     }
 
     @Test
@@ -1257,6 +1286,41 @@ class PicturesTest {
     fun vpnNew() = picture("vpn-new", dark = true) {
         VpnScreen(VpnSeen(), Adding("pixel", emptyList(), listOf("devices", "family", "guests"), "family", closed = setOf("family", "guests")), {}, {}, { _, _, _ -> }, {}, {})
     }
+
+    /** Settings with the made-up network's data (kiwi-server's): Kiwi's own layout before, the page's sections now. */
+    private fun settingsOf(name: String, layout: Boolean): SettingsForm {
+        fun json(n: String) = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/settings/$n.json")!!.readText()) as kotlinx.serialization.json.JsonObject
+        val form = io.github.derlocke_ng.kiwi.core.Settings.of(json(name))
+        return if (layout) form.copy(layout = io.github.derlocke_ng.kiwi.core.SettingsPages.of(json("$name-place")["place"] as kotlinx.serialization.json.JsonObject)) else form
+    }
+
+    @Composable
+    private fun SettingsOf(host: String?, name: String, layout: Boolean, start: String? = null) =
+        SettingsScreen(host, Shown(value = settingsOf(name, layout)), false, null, {}, { _, _ -> }, start = start)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsBefore() = picture("settings-before", dark = true) { SettingsOf("quince", "quince", false) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsSections() = picture("settings-sections", dark = true) { SettingsOf("quince", "quince", true) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsMachine() = picture("settings-machine", dark = true) { SettingsOf("quince", "quince", true, "base:Machine") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun settingsApp() = picture("settings-app", dark = true) { SettingsOf("quince", "quince", true, "mod:vault") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun networkSettingsBefore() = picture("network-settings-before", dark = true) { SettingsOf(null, "network", false) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1800dp-420dpi")
+    fun networkSettingsSections() = picture("network-settings-sections", dark = true) { SettingsOf(null, "network", true) }
 
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
