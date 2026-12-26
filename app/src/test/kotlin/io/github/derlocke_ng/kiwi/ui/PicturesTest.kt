@@ -381,6 +381,13 @@ class PicturesTest {
 
     private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
 
+    /** Disk unlock as kiwi-server 1228 has it: quince waits, every machine with At boot, Tang, Boot SSH and Self-unlock. */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun placeUnlock() = picture("place-unlock", dark = true) {
+        PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
+    }
+
     @Test
     fun placeInspect() = picture("place-inspect", dark = true) {
         PlaceScreen("/hosts/crumble/inspect", io.github.derlocke_ng.kiwi.Shown(value = place("inspect")), {}, noWays)
