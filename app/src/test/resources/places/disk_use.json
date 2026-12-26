@@ -27,13 +27,9 @@
     "links": []
    },
    {
-    "kind": "note",
-    "text": "At the next apply: xfs, mounted at /mnt/data, not encrypted.",
-    "links": []
-   },
-   {
     "kind": "form",
     "title": "Use it",
+    "desc": "At the next apply: xfs, mounted at /mnt/data, not encrypted.",
     "key": "use-use",
     "do": "disk-use:use::ata-WDC_WD20EFAX-68B2RN1_WD-WX12D80:quince",
     "info": "Not encrypted: this machine's system disk is not.",

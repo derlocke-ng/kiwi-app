@@ -1046,7 +1046,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val section = entry.arguments?.getString("section").orEmpty()
                     SettingsScreen(name, model.settings, model.settingsBusy, model.saved, { model.readSettings(name, section.ifEmpty { null }) }, { changes, apply ->
                         model.saveSettings(name, changes, apply, toJob)
-                    }, saves = model.settingsSaves, start = section.ifEmpty { null })
+                    }, saves = model.settingsSaves, start = section.ifEmpty { null }, onOpen = placeWays.open)
                 }
                 composable("${Destination.More.route}/controllers") {
                     LaunchedEffect(Unit) { model.readInvites(); model.readStore(); model.readSshCa() }
@@ -1150,7 +1150,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val section = entry.arguments?.getString("section").orEmpty()
                     SettingsScreen(null, model.settings, model.settingsBusy, model.saved, { model.readSettings(null, section.ifEmpty { null }) }, { changes, apply ->
                         model.saveSettings(null, changes, apply, toJob)
-                    }, saves = model.settingsSaves, start = section.ifEmpty { null }, onDownload = placeWays.save)
+                    }, saves = model.settingsSaves, start = section.ifEmpty { null }, onDownload = placeWays.save, onOpen = placeWays.open)
                 }
                 composable("${Destination.More.route}/activity") {
                     // the page's Audit log by day; an older control node: its jobs and lines as before

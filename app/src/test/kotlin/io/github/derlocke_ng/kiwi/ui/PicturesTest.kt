@@ -1335,6 +1335,17 @@ class PicturesTest {
     private fun SettingsOf(host: String?, name: String, layout: Boolean, start: String? = null) =
         SettingsScreen(host, Shown(value = settingsOf(name, layout)), false, null, {}, { _, _ -> }, start = start)
 
+    /** A field's own button (kiwi-server 1279): Data disks' "Disks it has…", under the field. Only its group, to see it. */
+    @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
+    fun settingsFieldButton() = picture("settings-field-button", dark = true) {
+        val form = settingsOf("quince", false)
+        val disks = io.github.derlocke_ng.kiwi.core.FieldButton("Disks it has…", "flat", io.github.derlocke_ng.kiwi.core.Act.Open("/hosts/quince/disks"))
+        val group = form.groups.first { g -> g.fields.any { it.name == "mounts" } }
+        val shown = form.copy(groups = listOf(group.copy(fields = group.fields.map { if (it.name == "mounts") it.copy(buttons = listOf(disks)) else it })))
+        SettingsScreen("quince", Shown(value = shown), false, null, {}, { _, _ -> }, onOpen = {})
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h1800dp-420dpi")
     fun settingsBefore() = picture("settings-before", dark = true) { SettingsOf("quince", "quince", false) }

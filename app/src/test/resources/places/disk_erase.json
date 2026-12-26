@@ -27,13 +27,9 @@
     "links": []
    },
    {
-    "kind": "note",
-    "text": "At the next apply: mounted at /mnt/data as it is, not encrypted.",
-    "links": []
-   },
-   {
     "kind": "form",
     "title": "Keep its data",
+    "desc": "At the next apply: mounted at /mnt/data as it is, not encrypted.",
     "key": "use-keep",
     "do": "disk-use:keep:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
     "info": "",
@@ -47,13 +43,9 @@
     }
    },
    {
-    "kind": "note",
-    "text": "Erased now. At the next apply: xfs, mounted at /mnt/data, not encrypted.",
-    "links": []
-   },
-   {
     "kind": "form",
     "title": "Erase it",
+    "desc": "Erased now. At the next apply: xfs, mounted at /mnt/data, not encrypted.",
     "key": "use-erase",
     "do": "disk-use:erase:9ab5e30c0befb482:ata-ST4000VN008-2DR166_ZDH1ABCD:quince",
     "info": "Erasing cannot be undone. Not encrypted: this machine's system disk is not.",

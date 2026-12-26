@@ -79,6 +79,23 @@ class SettingsTest {
     }
 
     @Test
+    fun `a field's buttons come with their acts, and one without a way is left out`() {
+        val form = Settings.of(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"host": "quince", "groups": [{"id": "base", "title": "Machine", "fields": [
+                {"path": ["mounts"], "name": "mounts", "type": "lines", "label": "Data disks", "value": [], "buttons": [
+                 {"label": "Disks it has…", "do": "disks:quince", "style": "flat", "ask": null, "icon": "", "act": {"href": "/hosts/quince/disks", "type": "page"}},
+                 {"label": "Erase all", "do": "erase:quince", "style": "destructive", "act": null},
+                 {"label": "Run it", "do": "run:quince", "style": "", "act": {"post": "/run", "type": "job"}}]},
+                {"path": ["quiet"], "name": "quiet", "type": "list", "label": "Muted warnings", "value": null}]}]}""",
+            ) as JsonObject,
+        )
+        val fields = form.groups.single().fields
+        assertEquals(listOf(FieldButton("Disks it has…", "flat", Act.Open("/hosts/quince/disks"))), fields.first { it.name == "mounts" }.buttons)
+        assertTrue(fields.first { it.name == "quiet" }.buttons.isEmpty())
+    }
+
+    @Test
     fun `what changed is handed over as the control node takes it`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)

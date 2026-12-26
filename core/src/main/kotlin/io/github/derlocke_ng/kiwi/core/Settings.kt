@@ -10,6 +10,9 @@ import kotlinx.serialization.json.booleanOrNull
 /** A choice of a field: what is stored, what it is called, and a line on it. */
 data class Choice(val value: String, val label: String, val help: String = "")
 
+/** A button beside a setting: [label], the page's [style] ("flat", "suggested"), and what it does. */
+data class FieldButton(val label: String, val style: String, val act: Act)
+
 /**
  * A setting as the control page's form has it (kiwi-server's form.py). [value] is what is set
  * here, as text; null where nothing is, and then [inherited] counts. A secret says only
@@ -29,6 +32,8 @@ data class Field(
     val more: Boolean,
     val modules: List<String>? = null,
     val inheritedModules: List<String>? = null,
+    /** The field's own buttons, as the settings place has them (kiwi-server 1279: Data disks' "Disks it has…"). */
+    val buttons: List<FieldButton> = emptyList(),
 ) {
     /** What counts now: what is set here, or what is inherited. */
     val shown: String get() = value ?: inherited.orEmpty()
@@ -159,7 +164,19 @@ object Settings {
             more = f.flag("more"),
             modules = if (modules) (f["value"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
             inheritedModules = if (modules) (f["inherited"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
+            buttons = f.objects("buttons").mapNotNull(::button),
         )
+    }
+
+    /**
+     * A field's button with its act, the same rule as a place's acts: none (null, a role that may not) is left out, and
+     * so is one Kiwi's settings have no way for (only a place, a file and a copy are taken here).
+     */
+    private fun button(b: JsonObject): FieldButton? {
+        val label = b.text("label")?.takeIf { it.isNotEmpty() } ?: return null
+        val act = Places.actOf(b["act"]) ?: return null
+        if (act !is Act.Open && act !is Act.Download && act !is Act.Copy) return null
+        return FieldButton(label, b.text("style").orEmpty(), act)
     }
 
     /** A value as text, as the page's form writes it (form.to_text): null where nothing is. */

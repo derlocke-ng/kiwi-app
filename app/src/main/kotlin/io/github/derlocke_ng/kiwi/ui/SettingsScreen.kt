@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.Act
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Field
 import io.github.derlocke_ng.kiwi.core.Saved
@@ -87,8 +88,11 @@ fun SettingsScreen(
     start: String? = null,
     /** Fetch and save the file at this path (Documents for audits); null: not offered. */
     onDownload: ((path: String) -> Unit)? = null,
+    /** Open a place of the control page (a field's button: Data disks' "Disks it has…"); null: such buttons are left out. */
+    onOpen: ((path: String) -> Unit)? = null,
 ) {
     LaunchedEffect(host) { onRead() }
+    val ways = FieldWays(onOpen, onDownload)
     // only this machine's form: one of another machine, read before, is not shown here
     val read = form.value?.takeIf { it.host == host }
     // what the owner changed, until the form is read again (after a save)
@@ -149,7 +153,7 @@ fun SettingsScreen(
             }
             if (read == null) return@Column
             if (layout != null) {
-                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it }, onDownload)
+                PagesBody(read, layout, inSection, { section = it }, edits, wrong, busy, query, { query = it }, onlySet, { onlySet = it }, onDownload, ways)
                 return@Column
             }
             if (read.groups.sumOf { it.fields.size } > 12 || query.isNotEmpty()) OutlinedTextField(
@@ -215,7 +219,7 @@ fun SettingsScreen(
                         val everyday = fields.filter { !it.more }
                         val more = fields.filter { it.more }
                         (if (showMore) everyday + more else everyday).forEach { f ->
-                            FieldRow(f, edits[f.name], host != null, wrong[f.name], enabled = !busy) { change ->
+                            FieldRow(f, edits[f.name], host != null, wrong[f.name], enabled = !busy, ways) { change ->
                                 if (change == null) edits.remove(f.name) else edits[f.name] = change
                             }
                         }
@@ -276,8 +280,44 @@ private val SENTENCE_END = Regex("""(?<!e\.g|i\.e)\.\s+|;\s+|\s+[—–]\s+""")
 
 /** One setting, by its kind; [change] is what the owner made of it here, or null. */
 @OptIn(ExperimentalLayoutApi::class)
+/** What a field's buttons can do here: open a place, save a file. A copy needs neither. */
+internal class FieldWays(val open: ((String) -> Unit)?, val download: ((String) -> Unit)?) {
+    fun can(act: Act): Boolean = when (act) {
+        is Act.Open -> open != null && !act.to.startsWith("https://")
+        is Act.Download -> download != null
+        is Act.Copy -> true
+        else -> false
+    }
+}
+
+/** A field with its own buttons under it, as the page has them (kiwi-server 1279). */
 @Composable
-private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, enabled: Boolean, onChange: (Change?) -> Unit) {
+private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, enabled: Boolean, ways: FieldWays, onChange: (Change?) -> Unit) {
+    FieldInput(f, change, ofOne, wrong, enabled, onChange)
+    val buttons = f.buttons.filter { ways.can(it.act) }
+    if (buttons.isEmpty()) return
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        buttons.forEach { b ->
+            val onClick: () -> Unit = {
+                when (val act = b.act) {
+                    is Act.Open -> ways.open?.invoke(act.to)
+                    is Act.Download -> ways.download?.invoke(act.path)
+                    is Act.Copy -> clip.setText(androidx.compose.ui.text.AnnotatedString(act.text))
+                    else -> {}
+                }
+            }
+            if (b.style == "suggested") {
+                Button(onClick, enabled = enabled) { Text(b.label) }
+            } else {
+                OutlinedButton(onClick, enabled = enabled) { Text(b.label) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?, enabled: Boolean, onChange: (Change?) -> Unit) {
     // what the field says when nothing is set here: what every machine has
     val inherited = f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_inherited, it) }
     val (line, all) = shortHelp(f.help)
@@ -448,6 +488,7 @@ private fun PagesBody(
     onlySet: Boolean,
     onOnlySet: (Boolean) -> Unit,
     onDownload: ((String) -> Unit)?,
+    ways: FieldWays,
 ) {
     val fields = remember(read) { read.groups.flatMap { it.fields }.associateBy { it.name } }
     val partsField = fields.values.firstOrNull { it.type == "modules" }
@@ -459,7 +500,7 @@ private fun PagesBody(
     fun FieldOf(name: String, title: String = "") {
         // in a section the row's own title ("URL"), as the page has it; the form's label names its group too ("Settings: URL")
         val f = fields[name]?.let { if (title.isNotEmpty()) it.copy(label = title) else it } ?: return
-        FieldRow(f, edits[name], ofOne, wrong[name], enabled = !busy) { change -> if (change == null) edits.remove(name) else edits[name] = change }
+        FieldRow(f, edits[name], ofOne, wrong[name], enabled = !busy, ways) { change -> if (change == null) edits.remove(name) else edits[name] = change }
     }
     if (open != null) {
         var folds by rememberSaveable(open.key) { mutableStateOf(listOf<String>()) }
