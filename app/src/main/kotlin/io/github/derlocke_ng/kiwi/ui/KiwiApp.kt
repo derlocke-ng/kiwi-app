@@ -1212,6 +1212,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
                         onAbout = { navController.navigate("${Destination.More.route}/about") },
+                        onAppLog = { navController.navigate("${Destination.More.route}/log") },
                         areas = null,
                     )
                 }
@@ -1223,9 +1224,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }
                 composable("${Destination.More.route}/log") {
                     AppLogScreen(model.appLog, onJob = { navController.navigate("job/$it") }, onClear = model::clearAppLog)
-                }
-                composable("${Destination.More.route}/computer") {
-                    OnAComputerScreen(onLink = { runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
                 }
                 composable("${Destination.More.route}/about/{text}") { entry -> LicenceScreen(entry.arguments?.getString("text").orEmpty()) }
                 composable("${Destination.More.route}/backups") {
@@ -1548,8 +1546,6 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
                         MenuEntry(stringResource(R.string.people), "grid", false) { onGo("kiwi:${Destination.More.route}/people") },
                         MenuEntry(stringResource(R.string.lock_and_notes), "lock", false) { onGo("kiwi:${Destination.More.route}") },
                         MenuEntry(stringResource(R.string.about), "help", false) { onGo("kiwi:${Destination.More.route}/about") },
-                        MenuEntry(stringResource(R.string.app_log), "pulse", false) { onGo("kiwi:${Destination.More.route}/log") },
-                        MenuEntry(stringResource(R.string.on_a_computer), "screen", false) { onGo("kiwi:${Destination.More.route}/computer") },
                     ),
                 )
             }

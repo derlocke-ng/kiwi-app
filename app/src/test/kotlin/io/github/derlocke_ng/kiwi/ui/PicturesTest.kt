@@ -394,10 +394,6 @@ class PicturesTest {
     fun licence() = picture("licence", dark = true) { LicenceScreen("kiwi") }
 
     @Test
-    @Config(qualifiers = "w411dp-h1400dp-420dpi")
-    fun onAComputer() = picture("on-a-computer", dark = true) { OnAComputerScreen {} }
-
-    @Test
     fun appLog() = picture("app-log", dark = true) {
         val at = 1_798_300_000_000L
         AppLogScreen(

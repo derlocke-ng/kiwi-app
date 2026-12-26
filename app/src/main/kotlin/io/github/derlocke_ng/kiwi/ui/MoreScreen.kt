@@ -62,6 +62,8 @@ fun MoreScreen(
     onHelp: (() -> Unit)? = null,
     onCompliance: (() -> Unit)? = null,
     onAbout: () -> Unit = {},
+    /** Kiwi's App log: every notice since it was opened. */
+    onAppLog: () -> Unit = {},
     /** Kiwi kept out of screenshots, and changing it. */
     moreNotes: Boolean = false,
     onMoreNotes: (Boolean) -> Unit = {},
@@ -93,6 +95,13 @@ fun MoreScreen(
             leadingContent = { Icon(AreaIcons["grid"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onPeople),
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.app_log)) },
+            supportingContent = { Text(stringResource(R.string.app_log_what)) },
+            leadingContent = { Icon(AreaIcons["pulse"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onAppLog),
         )
 
         Text(
