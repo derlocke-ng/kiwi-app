@@ -97,7 +97,16 @@ fun SettingsScreen(
     }
     // the page's layout: a section opened from the list of sections, back to the list first
     val layout = read?.layout
-    var section by rememberSaveable(host) { mutableStateOf(start) }
+    var section by rememberSaveable(host) { mutableStateOf<String?>(null) }
+    // a link of the page to one section (`?section=`): opened once its layout came, by the name the page gives it now
+    var started by rememberSaveable(host) { mutableStateOf(start.isNullOrEmpty()) }
+    LaunchedEffect(layout) {
+        if (!started && layout != null) {
+            started = true
+            val key = layout.at.ifEmpty { start.orEmpty() }
+            if (layout.sections.any { it.key == key }) section = key
+        }
+    }
     val inSection = layout?.sections?.firstOrNull { it.key == section }
     BackHandler(inSection != null) { section = null }
     // what was wrong is shown: its section open, as the page does (`at`)

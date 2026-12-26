@@ -75,12 +75,13 @@ sealed interface Change {
  * the form and hands over what the owner typed.
  */
 object Settings {
-    fun read(api: ControlApi, host: String?): SettingsForm {
+    /** [section]: the one asked for (a link of the page), which the page names as it is now. */
+    fun read(api: ControlApi, host: String?, section: String? = null): SettingsForm {
         if (host != null && !isControllerName(host)) throw KiwiException(Problem.BadName)
         val form = of(answered(api.call("GET", "/api/settings" + (host?.let { "?host=$it" } ?: ""))))
         // the page's layout (kiwi-server 2.4xx): where it cannot be read, Kiwi's own as before
         val layout = try {
-            SettingsPages.of(Places.read(api, SettingsPages.path(host))?.place)
+            SettingsPages.of(Places.read(api, SettingsPages.path(host, section))?.place)
         } catch (e: KiwiException) {
             if (e.problem == Problem.LoggedOut) throw e
             null

@@ -26,7 +26,8 @@ sealed interface SettingsItem {
  * a list, each with its groups. Kiwi draws the fields from `/api/settings` by their names, and saves there: only the layout
  * is the page's. [only]: the label of the page's switch for what this machine sets itself (null for Network settings).
  */
-data class SettingsLayout(val items: List<SettingsItem>, val only: String?, val said: String) {
+/** [at]: the section the page opens at, where it was asked for one (`?section=`, an older name taken as it is now). */
+data class SettingsLayout(val items: List<SettingsItem>, val only: String?, val said: String, val at: String = "") {
     val sections: List<SettingsItem.Section> get() = items.filterIsInstance<SettingsItem.Section>()
 
     /** Every field's name in [s], in its order, the folded ones too. */
@@ -43,6 +44,9 @@ data class SettingsLayout(val items: List<SettingsItem>, val only: String?, val 
 
 object SettingsPages {
     /** The place of a machine's settings, or of every machine's (Network settings). */
+    fun path(host: String?, section: String? = null): String =
+        path(host) + (section?.takeIf { it.isNotEmpty() }?.let { "?section=" + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: "")
+
     fun path(host: String?): String = host?.let { "/hosts/$it/settings" } ?: "/settings"
 
     /** The layout in a place's parts; null where it has none (a control node from before, or none at all). */
@@ -67,7 +71,7 @@ object SettingsPages {
         val kept = items.filterIndexed { i, it -> it !is SettingsItem.Heading || items.getOrNull(i + 1) is SettingsItem.Section }
         if (kept.none { it is SettingsItem.Section }) return null
         val only = (pages["only"] as? JsonObject)?.str("label")?.takeIf { it.isNotEmpty() }
-        return SettingsLayout(kept, only, pages.str("said"))
+        return SettingsLayout(kept, only, pages.str("said"), pages.str("at"))
     }
 
     private fun rows(e: Any?): List<SettingsRow> = (e as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { r ->

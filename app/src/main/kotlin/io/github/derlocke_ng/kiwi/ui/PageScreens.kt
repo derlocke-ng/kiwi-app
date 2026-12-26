@@ -469,14 +469,24 @@ private val PAGE_ROUTES = mapOf(
 internal fun kiwiRoute(to: String): String? {
     if ('#' in to) return null
     val path = to.substringBefore('?').trimEnd('/').ifEmpty { if (to.startsWith("/")) "/" else "" }
-    PAGE_ROUTES[path]?.let { return it }
+    PAGE_ROUTES[path]?.let { return if (it.endsWith("settings")) it + sectionOf(to) else it }
+    // a machine's settings by their own address (a setup step, Disk unlock's Allowed networks)
+    Regex("^/hosts/([a-z0-9][a-z0-9-]{0,62})/settings$").find(path)?.let { return "machines/${it.groupValues[1]}/settings" + sectionOf(to) }
     // Restore… at a machine: the page's is HTML only, Kiwi has the screen itself
     Regex("^/backups/([a-z0-9][a-z0-9-]{0,62})$").find(path)?.let { return "machines/${it.groupValues[1]}/snapshots" }
     val name = Regex("^/(?:hosts|machines)/([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: Regex("^logins:([A-Za-z0-9._-]{1,64})$").find(path)?.groupValues?.get(1)
         ?: return null
     // its Settings tab is a page of its own in Kiwi
-    return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" else "machines/$name"
+    return if (Regex("[?&]tab=settings(&|$)").containsMatchIn(to)) "machines/$name/settings" + sectionOf(to) else "machines/$name"
+}
+
+/** The settings section a link of the page names (`?section=base:Machine`), for Kiwi's route: "" where it names none. */
+internal fun sectionOf(to: String): String {
+    val raw = Regex("[?&]section=([^&#]*)").find(to)?.groupValues?.get(1) ?: return ""
+    val name = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault("")
+    if (name.isEmpty() || name.length > 80 || name.any { it.isISOControl() }) return ""
+    return "?section=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
 }
 
 /** What a machine's page leads to and Kiwi has itself: folds of the page (`/hosts/NAME#rebuild`), which are no place, and the Move page, HTML only. */

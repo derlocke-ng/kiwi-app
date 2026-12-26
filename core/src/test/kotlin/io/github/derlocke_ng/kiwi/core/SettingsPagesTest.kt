@@ -41,4 +41,13 @@ class SettingsPagesTest {
         assertEquals("/hosts/quince/settings", SettingsPages.path("quince"))
         assertEquals("/settings", SettingsPages.path(null))
     }
+
+    @Test
+    fun theSectionAskedFor() {
+        assertEquals("/hosts/quince/settings?section=base%3ADisk%20unlock", SettingsPages.path("quince", "base:Disk unlock"))
+        assertEquals("/settings", SettingsPages.path(null, ""))
+        val layout = SettingsPages.of(place("""{"parts": [{"kind": "pages", "at": "base:Disk unlock", "items": [
+            {"key": "base:Disk unlock", "title": "Disk unlock", "parts": [{"kind": "group", "rows": [{"title": "At boot", "field": {"name": "nbde.leash"}}]}]}]}]}"""))!!
+        assertEquals("base:Disk unlock", layout.at)
+    }
 }
