@@ -48,7 +48,8 @@ The device that showed the QR code, and Kiwi on every other controller, asks
   and make a new code.
 
 Nobody answers within 15 minutes: the request runs out. With Kiwi closed, a
-notification asks. You may close Kiwi on the new phone while it waits; it
+notification asks, but Android may bring it late: open Kiwi on a phone that is
+in, and the request is there. You may close Kiwi on the new phone while it waits; it
 goes on waiting when you open it again.
 
 The QR code brings a one-time VPN along, so this works from anywhere. Kiwi then

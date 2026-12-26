@@ -1249,6 +1249,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         name = name,
                         device = model.device,
                         thisPhone = name == vpn?.seen?.name,
+                        blocks = vpn?.seen?.blocks == true,
                         onRead = { model.readDevice(name) },
                         onThrough = { everything ->
                             // this phone's own place: its new config goes to its running VPN too

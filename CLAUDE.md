@@ -409,7 +409,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **A master by a DNS name is followed** (kiwi-server's `docs/design/master-at-home.md`, backlog 476; `Follow` in core): while it
   is silent (the exit by `Answers`, another by its handshake) its name is asked every 10 s, through a master that answers, else at
   the DNS servers of the phone's own networks; another address goes behind the same interface (`Engine.moved`). An answer that holds
-  the address in use changes nothing; a minute between moves. As kiwi-server's machine agent (`follow`).
+  the address in use changes nothing; a minute between moves. As kiwi-server's machine agent (`follow`). A name not found
+  when the tunnel starts (a phone just started) leaves that master without an address, not the VPN off: it is asked at once.
 - **Removed on the control node** (`VpnSeen.removed`): every master silent (`quiet`), Kiwi asks for its own device once a
   minute, which gets through on the control node's Wi-Fi; its 404 is said on the VPN's page, with Add it again. `quiet` stays
   until a master answers, over a tunnel started anew too, and no way home is tried meanwhile.

@@ -37,7 +37,10 @@ fun Scanner(onText: (String) -> Unit, modifier: Modifier = Modifier) {
         val main = ContextCompat.getMainExecutor(context)
         val reading = Executors.newSingleThreadExecutor()
         val cameras = ProcessCameraProvider.getInstance(context)
+        // the camera may come after the scanner went (Back pressed at once): then it is not taken at all
+        var gone = false
         cameras.addListener({
+            if (gone) return@addListener
             val preview = Preview.Builder().build().apply { setSurfaceProvider(view.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -63,6 +66,7 @@ fun Scanner(onText: (String) -> Unit, modifier: Modifier = Modifier) {
             }
         }, main)
         onDispose {
+            gone = true
             if (cameras.isDone) runCatching { cameras.get().unbindAll() }
             reading.shutdown()
         }

@@ -167,6 +167,9 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         }
     }
 
+    /** The start after the app's process began is over: tried, or nothing to start (a receiver waits for it). */
+    val settled = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     init {
         scope.launch {
             oneAtATime.withLock {
@@ -181,9 +184,10 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
                 oneAtATime.withLock { if (store.unreadable) load() }
             }
             // the app was stopped with the VPN on: on again, where the owner once allowed it
-            if (kept?.on == true && consent() == null) switch(true)
+            if (kept?.on == true && consent() == null) change { it?.copy(on = true) }
             // on by itself: the service that watches the phone's networks takes it from there
             if (kept?.home != null) AutoService.start(app)
+            settled.complete(Unit)
         }
     }
 
@@ -448,8 +452,9 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
         val wanted = ByItself.wanted(where, held || nodeMayBeHere()) ?: return
         // wanted and up, or not wanted and off: nothing to do; wanted, on, but down (it failed): tried again
         if (wanted == now.on && (!wanted || up)) return
-        // off at a site would leave a phone that blocks everything without a VPN with no network at all
-        if (!wanted && blocks) return
+        // off at a site would leave a phone that blocks everything without a VPN with no network at all; and Android holds
+        // it on by itself (Always-on): the owner wants it on everywhere, and both would only fight over it
+        if (!wanted && (blocks || always)) return
         if (wanted && consent() != null) {
             // it cannot ask from behind the scenes: the owner allows it on the VPN's screen
             seen = seen.copy(problem = Problem.VpnNotAllowed, detail = null)
@@ -782,7 +787,10 @@ class KiwiVpn(private val app: Context, private val store: VpnStore = VpnStore(F
     private fun lookAtNames(wire: Wire, current: Int, quiet: Boolean, heard: List<Long?>, started: Long) {
         if (following?.isActive == true) return
         val now = System.currentTimeMillis()
-        val silent = wire.peers.indices.filter { Follow.silent(it, current, quiet, heard, now, started) }
+        // one whose name was not found when the tunnel started has no address at all: asked at once
+        val silent = wire.peers.indices.filter {
+            Follow.silent(it, current, quiet, heard, now, started) || Follow.nameOf(wire.peers[it].endpoint).let { n -> n.isNotEmpty() && engine.dialled(n) == "" }
+        }
         val names = silent.mapNotNull { i -> Follow.nameOf(wire.peers[i].endpoint).takeIf { it.isNotEmpty() }?.let { i to it } }
         if (names.isEmpty() || !online()) return
         val due = names.filter { (_, name) -> follow.due(name, now) }

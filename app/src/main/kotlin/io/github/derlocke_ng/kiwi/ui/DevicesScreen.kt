@@ -224,9 +224,15 @@ fun DeviceScreen(
     onRead: () -> Unit,
     onThrough: (everything: Boolean) -> Unit,
     onRemove: () -> Unit,
+    blocks: Boolean = false,
 ) {
     LaunchedEffect(name) { if (device.value?.name != name) onRead() }
     var removing by rememberSaveable { mutableStateOf(false) }
+    // this phone blocks all that goes beside its VPN: a split tunnel leaves it without the Internet, asked first as on the VPN's page
+    var splitting by rememberSaveable { mutableStateOf(false) }
+    if (splitting) {
+        ConfirmAction(R.string.vpn_split_blocks_ask, onYes = { splitting = false; onThrough(false) }, onNo = { splitting = false })
+    }
     if (removing) {
         ConfirmAction(
             if (thisPhone) R.string.confirm_remove_this_phone else R.string.confirm_remove_device,
@@ -262,7 +268,9 @@ fun DeviceScreen(
             Heading(R.string.vpn_through)
             for (way in Through.entries) {
                 val selected = (way == Through.Network) == info.split
-                ThroughRow(way, selected = selected, enabled = !device.loading && !selected) { onThrough(way == Through.Everything) }
+                ThroughRow(way, selected = selected, enabled = !device.loading && !selected) {
+                    if (way == Through.Network && thisPhone && blocks) splitting = true else onThrough(way == Through.Everything)
+                }
             }
             Text(
                 text = stringResource(R.string.device_through_after),
