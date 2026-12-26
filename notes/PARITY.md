@@ -31,8 +31,6 @@ entry, against Kiwi v0.1.586. Kiwi draws a place from its JSON (`Places`), so "s
 
 | Where | What Kiwi does | Whose |
 |---|---|---|
-| Compliance's Documents for audits (`/settings#documents`) | opens Network settings at its list, not the section | Kiwi |
-| A desktop's Install settings (`?tab=settings#install`) | opens the tab at its top | Kiwi |
 | Devices' CA certificate (`/api/client/ca?download=1`, `type: page`) | nothing comes: Kiwi asks it as something shown once | kiwi-server: `type: download` |
 | A machine's Settings: Disks (`/hosts/NAME/disks`) | the page inside Kiwi | kiwi-server: HTML only |
 | Network settings' status page (`/status`) | the page inside Kiwi | by design: a page for everyone |
