@@ -130,6 +130,7 @@
     <string name="units_failed">kiwi-server units: %1$d, %2$d failed</string>
     <string name="confirm_stop">Stop %1$s on %2$s? It stays stopped until you start it, or the machine reboots.</string>
     <string name="backups">Backups</string>
+    <string name="row_backup">Backup %1$s</string>
     <string name="backups_what">Every app is backed up by itself, every night.</string>
     <string name="bring_something_back">Restore</string>
     <string name="bring_back_on">Restore on %1$s</string>
@@ -672,6 +673,10 @@
     </plurals>
     <string name="notifications">Notifications</string>
     <string name="notes_more">More notifications</string>
+    <string name="restart_title">%1$s restarted</string>
+    <string name="restart_by_tang">Nobody planned it. Its disk opened by Tang.</string>
+    <string name="restart_by_tpm">Nobody planned it. Its disk opened by its TPM.</string>
+    <string name="restart_by_itself">Nobody planned it. Its disk opened by itself.</string>
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_removed">%1$s was removed.</string>
     <string name="notice_withdrawn">The invite is revoked.</string>
@@ -829,7 +834,7 @@
     <string name="new_page_what">Scan the QR code on its screen and answer here. Write the recovery key down.</string>
     <string name="new_open">Open kiwi.local</string>
     <string name="new_join">Answered in the browser?</string>
-    <string name="new_join_what">Then join: +, Smartphone, Open in Kiwi app.</string>
+    <string name="new_join_what">Then join: +, Smartphone, Open in Kiwi.</string>
     <string name="search_hint">Search machines, apps and services</string>
     <string name="search_none">Nothing found.\n\nTry fewer letters, or a site’s name.</string>
     <string name="search_recent">Recent searches</string>

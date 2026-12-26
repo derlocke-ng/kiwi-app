@@ -15,7 +15,21 @@ data class Wait(val name: String, val since: Long) {
  * One look with the watch token: the machines waiting, and for this phone's VPN device the masters whose
  * WireGuard key is being rotated ([next]; null where the control node did not say: older, or no such device).
  */
-data class Watched(val waiting: List<Wait>, val next: List<NextKey>?, val down: List<Down> = emptyList(), val alerts: List<Alert>? = null, val joining: List<JoinWait>? = null)
+data class Watched(
+    val waiting: List<Wait>,
+    val next: List<NextKey>?,
+    val down: List<Down> = emptyList(),
+    val alerts: List<Alert>? = null,
+    val joining: List<JoinWait>? = null,
+    /** Back from a restart nobody planned, unlocked without a person (kiwi-server 2.439); null from an older one. */
+    val restarted: List<Restart>? = null,
+)
+
+/** A machine back from a restart nobody planned, its disk opened by [how] (`tang`, `tpm`; "" not known), [at] when it started. */
+data class Restart(val host: String, val at: Long, val how: String) {
+    /** This restart, apart from another of the same machine. */
+    val key: String get() = "$host@$at"
+}
 
 /**
  * The machines waiting for unlock, asked while Kiwi is locked (the owner, 18 Dec 2026). The controller key rests
@@ -61,11 +75,24 @@ object Watch {
                 Alert.of(answer.json),
                 // new controllers that wait for a yes (kiwi-server 953): left out by an older one
                 if ("joining" in answer.json) Joins.of(answer.json, "joining") else null,
+                if ("restarted" in answer.json) restartsOf(answer.json) else null,
             )
             401, 403, 404 -> null
             else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
         }
     }
+
+    /** `restarted` of the watch's answer: a host that is no name, or a time that is none, is left out. */
+    fun restartsOf(json: JsonObject): List<Restart> = (json["restarted"] as? JsonArray).orEmpty().mapNotNull { r ->
+        val o = r as? JsonObject ?: return@mapNotNull null
+        val host = o.text("host")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
+        val at = (o["at"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong()?.takeIf { it > 0 } ?: return@mapNotNull null
+        Restart(host, at, o.text("how")?.takeIf { Regex("[a-z0-9-]{1,20}").matches(it) }.orEmpty())
+    }.take(50)
+
+    /** Of the restarts [now], those not told yet ([told] by [Restart.key]), and what counts as told from now on. */
+    fun restartNews(now: List<Restart>, told: Set<String>): Pair<List<Restart>, Set<String>> =
+        now.filter { it.key !in told } to now.map { it.key }.toSet()
 
     /** The list `waiting` of [json], as the look and the stream of changes give it. */
     fun waitingOf(json: JsonObject): List<Wait> = (json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->

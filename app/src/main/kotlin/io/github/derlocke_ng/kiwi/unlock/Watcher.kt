@@ -26,6 +26,7 @@ import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.Restart
 import io.github.derlocke_ng.kiwi.core.Watch
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
 import io.github.derlocke_ng.kiwi.replaceWith
@@ -194,6 +195,7 @@ object Watcher {
         looked?.next?.let { next -> runCatching { runBlocking { vpn?.learnNext(next) } } }
         looked?.alerts?.let { tellAlerts(context, it) }
         looked?.joining?.let { tellJoining(context, it) }
+        looked?.restarted?.let { tellRestarted(context, it) }
         val waiting = looked?.waiting
         if (waiting == null) {
             // withdrawn (the controller removed or the store rekeyed): the next login asks for a new one
@@ -312,6 +314,37 @@ object Watcher {
     }
 
     /**
+     * Machines back from a restart nobody planned that unlocked themselves (kiwi-server 2.439): nobody is needed, so only
+     * with More notifications on, in that channel, one note per restart. The tap opens the machine.
+     */
+    private fun tellRestarted(context: Context, now: List<Restart>) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val (news, told) = Watch.restartNews(now, prefs.getStringSet("restarted", emptySet()).orEmpty())
+        val notes = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!mayTell(notes)) return
+        prefs.edit().putStringSet("restarted", told).apply()
+        if (inFront || !more(context)) return
+        notes.createNotificationChannel(NotificationChannel(CHANNEL_MORE, context.getString(R.string.notes_more), NotificationManager.IMPORTANCE_DEFAULT))
+        news.take(ODD_AT_ONCE).forEach { r ->
+            val open = Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN, MainActivity.OPEN_MACHINE)
+                .putExtra(MainActivity.MACHINE, r.host)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val tap = PendingIntent.getActivity(context, ("r" + r.host).hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val how = when (r.how) {
+                "tang" -> R.string.restart_by_tang
+                "tpm" -> R.string.restart_by_tpm
+                else -> R.string.restart_by_itself
+            }
+            val note = Notification.Builder(context, CHANNEL_MORE).setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(context.getString(R.string.restart_title, r.host))
+                .setContentText(context.getString(how))
+                .setContentIntent(tap).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS).build()
+            runCatching { notes.notify(RESTART + r.host, 1, note) }
+        }
+    }
+
+    /**
      * Whether Android lets Kiwi show notifications at all. Where it does not, nothing counts as told: allowed later, what
      * still waits is told then. (A channel the owner turned off is their answer: it counts.)
      */
@@ -371,6 +404,7 @@ object Watcher {
     private const val CHANNEL_ODD = "odd"
     private const val CHANNEL_JOIN = "joining"
     private const val JOIN = "j "
+    private const val RESTART = "r "
     private const val ODD_AT_ONCE = 3
     private const val NOTES = "notifications"
     private const val BACK = "back"

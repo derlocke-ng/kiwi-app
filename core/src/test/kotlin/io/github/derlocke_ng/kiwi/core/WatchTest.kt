@@ -76,4 +76,17 @@ class WatchTest {
         // nothing waits: nothing kept
         assertEquals(emptySet<String>(), Watch.news(emptyList(), nowTold).second)
     }
+
+    @Test
+    fun `a restart nobody planned is taken as it may stand, and told once`() {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"restarted": [{"host": "quince", "at": 1766700000, "how": "tang"}, {"host": "../x", "at": 5, "how": ""},
+            {"host": "nashi", "at": "soon", "how": "tpm"}, {"host": "yuzu", "at": 1766700100, "how": "<b>"}]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        val now = Watch.restartsOf(json)
+        assertEquals(listOf(Restart("quince", 1766700000, "tang"), Restart("yuzu", 1766700100, "")), now)
+        val (first, told) = Watch.restartNews(now, emptySet())
+        assertEquals(2, first.size)
+        assertEquals(emptyList<Restart>(), Watch.restartNews(now, told).first)
+    }
 }
