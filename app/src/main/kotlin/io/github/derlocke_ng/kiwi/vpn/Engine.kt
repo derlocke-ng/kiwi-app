@@ -102,8 +102,11 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         val old = handle
         val oldTun = tun
         val before = if (old == NONE) emptySet() else interfaces()
+        // in place of a tunnel that is up: no keepalive, as in [again]; its first handshake would run into the old
+        // one before its socket is let past the VPN, and the next comes 5 s later (a join's switch, 26 Dec 2026)
+        val quiet = old != NONE
         val mine = service.builder(config).establish() ?: throw BackendException(Reason.TUN_CREATION_ERROR)
-        val made = Native.turnOn(NAME, mine.dup().detachFd(), go)
+        val made = Native.turnOn(NAME, mine.dup().detachFd(), if (quiet) held(go) else go)
         if (made < 0) {
             // Android's side already is the new one, with nobody behind it: the old one cannot be had back
             if (old != NONE) Native.turnOff(old)
@@ -117,7 +120,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         }
         handle = made
         tun = mine
-        unasked = false
+        unasked = quiet
         told = seen
         now = text
         serving = service
