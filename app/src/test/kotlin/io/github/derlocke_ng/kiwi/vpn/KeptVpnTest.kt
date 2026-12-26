@@ -123,7 +123,7 @@ class KeptVpnTest {
     private class Refusing(private val onChange: (Boolean) -> Unit) : Tunnels {
         var refuse: (String) -> Boolean = { false }
         var running: String? = null
-        override var unasked = false
+        override val unasked = false
         override fun up(text: String) {
             if (refuse(text)) throw com.wireguard.android.backend.BackendException(com.wireguard.android.backend.BackendException.Reason.TUN_CREATION_ERROR)
             running = text

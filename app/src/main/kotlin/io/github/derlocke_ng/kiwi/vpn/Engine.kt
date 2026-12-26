@@ -43,7 +43,7 @@ import java.util.concurrent.TimeoutException
 /** What [KiwiVpn] asks of the tunnel: [Engine] on a phone, another in a test. */
 interface Tunnels {
     /** Whether the handshakes still wait for the first thing sent (no keepalive set). */
-    var unasked: Boolean
+    val unasked: Boolean
     fun up(text: String)
     fun down()
     fun stats(): Map<String, PeerStats>
