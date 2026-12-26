@@ -103,4 +103,49 @@ class ProvisionTest {
             }.problem)
         }
     }
+
+    @Test
+    fun `a board's image comes by the download act, breaks off, goes on where it stopped and is checked`() {
+        FakeControlNode().use { node ->
+            node.board = ByteArray(5_000_000) { (it * 7 % 253).toByte() }
+            node.boardBreaksAt = 2_000_000
+            val api = loggedIn(node)
+            val act = Places.act(api, "board-image:papaya", "/hosts/papaya") as Act.Fetch
+            assertEquals("/api/files/papaya-board.img.xz", act.path)
+            assertEquals("papaya-board.img.xz", act.name)
+            assertEquals(5_000_000L, act.size)
+            assertEquals(sha256Of(node.board.inputStream()), act.sha256)
+
+            // the connection breaks after 2 MB: what came is kept, never held as a whole
+            val got = ByteArrayOutputStream()
+            val open = { append: Boolean -> if (!append) got.reset(); got }
+            assertThrows(Exception::class.java) { api.download(act.path, 0, open, { _, _ -> }, { false }, act.sha256, Problem.NoFile) }
+            val had = got.size()
+            assertTrue(had in 1..4_999_999)
+            // again: from there on
+            var last = 0L
+            val fetched = api.download(act.path, had.toLong(), open, { done, _ -> last = done }, { false }, act.sha256, Problem.NoFile)
+            assertFalse(fetched.restarted)
+            assertEquals(5_000_000L, last)
+            assertArrayEquals(node.board, got.toByteArray())
+            assertEquals(act.sha256, sha256Of(got.toByteArray().inputStream()))
+
+            // gone from the control node meanwhile: said so, not "no install media"
+            node.board = ByteArray(0)
+            assertEquals(Problem.NoFile, assertThrows(KiwiException::class.java) {
+                api.download(act.path, 0, { ByteArrayOutputStream() }, { _, _ -> }, { false }, missing = Problem.NoFile)
+            }.problem)
+        }
+    }
+
+    @Test
+    fun `the download act's file name and sum are taken only as they may stand`() {
+        fun of(j: String) = Places.actOf(kotlinx.serialization.json.Json.parseToJsonElement(j)) as? Act.Fetch
+        assertEquals("kiwi-download", of("""{"download": "/api/files/x/", "name": "../../etc"}""")!!.name)
+        assertEquals("b.img", of("""{"download": "/api/files/b.img", "name": ".hidden"}""")!!.name)
+        assertEquals("", of("""{"download": "/f", "sha256": "nope"}""")!!.sha256)
+        assertEquals(0L, of("""{"download": "/f", "size": -3}""")!!.size)
+        assertEquals(null, of("""{"download": "https://elsewhere.example/f"}"""))
+        assertEquals(null, of("""{"download": "//elsewhere.example/f"}"""))
+    }
 }

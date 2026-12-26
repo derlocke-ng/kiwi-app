@@ -449,6 +449,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onSpare = model::askTakeOver,
                     dialing = model.dials?.addresses.orEmpty().filter { it.may },
                     onDialing = model::askAllow,
+                    // a file of the download act: how far, then Open with and Share (install media have their own place)
+                    fetch = model.mediaFetch?.takeIf { it.name.startsWith("file:") },
+                    onFetchStop = model::stopMediaFetch,
+                    onFetchAgain = { f -> model.fetchFile(f) },
+                    onFetchSeen = model::mediaFetchSeen,
                 )
             }
         },
@@ -613,6 +618,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 job = toJob,
                 busy = model.placeBusy,
                 fetch = { name -> model.fetchMedia(name) },
+                fetchFile = model::fetchFile,
                 save = { path ->
                     saving = path
                     val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
@@ -885,6 +891,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             when (val act = f.act) {
                                 is io.github.derlocke_ng.kiwi.core.Act.Open -> { navController.popBackStack(); openPlace(act.to) }
                                 is io.github.derlocke_ng.kiwi.core.Act.Download -> placeWays.save(act.path)
+                                is io.github.derlocke_ng.kiwi.core.Act.Fetch -> model.fetchFile(act)
                                 // a job or a form the page sends: asked first, in the page's words where it has some
                                 is io.github.derlocke_ng.kiwi.core.Act.Send -> foundAsked = f
                                 else -> {}

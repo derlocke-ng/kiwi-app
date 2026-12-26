@@ -35,6 +35,12 @@ sealed interface Act {
     data class Download(val path: String) : Act
     data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act
     data class Copy(val text: String) : Act
+
+    /**
+     * A big file (a board's image, a backup) fetched into the phone's Downloads (kiwi-server's download act): from [path]
+     * with the token, resumed where it stopped, checked by [sha256] at the end. [name]: the file's name there.
+     */
+    data class Fetch(val path: String, val name: String, val size: Long, val sha256: String) : Act
 }
 
 /** What sending a form led to: a job to follow, another place, or the page's words of what went wrong. */
@@ -104,6 +110,11 @@ object Places {
     /** {href} or {post, fields, confirm} or {get} or {copy}, as page_act says it; anything else (or a foreign link): none. */
     fun actOf(e: JsonElement?): Act? {
         val o = e as? JsonObject ?: return null
+        o.str("download").takeIf { it.isNotEmpty() }?.let { path ->
+            if (!pathOk(path)) return null
+            val sum = o.str("sha256").lowercase().takeIf { Regex("[0-9a-f]{64}").matches(it) }.orEmpty()
+            return Act.Fetch(path, fileName(o.str("name"), path), o.str("size").toLongOrNull()?.coerceAtLeast(0) ?: 0, sum)
+        }
         o.str("href").takeIf { it.isNotEmpty() }?.let { to ->
             // said by its type (kiwi-server 2.411); an older control node's network backup is known by its path
             if (pathOk(to) && (o.str("type") == "download" || to == NETWORK_BACKUP)) return Act.Download(to)
@@ -143,6 +154,12 @@ object Places {
     }
 
     /** The address without the token of its one sentence (`answer=`): the same place, read again and again. */
+    /** A file's name as it may stand in Downloads: no folder, nothing hidden, no odd signs; else the path's last part. */
+    fun fileName(name: String, path: String): String {
+        fun ok(n: String) = n.takeIf { Regex("[A-Za-z0-9][A-Za-z0-9._+()-]{0,119}").matches(it) && ".." !in it }
+        return ok(name) ?: ok(path.substringBefore('?').substringAfterLast('/')) ?: "kiwi-download"
+    }
+
     fun withoutAnswer(to: String): String = Regex("([?&])answer=[^&#]*(&?)").replace(to) { if (it.groupValues[2].isEmpty()) "" else it.groupValues[1] }
 
     /** What was done, in the control node's words: said to the first who reads the address with its token, a place or not. */

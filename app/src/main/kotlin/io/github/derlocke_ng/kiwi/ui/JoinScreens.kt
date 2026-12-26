@@ -83,6 +83,7 @@ fun Problem.text(): Int = when (this) {
     Problem.LanTooBig -> R.string.problem_lan_too_big
     Problem.LanV6Only -> R.string.problem_lan_v6_only
     Problem.NoMedia -> R.string.problem_no_media
+    Problem.NoFile -> R.string.problem_no_file
     Problem.MediaBuilding -> R.string.problem_media_building
     Problem.Stopped -> R.string.problem_stopped
     Problem.WrongSum -> R.string.problem_wrong_sum
