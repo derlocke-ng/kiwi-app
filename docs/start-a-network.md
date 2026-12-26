@@ -1,4 +1,4 @@
-# Start a network from the phone
+# Start a new network from the phone
 
 You can set up a new Kiwi Network with a phone and without any other computer.
 This page is the phone's part. What to buy, how to answer the questions and what
@@ -17,7 +17,7 @@ comes afterwards is in kiwi-server's guide
 
 ## Make the first machine
 
-1. In Kiwi, press *Start a network*.
+1. In Kiwi, press *Start a new network*.
 2. Press *Download* to get the starter stick's file, and write it to the stick with
    EtchDroid.
 3. Put the stick and a network cable into the machine and switch it on. It

@@ -8,7 +8,7 @@ pages:
   - vpn.md: The phone's VPN
   - services.md: Open your services
   - troubleshooting.md: When something does not work
-  - start-a-network.md: Start a network
+  - start-a-network.md: Start a new network
   - machines.md: Look after the machines
   - unlock.md: Unlock a machine from the phone
   - lock.md: Kiwi's lock

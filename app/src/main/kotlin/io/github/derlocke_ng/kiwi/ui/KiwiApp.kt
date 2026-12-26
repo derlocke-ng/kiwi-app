@@ -571,6 +571,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val inviteTitle = stringResource(R.string.invite_controller)
             val inviteText = stringResource(R.string.invite_controller_text)
             val inviteNote = stringResource(R.string.invite_controller_note)
+            var foundAsked by remember { mutableStateOf<io.github.derlocke_ng.kiwi.core.PageFound?>(null) }
             val placeWays = PlaceWays(
                 act = { here, doing, then ->
                     // adding: Kiwi's own pages with their steps
@@ -660,6 +661,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             val homeAdd: (String) -> Unit = { what ->
                 when (what) {
                     "device" -> navController.navigate("add")
+                    // at the kind tapped, as the page's + does
+                    "phone", "pc" -> navController.navigate("add/kind/$what")
+                    "node", "board", "master", "router" -> navController.navigate("add/machine/" + machineKind(what))
                     "controller" -> navController.navigate("add/controller")
                     "account" -> if (usePlaces) openPlace("/accounts") else navController.navigate("${Destination.More.route}/accounts")
                     "machine" -> navController.navigate("add/machine")
@@ -837,7 +841,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         )
                     }
                 }
-                composable("add/machine") {
+                // the + menu's Node, Board, Master and Router open at their kind (kiwi-server's addflow kinds)
+                for (route in listOf("add/machine", "add/machine/{kind}")) composable(route) { entry ->
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.machineAddAgain(); fresh = false } }
                     AddMachineScreen(
@@ -848,13 +853,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
+                        startKind = entry.arguments?.getString("kind").orEmpty(),
                     )
                 }
-                composable("add") {
+                // the + menu's Smartphone and PC or laptop open at their kind
+                for (route in listOf("add", "add/kind/{kind}")) composable(route) { entry ->
                     // a new Add starts empty; turning the phone keeps what was given
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn) }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn, startKind = entry.arguments?.getString("kind").orEmpty()) }
                 composable("add/controller") {
                     // a new Add starts empty: what another Add gave once is not shown again here
                     var fresh by rememberSaveable { mutableStateOf(true) }
@@ -872,7 +879,38 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         sitesOf = { m -> placed[m.name] ?: m.site },
                         areas = everyArea(model.menuAreas),
                         onArea = { to -> navController.popBackStack(); openPlace(to) },
+                        pageFound = model.pageFound,
+                        onFindOnPage = model::findOnPage,
+                        onFound = { f ->
+                            when (val act = f.act) {
+                                is io.github.derlocke_ng.kiwi.core.Act.Open -> { navController.popBackStack(); openPlace(act.to) }
+                                is io.github.derlocke_ng.kiwi.core.Act.Download -> placeWays.save(act.path)
+                                // a job or a form the page sends: asked first, in the page's words where it has some
+                                is io.github.derlocke_ng.kiwi.core.Act.Send -> foundAsked = f
+                                else -> {}
+                            }
+                        },
                     )
+                    foundAsked?.let { f ->
+                        val act = f.act as io.github.derlocke_ng.kiwi.core.Act.Send
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { foundAsked = null },
+                            text = { Text(act.confirm.ifEmpty { f.title.trimEnd('…') + "?" }) },
+                            confirmButton = {
+                                androidx.compose.material3.Button(onClick = {
+                                    foundAsked = null
+                                    model.placeSend("/", act, emptyList()) { sent ->
+                                        when (sent) {
+                                            is io.github.derlocke_ng.kiwi.core.Sent.Job -> toJob(sent.id)
+                                            is io.github.derlocke_ng.kiwi.core.Sent.Place -> { navController.popBackStack(); openPlace(sent.to) }
+                                            else -> {}
+                                        }
+                                    }
+                                }) { Text(stringResource(R.string.yes)) }
+                            },
+                            dismissButton = { androidx.compose.material3.TextButton(onClick = { foundAsked = null }) { Text(stringResource(R.string.cancel)) } },
+                        )
+                    }
                 }
                 composable(Destination.Services.route) {
                     if (usePlaces) {
@@ -1174,6 +1212,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
                         onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
                         onAbout = { navController.navigate("${Destination.More.route}/about") },
+                        onAppLog = { navController.navigate("${Destination.More.route}/log") },
                         areas = null,
                     )
                 }
@@ -1182,6 +1221,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onText = { navController.navigate("${Destination.More.route}/about/$it") },
                         onLink = { runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                     )
+                }
+                composable("${Destination.More.route}/log") {
+                    AppLogScreen(model.appLog, onJob = { navController.navigate("job/$it") }, onClear = model::clearAppLog)
                 }
                 composable("${Destination.More.route}/about/{text}") { entry -> LicenceScreen(entry.arguments?.getString("text").orEmpty()) }
                 composable("${Destination.More.route}/backups") {
@@ -1568,4 +1610,11 @@ private fun BackBar(label: String) {
             }
         }
     }
+}
+
+/** The + menu's entry (areas.py's ADD) as the kind of the control node's Add a machine form (addflow's KINDS). */
+internal fun machineKind(entry: String): String = when (entry) {
+    "node" -> "home"
+    "master" -> "rented"
+    else -> entry
 }

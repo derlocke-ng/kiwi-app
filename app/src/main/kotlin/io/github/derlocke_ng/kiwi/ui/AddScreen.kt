@@ -76,6 +76,8 @@ fun AddScreen(
     addedName: String = "",
     onVpn: SessionViewModel.OnVpn? = null,
     onWatch: (String) -> Unit = {},
+    /** The kind tapped in the + menu (phone, pc): its step first, the others one Back away. */
+    startKind: String = "",
 ) {
     LaunchedEffect(Unit) { onRead() }
     if (added != null) {
@@ -84,7 +86,7 @@ fun AddScreen(
         Given(added, onDone, addedName, onVpn, onWatch)
         return
     }
-    var kind by rememberSaveable { mutableStateOf(if (startAsController) "phone" else "") }
+    var kind by rememberSaveable { mutableStateOf(startKind.ifEmpty { if (startAsController) "phone" else "" }) }
     var way by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = kind.isNotEmpty()) { if (way.isNotEmpty()) way = "" else kind = "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

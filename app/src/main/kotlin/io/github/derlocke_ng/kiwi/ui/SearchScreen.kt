@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Refresh
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.PageFound
 import io.github.derlocke_ng.kiwi.Seen
 import io.github.derlocke_ng.kiwi.core.Machine
 import io.github.derlocke_ng.kiwi.core.Service
@@ -110,6 +112,10 @@ fun SearchScreen(
     startText: String = "",
     areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry> = emptyList(),
     onArea: (String) -> Unit = {},
+    /** The page's Find: what it found for a text (actions, apps, settings), asking it, and doing one. */
+    pageFound: Pair<String, List<PageFound>> = "" to emptyList(),
+    onFindOnPage: (String) -> Unit = {},
+    onFound: (PageFound) -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf(startText) }
     // what is searched: the text a moment after the last key, or at once on the keyboard's search key
@@ -128,6 +134,9 @@ fun SearchScreen(
         }
     }
     val found = remember(seen, query) { find(seen, query, sitesOf) }
+    LaunchedEffect(query) { onFindOnPage(query) }
+    // what only the page finds: its machines, services and areas Kiwi lists itself
+    val onPage = if (pageFound.first == query) pageFound.second.filter { it.kind == "action" || it.kind == "app" || it.kind == "setting" } else emptyList()
     // the menu's own words lead there too: who looks for "backups" finds the page
     val places = remember(areas, query) { if (query.length < 2) emptyList() else areas.filter { it.title.contains(query, true) } }
     Column(Modifier.fillMaxSize()) {
@@ -157,7 +166,7 @@ fun SearchScreen(
         HorizontalDivider()
         when {
             query.length < 2 -> Recent(recent, onClearRecent) { text = it; query = it; keyboard?.hide() }
-            found.empty && places.isEmpty() -> Text(
+            found.empty && places.isEmpty() && onPage.isEmpty() -> Text(
                 stringResource(R.string.search_none),
                 Modifier.fillMaxWidth().padding(32.dp),
                 textAlign = TextAlign.Center,
@@ -197,6 +206,20 @@ fun SearchScreen(
                             leadingContent = { Letter(m.name, state.tone()) },
                             modifier = Modifier.animateItem().clickable { onMachine(m.name) },
                         )
+                    }
+                }
+                listOf("action" to R.string.find_actions, "app" to R.string.find_apps, "setting" to R.string.find_settings).forEach { (kind, label) ->
+                    val these = onPage.filter { it.kind == kind }
+                    if (these.isNotEmpty()) {
+                        item(key = "label $kind") { Label(label) }
+                        itemsIndexed(these, key = { i, f -> "f $kind $i ${f.title}" }) { _, f ->
+                            ListItem(
+                                headlineContent = { Text(f.title) },
+                                supportingContent = f.where.takeIf { it.isNotEmpty() }?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                modifier = Modifier.animateItem().clickable { onFound(f) },
+                            )
+                        }
                     }
                 }
                 if (found.services.isNotEmpty()) {

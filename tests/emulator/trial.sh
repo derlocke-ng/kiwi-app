@@ -193,8 +193,8 @@ restore() {
   quiet_notes
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
   adb shell "locksettings set-pin 1234; input keyevent 223; sleep 1; input keyevent 224; input keyevent 82; sleep 2; input text 1234; input keyevent 66" >/dev/null; sleep 3
-  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Start a network" 40 || return 1
-  reach "Start a network"; sleep 2; U shot restore-start; reach "Restore a network"; sleep 2
+  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Start a new network" 40 || return 1
+  reach "Start a new network"; sleep 2; U shot restore-start; reach "Restore a network"; sleep 2
   U edit 0 ""; adb shell "input keyevent 123; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do input keyevent 67; done"; adb shell input text "$N:8743"; adb shell input keyevent 4; sleep 1
   U tap Connect; until_seen "Is it this machine?" 30 || return 1
   U tap Same; until_seen "Network backup" 30 || return 1

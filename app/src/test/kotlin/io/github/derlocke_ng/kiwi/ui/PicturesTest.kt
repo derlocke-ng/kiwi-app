@@ -394,6 +394,20 @@ class PicturesTest {
     fun licence() = picture("licence", dark = true) { LicenceScreen("kiwi") }
 
     @Test
+    fun appLog() = picture("app-log", dark = true) {
+        val at = 1_798_300_000_000L
+        AppLogScreen(
+            listOf(
+                at to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Back, id = "nashi"),
+                at - 240_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Said, id = "The invite is revoked."),
+                at - 900_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Allowed, id = "pixel"),
+                at - 3_600_000 to io.github.derlocke_ng.kiwi.Notice(io.github.derlocke_ng.kiwi.Notice.What.Saved),
+            ),
+            {}, {},
+        )
+    }
+
+    @Test
     fun placeCompliance() = picture("place-compliance") {
         PlaceScreen("/compliance?rule=NIS2", io.github.derlocke_ng.kiwi.Shown(value = place("compliance")), {}, noWays)
     }
@@ -1090,6 +1104,16 @@ class PicturesTest {
     @Test
     fun searchFound() = picture("search-found", dark = true) {
         SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "pa")
+    }
+
+    /** With what the page's Find adds: actions, apps and settings (kiwi-server's shared index). */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun searchFoundOnPage() = picture("search-found-page", dark = true) {
+        val found = io.github.derlocke_ng.kiwi.core.Find.of(
+            kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/find.json")!!.readText()) as kotlinx.serialization.json.JsonObject,
+        )!!
+        SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "backup", pageFound = "backup" to found)
     }
 
     @Test

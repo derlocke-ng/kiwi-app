@@ -32,7 +32,7 @@ Kiwi does not move with Android's transfer, because its keys never leave a phone
 The new phone joins like any other. While you still have the old one:
 
 1. Install Kiwi on the new phone.
-2. On the old one: **+**, *Smartphone or PC*, *Smartphone*. Give the new phone a
+2. On the old one: **+**, *Smartphone*. Give the new phone a
    name of its own and turn *Controller* on.
 3. On the new one: *Join as controller*, and scan the QR code.
 4. Check on the new phone that *Overview* opens.
