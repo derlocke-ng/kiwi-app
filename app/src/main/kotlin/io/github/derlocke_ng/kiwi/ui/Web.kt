@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,9 +74,11 @@ import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.Lookup
+import io.github.derlocke_ng.kiwi.core.PageFile
 import io.github.derlocke_ng.kiwi.core.Tunnel
 import io.github.derlocke_ng.kiwi.core.isOfFleet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -116,6 +119,18 @@ fun Web(
     var menu by remember { mutableStateOf(false) }
     var tunnel by remember { mutableStateOf<Tunnel?>(null) }
 
+    // a file the page offers to keep, on its way into Downloads; the page closed, it is given up
+    var keeping by remember { mutableStateOf<Keeping?>(null) }
+    // a name of the network, or of a linked one's domain; and a certificate the one or the other's CA made for it
+    val ofAny: (String) -> Boolean = { h -> isOfNetwork(h) || linked.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } }
+    val trustedChain: (String, List<X509Certificate>) -> Boolean = { host, chain ->
+        val name = host.lowercase().trimEnd('.')
+        (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
+            linked.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, chain, host) }
+    }
+    val keepScope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+
     // a page that asks for a file to send
     var wanted by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { files ->
@@ -126,13 +141,9 @@ fun Web(
     val view = remember {
         newWebView(
             context,
-            trusted = { host, cert ->
-                val name = host.lowercase().trimEnd('.')
-                // the network's own CA first; a linked network's only for a name of its own domain
-                (isOfNetwork(host) && isOfFleet(ca, cert, host)) ||
-                    linked.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, cert, host) }
-            },
-            ofNetwork = { h -> isOfNetwork(h) || linked.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } },
+            // the network's own CA first; a linked network's only for a name of its own domain
+            trusted = { host, cert -> trustedChain(host, listOf(cert)) },
+            ofNetwork = ofAny,
             onProgress = { progress = it },
             page = { at },
             onPage = { at = it; failed = null; untrusted = false },
@@ -146,6 +157,30 @@ fun Web(
                 wanted?.onReceiveValue(null)
                 wanted = callback
                 pick.launch("*/*")
+            },
+            onKeep = { from, agent, disposition, type, bridge, view ->
+                if (keeping?.going == true) return@newWebView
+                when {
+                    // a file of another place on the Internet is the browser's, as its page would be
+                    from.startsWith("https://") && PageFile.hostOf(from)?.let(ofAny) == true -> {
+                        keeping = Keeping(keepName(disposition, from, type))
+                        val fileOf = PageFile(lookup.networkFirst(), ofAny, trustedChain)
+                        keepScope.launch { keeping = keepFetched(context, fileOf, from, agent, { closing }) { keeping = it } }
+                    }
+                    from.startsWith("data:") -> {
+                        val name = keepName(disposition, "", type)
+                        keeping = Keeping(name)
+                        keepScope.launch { keeping = keepMade(context, from, name) }
+                    }
+                    from.startsWith("blob:") -> {
+                        val name = keepName(disposition, "", type)
+                        keeping = Keeping(name)
+                        view.askForBlob(bridge, from) { data ->
+                            keepScope.launch { keeping = if (data == null) Keeping(name, failed = R.string.web_keep_too_big) else keepMade(context, data, name) }
+                        }
+                    }
+                    else -> context.openOutside(from)
+                }
             },
         )
     }
@@ -183,6 +218,7 @@ fun Web(
         }
         onDispose {
             gone = true
+            closing = true
             if (through != null && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
                 ProxyController.getInstance().clearProxyOverride(main) {}
             }
@@ -273,6 +309,13 @@ fun Web(
                 }
             }
             }
+            keeping?.let { k ->
+                KeepLine(
+                    k,
+                    onOpen = { k.saved?.let { context.openKept(it, k.type) } },
+                    onClose = { if (!k.going) keeping = null },
+                )
+            }
         }
     }
 }
@@ -296,6 +339,7 @@ private fun newWebView(
     onPage: (String) -> Unit,
     onFailed: (what: String, notTrusted: Boolean) -> Unit,
     onFiles: (ValueCallback<Array<Uri>>) -> Unit,
+    onKeep: (url: String, agent: String?, disposition: String, type: String, bridge: KeepBridge, view: WebView) -> Unit,
 ): WebView = WebView(context).apply {
     // as tall and wide as its place: left to itself a web view grows with the page, and a page cannot centre anything
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -355,8 +399,10 @@ private fun newWebView(
             return true
         }
     }
-    // what a page offers to keep goes to the browser: this app keeps no files
-    setDownloadListener { from, _, _, _, _ -> context.openOutside(from) }
+    // what a page offers to keep is fetched by Kiwi, into Downloads: the browser does not know the network's CA
+    val bridge = KeepBridge()
+    addJavascriptInterface(bridge, KEEP_BRIDGE)
+    setDownloadListener { from, agent, disposition, type, _ -> onKeep(from, agent, disposition.orEmpty(), type.orEmpty(), bridge, this) }
 }
 
 /** The certificate itself, which the phone hands over in its own wrapping. */

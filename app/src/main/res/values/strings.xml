@@ -550,6 +550,14 @@
     <string name="reload">Refresh</string>
     <string name="in_browser">Open in the browser</string>
     <string name="page_fails">This page does not open here.</string>
+    <string name="web_keeping">Saving in Downloads…</string>
+    <string name="web_keeping_of">%1$s of %2$s</string>
+    <string name="web_kept">Saved in Downloads</string>
+    <string name="web_kept_open">Open</string>
+    <string name="web_keep_untrusted">Not saved: its certificate is not the network\'s.</string>
+    <string name="web_keep_failed">Not saved: the file did not come whole.</string>
+    <string name="web_keep_too_big">Not saved: a file the page made is kept up to 16 MB.</string>
+    <string name="web_keep_no_room">Not saved: Downloads did not take it.</string>
     <string name="page_not_trusted">Its certificate is not from the network\'s CA, or not for this name.</string>
 
     <string name="join_title">Join as controller</string>

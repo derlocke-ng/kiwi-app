@@ -1854,4 +1854,14 @@ class PicturesTest {
             }
         }
     }
+
+    @Test
+    fun webKeep() = picture("web-keep", dark = true) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            KeepLine(Keeping("Holiday 2026.zip", done = 41_000_000, whole = 118_000_000), {}, {})
+            KeepLine(Keeping("export.csv"), {}, {})
+            KeepLine(Keeping("Holiday 2026.zip", 118_000_000, 118_000_000, saved = android.net.Uri.parse("content://media/external/downloads/7"), type = "application/zip"), {}, {})
+            KeepLine(Keeping("report.pdf", failed = io.github.derlocke_ng.kiwi.R.string.web_keep_untrusted), {}, {})
+        }
+    }
 }
