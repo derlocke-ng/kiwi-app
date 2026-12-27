@@ -2,6 +2,7 @@
 # trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
+# With "faults": every screen while the control node is silent, slow, busy, refuses the phone or shows another CA (faults.txt).
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -150,6 +151,43 @@ walk() {
   done
 }
 
+# faults: what Kiwi says on every screen while the control node's front plays a fault (front.py), and that it comes back
+AREAS=(Activity Devices Accounts "Access rules" "Linked networks" Backups "Recovery plan" "Disk unlock" Controllers "Network settings" "Module sources" Compliance)
+other_ca() {
+  local d="$W/io/tls-other"; mkdir -p "$d"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Another CA" -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=control.papaya.home" -keyout "$d/privkey.pem" -out "$d/r.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:control.papaya.home,DNS:control-spare.papaya.home,DNS:status.papaya.home' > "$d/ext"
+  openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
+  cat "$d/leaf.pem" "$d/ca.pem" > "$d/fullchain.pem"; rm -f "$d/ca.key"
+}
+seen() { local at; at=$(echo "$2" | tr 'A-Z ' 'a-z-'); U shot "$1-$at"; { echo "== $1 · $2"; U ls; } >> "$W/faults.txt"; }
+screens() {
+  local f=$1 wait=$2 area
+  for area in Overview Machines Services; do U tap "$area"; sleep "$wait"; seen "$f" "$area"; done
+  for area in "${AREAS[@]}"; do menu "$area"; sleep "$wait"; seen "$f" "$area"; done
+  # what is sent: Check now on Overview, and on a machine's page
+  U tap Overview; sleep 2; U tap "Check now" && { sleep "$wait"; seen "$f" "check now"; }
+  U tap Machines; sleep 3; U tap cobbler && { sleep "$wait"; seen "$f" "machine"; U tap "Check now" && { sleep "$wait"; seen "$f" "machine check now"; }; adb shell input keyevent 4; sleep 2; }
+}
+# back after the fault is gone: unlocked again where Kiwi locked itself, then Overview as it was
+back_after() {
+  echo none > "$W/io/fault"; sleep 15
+  if U has "Kiwi's password"; then U edit 0 "$LOCK"; U tap "Unlock Kiwi"; sleep 8; fi
+  U tap Overview; sleep 10; seen "$1-back" Overview
+  ! U has "does not answer" && ! U has "certificate" && U has "Overview"
+}
+faults() {
+  other_ca; echo none > "$W/io/fault"; screens none 5
+  local f
+  for f in silent slow busy refused wrongca; do
+    echo "$f" > "$W/io/fault"; sleep 2
+    say "      fault $f"
+    screens "$f" "$([ $f = slow ] && echo 13 || echo 6)"
+    check "back after $f" back_after "$f"
+  done
+}
+
 ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
 
 # what led nowhere once: a machine's Rebuild… and Remove… in its menu
@@ -215,6 +253,13 @@ restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; 
 
 adb shell cmd uimode night yes >/dev/null
 adb shell settings put global hide_error_dialogs 1       # the launcher of a busy emulator "is not responding", over Kiwi
+if [ "$2" = faults ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  faults
+  exit $bad
+fi
 if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
