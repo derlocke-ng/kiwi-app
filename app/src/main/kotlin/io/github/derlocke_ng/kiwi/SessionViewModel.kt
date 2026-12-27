@@ -336,6 +336,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val BACK_EVERY_MS = 4_000L
         private const val SILENT_EVERY_MS = 3_000L
         private const val SLOW_S = 20L
+        private const val BUSY_AGAIN_MS = 60_000L
 
         /** Silent this long, the spare control node is looked for, and again every so often. */
         private const val SPARE_AFTER_MS = 20_000L
@@ -1218,18 +1219,15 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     var rekey: RekeyShown by mutableStateOf(RekeyShown())
         private set
 
-    /** Kiwi's own password, where Kiwi was opened with it: the new key is put under that lock with it. Gone on lock. */
-    private var openedWith: String? = null
-
     /** The new key of a rekey whose end is not known, opened while a lock was open. Gone on lock. */
     private var rekeyedKey: AgeKey? = null
 
     /** The rekey's screen was left while it asked: the recovery key goes from memory when the answer comes. */
     private var rekeyLeft = false
 
-    /** Whether the rekey's form asks for Kiwi's own password: its lock is set and Kiwi was not opened with it. */
+    /** Whether the rekey's form asks for Kiwi's own password: its lock is set. It is kept nowhere, however Kiwi was opened. */
     val rekeyNeedsPassword: Boolean
-        get() = (session as? Session.In)?.locks?.contains(Lock.Password) == true && openedWith == null
+        get() = (session as? Session.In)?.locks?.contains(Lock.Password) == true
 
     /** The new recovery key, made here and shown once; kept in memory only until the rekey is done or the screen left. */
     fun rekeyShowKey() {
@@ -1266,7 +1264,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 val recovery = AgeKey.of(secret)
                 val key = AgeKey.new(combined = true)
                 val id = Rekey.newId()
-                val kept = io { phone.rekeyBegin(id, key, openedWith ?: kiwiPassword?.takeIf { it.isNotEmpty() }) }
+                val kept = io { phone.rekeyBegin(id, key, kiwiPassword?.takeIf { it.isNotEmpty() }) }
                 // locked meanwhile: nothing sent; the next unlock asks about the noted rekey (unknown there: given up)
                 if (!stillIn(now)) return@launch
                 rekeyedKey = key
@@ -1300,7 +1298,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         if (rekey.busy) return
         rekey = rekey.copy(busy = true, said = null, problem = null)
         viewModelScope.launch {
-            val key = rekeyedKey ?: openedWith?.let { pw -> runCatching { io { phone.openRekeyed(Lock.Password, pw) } }.getOrNull() }
+            val key = rekeyedKey
             if (key == null) {
                 // the new key needs a lock opened: Kiwi locked and opened again asks at once
                 rekey = rekey.copy(busy = false, problem = Problem.RekeyPending, said = null)
@@ -2310,6 +2308,15 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     init {
+        readKept()
+    }
+
+    /** What Kiwi keeps could not be read as it started: once more. */
+    fun readAgain() {
+        if ((session as? Session.Out)?.problem == Problem.KeptUnread) readKept()
+    }
+
+    private fun readKept() {
         viewModelScope.launch {
             suspend fun read() = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
             var kept = read()
@@ -3005,7 +3012,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                             ?: awayWith(now, key, e) ?: throw e
                     }
                     rekeyedKey = rekeyed
-                    openedWith = if (lock == Lock.Password) password else null
                     inside
                 }
             } catch (e: KiwiException) {
@@ -3027,7 +3033,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                     it.api.renew = null
                     it.api.token = null
                 }
-                openedWith = null
                 rekeyedKey = null
                 return@launch
             }
@@ -3822,8 +3827,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     /** When Kiwi went out of sight (elapsed realtime), or 0: kept here, not by an activity that may be made anew. */
     var leftAt = 0L
 
+    /** Out of sight for as long as Kiwi stays open: locked now, also where nobody comes back ([LockTimer]). */
+    fun lockAway() {
+        if (inFront || leftAt == 0L) return
+        val out = android.os.SystemClock.elapsedRealtime() - leftAt
+        val left = LockTimer.AFTER_MS - out
+        // what is under way is not cut off: a file coming in, a page's own being saved, a new key being asked for
+        val busy = fetching?.isActive == true || placeBusy || rekey.busy || awayOpening != null || (session as? Session.In)?.busy == true
+        if (left <= 0 && !busy) lock(Session.Why.Idle) else LockTimer.start(getApplication(), if (left > 0) left else BUSY_AGAIN_MS)
+    }
+
     fun foreground(on: Boolean) {
         inFront = on
+        getApplication<KiwiApplication>().lockAway = ::lockAway
+        if (on || session is Session.Out || session is Session.Visiting) LockTimer.stop(getApplication()) else LockTimer.start(getApplication(), LockTimer.AFTER_MS)
         io.github.derlocke_ng.kiwi.unlock.Watcher.inFront = on
         letGo?.cancel()
         if (on) {
@@ -3855,6 +3872,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     private var letGo: kotlinx.coroutines.Job? = null
 
     override fun onCleared() {
+        LockTimer.stop(getApplication())
+        getApplication<KiwiApplication>().lockAway = null
         getApplication<KiwiApplication>().vpn.release()
         super.onCleared()
     }
@@ -4137,7 +4156,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         takeOver = null
         havingIt = emptySet()
         rekeyLeft = false
-        openedWith = null
         rekeyedKey = null
         keys = KeysShown()
         timeline = Shown()
@@ -4235,8 +4253,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             session = try {
                 io {
                     if (on) phone.set(lock, now.key, password) else phone.remove(lock)
-                    // the password Kiwi was opened with is the one that opens it now, or none
-                    if (lock == Lock.Password && openedWith != null) openedWith = if (on) password else null
                     now.copy(busy = false, locks = phone.locks())
                 }
             } catch (e: KiwiException) {
@@ -5019,6 +5035,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
             runCatching { io { io.github.derlocke_ng.kiwi.unlock.Watcher.forget(getApplication()) } }
+            // what else it left on the phone: files fetched, what its control node could do, the last crash, its pages' logins
+            runCatching { io { fetched.edit().clear().apply(); placesKept.edit().clear().apply(); crashFile.delete() } }
+            crash = null
+            clearAppLog()
+            io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
             watching = false
             goingDown = null
             lookup.beside.addresses = emptyMap()

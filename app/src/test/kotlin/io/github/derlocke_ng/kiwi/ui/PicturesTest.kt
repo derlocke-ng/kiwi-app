@@ -1631,6 +1631,10 @@ class PicturesTest {
     @Test
     fun start() = picture("start") { StartScreen({}, {}) }
 
+    /** What Kiwi keeps of its network cannot be read: said, before it looks like a phone that never joined. */
+    @Test
+    fun startUnread() = picture("start-unread", dark = true) { StartScreen({}, {}, problem = Problem.KeptUnread) }
+
     @Test
     fun locked() = picture("locked") {
         LockedScreen(

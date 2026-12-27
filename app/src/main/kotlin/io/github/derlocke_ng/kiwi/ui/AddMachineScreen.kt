@@ -245,6 +245,7 @@ private fun Field(field: FormField, values: MutableMap<String, String>, wrong: S
             }
         }
         else -> Column {
+            if (field.type == "password") KeepOutOfScreenshots()
             OutlinedTextField(
                 value = value,
                 onValueChange = { values[field.name] = it },

@@ -24,6 +24,24 @@ import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
 
 /**
+ * What it means that the Keystore did not open [lock]:
+ * - gone for good: it says so itself (the screen lock removed, a fingerprint added), or what was wrapped is not what this
+ *   key wrapped;
+ * - the owner is to be asked: whatever else a lock that asks throws. Some Keystores throw an exception of their own where
+ *   nobody was asked yet (an IllegalBlockSizeException, for one), so nothing unknown is ever called gone;
+ * - not now: the password's key asks nobody, so a Keystore that fails there may answer the next time.
+ */
+internal fun vaultProblem(lock: Lock, e: Throwable): Problem {
+    val chain = generateSequence(e) { it.cause.takeIf { c -> c !== it } }.take(8).toList()
+    return when {
+        chain.any { it is KeyPermanentlyInvalidatedException } -> Problem.KeyLost
+        e is javax.crypto.BadPaddingException && chain.none { it is android.security.keystore.UserNotAuthenticatedException } -> Problem.KeyLost
+        lock == Lock.Password -> Problem.KeptUnread
+        else -> Problem.Locked
+    }
+}
+
+/**
  * An RSA key in the Android Keystore for every lock. Wrapping uses the public half and asks
  * nothing; opening uses the private half, which never leaves the Keystore:
  * - [Lock.Password]: at any time (the password itself is checked by the app);
@@ -67,22 +85,18 @@ class KeystoreVault(private val context: Context) : Vault {
     override fun open(lock: Lock, wrapped: ByteArray): ByteArray {
         val key = try {
             keystore().getKey(alias(lock), null) as? PrivateKey
-        } catch (e: GeneralSecurityException) {
-            null
+        } catch (e: Exception) {
+            throw KiwiException(vaultProblem(lock, e), e)
         } ?: throw KiwiException(Problem.KeyLost)
         return try {
             Cipher.getInstance(TRANSFORMATION).run {
                 init(Cipher.DECRYPT_MODE, key, OAEP)
                 doFinal(wrapped)
             }
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            // the screen lock was removed, or a fingerprint added: the Keystore dropped the key for good
-            throw KiwiException(Problem.KeyLost, e)
         } catch (e: GeneralSecurityException) {
-            // UserNotAuthenticatedException, or what a Keystore throws in its place
-            throw KiwiException(if (lock == Lock.Password) Problem.KeyLost else Problem.Locked, e)
+            throw KiwiException(vaultProblem(lock, e), e)
         } catch (e: ProviderException) {
-            throw KiwiException(if (lock == Lock.Password) Problem.KeyLost else Problem.Locked, e)
+            throw KiwiException(vaultProblem(lock, e), e)
         }
     }
 

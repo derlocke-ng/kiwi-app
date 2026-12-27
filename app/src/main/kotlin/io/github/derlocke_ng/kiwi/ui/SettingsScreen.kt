@@ -296,14 +296,14 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
     FieldInput(f, change, ofOne, wrong, enabled, onChange)
     val buttons = f.buttons.filter { ways.can(it.act) }
     if (buttons.isEmpty()) return
-    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         buttons.forEach { b ->
             val onClick: () -> Unit = {
                 when (val act = b.act) {
                     is Act.Open -> ways.open?.invoke(act.to)
                     is Act.Download -> ways.download?.invoke(act.path)
-                    is Act.Copy -> clip.setText(androidx.compose.ui.text.AnnotatedString(act.text))
+                    is Act.Copy -> copy(context, "Kiwi", act.text)
                     else -> {}
                 }
             }
@@ -420,6 +420,7 @@ private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?
         f.secret -> {
             val typed = (change as? Change.Text)?.text.orEmpty()
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                KeepOutOfScreenshots()
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { onChange(if (it.isEmpty()) null else Change.Text(it)) },

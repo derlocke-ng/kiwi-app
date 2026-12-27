@@ -175,6 +175,9 @@ enum class Problem {
     /** What Kiwi keeps on the phone could not be read now (the Keystore did not answer): left as it is, another time it may. */
     KeptUnread,
 
+    /** What Kiwi keeps on the phone could not be written (its storage is full, say): what was kept before stays. */
+    KeptUnwritten,
+
     /** The text is no WireGuard config: no key, no address, or no master to connect to. */
     NotAVpnConfig,
 

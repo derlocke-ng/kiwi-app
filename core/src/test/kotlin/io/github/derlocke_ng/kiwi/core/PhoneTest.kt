@@ -120,6 +120,23 @@ class PhoneTest {
         }
     }
 
+    /** The phone's storage does not take it: said so, and what was kept before still opens. */
+    @Test
+    fun whatCannotBeWrittenLeavesWhatWasKept() {
+        FakeControlNode().use { node ->
+            val file = file()
+            val phone = Phone(file, FakeVault())
+            val (_, key) = phone.join(node.newInvite(), "phone", "correct horse")
+            val blocked = File(file.path + ".new").apply { mkdirs() }
+            assertEquals(Problem.KeptUnwritten, problem { phone.set(Lock.ScreenLock, key) })
+            assertEquals(setOf(Lock.Password), phone.locks())
+            assertEquals(key.public, phone.open(Lock.Password, "correct horse").public)
+            blocked.delete()
+            phone.set(Lock.ScreenLock, key)
+            assertEquals(setOf(Lock.Password, Lock.ScreenLock), phone.locks())
+        }
+    }
+
     @Test
     fun anyLockThatIsSetOpensIt() {
         FakeControlNode().use { node ->

@@ -234,7 +234,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         }
                     }
                 } else {
-                    StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true, onScan = { scanning = true })
+                    StartScreen({ way = "use" }, { way = "run" }, { vpnOpen = true }, { way = "new" }, vpnOn = vpn?.seen?.on == true, onScan = { scanning = true },
+                        problem = session.problem?.takeIf { it == io.github.derlocke_ng.kiwi.core.Problem.KeptUnread }, onAgain = model::readAgain)
                 }
             }
         }
