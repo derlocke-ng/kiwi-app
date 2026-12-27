@@ -31,7 +31,7 @@ class SettingsTest {
             {"name": "network.address", "type": "string", "label": "Fixed address", "help": "", "options": [], "placeholder": "192.168.2.61/24",
              "value": null, "inherited": null, "secret": false, "set": false, "more": false},
             {"name": "network.dns", "type": "list", "label": "Name servers", "help": "", "options": [], "placeholder": "",
-             "value": ["1.1.1.1", "9.9.9.9"], "inherited": null, "secret": false, "set": true, "more": false},
+             "value": ["1.1.1.1", "8.8.8.8"], "inherited": null, "secret": false, "set": true, "more": false},
             {"name": "updates.enabled", "type": "bool", "label": "Updates", "help": "", "options": [], "placeholder": "",
              "value": null, "inherited": true, "secret": false, "set": false, "more": false},
             {"name": "updates.days", "type": "enum", "label": "Day", "help": "", "options": [{"value": "Sun", "label": "Sunday"}], "placeholder": "",
@@ -66,7 +66,7 @@ class SettingsTest {
             val net = read.groups[1].fields.associateBy { it.name }
             assertNull(net.getValue("network.address").value)
             assertEquals("192.168.2.61/24", net.getValue("network.address").placeholder)
-            assertEquals("1.1.1.1 9.9.9.9", net.getValue("network.dns").value)
+            assertEquals("1.1.1.1 8.8.8.8", net.getValue("network.dns").value)
             assertEquals("yes", net.getValue("updates.enabled").shown)
             assertEquals("Sun", net.getValue("updates.days").value)
             assertTrue(net.getValue("updates.days").more)
@@ -102,7 +102,7 @@ class SettingsTest {
             val saved = Settings.save(
                 api, "papaya",
                 mapOf(
-                    "network.dns" to Change.Text("9.9.9.9"),
+                    "network.dns" to Change.Text("8.8.8.8"),
                     "updates.enabled" to Change.Yes(false),
                     "node.modules" to Change.Modules(listOf("cloud", "vault")),
                     "admin.password" to Change.Clear,
@@ -115,7 +115,7 @@ class SettingsTest {
             assertEquals(
                 JsonObject(
                     mapOf(
-                        "network.dns" to JsonPrimitive("9.9.9.9"),
+                        "network.dns" to JsonPrimitive("8.8.8.8"),
                         "updates.enabled" to JsonPrimitive(false),
                         "node.modules" to JsonArray(listOf(JsonPrimitive("cloud"), JsonPrimitive("vault"))),
                     ),
