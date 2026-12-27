@@ -167,6 +167,15 @@ fun Lock.label(): Int = when (this) {
     Lock.ScreenLock -> R.string.lock_screen_lock
 }
 
+/**
+ * What the invite's field holds once it says [now]. An invite that is [held] stays: its field has given way to the network's
+ * card, and what the field still says after that is from before. A pasted invite was wiped by it at once (27 Dec 2026).
+ */
+internal fun linkAfter(held: String, now: String): String = if (wholeInvite(held) != null) held else now
+
+/** [link] as an invite, once it is one from end to end: half typed, or of an older kiwi-server, its mark is too short. */
+internal fun wholeInvite(link: String): Invite? = runCatching { Invite.parse(link) }.getOrNull()?.takeIf { !it.tooOld }
+
 /** Not in a fleet yet: paste the invite link, name the phone, choose a password or none, join. */
 @Composable
 fun JoinScreen(
@@ -236,7 +245,7 @@ fun JoinScreen(
     Page {
         Text(stringResource(R.string.join_title), style = MaterialTheme.typography.headlineLarge)
         // a phone's one code: its name, and a one-time VPN to join through
-        val invite = remember(link) { runCatching { Invite.parse(link) }.getOrNull() }
+        val invite = remember(link) { wholeInvite(link) }
         // an invite that is read is the network it is for, not its link; Change scans or pastes another
         if (invite != null) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
@@ -257,8 +266,8 @@ fun JoinScreen(
         if (invite == null) OutlinedTextField(
             value = link,
             onValueChange = { now ->
-                link = now
-                runCatching { Invite.parse(now) }.getOrNull()?.name?.let { name = it }
+                link = linkAfter(link, now)
+                runCatching { Invite.parse(link) }.getOrNull()?.name?.let { name = it }
             },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.join_link)) },
