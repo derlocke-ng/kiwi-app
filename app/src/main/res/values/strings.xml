@@ -734,6 +734,7 @@
     <string name="problem_master_other_key">The master shows another SSH key than on record. Nothing was sent.</string>
     <string name="problem_master_not_let_in">The master does not let this phone in.</string>
     <string name="problem_kept_unread">Kiwi could not read what it keeps on this phone. Try again.</string>
+    <string name="problem_kept_unwritten">Kiwi could not write to this phone\'s storage. Is it full?</string>
     <string name="problem_key_lost">This way to unlock Kiwi is gone. Use another, or join as controller again.</string>
     <string name="store_keys">Controller keys</string>
     <string name="store_keys_classic">Classic</string>

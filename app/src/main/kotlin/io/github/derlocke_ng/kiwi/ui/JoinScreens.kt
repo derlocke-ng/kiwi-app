@@ -124,6 +124,7 @@ fun Problem.text(): Int = when (this) {
     Problem.Unexpected -> R.string.problem_unexpected
     Problem.KeyLost -> R.string.problem_key_lost
     Problem.KeptUnread -> R.string.problem_kept_unread
+    Problem.KeptUnwritten -> R.string.problem_kept_unwritten
 }
 
 /** This phone's VPN as it stands, for what a silent control node is told with; null where Kiwi has none. */
@@ -178,6 +179,7 @@ fun JoinScreen(
 ) {
     // the invite (its code, a one-time config with its key) is never put in saved state
     var link by remember { mutableStateOf("") }
+    if (link.isNotEmpty()) KeepOutOfScreenshots()
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
     // a link handed to the app (kiwi://): filled in, with the name it brings
     LaunchedEffect(offered) {
@@ -383,6 +385,7 @@ fun LockedScreen(
                 }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (Lock.Password in state.locks) {
+                    KeepOutOfScreenshots()
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -448,6 +451,8 @@ fun PasswordFields(
     enabled: Boolean,
 ) {
     val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+    // (an empty one is no secret: the join screen offers it to everybody)
+    if (password.isNotEmpty()) KeepOutOfScreenshots()
     OutlinedTextField(
         value = password,
         onValueChange = onPassword,

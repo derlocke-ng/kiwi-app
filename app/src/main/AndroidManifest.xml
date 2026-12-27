@@ -83,6 +83,11 @@
         </activity>
 
         <!-- A big download under way (a board's image): kept alive, its progress in a notification. -->
+        <!-- Kiwi out of sight for five minutes is locked, on a sleeping phone too. -->
+        <receiver
+            android:name=".LockReceiver"
+            android:exported="false" />
+
         <service
             android:name=".FetchService"
             android:exported="false"

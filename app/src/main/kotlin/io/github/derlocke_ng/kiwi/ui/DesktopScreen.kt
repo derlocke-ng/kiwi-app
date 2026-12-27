@@ -261,6 +261,7 @@ private fun InstallForm(
         )
         if (wifi) {
             Line(R.string.desktop_ssid, ssid, wrong["wifi"]) { ssid = it }
+            KeepOutOfScreenshots()
             OutlinedTextField(
                 value = wifiPassword,
                 onValueChange = { wifiPassword = it },

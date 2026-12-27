@@ -130,8 +130,13 @@ private fun Trouble(problem: Problem?, detail: String?, modifier: Modifier = Mod
  * the ways without one stand under it.
  */
 @Composable
-fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}, onStart: () -> Unit = {}, vpnOn: Boolean = false, onScan: () -> Unit = {}) {
+fun StartScreen(onUse: () -> Unit, onRun: () -> Unit, onVpn: () -> Unit = {}, onStart: () -> Unit = {}, vpnOn: Boolean = false, onScan: () -> Unit = {}, problem: io.github.derlocke_ng.kiwi.core.Problem? = null, onAgain: () -> Unit = {}) {
     Page {
+        // a phone that is in a network, and what it keeps of it cannot be read: said, before it looks like a new one
+        if (problem != null) {
+            io.github.derlocke_ng.kiwi.ui.Trouble(problem, null)
+            androidx.compose.material3.OutlinedButton(onClick = onAgain) { Text(stringResource(R.string.try_again)) }
+        }
         Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(88.dp).clip(CircleShape).background(androidx.compose.ui.res.colorResource(R.color.icon_rim)), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.size(128.dp))

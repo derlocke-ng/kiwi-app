@@ -361,10 +361,15 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         )
         try {
             val tmp = File(file.path + ".new")
-            tmp.writeText(json.toString())
+            // on the disk before it takes the old one's place: a phone that loses its power never keeps an empty one
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(json.toString().toByteArray())
+                out.fd.sync()
+            }
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: IOException) {
-            throw KiwiException(Problem.KeyLost, e)
+            // the phone is full, say: the locks are as they were
+            throw KiwiException(Problem.KeptUnwritten, e)
         }
     }
 }

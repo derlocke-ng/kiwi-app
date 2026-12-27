@@ -668,6 +668,7 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
 
 @Composable
 private fun EntryRow(label: String, hint: String, value: String, password: Boolean = false, number: Boolean = false, lines: Int = 1, info: String = "", onChange: (String) -> Unit) {
+    if (password) KeepOutOfScreenshots()
     OutlinedTextField(
         value = value, onValueChange = onChange,
         label = { Text(label) },

@@ -529,6 +529,8 @@ class KiwiVpn(
             withContext(Dispatchers.IO) {
                 runCatching { engine.down() }
                 store.forget()
+                // where the gateways of its homes are
+                prefs.edit().remove("homes").apply()
             }
             AutoService.stop(app)
             kept = null

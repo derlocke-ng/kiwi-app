@@ -109,6 +109,7 @@ internal fun LockFirst(onSetLock: () -> Unit) {
 /** The setup code from the machine's screen: typed first, and again where it was wrong. */
 @Composable
 internal fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
+    KeepOutOfScreenshots()
     OutlinedTextField(
         value = code,
         onValueChange = { onCode(it.trim()) },
@@ -196,7 +197,7 @@ private fun Questions(
     val all = form.steps.flatMap { it.questions }
     // every answer starts as its default: the conditions read them
     // kept in the saved state: Android may end Kiwi while the hoster's sign-in is open in the browser
-    val answers = rememberSaveable(form, saver = AnswersSaver) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines" && q.type != "apps") put(q.id, q.defaultText) } } }
+    val answers = rememberSaveable(form, saver = answersSaver(all.filter { it.secret }.map { it.id }.toSet())) { mutableStateMapOf<String, String>().apply { all.forEach { q -> if (q.type != "machines" && q.type != "apps") put(q.id, q.defaultText) } } }
     var page by rememberSaveable { mutableStateOf(0) }
     // the setup code opens the machine: never kept in the saved state
     var code by remember { mutableStateOf("") }
@@ -291,6 +292,7 @@ internal fun PhoneAndPassword(
     enabled: Boolean,
     label: Int = R.string.first_password,
 ) {
+    KeepOutOfScreenshots()
     OutlinedTextField(
         value = name,
         onValueChange = onName,
@@ -330,6 +332,7 @@ internal fun PhoneAndPassword(
 @Composable
 private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRunState, code: String, thisMachine: String?, onHoster: (String, String) -> Unit, apps: List<String> = emptyList()) {
     val wrong = state.wrong[q.id]
+    if (q.secret) KeepOutOfScreenshots()
     when (q.type) {
         "choice" -> Column {
             // a preset picked anew starts its apps' ticks again, as in Kiwi Server
@@ -409,8 +412,12 @@ private fun Recovery(state: FirstRunState, onDone: () -> Unit) {
     }
 }
 
-/** The first run's answers, kept in the saved state as id, answer, id, answer. */
-private val AnswersSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
-    save = { m -> m.flatMap { (k, v) -> listOf(k, v) } },
+/** The first run's answers for the saved state, which Android writes to its storage: a [secret] one is left empty there. */
+internal fun answersKept(answers: Map<String, String>, secret: Set<String>): List<String> =
+    answers.flatMap { (k, v) -> listOf(k, if (k in secret) "" else v) }
+
+/** The first run's answers, kept in the saved state as id, answer, id, answer; the [secret] ones are typed again. */
+private fun answersSaver(secret: Set<String>) = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+    save = { m -> answersKept(m, secret) },
     restore = { l -> mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { if (it.size == 2) put(it[0], it[1]) } } },
 )

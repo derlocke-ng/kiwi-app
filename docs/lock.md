@@ -31,7 +31,10 @@ you may have to join again.
 
 ## When Kiwi locks
 
-- When you come back to it after more than five minutes.
+- When it was out of sight for five minutes. It locks then, not only when you come
+  back: the key does not wait in the phone's memory. A download or a job you are
+  starting is not cut off; Kiwi locks after it. On a phone in deep sleep it can take
+  a few minutes longer.
 - When you press *Lock now*.
 - When Android ended Kiwi in the background: its key is never kept open.
 

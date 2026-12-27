@@ -411,6 +411,7 @@ private fun PasswordForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onPassword:
         OutlinedButton(onClick = { open = true }) { Text(stringResource(R.string.password_change) + "…") }
         return
     }
+    KeepOutOfScreenshots()
     @Composable
     fun field(value: String, label: Int, onChange: (String) -> Unit) = OutlinedTextField(
         value = value,
@@ -446,10 +447,10 @@ private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: 
         }
         Text(stringResource(R.string.sshca_fingerprint, ca.fingerprint), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
         keys.certificate?.let { cert ->
-            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            val context = androidx.compose.ui.platform.LocalContext.current
             Text(stringResource(R.string.sshca_signed, cert.days), color = MaterialTheme.colorScheme.primary)
             Card(Modifier.fillMaxWidth()) { Text(cert.certificate, Modifier.padding(12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
-            Button(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(cert.certificate)) }) { Text(stringResource(R.string.sshca_copy)) }
+            Button(onClick = { copy(context, "Kiwi", cert.certificate) }) { Text(stringResource(R.string.sshca_copy)) }
         }
         var key by rememberSaveable { mutableStateOf("") }
         var days by rememberSaveable { mutableStateOf("30") }
