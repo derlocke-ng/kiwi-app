@@ -1463,7 +1463,7 @@ class PicturesTest {
                             "base:Network", "Network", "", false,
                             listOf(
                                 Field("network.address", "string", "Fixed address", "", "192.168.2.61/24", emptyList(), null, null, false, false, false),
-                                Field("network.dns", "list", "Name servers", "", "", emptyList(), "1.1.1.1 9.9.9.9", null, false, true, false),
+                                Field("network.dns", "list", "Name servers", "", "", emptyList(), "1.1.1.1 8.8.8.8", null, false, true, false),
                                 Field("updates.enabled", "bool", "Updates", "Its system updates itself.", "", emptyList(), null, "yes", false, false, false),
                                 Field("updates.day", "enum", "Its day", "", "", listOf(Choice("Sun", "Sunday"), Choice("Sat", "Saturday")), null, "Sun", false, false, false),
                                 Field("admin.password", "secret", "Admin password", "", "", emptyList(), null, null, true, true, false),

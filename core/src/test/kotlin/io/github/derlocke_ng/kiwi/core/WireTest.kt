@@ -157,8 +157,8 @@ class WireTest {
         assertTrue(moved.contains("DNS = 10.9.0.1\n"))
         assertEquals(allowed(wire.text()), allowed(moved))
         // a config whose name servers are behind no master keeps them
-        val public = Wire.parse(two.replace("DNS = 10.8.0.1, 10.9.0.1", "DNS = 9.9.9.9"))
-        assertTrue(public.text(out = 1).contains("DNS = 9.9.9.9\n"))
+        val public = Wire.parse(two.replace("DNS = 10.8.0.1, 10.9.0.1", "DNS = 8.8.8.8"))
+        assertTrue(public.text(out = 1).contains("DNS = 8.8.8.8\n"))
     }
 
     @Test
