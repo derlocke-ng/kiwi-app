@@ -3,6 +3,7 @@
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
+# With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -200,6 +201,40 @@ faults() {
   done
 }
 
+# rotate: Kiwi closed (its process gone, its looks still due), and what it keeps of the network's CA
+PKG=io.github.derlocke_ng.kiwi
+closed() {
+  adb shell input keyevent 3; local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; adb shell am kill $PKG; [ -z "$(adb shell pidof $PKG)" ] && return 0; done
+  say "HARNESS Kiwi's process does not end"; return 1
+}
+kept_cas() { adb shell run-as $PKG cat files/controller.json | grep -o 'BEGIN CERTIFICATE' | wc -l; }
+kept_sum() { adb shell run-as $PKG cat files/controller.json | md5sum; }
+look_now() { adb shell cmd jobscheduler run -f $PKG 1 >/dev/null; }
+due() { adb shell dumpsys jobscheduler $PKG | grep -q 'PERIODIC: interval=+15m'; }
+# the overlap begins: the next look learns both, nobody opening Kiwi. Android has it run once in every 15 minutes, so two
+# may lie half an hour apart: BY_ITSELF=1 waits for that, else it is asked for at once
+learns() {
+  closed && net rotate || return 1
+  [ -n "$BY_ITSELF" ] || look_now
+  local b=$SECONDS; until [ "$(kept_cas)" = 2 ]; do [ $((SECONDS - b)) -gt $([ -n "$BY_ITSELF" ] && echo 1900 || echo 60) ] && return 1; sleep 2; done
+  say "      both CAs known $((SECONDS - b)) s after it began${BY_ITSELF:+, by its own look}"
+}
+# Finish: the next look leaves the new one alone
+follows() {
+  local was; was=$(kept_sum); closed && net rotate finish || return 1
+  look_now; local b=$SECONDS; until [ "$(kept_cas)" = 1 ]; do [ $((SECONDS - b)) -gt 60 ] && return 1; sleep 2; done
+  [ "$(kept_sum)" != "$was" ]
+}
+opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Kiwi's password" 40 && U edit 0 "$LOCK" && U tap "Unlock Kiwi"; }
+opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back
+missed() {
+  closed && net rotate && net rotate finish || return 1
+  opened && until_seen "certificate does not fit" 60 || return 1
+  U shot rotate-missed; U ls >> "$W/areas.txt"; reach "Join as controller again" >/dev/null; sleep 3; U shot rotate-again; U ls >> "$W/areas.txt"
+}
+
 ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
 
 # what led nowhere once: a machine's Rebuild… and Remove… in its menu
@@ -266,6 +301,17 @@ if [[ "$2" = faults? ]]; then
   U has "Open the secret store" && store_after_update
   # ten minutes each: in two halves, so each ends well inside the job's time
   if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
+  ended
+fi
+if [ "$2" = rotate ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  check "Kiwi looks every 15 minutes" due
+  check "a new CA learnt while Kiwi is closed" learns
+  check "the rotation's end followed while Kiwi is closed" follows
+  check "Kiwi opens after the rotation" opens
+  check "a rotation missed as a whole is said, with the way back" missed
   ended
 fi
 if [ "$2" = restore ]; then
