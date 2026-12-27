@@ -28,8 +28,14 @@ class BarState {
     /** Whether there is a header bar on the screen: without one a title stands on the page itself, large. */
     var there = false
 
-    /** What the header bar says: a place's title, else the shown screen's own. */
-    val shown: String? get() = title?.takeIf { it.isNotEmpty() } ?: own?.takeIf { it.first == screen }?.second
+    /** The menu's word for the place shown: its title until the place itself is read and says it. */
+    var named: String? by mutableStateOf(null)
+
+    /** How many parts of the shown screen have nothing to show yet ([BigLoading]). */
+    internal var waiting: Int by mutableStateOf(0)
+
+    /** What the header bar says: a place's title, else the shown screen's own, else the menu's word for it. */
+    val shown: String? get() = title?.takeIf { it.isNotEmpty() } ?: own?.takeIf { it.first == screen }?.second ?: named
 
     /** The line under it. */
     val shownSub: String get() = if (!title.isNullOrEmpty()) sub else if (own?.first == screen) ownSub else ""

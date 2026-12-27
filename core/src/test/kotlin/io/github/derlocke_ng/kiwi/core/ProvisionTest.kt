@@ -119,7 +119,14 @@ class ProvisionTest {
             // the connection breaks after 2 MB: what came is kept, never held as a whole
             val got = ByteArrayOutputStream()
             val open = { append: Boolean -> if (!append) got.reset(); got }
-            assertThrows(Exception::class.java) { api.download(act.path, 0, open, { _, _ -> }, { false }, act.sha256, Problem.NoFile) }
+            // (the fake falls silent there: not waited for as long as a phone does)
+            val patience = downloadReadS
+            downloadReadS = 3
+            try {
+                assertThrows(Exception::class.java) { api.download(act.path, 0, open, { _, _ -> }, { false }, act.sha256, Problem.NoFile) }
+            } finally {
+                downloadReadS = patience
+            }
             val had = got.size()
             assertTrue(had in 1..4_999_999)
             // again: from there on

@@ -191,9 +191,12 @@ class ControlApi(
         if (fleet != null) response.headers.getDate("Date")?.let { PhoneClock.heard(it.time) }
     }
 
-    /** Whether the control page answers at all, whatever it says: asked with little patience. Blocks, 8 seconds at most. */
-    fun answers(): Boolean = try {
-        client.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
+    /**
+     * Whether the control page answers at all, whatever it says: it is given [seconds] once it is reached, 3 to be reached.
+     * Little patience by default; more tells a slow one from a silent one.
+     */
+    fun answers(seconds: Long = 5): Boolean = try {
+        client.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS).callTimeout(seconds + 3, TimeUnit.SECONDS).build()
             .newCall(Request.Builder().url(base + "/healthz").build()).execute().use { it.code !in 502..504 }
     } catch (e: SSLException) {
         // it is there, with another certificate: the login says what is wrong
@@ -439,7 +442,7 @@ class ControlApi(
             .apply { if (from > 0) header("Range", "bytes=$from-") }
             .apply { if (from > 0 && sha256.isNotEmpty()) header("If-Range", "\"$sha256\"") }
             .build()
-        val call = client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build().newCall(request)
+        val call = client.newBuilder().readTimeout(downloadReadS, TimeUnit.SECONDS).build().newCall(request)
         try {
             call.execute().use { response ->
                 clock(response)
@@ -753,3 +756,7 @@ fun sha256Of(input: java.io.InputStream): String {
 /** How long "a job is running" is asked again before its sentence is shown. */
 @Volatile
 internal var busyMostMs = 30_000L
+
+/** How long a big download may bring nothing before it counts as broken off (its first byte may take a while). */
+@Volatile
+internal var downloadReadS = 120L

@@ -2,11 +2,16 @@
 # trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
+# With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
 U() { python3 "$HERE/ui.py" "$@"; }
 say() { echo "$*" | tee -a "$W/report.txt"; }
+# its last word: without it run.sh knows that the trial stopped on the way
+ended() { touch "$W/ended"; exit $bad; }
+# what is typed whole or not at all: the emulator that lost letters three times says nothing about Kiwi
+typed() { U write "$@" || { say "HARNESS the phone did not take what was typed"; return 1; }; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
 # the busy emulator's launcher "isn't responding", said over Kiwi before that was turned off: let it be
 let_be() { U has "isn't responding" && U tap Wait; }
@@ -150,6 +155,51 @@ walk() {
   done
 }
 
+# faults: what Kiwi says on every screen while the control node's front plays a fault (front.py), and that it comes back
+AREAS=(Activity Devices Accounts "Access rules" "Linked networks" Backups "Recovery plan" "Disk unlock" Controllers "Network settings" "Module sources" Compliance)
+other_ca() {
+  local d="$W/io/tls-other"; mkdir -p "$d"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Another CA" -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=control.papaya.home" -keyout "$d/privkey.pem" -out "$d/r.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:control.papaya.home,DNS:control-spare.papaya.home,DNS:status.papaya.home' > "$d/ext"
+  openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
+  cat "$d/leaf.pem" "$d/ca.pem" > "$d/fullchain.pem"; rm -f "$d/ca.key"
+}
+# what the screen says, then any question or error in a window closed, so the walk goes on
+seen() { local at; at=$(echo "$2" | tr 'A-Z ' 'a-z-'); U shot "$1-$at"; { echo "== $1 · $2"; U ls; } >> "$W/faults.txt"; U is Close && { U tap Close; sleep 1; }; true; }
+screens() {
+  local f=$1 wait=$2 area
+  # the bar's own (a machine's page has an Overview tab too): the last of its words on the screen
+  for area in Overview Machines Services; do U tap "$area" -1; sleep "$wait"; seen "$f" "$area"; done
+  for area in "${AREAS[@]}"; do menu "$area"; sleep "$wait"; seen "$f" "$area"; done
+  # what is sent: Check now on Overview, and on a machine's page
+  U tap Overview -1; sleep 2; U tap "Check now" && { sleep "$wait"; seen "$f" "check now"; }
+  U tap Machines -1; sleep 3; U tap cobbler && { sleep "$wait"; seen "$f" "machine"; U tap "Check now" && { sleep "$wait"; seen "$f" "machine check now"; }; adb shell input keyevent 4; sleep 2; }
+}
+# back after the fault is gone: unlocked again where Kiwi locked itself, then Overview as it was
+back_after() {
+  echo none > "$W/io/fault"; sleep 15
+  if U has "Kiwi's password"; then U edit 0 "$LOCK"; U tap "Unlock Kiwi"; sleep 8; fi
+  U is Close && U tap Close
+  U tap Overview -1; sleep 10
+  local fine=0; ! U has "does not answer" && ! U has "certificate" && U has "Overview" || fine=1
+  seen "$1-back" Overview
+  return $fine
+}
+refused_ca() { local at; at=$(sed -n '/^== wrongca/,$p' "$W/faults.txt"); echo "$at" | grep -qi certificate && ! echo "$at" | grep -q "'Running"; }
+faults() {
+  other_ca; echo none > "$W/io/fault"
+  local f
+  for f in "$@"; do
+    echo "$f" > "$W/io/fault"; sleep 2
+    say "      fault $f"
+    screens "$f" "$([ $f = slow ] && echo 13 || echo 6)"
+    # nothing of a control node with another CA's certificate is taken: each screen that asks says so, and no job starts
+    [ "$f" = wrongca ] && check "another CA's certificate is refused" refused_ca
+    check "back after $f" back_after "$f"
+  done
+}
+
 ways() { net ways | tee -a "$W/report.txt"; return "${PIPESTATUS[0]}"; }
 
 # what led nowhere once: a machine's Rebuild… and Remove… in its menu
@@ -174,13 +224,8 @@ forgotten_password() {
   until_seen "Open the secret store" 60 || return 1
   U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
-  U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1; U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1
+  typed 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
-  # a long key typed by adb may lose a letter on a busy runner: typed again once, where Kiwi says it is not this network's
-  if U has "Not this network's recovery key"; then
-    U edit 0 ""; adb shell "input keyevent 123; for i in \$(seq 90); do input keyevent 67; done"; U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1
-    U tap "Set password"
-  fi
   gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
@@ -203,7 +248,7 @@ restore() {
   U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1; reach "Restore network"
   until_seen "does not open this network backup" 40 || return 1
   say "      a wrong recovery key: said beside its field"
-  U edit 1 ""; adb shell "input keyevent 123; for i in \$(seq 80); do input keyevent 67; done"; for ((i = 0; i < ${#key}; i += 5)); do adb shell input text "${key:i:5}"; done; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  typed 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
   reach "Restore network"; until_seen "You are in" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
@@ -215,11 +260,19 @@ restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; 
 
 adb shell cmd uimode night yes >/dev/null
 adb shell settings put global hide_error_dialogs 1       # the launcher of a busy emulator "is not responding", over Kiwi
+if [[ "$2" = faults? ]]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  # ten minutes each: in two halves, so each ends well inside the job's time
+  if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
+  ended
+fi
 if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
   [ $bad = 0 ] && check "the restored network is published" restored_publish
-  exit $bad
+  ended
 fi
 lan_names || exit 1
 # what a test build of Kiwi does with storage on the screen's thread, all through the trial (a restart ends adb's log)
@@ -254,4 +307,4 @@ kill $strict 2>/dev/null
 say "      storage on the screen's thread: $(grep -c 'policy violation' "$W/strict.txt" 2>/dev/null || echo 0) times"
 awk '/policy violation/{v=$0; sub(/.*strictmode\./,"",v); sub(/[: ].*/,"",v); seen=0} /at io\.github\.derlocke_ng\.kiwi/ && !seen {f=$0; sub(/.*at /,"",f); print v" "f; seen=1}' "$W/strict.txt" 2>/dev/null \
   | sort | uniq -c | sort -rn | head -12 | while read -r line; do say "        $line"; done
-exit $bad
+ended

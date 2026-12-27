@@ -335,6 +335,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         /** While the control node is silent: whether it answers again, asked this often; and the boot systems looked at. */
         private const val BACK_EVERY_MS = 4_000L
         private const val SILENT_EVERY_MS = 3_000L
+        private const val SLOW_S = 20L
 
         /** Silent this long, the spare control node is looked for, and again every so often. */
         private const val SPARE_AFTER_MS = 20_000L
@@ -4951,7 +4952,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             var gone = false
             var looked = 0L
             while (stillIn(now) && inFront) {
-                if (io { now.api.answers() }) {
+                // silent once: given more time from then on, as a slow one is not silent
+                if (io { now.api.answers(if (gone) SLOW_S else 5) }) {
                     if (gone || !planned || System.currentTimeMillis() - from > GOES_WITHIN_MS) break
                 } else {
                     gone = true
