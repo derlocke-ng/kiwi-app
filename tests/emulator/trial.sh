@@ -8,6 +8,10 @@
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
 U() { python3 "$HERE/ui.py" "$@"; }
 say() { echo "$*" | tee -a "$W/report.txt"; }
+# its last word: without it run.sh knows that the trial stopped on the way
+ended() { touch "$W/ended"; exit $bad; }
+# what is typed whole or not at all: the emulator that lost letters three times says nothing about Kiwi
+typed() { U write "$@" || { say "HARNESS the phone did not take what was typed"; return 1; }; }
 check() { local name=$1; shift; if "$@"; then say "ok    $name"; else say "WRONG $name"; bad=1; U shot "wrong-$(echo "$name" | tr -c 'a-z0-9\n' -)"; U ls | head -40; fi; }
 # the busy emulator's launcher "isn't responding", said over Kiwi before that was turned off: let it be
 let_be() { U has "isn't responding" && U tap Wait; }
@@ -217,7 +221,7 @@ forgotten_password() {
   until_seen "Open the secret store" 60 || return 1
   U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
-  U write 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; U write 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; U write 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
+  typed 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
   gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
   PW=$new; net login | grep -q '/login' && return 1 || return 0
@@ -241,7 +245,7 @@ restore() {
   U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1; reach "Restore network"
   until_seen "does not open this network backup" 40 || return 1
   say "      a wrong recovery key: said beside its field"
-  U write 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  typed 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
   reach "Restore network"; until_seen "You are in" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
@@ -259,13 +263,13 @@ if [[ "$2" = faults? ]]; then
   U has "Open the secret store" && store_after_update
   # ten minutes each: in two halves, so each ends well inside the job's time
   if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
-  exit $bad
+  ended
 fi
 if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
   [ $bad = 0 ] && check "the restored network is published" restored_publish
-  exit $bad
+  ended
 fi
 lan_names || exit 1
 # what a test build of Kiwi does with storage on the screen's thread, all through the trial (a restart ends adb's log)
@@ -300,4 +304,4 @@ kill $strict 2>/dev/null
 say "      storage on the screen's thread: $(grep -c 'policy violation' "$W/strict.txt" 2>/dev/null || echo 0) times"
 awk '/policy violation/{v=$0; sub(/.*strictmode\./,"",v); sub(/[: ].*/,"",v); seen=0} /at io\.github\.derlocke_ng\.kiwi/ && !seen {f=$0; sub(/.*at /,"",f); print v" "f; seen=1}' "$W/strict.txt" 2>/dev/null \
   | sort | uniq -c | sort -rn | head -12 | while read -r line; do say "        $line"; done
-exit $bad
+ended
