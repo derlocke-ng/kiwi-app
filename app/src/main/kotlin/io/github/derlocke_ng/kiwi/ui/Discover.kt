@@ -155,6 +155,11 @@ fun CarouselSkeleton(title: String) {
 /** A screen that is being read and has nothing to show yet. */
 @Composable
 fun BigLoading(modifier: Modifier = Modifier) {
+    val bar = LocalBar.current
+    androidx.compose.runtime.DisposableEffect(bar) {
+        bar.waiting++
+        onDispose { bar.waiting-- }
+    }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(Modifier.size(64.dp), strokeWidth = 6.dp)
     }

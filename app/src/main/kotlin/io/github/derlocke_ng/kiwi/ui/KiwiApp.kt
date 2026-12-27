@@ -400,6 +400,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             else -> ""
         }
     }
+    // a place not read yet has its title from the menu: a slow or silent control node leaves no screen without one
+    bar.named = when (current?.route) {
+        "place?to={to}" -> everyArea(model.menuAreas).firstOrNull { it.to == herePath.substringBefore('#').substringBefore('?') }?.title
+        Destination.Home.route, Destination.Machines.route, Destination.Services.route ->
+            stringResource(Destination.entries.first { it.route == current.route }.label)
+        else -> null
+    }
     Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalUriHandler provides inApp, LocalBar provides bar, LocalFetchFile provides model::fetchFile, LocalSilent provides (model.silentSince != null || model.downNow().any { it.control })) {
     // how what the owner did ended, once, at the foot; a job left before its end has the way back to it
@@ -439,7 +446,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     ended = model.awayEnded,
                     onUnlock = model::unlockHere,
                     silent = model.silentSince != null,
-                    seenAt = model.seenAt.takeIf { it > 0 }?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }.orEmpty(),
+                    // (a screen with nothing on it yet is from no time)
+                    seenAt = model.seenAt.takeIf { it > 0 && bar.waiting == 0 }?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }.orEmpty(),
                     running = model.running.values.toList(),
                     onMachine = { name -> if (model.silentSince == null) model.openMachine(name) },
                     onJob = { navController.navigate("job/$it") },

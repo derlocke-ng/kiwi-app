@@ -106,6 +106,17 @@ class NowBarTest {
         compose.onNodeWithText("That is not the password.").assertExists()
     }
 
+    /** A screen with nothing on it yet says so to the bar, and has the menu's word for its title until it is read. */
+    @Test
+    fun aScreenStillWaitingIsFromNoTime() {
+        val bar = BarState().apply { named = "Devices" }
+        val read = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { CompositionLocalProvider(LocalBar provides bar) { if (!read.value) BigLoading() else ScreenBar("Devices and more") } }
+        compose.runOnIdle { assertEquals(1, bar.waiting); assertEquals("Devices", bar.shown) }
+        compose.runOnIdle { read.value = true }
+        compose.runOnIdle { assertEquals(0, bar.waiting); assertEquals("Devices and more", bar.shown) }
+    }
+
     /** The job's page is open when its own restart takes the control node away: the line above says why. */
     @Test
     fun theRestartsOwnPageDoesNotSayThatNothingAnswers() {

@@ -186,6 +186,7 @@ back_after() {
   seen "$1-back" Overview
   return $fine
 }
+refused_ca() { local at; at=$(sed -n '/^== wrongca/,$p' "$W/faults.txt"); echo "$at" | grep -qi certificate && ! echo "$at" | grep -q "'Running"; }
 faults() {
   other_ca; echo none > "$W/io/fault"
   local f
@@ -193,6 +194,8 @@ faults() {
     echo "$f" > "$W/io/fault"; sleep 2
     say "      fault $f"
     screens "$f" "$([ $f = slow ] && echo 13 || echo 6)"
+    # nothing of a control node with another CA's certificate is taken: each screen that asks says so, and no job starts
+    [ "$f" = wrongca ] && check "another CA's certificate is refused" refused_ca
     check "back after $f" back_after "$f"
   done
 }

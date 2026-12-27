@@ -16,6 +16,11 @@ kotlin {
     }
 }
 
+// the classes side by side, each process with its own: a wait in one does not hold up the others
+tasks.test {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+}
+
 dependencies {
     implementation(libs.kage)
     // the one kage brings: Argon2 for the password

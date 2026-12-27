@@ -3,8 +3,9 @@
 A fault written into /io/fault is what the phone meets from then on (every open connection is closed when it changes):
   silent   connections are taken and nothing ever answers
   slow     each request waits 10 s before it goes on
-  busy     every request: 503, {"busy": true}, Retry-After 5 (what the control node says while a job runs)
-  refused  every request: 401 (what a controller whose key was rotated away hears)
+  busy     503, {"busy": true}, Retry-After 5, as the control node says while a job runs and others wait for it already;
+           what it answers all the same (its health, logging in) goes on
+  refused  the login is over and this controller unknown (removed, its key rotated away): 401, and hello says 404 "unknown"
   wrongca  a certificate of another CA for the same names
 Anything else, or no file: as before."""
 import asyncio, json, os, re, ssl, sys
@@ -23,6 +24,11 @@ def context(where):
 
 
 OUTSIDE = context(IO + "/tls")
+# no session is resumed: a resumed one shows no certificate, and "wrongca" would never be seen
+OUTSIDE.num_tickets = 0
+OUTSIDE.options |= ssl.OP_NO_TICKET
+# asked while it is busy or a login is over, the control node answers these as ever (web.py, STAYS_OPEN)
+OPEN = ("/healthz", "/api/charge", "/api/ca", "/api/controller/hello")
 open_now = set()
 
 
@@ -45,18 +51,33 @@ async def pump(reader, writer, slow=False):
     writer.close()
 
 
-async def answer(reader, writer, status, said):
-    """Each request on this connection told [status] with [said], its body read and dropped."""
-    body = json.dumps(said).encode()
-    reason = {503: "Service Unavailable", 401: "Unauthorized"}[status]
+async def ask(request):
+    """One [request] passed on to the control page as it is, on a connection that ends with its answer."""
+    r, w = await asyncio.open_connection("127.0.0.1", PORT, ssl=INSIDE)
+    w.write(re.sub(rb"(?i)\r\nconnection:[^\r]*", b"", request).replace(b"\r\n", b"\r\nConnection: close\r\n", 1))
+    await w.drain()
+    got = await r.read()
+    w.close()
+    return got
+
+
+async def answer(reader, writer, status, said, hello=None):
+    """Each request on this connection told [status] with [said]; what stays open is asked, a login told [hello] if given."""
+    reason = {503: "Service Unavailable", 401: "Unauthorized", 404: "Not Found"}
     try:
         while True:
             head = await reader.readuntil(b"\r\n\r\n")
             length = re.search(rb"(?i)\r\ncontent-length: *(\d+)", head)
-            if length:
-                await reader.readexactly(int(length.group(1)))
-            more = b"Retry-After: 5\r\n" if status == 503 else b""
-            writer.write(b"HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n" % (status, reason.encode(), len(body), more) + body)
+            sent = await reader.readexactly(int(length.group(1))) if length else b""
+            path = head.split(b" ", 2)[1].split(b"?")[0].decode()
+            code, words = (404, hello) if hello and path == "/api/controller/hello" else (status, said)
+            if path in OPEN and code == status:
+                writer.write(await ask(head + sent))
+                await writer.drain()
+                break
+            body = json.dumps(words).encode()
+            more = b"Retry-After: 5\r\n" if code == 503 else b""
+            writer.write(b"HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n" % (code, reason[code].encode(), len(body), more) + body)
             await writer.drain()
     except (OSError, ssl.SSLError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
         pass
@@ -71,9 +92,9 @@ async def one(reader, writer):
             await reader.read()         # held until the phone gives up, or the fault changes
             return writer.close()
         if now == "busy":
-            return await answer(reader, writer, 503, {"busy": True, "error": "A job is running: asked again when it is done."})
+            return await answer(reader, writer, 503, {"busy": True, "error": "A job is running: try again in a moment."})
         if now == "refused":
-            return await answer(reader, writer, 401, {"error": "Not logged in."})
+            return await answer(reader, writer, 401, {"error": "log in"}, hello={"error": "unknown"})
         try:
             r, w = await asyncio.open_connection("127.0.0.1", PORT, ssl=INSIDE)
         except OSError:
