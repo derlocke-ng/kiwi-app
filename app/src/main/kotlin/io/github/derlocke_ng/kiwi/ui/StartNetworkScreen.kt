@@ -82,13 +82,13 @@ private fun Step(@StringRes title: Int, @StringRes what: Int, buttons: (@Composa
 
 /** The phone's VPN as a card of its own, on the start screens: on, or how to get it. */
 @Composable
-fun VpnCard(onVpn: () -> Unit, vpnOn: Boolean) {
+fun VpnCard(onVpn: () -> Unit, vpnOn: Boolean, silent: Boolean = false) {
     OutlinedCard(onClick = onVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(Icons.Filled.Lock, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.vpn), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(if (vpnOn) R.string.vpn_on else R.string.start_vpn_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (vpnOn && silent) R.string.vpn_silent else if (vpnOn) R.string.vpn_on else R.string.start_vpn_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }

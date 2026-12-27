@@ -392,6 +392,7 @@
     <string name="vpn_add">Add this phone</string>
     <string name="vpn_take_over">Use it on this phone</string>
     <string name="vpn_there">%1$s is on the VPN already. This phone takes it over: use it on one phone only.</string>
+    <string name="vpn_through_unlock">Unlock Kiwi to change this.</string>
     <string name="vpn_through_where">Set under Devices. Scan the device\'s new QR code after a change.</string>
     <string name="vpn_phone">On the phone</string>
     <string name="vpn_phone_settings">The phone\'s VPN settings</string>
