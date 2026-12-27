@@ -130,6 +130,8 @@ fun Web(
     }
     val keepScope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
+    // the file on its way: set, it is given up (its × pressed)
+    var stopKeeping by remember { mutableStateOf(java.util.concurrent.atomic.AtomicBoolean()) }
 
     // a page that asks for a file to send
     var wanted by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -165,7 +167,11 @@ fun Web(
                     from.startsWith("https://") && PageFile.hostOf(from)?.let(ofAny) == true -> {
                         keeping = Keeping(keepName(disposition, from, type))
                         val fileOf = PageFile(lookup.networkFirst(), ofAny, trustedChain)
-                        keepScope.launch { keeping = keepFetched(context, fileOf, from, agent, { closing }) { keeping = it } }
+                        val stop = java.util.concurrent.atomic.AtomicBoolean().also { stopKeeping = it }
+                        keepScope.launch {
+                            val ended = keepFetched(context, fileOf, from, agent, { closing || stop.get() }) { if (!stop.get()) keeping = it }
+                            if (!stop.get()) keeping = ended
+                        }
                     }
                     from.startsWith("data:") -> {
                         val name = keepName(disposition, "", type)
@@ -313,7 +319,8 @@ fun Web(
                 KeepLine(
                     k,
                     onOpen = { k.saved?.let { context.openKept(it, k.type) } },
-                    onClose = { if (!k.going) keeping = null },
+                    // on its way, the file is given up: nothing half is left in Downloads
+                    onClose = { if (k.going) stopKeeping.set(true); keeping = null },
                 )
             }
         }
