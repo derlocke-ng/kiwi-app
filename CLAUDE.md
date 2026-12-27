@@ -372,8 +372,10 @@ network: a user is no controller, has no key and never asks the control node's A
 - **Scan this Wi-Fi**: every address of the Wi-Fi's range (a /22 or smaller) that takes a
   connection on 443 is asked where `/.well-known/kiwi` leads; the networks found are offered.
   Only the lead is taken from a machine found this way.
-- **Not there yet**: registration other than the network's sign-up page, files a page offers
-  to keep.
+- **A file a page offers to keep** (`PageFile` in core, `WebKeep`): Kiwi fetches it itself, with the page's cookies,
+  checked as the page was (the network's CA, the name, names of the network only, a redirect too), into Downloads; a file
+  the page made (`data:`, `blob:`) up to 16 MB. One line at the page's foot says how far, and Open. Another place's: the browser.
+- **Not there yet**: registration other than the network's sign-up page.
 - **On the admin's phone** the same view is under More, "Service directory": the registry read
   from the status name beside the control page's, with the network's CA and without the token.
 

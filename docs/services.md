@@ -55,8 +55,16 @@ when someone joins* means that the server sleeps and wakes up when you connect.
 *Forget network*, at the end of the list, deletes the network from the phone with
 everything its pages kept there, logins included. It does not delete your account.
 
+## Files from a page
+
+When a page of the network offers a file, such as a file in Nextcloud or an export, Kiwi
+saves it in the phone's *Downloads* folder. A line at the foot of the page shows how far
+it is, then *Open*. Kiwi checks the file's address as it checks the page: only names of
+the network, with a certificate from the network's CA.
+
+A file that the page makes itself, such as an export it builds in the browser, is saved
+up to 16 MB. A file from a place outside the network goes to your browser.
+
 ## Limits
 
-Kiwi does not save files that a page offers for download. It passes them to your
-browser, which may warn about the certificate and ask you to log in again. For
-files, the service's own app is the better way.
+For many files, or for files kept in step, the service's own app is the better way.
