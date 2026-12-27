@@ -11,8 +11,9 @@ import android.os.SystemClock
 
 /**
  * Kiwi out of sight for [AFTER_MS] is locked then, whether or not somebody comes back to it: its key does not wait in
- * memory for that. A plain timer while the phone is awake, and an alarm for a phone that sleeps or put Kiwi to rest (it may
- * come some minutes late). Coming back asks the same question once more (MainActivity), so a late one opens nothing.
+ * memory for that. A plain timer where Kiwi still runs; and an alarm, as Android freezes what is out of sight within
+ * seconds, its timers too (seen on Android 16, 27 Dec 2026). Coming back asks the same question once more (MainActivity),
+ * so a late one opens nothing.
  */
 object LockTimer {
     const val AFTER_MS = 5 * 60 * 1000L
@@ -22,8 +23,14 @@ object LockTimer {
         stop(context)
         hand.postAtTime({ now(context) }, TOKEN, SystemClock.uptimeMillis() + ms)
         context.getSystemService(AlarmManager::class.java)
-            ?.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alarm(context))
+            ?.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + early(ms), alarm(context))
     }
+
+    /**
+     * When to set the alarm that is to come within [ms]: Android lets one that is not exact come late by three quarters of
+     * the time it was set for. One that comes early finds time left, and is set anew for the rest.
+     */
+    internal fun early(ms: Long): Long = (ms * 4 / 7).coerceAtLeast(5_000L)
 
     fun stop(context: Context) {
         hand.removeCallbacksAndMessages(TOKEN)
