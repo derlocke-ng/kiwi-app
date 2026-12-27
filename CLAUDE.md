@@ -423,6 +423,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   the DNS servers of the phone's own networks; another address goes behind the same interface (`Engine.moved`). An answer that holds
   the address in use changes nothing; a minute between moves. As kiwi-server's machine agent (`follow`). A name not found
   when the tunnel starts (a phone just started) leaves that master without an address, not the VPN off: it is asked at once.
+- **The VPN back by itself** (after a start of the phone, an update of Kiwi): an older Android refuses to start a service out of sight,
+  so Kiwi binds to it until the tunnel is up (`ServiceStart`; Android 8.0, 27 Dec 2026). The masters' names are looked for 10 seconds,
+  by the clock and all at once (`Engine.found`): by tries it was 72 s without a VPN where one name was not found.
 - **Removed on the control node** (`VpnSeen.removed`): every master silent (`quiet`), Kiwi asks for its own device once a
   minute, which gets through on the control node's Wi-Fi; its 404 is said on the VPN's page, with Add it again. `quiet` stays
   until a master answers, over a tunnel started anew too, and no way home is tried meanwhile.

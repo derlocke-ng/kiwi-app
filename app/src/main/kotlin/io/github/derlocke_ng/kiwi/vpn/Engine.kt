@@ -19,6 +19,7 @@ import io.github.derlocke_ng.kiwi.core.Wire
 import io.github.derlocke_ng.kiwi.core.WireStats
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -72,6 +73,8 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
 
     /** The service the tunnel up now was made with. */
     private var serving: Service? = null
+
+    private val start = ServiceStart(app, Intent(app, Service::class.java))
 
     /**
      * Where each master's name led the last time: asked again for a tunnel that starts from nothing, or by [moved]. Empty:
@@ -127,6 +130,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         service.owner = this
         service.protect(Native.socketV4(made))
         service.protect(Native.socketV6(made))
+        start.carried()
         onChange(true)
         if (old != NONE) {
             handedOver(before)
@@ -205,6 +209,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         handle = NONE
         // a tunnel started right after gets a service that stays, not this one on its way out
         serving?.let { leaves(it); it.stopSelf() }
+        start.letGo()
         serving = null
         onChange(false)
     }
@@ -252,7 +257,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     }
 
     private fun service(): Service {
-        if (!running.isDone) app.startService(Intent(app, Service::class.java))
+        if (!running.isDone) start.begin()
         return try {
             running.get(2, TimeUnit.SECONDS)
         } catch (e: TimeoutException) {
@@ -266,24 +271,14 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
      * found leaves its master without an address: the tunnel comes up all the same, and `Follow` finds it later.
      */
     private fun resolved(text: String, fresh: Boolean): Config {
+        fun hostOf(line: String) = line.substringAfter("Endpoint = ", "").substringBeforeLast(':').takeIf { it.isNotEmpty() && !it.startsWith("[") }
+        val asked = text.lines().mapNotNull(::hostOf).filter { fresh || it !in known }.toSet()
+        known += found(asked, NAMES_MS) { java.net.InetAddress.getAllByName(it).toList() }
         val lines = text.lines().map { line ->
-            val endpoint = line.substringAfter("Endpoint = ", "")
-            val host = endpoint.substringBeforeLast(':')
-            if (endpoint.isEmpty() || host.startsWith("[")) return@map line
-            val at = known[host].takeIf { !fresh } ?: (runCatching { address(host) }.getOrNull() ?: "").also { known[host] = it }
-            if (at.isEmpty()) return@map "" else "Endpoint = $at:${endpoint.substringAfterLast(':')}"
+            val at = known[hostOf(line) ?: return@map line].orEmpty()
+            if (at.isEmpty()) "" else "Endpoint = $at:${line.substringAfterLast(':')}"
         }
         return Config.parse(lines.joinToString("\n").byteInputStream())
-    }
-
-    /** A name's address, IPv4 first as the library takes it; tried for some seconds (a phone that just got its network). */
-    private fun address(host: String): String {
-        repeat(TRIES) { n ->
-            val all = runCatching { java.net.InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
-            all.minByOrNull { if (it is java.net.Inet4Address) 0 else 1 }?.let { return if (it is java.net.Inet4Address) it.hostAddress!! else "[${it.hostAddress}]" }
-            if (n < TRIES - 1) Thread.sleep(1000)
-        }
-        throw BackendException(Reason.DNS_RESOLUTION_FAILURE, host)
     }
 
     /** Android's side of the VPN; the system starts it by itself where the owner set Always-on. */
@@ -300,6 +295,12 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
             // not started by Kiwi itself: always-on, or the system after it had ended Kiwi
             if (intent?.component?.packageName != packageName) alwaysOn?.invoke()
             return super.onStartCommand(intent, flags, startId)
+        }
+
+        override fun onRevoke() {
+            // (bound to still, stopSelf alone would not end it)
+            owner?.start?.letGo()
+            super.onRevoke()
         }
 
         override fun onDestroy() {
@@ -362,7 +363,33 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
     companion object {
         private const val NONE = -1
         private const val NAME = "kiwi"
-        private const val TRIES = 10
+
+        /** How long the masters' names are looked for before a tunnel starts, all of them together. */
+        private const val NAMES_MS = 10_000L
+
+        /**
+         * The address of each of [hosts], IPv4 first as the library takes it, "" where none was found within [ms]: all asked
+         * at once, each again every second (a phone that just got its network). By the clock, not by tries: with a silent
+         * name server one try takes many seconds, and a phone just started was 72 s without its VPN though the other
+         * master was there (Android 16, 27 Dec 2026).
+         */
+        internal fun found(hosts: Set<String>, ms: Long, ask: (String) -> List<java.net.InetAddress>): Map<String, String> {
+            val end = System.nanoTime() + ms * 1_000_000
+            fun left() = ((end - System.nanoTime()) / 1_000_000).coerceAtLeast(0)
+            val answers = hosts.associateWith { host ->
+                FutureTask {
+                    var at = ""
+                    while (at.isEmpty() && left() > 0) {
+                        val all = runCatching { ask(host) }.getOrDefault(emptyList())
+                        val one = all.minByOrNull { if (it is java.net.Inet4Address) 0 else 1 }
+                        at = if (one == null || one is java.net.Inet4Address) one?.hostAddress.orEmpty() else "[${one.hostAddress}]"
+                        if (at.isEmpty()) Thread.sleep(minOf(1000L, left()))
+                    }
+                    at
+                }.also { Thread(it, "kiwi-names").apply { isDaemon = true }.start() }
+            }
+            return answers.mapValues { (_, a) -> try { a.get(left(), TimeUnit.MILLISECONDS) } catch (e: TimeoutException) { "" } }
+        }
 
         /** All that Android is told of a tunnel ([Service.builder]), whatever the order of the routes. */
         internal fun shape(config: Config): String {
