@@ -76,7 +76,7 @@ lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" 
 # another network, linked with this one: its own CA, one service, and what this network's registry says of it
 mango() {
   local d="$W/io/tls-mango"; mkdir -p "$d"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Mango CA" -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Mango CA" -addext keyUsage=critical,keyCertSign,cRLSign -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
   openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=photos.mango.home" -keyout "$d/privkey.pem" -out "$d/r.csr" 2>/dev/null
   printf 'subjectAltName=DNS:photos.mango.home' > "$d/ext"
   openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
