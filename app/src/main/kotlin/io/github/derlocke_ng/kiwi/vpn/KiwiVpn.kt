@@ -193,7 +193,7 @@ class KiwiVpn(
 
     init {
         AutoService.told = { scope.launch { seen = seen.copy(autoRefused = seen.auto && AutoService.state == AutoService.State.Refused) } }
-        scope.launch {
+        scope.launch(io.github.derlocke_ng.kiwi.AFTER_MADE) {
             oneAtATime.withLock {
                 load()
                 loaded = true
