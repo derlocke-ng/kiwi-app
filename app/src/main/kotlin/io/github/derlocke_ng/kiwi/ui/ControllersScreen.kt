@@ -320,7 +320,7 @@ internal fun SwitchWaitsDialog(waits: List<String>, onAnyway: () -> Unit, onNo: 
     AlertDialog(
         onDismissRequest = onNo,
         text = { Text(stringResource(R.string.wg_not_fetched, names(waits))) },
-        confirmButton = { Button(onClick = onAnyway) { Text(stringResource(R.string.wg_switch_anyway)) } },
+        confirmButton = { Button(onClick = onAnyway) { Text(stringResource(R.string.wg_switch_yes)) } },
         dismissButton = { OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
