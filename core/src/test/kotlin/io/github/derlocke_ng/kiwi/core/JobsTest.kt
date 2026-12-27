@@ -66,6 +66,18 @@ class JobsTest {
     }
 
     @Test
+    fun `a setup that ended well but could not tell a master says so`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val id = Jobs.start(api, "apply", listOf("papaya"))
+            node.jobs.getValue(id).state = "ok"
+            assertEquals("", Jobs.get(api, id).said)
+            node.jobs.getValue(id).said = "papaya was added to the VPN. crumble was not told: unreachable."
+            assertEquals("papaya was added to the VPN. crumble was not told: unreachable.", Jobs.get(api, id).said)
+        }
+    }
+
+    @Test
     fun `a job in the queue says what it waits for, until it begins`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)

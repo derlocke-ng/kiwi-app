@@ -199,6 +199,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Linked networks (`/api/federation`): the allowed IPs of each and the exits;
   what is shared with each is under access rules. Linking a new one stays the page's.
 
+  A master that was not told of a new device (`said` in `POST /api/devices`, `/api/add` and a setup or adopt job,
+  kiwi-server 2.444) is the control node's sentence: a warning on Add's result and the job, a line at the foot.
+
   Desktops (`/api/clients`, orders `update` and `profile` by `/api/orders`, an enrolment
   code by `/api/client/invite`) and Add controller, a controller invite
   (`POST /api/invite`, its link with a QR code, shown once).

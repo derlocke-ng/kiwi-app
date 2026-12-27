@@ -131,7 +131,7 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -392,6 +392,9 @@ class FakeControlNode(
     /** So many requests answered "a job is running" (kiwi-server 1276), with [busyAfter] as Retry-After. */
     @Volatile
     var busy = 0
+
+    /** A master that was not told of a device added now (kiwi-server 2.444): the answer's `said`; "" where all were. */
+    @Volatile var untold = ""
     var busyAfter = "1"
 
     /** So many logins are turned away with a 429, as too many at once are (kiwi-server 2.410). */
@@ -636,7 +639,8 @@ class FakeControlNode(
                             // the phone's own key: the control node keeps no private key, and says so with an empty line
                             val config = if (text("public_key").isNotEmpty()) made.replace(Regex("PrivateKey = .*"), "PrivateKey = ") else made
                             devices[name] = config
-                            x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
+                            if (untold.isEmpty()) x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home")
+                            else x.send(200, "name" to name, "config" to config, "qr" to "<svg/>", "dns_search" to "~home", "said" to untold)
                         }
                     }
                 }
@@ -924,7 +928,7 @@ class FakeControlNode(
                                     else """{"config": "[Interface]\nPrivateKey = x\n", "qr": "<svg/>", "dns_search": ""}"""
                                     "vpn" -> """{"config": "[Interface]\nPrivateKey = x\n", "qr": "<svg/>", "dns_search": "", "invite": "https://control.gate.home/#join=xyz.def", "invite_qr": "<svg/>"}"""
                                     else -> """{"join_code": "KIWI-1234-5678"}"""
-                                },
+                                }.let { a -> if (untold.isEmpty() || text("kind") !in setOf("phone", "vpn")) a else a.trimEnd().removeSuffix("}") + ", \"said\": ${JsonPrimitive(untold)}}" },
                             )
                         }
                     }
@@ -1451,6 +1455,7 @@ class FakeControlNode(
                                     "user" to JsonPrimitive(who), "state" to JsonPrimitive(job.state),
                                     "restarts_control" to JsonPrimitive(job.restartsControl), "waits" to JsonPrimitive(job.waits),
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
+                                    (job.said?.let { mapOf("said" to JsonPrimitive(it)) } ?: emptyMap()) +
                                     (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )

@@ -54,6 +54,7 @@ import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.SessionViewModel
 import io.github.derlocke_ng.kiwi.core.Added
 import io.github.derlocke_ng.kiwi.core.State
+import io.github.derlocke_ng.kiwi.ui.theme.tone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.isDeviceName
 
@@ -193,6 +194,8 @@ internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: S
     KeepOutOfScreenshots()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.add_given))
+        // a master that was not told of it: it gets it with its next update, in the control node's words (kiwi-server 2.444)
+        if (added.said.isNotEmpty()) Text(added.said, color = State.Warn.tone().color, fontWeight = FontWeight.SemiBold)
         when {
             added.link.isNotEmpty() -> {
                 Text(stringResource(R.string.add_phone_how))

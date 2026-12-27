@@ -30,7 +30,8 @@ data class DeviceList(val devices: List<String>, val groups: List<String>, val d
 data class MasterReady(val name: String, val ready: Boolean?)
 
 /** A device just made: its config, and what each master said of its key. */
-data class DeviceAdded(val config: String, val masters: List<MasterReady>?)
+/** [said]: a master that was not told of the new device, in the control node's words (kiwi-server 2.444); "" where all were. */
+data class DeviceAdded(val config: String, val masters: List<MasterReady>?, val said: String = "")
 
 class DeviceInfo(val name: String, val config: String, val split: Boolean, val sum: String, val next: List<NextKey> = emptyList(), val one: OneAddress? = null) {
     override fun toString(): String = "DeviceInfo($name, sum $sum)"
@@ -82,7 +83,7 @@ object Devices {
         if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
         val json = answered(answer)
         val config = json.text("config")?.takeIf { it.isNotBlank() } ?: throw KiwiException(Problem.BadAnswer)
-        return DeviceAdded(config, mastersOf(json))
+        return DeviceAdded(config, mastersOf(json), json.text("said").orEmpty())
     }
 
     /** `masters` in the config's order: whether each loaded the new key on its running VPN server; null where not known. */

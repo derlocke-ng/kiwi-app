@@ -59,6 +59,7 @@ object Jobs {
             "retry" in j,
             person = j.text("person").orEmpty(),
             waits = waitsOf(j),
+            said = j.text("said").orEmpty(),
         )
     }
 
