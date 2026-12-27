@@ -75,6 +75,7 @@ import androidx.webkit.WebViewFeature
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.PageFile
+import io.github.derlocke_ng.kiwi.core.PageNames
 import io.github.derlocke_ng.kiwi.core.Tunnel
 import io.github.derlocke_ng.kiwi.core.isOfFleet
 import kotlinx.coroutines.delay
@@ -122,7 +123,7 @@ fun Web(
     // a file the page offers to keep, on its way into Downloads; the page closed, it is given up
     var keeping by remember { mutableStateOf<Keeping?>(null) }
     // a name of the network, or of a linked one's domain; and a certificate the one or the other's CA made for it
-    val ofAny: (String) -> Boolean = { h -> isOfNetwork(h) || linked.any { (domain, _) -> h.lowercase().trimEnd('.').endsWith(".$domain") } }
+    val pageNames = remember { PageNames({ h -> isOfNetwork(h) }, { linked.map { it.first } }) }
     val trustedChain: (String, List<X509Certificate>) -> Boolean = { host, chain ->
         val name = host.lowercase().trimEnd('.')
         (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
@@ -145,7 +146,7 @@ fun Web(
             context,
             // the network's own CA first; a linked network's only for a name of its own domain
             trusted = { host, cert -> trustedChain(host, listOf(cert)) },
-            ofNetwork = ofAny,
+            ofNetwork = pageNames::has,
             onProgress = { progress = it },
             page = { at },
             onPage = { at = it; failed = null; untrusted = false },
@@ -164,9 +165,9 @@ fun Web(
                 if (keeping?.going == true) return@newWebView
                 when {
                     // a file of another place on the Internet is the browser's, as its page would be
-                    from.startsWith("https://") && PageFile.hostOf(from)?.let(ofAny) == true -> {
+                    from.startsWith("https://") && PageFile.hostOf(from)?.let(pageNames::has) == true -> {
                         keeping = Keeping(keepName(disposition, from, type))
-                        val fileOf = PageFile(lookup.networkFirst(), ofAny, trustedChain)
+                        val fileOf = PageFile(lookup.networkFirst(), pageNames::has, trustedChain)
                         val stop = java.util.concurrent.atomic.AtomicBoolean().also { stopKeeping = it }
                         keepScope.launch {
                             val ended = keepFetched(context, fileOf, from, agent, { closing || stop.get() }) { if (!stop.get()) keeping = it }
@@ -194,7 +195,7 @@ fun Web(
         // the first page too only where it is of the network (or a linked one): any other goes to the browser
         val first = Uri.parse(url)
         val home = first.host.orEmpty()
-        if (first.scheme != "https" || !(isOfNetwork(home) || linked.any { (domain, _) -> home.lowercase().trimEnd('.').endsWith(".$domain") })) {
+        if (first.scheme != "https" || !pageNames.has(home)) {
             context.openOutside(url)
             onClose()
             return@DisposableEffect onDispose {}
@@ -203,10 +204,9 @@ fun Web(
         val main = ContextCompat.getMainExecutor(context)
         val through = if (names.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             // the network's own DNS first: it knows where a name of the network is at home
-            // the network's names on web ports only (443, 8443, the opened page's): any app on the phone can
-            // knock at the door, and must not reach a machine's SSH or the like through Kiwi
+            // the network's names and the linked ones', on web ports only
             val opened = runCatching { java.net.URI(url).port }.getOrDefault(-1)
-            runCatching { Tunnel(lookup.networkFirst()) { host, port -> (port == 443 || port == 8443 || port == opened) && isOfNetwork(host) } }.getOrNull()
+            runCatching { Tunnel(lookup.networkFirst()) { host, port -> pageNames.through(host, port, opened) } }.getOrNull()
         } else {
             null
         }
