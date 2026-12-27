@@ -418,6 +418,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   Auto-connect leaves the VPN on in such a LAN.
   Tried on an emulator against the test network (24 Dec 2026): home under 0.6 s, away 0.6 s, a silent node 8 s, no ping with
   the screen off. A socket opened on mobile data is Android's to close 30 s after Wi-Fi took over (netd marks it with that network).
+- **Older Androids** are tried in the phone lab, not on GitHub: `tests/emulator` runs on 8 to 15 (27 Dec 2026). On 9 its tool reads no
+  screen while a cursor blinks, so nothing can be typed there: the VPN's config is shared into Kiwi instead.
 - **Android no longer allows Kiwi's VPN** (another VPN app took over; the first Android 14 forgets the yes at every start, for every
   app): told once by a note, until the VPN is up again (`VpnNote`). `PageNames` in core says which names a page may lead to, the
   tunnel's rule and the first page's alike: a rule of its own refused every linked network's service (until 27 Dec 2026).
