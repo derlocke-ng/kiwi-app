@@ -34,6 +34,6 @@ class KiwiApplication : Application() {
 
 /** Half-written files of a Kiwi that was ended meanwhile; one a minute old at most may be this Kiwi's own, and stays. */
 internal fun sweep(files: java.io.File, cache: java.io.File, now: Long = System.currentTimeMillis()) {
-    val old = files.listFiles { f -> f.isFile && f.name.endsWith(".new") }.orEmpty() + listOf(java.io.File(cache, "save.part")).filter { it.isFile }
-    old.filter { now - it.lastModified() > 60_000 }.forEach { it.delete() }
+    val left: List<java.io.File> = files.listFiles().orEmpty().filter { it.name.endsWith(".new") } + java.io.File(cache, "save.part")
+    left.filter { it.isFile && now - it.lastModified() > 60_000 }.forEach { it.delete() }
 }
