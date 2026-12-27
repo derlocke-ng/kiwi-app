@@ -11,7 +11,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,7 +61,7 @@ internal fun TakeOverDialog(ask: SessionViewModel.TakeOver, onTake: (password: S
                 Button(onClick = go, enabled = password.isNotEmpty()) { Text(stringResource(if (ask.busy) R.string.spare_anyway else R.string.spare_take)) }
             }
         },
-        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(if (ask.running) R.string.close else R.string.cancel)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onLater) { Text(stringResource(if (ask.running) R.string.close else R.string.cancel)) } },
     )
 }
 

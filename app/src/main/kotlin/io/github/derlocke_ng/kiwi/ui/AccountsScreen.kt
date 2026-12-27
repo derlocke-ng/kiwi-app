@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -208,15 +207,15 @@ private fun PersonDialog(p: Person, onDo: (AccountOp) -> Unit, onErase: () -> Un
         text = {
             Column {
                 @Composable
-                fun Choice(text: String, op: () -> Unit) = TextButton(onClick = { onClose(); op() }) { Text(text) }
+                fun Choice(text: String, op: () -> Unit) = androidx.compose.material3.OutlinedButton(onClick = { onClose(); op() }) { Text(text) }
                 Choice(stringResource(R.string.account_link)) { onDo(AccountOp.Link(p.name)) }
                 Choice(stringResource(if (p.admin) R.string.admin_off else R.string.admin_on)) { onDo(AccountOp.Member("admins", p.name, !p.admin)) }
                 Choice(stringResource(if (p.computers) R.string.computers_off else R.string.computers_on)) { onDo(AccountOp.Member("computers", p.name, !p.computers)) }
-                TextButton(onClick = onErase) { Text(stringResource(R.string.account_erase), color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
+                androidx.compose.material3.OutlinedButton(onClick = onErase) { Text(stringResource(R.string.account_erase), color = MaterialTheme.colorScheme.error) }
+                androidx.compose.material3.OutlinedButton(onClick = { deleting = true }) { Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+        confirmButton = { androidx.compose.material3.OutlinedButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
     )
 }
 
@@ -251,13 +250,13 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = fal
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            androidx.compose.material3.Button(onClick = {
                 copy(context, shown.title, shown.value)
             }) {
                 Text(stringResource(if (asCode) R.string.copy_link else R.string.copy))
             }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
     )
 }
 

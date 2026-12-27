@@ -570,7 +570,7 @@ internal fun NetbootAsk(name: String, netboot: NetbootState, onYes: (restart: Bo
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             ) { Text(stringResource(R.string.netboot_reinstall)) }
         },
-        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -657,7 +657,7 @@ internal fun PublishDialog(others: List<String>, onYes: (without: List<String>) 
         },
         // (one that somebody else removed meanwhile is not sent)
         confirmButton = { Button(onClick = { onYes(without.filter { it in others }) }) { Text(stringResource(R.string.restored_do)) } },
-        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -1826,9 +1826,9 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
                 }
             },
             confirmButton = {
-                TextButton(onClick = { asking = null; onStep(pending, at) }, enabled = pending.askAt == null || at.isNotEmpty()) { Text(pending.label) }
+                androidx.compose.material3.OutlinedButton(onClick = { asking = null; onStep(pending, at) }, enabled = pending.askAt == null || at.isNotEmpty()) { Text(pending.label) }
             },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     Heading(R.string.setup_steps)
@@ -1963,7 +1963,7 @@ internal fun Heading(@StringRes title: Int, onAll: (() -> Unit)? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(title), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-        if (onAll != null) TextButton(onClick = onAll) { Text(stringResource(R.string.all)) }
+        if (onAll != null) androidx.compose.material3.OutlinedButton(onClick = onAll) { Text(stringResource(R.string.all)) }
     }
 }
 

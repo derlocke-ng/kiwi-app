@@ -14,7 +14,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -90,6 +89,6 @@ internal fun AllowDialog(ask: SessionViewModel.Allowing, dials: Dials?, onAllow:
             }
         },
         confirmButton = { Button(onClick = onAllow, enabled = !ask.running) { Text(stringResource(R.string.dials_allow)) } },
-        dismissButton = { TextButton(onClick = onLater, enabled = !ask.running) { Text(stringResource(R.string.not_now)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onLater, enabled = !ask.running) { Text(stringResource(R.string.not_now)) } },
     )
 }

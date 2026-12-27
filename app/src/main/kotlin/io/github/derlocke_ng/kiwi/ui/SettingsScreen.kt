@@ -389,7 +389,7 @@ private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?
                             }
                         }
                     },
-                    confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.cancel)) } },
+                    confirmButton = { androidx.compose.material3.OutlinedButton(onClick = { choosing = false }) { Text(stringResource(R.string.cancel)) } },
                 )
             }
         }

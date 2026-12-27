@@ -60,7 +60,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -420,8 +419,8 @@ fun NetworkScreen(
             onDismissRequest = { leaving = false },
             title = { Text(stringResource(R.string.leave_title)) },
             text = { Text(stringResource(R.string.leave_what)) },
-            confirmButton = { TextButton(onClick = { leaving = false; onLeave() }) { Text(stringResource(R.string.leave)) } },
-            dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { androidx.compose.material3.Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onError), onClick = { leaving = false; onLeave() }) { Text(stringResource(R.string.leave)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -182,7 +181,7 @@ fun MoreScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                androidx.compose.material3.Button(
                     onClick = { newPassword = false; onSetLock(Lock.Password, true, password) },
                     enabled = password.length >= MIN_PASSWORD && password == again,
                 ) {
@@ -190,7 +189,7 @@ fun MoreScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { newPassword = false }) { Text(stringResource(R.string.cancel)) }
+                androidx.compose.material3.OutlinedButton(onClick = { newPassword = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

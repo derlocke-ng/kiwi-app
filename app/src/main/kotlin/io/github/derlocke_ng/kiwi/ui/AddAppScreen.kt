@@ -122,7 +122,7 @@ fun AddAppScreen(
                 Icon(Icons.Filled.Check, contentDescription = null)
                 val names = apps.groups.flatMap { it.apps }.filter { it.value in added }.joinToString(", ") { it.label }
                 Text(stringResource(R.string.app_added, names, host), Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = onMachine) { Text(host) }
+                androidx.compose.material3.OutlinedButton(onClick = onMachine) { Text(host) }
             }
         }
         if (picked.isNotEmpty() || refused != null) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {

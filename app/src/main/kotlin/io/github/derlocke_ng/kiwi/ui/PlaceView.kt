@@ -46,7 +46,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.layout.positionInRoot
@@ -217,7 +216,7 @@ internal fun InfoMark(text: String, open: MutableState<Boolean> = remember { mut
     IconButton(onClick = { open = true }, Modifier.size(36.dp)) {
         Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.more_about), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
     }
-    if (open) AlertDialog(onDismissRequest = { open = false }, text = { Text(text) }, confirmButton = { TextButton({ open = false }) { Text(stringResource(R.string.close)) } })
+    if (open) AlertDialog(onDismissRequest = { open = false }, text = { Text(text) }, confirmButton = { androidx.compose.material3.OutlinedButton({ open = false }) { Text(stringResource(R.string.close)) } })
 }
 
 /** ⋮ with its entries, a line between sections, each with its line under it; greyed where it cannot be now. */
@@ -870,7 +869,7 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.ticked_count, ticked.size), Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { ticked.clear() }) { Text(stringResource(R.string.cancel)) }
+                    androidx.compose.material3.OutlinedButton(onClick = { ticked.clear() }) { Text(stringResource(R.string.cancel)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val sent = { machinesTicked.map { "host" to it } + desksTicked.map { "desk" to it } }

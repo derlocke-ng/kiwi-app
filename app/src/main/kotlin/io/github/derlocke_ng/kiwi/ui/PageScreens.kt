@@ -429,7 +429,7 @@ private fun OnionRow(s: PageService, onCopy: (String) -> Unit) {
                 Text(onion.address, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        androidx.compose.material3.TextButton(onClick = { onCopy(onion.address) }) { Text(stringResource(R.string.copy)) }
+        androidx.compose.material3.OutlinedButton(onClick = { onCopy(onion.address) }) { Text(stringResource(R.string.copy)) }
     }
 }
 
