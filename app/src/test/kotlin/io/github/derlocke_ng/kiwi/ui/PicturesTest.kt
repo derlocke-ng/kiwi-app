@@ -1629,6 +1629,27 @@ class PicturesTest {
     }
 
     @Test
+    fun designRestoreWhere() = picture("restore-1-where", dark = true) { RestoreWhere() }
+
+    @Test
+    fun designRestoreMachine() = picture("restore-2-machine", dark = true) { RestoreMachine() }
+
+    @Test
+    fun designRestoreOffsite() = picture("restore-3-offsite", dark = true) { RestoreOffsite() }
+
+    @Test
+    fun designRestoreHostKey() = picture("restore-4-host-key", dark = true) { RestoreHostKey() }
+
+    @Test
+    fun designKeyPrinted() = picture("restore-5-key-shown", dark = true) { KeyPrinted() }
+
+    @Test
+    fun designKeyScan() = picture("restore-6-key-scan", dark = true) { KeyScan() }
+
+    @Test
+    fun designKeyTyped() = picture("restore-7-key-typed", dark = true) { KeyTyped() }
+
+    @Test
     fun start() = picture("start") { StartScreen({}, {}) }
 
     /** What Kiwi keeps of its network cannot be read: said, before it looks like a phone that never joined. */
