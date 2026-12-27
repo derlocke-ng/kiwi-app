@@ -78,6 +78,7 @@ import io.github.derlocke_ng.kiwi.core.FromPhone
 import io.github.derlocke_ng.kiwi.core.knowing
 import io.github.derlocke_ng.kiwi.core.Add
 import io.github.derlocke_ng.kiwi.core.RestoreRefused
+import io.github.derlocke_ng.kiwi.core.SwitchWaits
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
 import io.github.derlocke_ng.kiwi.core.HosterSignIn
@@ -1929,6 +1930,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 startedHere(id)
                 askedDown(now, action, hosts)
                 then(id)
+            } catch (e: SwitchWaits) {
+                askSwitch(now, e, at) { run(action, hosts, SwitchWaits.ANYWAY, module, then) }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
             } finally {
@@ -1939,6 +1942,28 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     fun startProblemSeen() {
         startProblem = null
+    }
+
+    /** A master's key is not switched yet: [names] would be cut off from the VPN. [anyway] does it all the same. */
+    class SwitchAsk(val names: List<String>, internal val anyway: () -> Unit)
+
+    var switchAsk: SwitchAsk? by mutableStateOf(null)
+        private set
+
+    /** Asked once: refused again though [at] said so already, the control node's own words are shown. */
+    private fun askSwitch(now: Session.In, e: SwitchWaits, at: String, anyway: () -> Unit) {
+        if (!stillIn(now)) return
+        if (at == SwitchWaits.ANYWAY) startProblem = Problem.JobRefused to e.said.ifEmpty { null } else switchAsk = SwitchAsk(e.waits.map { it.name }, anyway)
+    }
+
+    fun switchAnyway() {
+        val ask = switchAsk ?: return
+        switchAsk = null
+        ask.anyway()
+    }
+
+    fun switchLater() {
+        switchAsk = null
     }
 
     /** Follow a job's log until it ends; when it changed something, the machines are read again. */
@@ -3551,6 +3576,11 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 }
                 then(sent)
                 refresh(quiet = true)
+            } catch (e: SwitchWaits) {
+                val fields = act.fields + typed
+                askSwitch(now, e, fields.lastOrNull { it.first == "at" }?.second.orEmpty()) {
+                    placeSend(here, act.copy(fields = fields.filter { it.first != "at" } + ("at" to SwitchWaits.ANYWAY)), emptyList(), then)
+                }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
             } finally {
@@ -4160,6 +4190,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
         takeOver = null
+        switchAsk = null
         havingIt = emptySet()
         rekeyLeft = false
         rekeyedKey = null

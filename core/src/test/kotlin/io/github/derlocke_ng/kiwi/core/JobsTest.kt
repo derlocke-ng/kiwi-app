@@ -201,4 +201,31 @@ class JobsTest {
         assertEquals(emptyList<String>(), Jobs.unfinished(ended("backup", "damson" to "failed", module = "cloud"), "failed"))
         assertEquals(emptyList<String>(), Jobs.unfinished(ended("reboot", "crumble" to "failed", "damson" to "failed"), "failed"))
     }
+
+    @Test
+    fun `a key's switch that would cut devices off names them, and is done when asked for all the same`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            fun switch(at: String) = Jobs.start(api, "rotate-wireguard", at = at, module = "crumble")
+            val form = listOf("action" to "rotate-wireguard", "module" to "crumble")
+            // a control node that never says so
+            switch("switch")
+            node.switchRefused = """{"error": "a-phone has not fetched it", "reason": "switch-waits", "waits": [{"name": "a-phone", "why": "not since Monday"}, {"why": "no name"}]}"""
+            for (ask in listOf<() -> Unit>({ switch("switch") }, { Places.send(api, "/run", form + ("at" to "switch")) })) {
+                val e = org.junit.Assert.assertThrows(SwitchWaits::class.java) { ask() }
+                assertEquals(listOf(Waiting("a-phone", "not since Monday")), e.waits)
+                assertEquals("a-phone has not fetched it", e.said)
+            }
+            switch(SwitchWaits.ANYWAY)
+            assertEquals("switch-anyway" to "crumble", node.jobs.values.last().run { at to module })
+            assertTrue(Places.send(api, "/run", form + ("at" to SwitchWaits.ANYWAY)) is Sent.Job)
+            // any other reason, or nobody named: the control node's own words
+            for (other in listOf(""""reason": "asleep", "waits": [{"name": "a-phone"}]""", """"reason": "switch-waits", "waits": []""", """"waits": 3""")) {
+                node.switchRefused = """{"error": "not now", $other}"""
+                val e = org.junit.Assert.assertThrows(KiwiException::class.java) { switch("switch") }
+                assertEquals(Problem.JobRefused to "not now", e.problem to e.detail)
+                assertEquals(Sent.Said("not now", true), Places.send(api, "/run", form + ("at" to "switch")))
+            }
+        }
+    }
 }

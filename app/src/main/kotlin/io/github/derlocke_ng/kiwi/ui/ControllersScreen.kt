@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -311,6 +312,17 @@ private fun CaPart(ca: io.github.derlocke_ng.kiwi.core.CaRotation, busy: Boolean
             }
         }
     }
+}
+
+/** A master's key would be switched under devices that have not fetched the new config: who they are, and what that means. */
+@Composable
+internal fun SwitchWaitsDialog(waits: List<String>, onAnyway: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        text = { Text(stringResource(R.string.wg_not_fetched, names(waits))) },
+        confirmButton = { Button(onClick = onAnyway) { Text(stringResource(R.string.wg_switch_anyway)) } },
+        dismissButton = { OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The masters' WireGuard keys: per master Announce new key…, then Switch now… (⋮ Cancel…), then Finish now… (⋮ Back to the old key…). */

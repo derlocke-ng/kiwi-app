@@ -25,7 +25,7 @@ object Jobs {
     /**
      * Start [action] on [hosts] (none: what the action means for the whole network). Returns the job's name.
      * [again]: a server installed before is installed again, everything on it gone. Never Kiwi's own guess: the control
-     * node's step says it ([StepAction.again]); without it a setup only sets up.
+     * node's step says it ([StepAction.again]); without it a setup only sets up. [SwitchWaits] where a key's switch would cut devices off.
      */
     fun start(
         api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = "", only: Boolean = false,
@@ -41,6 +41,7 @@ object Jobs {
             ) + (if (only) mapOf("only" to JsonPrimitive(true)) else emptyMap()) + (if (again) mapOf("again" to JsonPrimitive(true)) else emptyMap()),
         )
         val answer = api.call("POST", "/api/jobs", body)
+        SwitchWaits.of(answer)?.let { throw it }
         val json = answered(answer)
         return json.text("job")?.takeIf { isJobId(it) } ?: throw KiwiException(Problem.BadAnswer)
     }

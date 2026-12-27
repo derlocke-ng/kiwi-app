@@ -710,6 +710,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             }
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
             model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
+            model.switchAsk?.let { SwitchWaitsDialog(it.names, model::switchAnyway, model::switchLater) }
             // a job the control node did not start: said where it was asked for
             model.startProblem?.let { (problem, detail) ->
                 AlertDialog(
