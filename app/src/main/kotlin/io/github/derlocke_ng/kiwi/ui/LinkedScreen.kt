@@ -37,7 +37,7 @@ import io.github.derlocke_ng.kiwi.core.Partner
 /**
  * The networks this one is linked to: what is shared with each (changed under who may reach
  * what), who of it may come, and the ways to the Internet through it or it through this one.
- * Linking a new one needs both networks' cards: on the control page.
+ * A new one is linked with + → Linked network (LinkNetworkScreen).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

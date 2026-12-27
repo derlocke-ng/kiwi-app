@@ -7,7 +7,8 @@ A fault written into /io/fault is what the phone meets from then on (every open 
            what it answers all the same (its health, logging in) goes on
   refused  the login is over and this controller unknown (removed, its key rotated away): 401, and hello says 404 "unknown"
   wrongca  a certificate of another CA for the same names
-Anything else, or no file: as before."""
+Anything else, or no file: as before. Where /io/linked.json is, the registry names what is in it as linked networks:
+kiwi-server tells of a linked network what that one's own control node answers, and the trial has no second one."""
 import asyncio, json, os, re, ssl, sys
 
 PORT = int(sys.argv[1])
@@ -92,6 +93,24 @@ async def answer(reader, writer, status, said, hello=None):
     writer.close()
 
 
+async def linked(reader, writer):
+    """One request a connection: the registry with the linked networks of /io/linked.json, anything else passed on as it is."""
+    try:
+        head = await reader.readuntil(b"\r\n\r\n")
+        if head.split(b" ", 2)[1].split(b"?")[0] == b"/api/registry":
+            start, _, body = (await ask(head)).partition(b"\r\n\r\n")
+            said = json.dumps(dict(json.loads(body), linked=json.load(open(IO + "/linked.json")))).encode()
+            start = re.sub(rb"(?i)\r\ncontent-length:[^\r]*", b"", start)
+            writer.write(start + b"\r\nContent-Length: %d\r\n\r\n" % len(said) + said)
+            await writer.drain()
+            return writer.close()
+        r, w = await asyncio.open_connection("127.0.0.1", PORT, ssl=INSIDE)
+    except (OSError, ssl.SSLError, ValueError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        return writer.close()
+    w.write(re.sub(rb"(?i)\r\nconnection:[^\r]*", b"", head).replace(b"\r\n", b"\r\nConnection: close\r\n", 1))
+    await asyncio.gather(pump(reader, w), pump(r, writer))
+
+
 async def one(reader, writer):
     open_now.add(writer)
     try:
@@ -103,6 +122,8 @@ async def one(reader, writer):
             return await answer(reader, writer, 503, {"busy": True, "error": "A job is running: try again in a moment."})
         if now == "refused":
             return await answer(reader, writer, 401, {"error": "log in"}, hello={"error": "unknown"})
+        if os.path.exists(IO + "/linked.json"):
+            return await linked(reader, writer)
         try:
             r, w = await asyncio.open_connection("127.0.0.1", PORT, ssl=INSIDE)
         except OSError:

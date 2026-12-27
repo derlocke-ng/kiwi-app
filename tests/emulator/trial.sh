@@ -47,7 +47,9 @@ store_after_update() {
 
 vpn_on() {
   # Android's question stays open while Kiwi's activity is made anew twice (dark mode off and on): its yes still counts
-  menu VPN; until_seen "Add this phone" 30; U tap "Add this phone"; sleep 5; let_in
+  menu VPN; until_seen "Add this phone" 30
+  # (there before it can be used, while the page still reads: tapped until the control node has the phone's key)
+  local i; for i in 1 2 3 4 5 6; do U tap "Add this phone"; sleep 5; [ -s "$W/io/phone.pub" ] && break; done; let_in
   adb shell cmd uimode night no >/dev/null; sleep 3; adb shell cmd uimode night yes >/dev/null; sleep 3
   U tap OK; sleep 8
   U has "Your Internet goes through" || { U tap "Full tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; }
@@ -271,6 +273,11 @@ home_again() {
   until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after coming home"
 }
+# a service another network shares, opened from Kiwi's Service directory, in Kiwi
+linked_page() {
+  menu "Service directory"; until_seen "Mango photos" 40 || { reach "Mango photos"; }
+  U shot linked-services; reach "Mango photos"; until_seen "Photos of mango" 40; local e=$?; U shot linked-page; U ls >> "$W/areas.txt"; return $e
+}
 # off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back
 missed() {
   closed && net rotate && net rotate finish || return 1
@@ -355,6 +362,15 @@ if [ "$2" = rotate ]; then
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
+  ended
+fi
+if [ "$2" = linked ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  mango; sleep 3
+  check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
+  check "a linked network's service opens in Kiwi" linked_page
   ended
 fi
 if [[ "$2" = rekey* ]]; then

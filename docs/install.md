@@ -4,8 +4,8 @@ Kiwi is installed from its releases on GitHub. It is not in an app store yet.
 
 ## What you need
 
-- A phone with Android 8 or later. Kiwi has been tested on Android 16 and
-  Android 17; older versions have not been tested.
+- A phone with Android 8 or later. Kiwi is tested on Android 16 and Android 17. Its
+  VPN has also been tried on an emulator with Android 8, 10 and 11.
 - A Kiwi Network with a control node, or a machine to
   [start one](start-a-network.md). Kiwi alone does nothing: it has no service of
   its own on the Internet.
@@ -43,7 +43,7 @@ Kiwi asks for each of these only when it needs it:
 | Camera | to scan a QR code; you can paste a link instead |
 | A VPN connection | Kiwi carries the phone's VPN itself |
 | Nearby devices (Android 17 and later) | to reach your network on the same Wi-Fi |
-| Notifications | while Auto-connect is on, it shows a notification |
+| Notifications | while Auto-connect is on, it shows a notification; also when a machine waits for unlock, or the VPN needs your permission again |
 
 What Kiwi connects to and what stays on the phone is in the
 [privacy policy](https://github.com/derlocke-ng/kiwi-app/blob/main/PRIVACY.md).

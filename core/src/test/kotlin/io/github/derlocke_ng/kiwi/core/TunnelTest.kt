@@ -80,6 +80,26 @@ class TunnelTest {
         }
     }
 
+    @Test
+    fun `a linked network's page comes through the tunnel too, and nothing else does`() {
+        val ca = TestCa()
+        val theirs = "photos.mango.home"
+        val names = PageNames({ it == name || it.endsWith(".papaya.home") }, { listOf("mango.home") })
+        FakeControlNode(ca, tls = ca.serverContext(theirs)).use { node ->
+            val port = java.net.URI(node.url).port
+            Tunnel(Lookup(own = { arrayOf(InetAddress.getByName("127.0.0.1")) })) { host, at -> names.through(host, at, port) }.use { tunnel ->
+                val url = node.url.replace("localhost", theirs) + "/api/ca"
+                browser(tunnel, ca).newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
+            }
+        }
+        for (ok in listOf("cloud.papaya.home", "photos.mango.home", "PHOTOS.Mango.home.")) assertTrue(ok, names.through(ok, 443))
+        // another network's, one that only ends alike, the bare domain, and a machine's SSH
+        for (no in listOf("photos.lemon.home", "evilmango.home", "mango.home", "mango.home.example.com")) assertTrue(no, !names.through(no, 443))
+        assertTrue(!names.through(theirs, 22) && !names.through(name, 22))
+        // no network linked, or one without a domain: nothing more than its own names
+        for (none in listOf(emptyList(), listOf(""))) assertTrue(!PageNames({ it == name }, { none }).has("a.example.com"))
+    }
+
     private fun said(tunnel: Tunnel, ask: String): String =
         Socket("127.0.0.1", tunnel.port).use { socket ->
             socket.soTimeout = 5000

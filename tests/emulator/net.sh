@@ -3,7 +3,7 @@
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
 P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.436.0}
 IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
-N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13
+N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 net() { $P exec -e PW="$PW" kiwi-node python3 /io/net.py "$@"; }
@@ -71,7 +71,24 @@ master_named() { $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
 # names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+
+# another network, linked with this one: its own CA, one service, and what this network's registry says of it
+mango() {
+  local d="$W/io/tls-mango"; mkdir -p "$d"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Mango CA" -addext keyUsage=critical,keyCertSign,cRLSign -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=photos.mango.home" -keyout "$d/privkey.pem" -out "$d/r.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:photos.mango.home' > "$d/ext"
+  openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
+  cat "$d/leaf.pem" "$d/ca.pem" > "$d/fullchain.pem"
+  $P run -d --name kiwi-mango --network kiwi-trial --ip $MANGO --security-opt label=disable -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/page.py /io/tls-mango "Photos of mango" >/dev/null
+  python3 -c 'import json, sys; print(json.dumps([{"network": "mango", "domain": "mango.home", "ca": open(sys.argv[1]).read(), "services": [
+    {"label": "Mango photos", "about": "Pictures", "url": "https://photos.mango.home/", "ok": None, "uptime": None, "onion": "", "android": ""}]}]))' "$d/ca.pem" > "$W/io/linked.new" && mv "$W/io/linked.new" "$W/io/linked.json"
+}
+# the same page as anything but Kiwi gets it: its status, asked by a machine of this network that knows the other's CA
+mango_page() { $P exec kiwi-node python3 -c "import ssl,http.client as h,socket
+c=h.HTTPSConnection('photos.mango.home',context=ssl.create_default_context(cafile='/io/tls-mango/ca.pem'))
+c.sock=c._context.wrap_socket(socket.create_connection(('$MANGO',443),10),server_hostname='photos.mango.home'); c.request('GET','/'); print(c.getresponse().status)"; }
 
 # the spare control node, with a copy of the network as it is now
 spare() {
@@ -83,4 +100,4 @@ spare() {
 # the network lost but for its backup and its recovery key ($W/io), and a new first machine at the same address
 lost() { net backup && $P rm -f kiwi-node >/dev/null && mv "$W/fleet" "$W/fleet-lost" && mkdir "$W/fleet" && node $NEW first; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
-down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }

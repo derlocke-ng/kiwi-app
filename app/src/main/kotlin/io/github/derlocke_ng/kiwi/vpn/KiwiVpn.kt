@@ -179,6 +179,7 @@ class KiwiVpn(
         tunnels { now ->
             up = now
             if (!now && always) backFromAlwaysOn()
+            if (now) VpnNote.up(app)
             scope.launch {
                 // what is shown is the tunnel as it is (down when the phone took it away), not only the wish
                 show()
@@ -206,7 +207,9 @@ class KiwiVpn(
                 oneAtATime.withLock { if (store.unreadable) load() }
             }
             // the app was stopped with the VPN on: on again, where the owner once allowed it
-            if (kept?.on == true && consent() == null) change { it?.copy(on = true) }
+            if (kept?.on == true) {
+                if (consent() == null) change { it?.copy(on = true) } else notAllowed()
+            }
             // on by itself: the service that watches the phone's networks takes it from there
             if (kept?.home != null) AutoService.start(app)
             settled.complete(Unit)
@@ -498,10 +501,16 @@ class KiwiVpn(
         if (!wanted && (blocks || always)) return
         if (wanted && consent() != null) {
             // it cannot ask from behind the scenes: the owner allows it on the VPN's screen
-            seen = seen.copy(problem = Problem.VpnNotAllowed, detail = null)
+            notAllowed()
             return
         }
         switch(wanted)
+    }
+
+    /** The VPN is to be on and Android would have to ask its owner first: said on its screen, and by a note. */
+    private fun notAllowed() {
+        seen = seen.copy(busy = false, problem = Problem.VpnNotAllowed, detail = null)
+        VpnNote.notAllowed(app)
     }
 
     /** The owner said no when the system asked. */
