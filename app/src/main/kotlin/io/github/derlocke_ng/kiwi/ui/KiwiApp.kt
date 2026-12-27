@@ -266,6 +266,13 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
         }
         is Session.Locked -> {
             LaunchedEffect(Unit) { onLocalNetwork { model.unlockByItself() } }
+            // PROTOTYPE (design of the lock, never merged): the control page inside Kiwi though its lock is forgotten
+            var page by remember { mutableStateOf<String?>(null) }
+            page?.let { url ->
+                val host = Uri.parse(url).host.orEmpty().lowercase()
+                Web(url, host.substringBefore('.'), session.membership.caPem, listOf(host), { it.lowercase() == host }, model.lookup) { page = null }
+                return
+            }
             LockedScreen(
                 session,
                 { lock, password, afterAsking -> onLocalNetwork { model.unlock(lock, password, afterAsking) } },
@@ -276,6 +283,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
                 onRepinSame = model::repinSame,
+                onPage = { page = session.membership.url + "/controllers" },
             )
         }
         is Session.Away -> {

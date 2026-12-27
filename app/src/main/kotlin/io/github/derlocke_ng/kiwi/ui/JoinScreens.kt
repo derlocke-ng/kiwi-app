@@ -326,6 +326,7 @@ fun LockedScreen(
     repin: String? = null,
     onRepinLook: () -> Unit = {},
     onRepinSame: (Boolean) -> Unit = {},
+    onPage: () -> Unit = {},
 ) {
     val activity = LocalActivity.current as? FragmentActivity
     // the first machine made a new certificate (its page restarted): compared with its screen again
@@ -424,6 +425,7 @@ fun LockedScreen(
         OutlinedButton(onClick = { forgetting = true }, enabled = !state.busy) {
             Text(stringResource(R.string.join_again))
         }
+        OutlinedButton(onClick = onPage, enabled = !state.busy) { Text("Open control page") }
     }
     if (forgetting) {
         AlertDialog(
