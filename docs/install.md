@@ -4,8 +4,8 @@ Kiwi is installed from its releases on GitHub. It is not in an app store yet.
 
 ## What you need
 
-- A phone with Android 8 or later. Kiwi has been tested on Android 16 and
-  Android 17; older versions have not been tested.
+- A phone with Android 8 or later. Kiwi is tested on Android 16 and Android 17. Its
+  VPN has also been tried on an emulator with Android 8, 10 and 11.
 - A Kiwi Network with a control node, or a machine to
   [start one](start-a-network.md). Kiwi alone does nothing: it has no service of
   its own on the Internet.

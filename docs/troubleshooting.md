@@ -42,8 +42,13 @@ offers *Date and time*.
 connections without VPN* is on. *The phone's VPN settings* on the VPN screen leads
 to it.
 
-**The switch is grey.** *Auto-connect* turns the VPN on and off. Turn it off to use
-the switch.
+**There is no switch.** *Auto-connect* turns the VPN on and off. Turn it off, and the
+switch is back.
+
+**A notification says "The VPN is off".** Android no longer lets Kiwi be the phone's
+VPN, and only you can allow it again: tap the notification and turn the VPN on. It
+happens when another VPN app took over, and with an early version of Android 14
+(September 2023) at every restart of the phone.
 
 ## Kiwi stopped
 

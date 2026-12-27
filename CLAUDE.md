@@ -160,9 +160,8 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs
   run there as jobs.
 - **The JSON API today:**
-  - `GET`: `/api/status`, `/api/fleet`, `/api/fleet/revision`, `/api/activity`,
+  - `GET`: `/api/status`, `/api/fleet/revision`, `/api/activity`,
     `/api/hosts/{name}/logins`, `/api/jobs/{id}/log`;
-  - `PUT`: `/api/fleet`;
   - `POST`: `/api/invite`, `/api/join`, `/api/join-me`.
 
   The app reads, with the controller's token: `GET /api/machines` (the network as
@@ -200,7 +199,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   phone's own key, nothing typed, waits for kiwi-server's design.
 
   Linked networks (`/api/federation`): the allowed IPs of each and the exits;
-  what is shared with each is under access rules. Linking a new one stays the page's.
+  what is shared with each is under access rules. Linking a new one is + → Linked network.
 
   A master that was not told of a new device (`said` in `POST /api/devices`, `/api/add` and a setup or adopt job,
   kiwi-server 2.444) is the control node's sentence: a warning on Add's result and the job, a line at the foot.
@@ -276,8 +275,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   (Network: Devices, Accounts, Access rules, Linked networks; Recovery: Backups, Recovery plan, Disk unlock;
   Administration: Controllers, Network settings, Module sources, Compliance, Help), each with its line drawing (`AreaIcons`, made from its `ICONS`), and
   this phone's own after (its VPN, the service directory, Kiwi's lock). The + menu is its
-  `ADD`, a machine's ⋮ its `MACHINE_MENU`. An area without JSON yet (Recovery) opens the
-  control page itself in Kiwi. Who knows the page or Kiwi Server finds it here.
+  `ADD`, a machine's ⋮ its `MACHINE_MENU`. Every area is a place (below); of a control
+  node from before places Recovery opens as the page itself, in Kiwi. Who knows the page or Kiwi Server finds it here.
 - Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
   leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
 - Without a network Kiwi starts with **Scan a QR code**, one camera for every code of a Kiwi network (`Scanned` in core,
@@ -523,7 +522,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 
 1. A skeleton that builds in CI: theme, the bottom bar, empty screens.
 2. Join as controller with a controller invite, then log in.
-3. Home, Machines and Services read-only, from `/api/status` and `/api/fleet`.
+3. Home, Machines and Services read-only, from `/api/status` and `/api/machines`.
 4. Actions, each with its JSON endpoint added to kiwi-server first.
 
 ## Rules

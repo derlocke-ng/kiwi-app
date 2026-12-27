@@ -1243,7 +1243,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onDisks = { if (usePlaces) openPlace("/unlock") else navController.navigate("${Destination.More.route}/disks") },
                         onControllers = { if (usePlaces) openPlace("/controllers") else navController.navigate("${Destination.More.route}/controllers") },
                         onBackups = { if (usePlaces) openPlace("/backups") else navController.navigate("${Destination.More.route}/backups") },
-                        // no JSON for Recovery yet: the control page's own, in Kiwi
+                        // from a control node before places: the control page's own, in Kiwi
                         onRecovery = {
                             if (usePlaces) { openPlace("/recovery"); return@MoreScreen }
                             val page = session.membership.url.trimEnd('/') + "/recovery"

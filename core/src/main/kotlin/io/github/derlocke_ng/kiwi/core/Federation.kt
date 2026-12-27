@@ -23,7 +23,7 @@ data class Partner(
     val caWhy: String,
 )
 
-/** The linked networks through `/api/federation` (kiwi-server 2.213.0 and newer). Linking a new one needs both fleets: that stays with the control page. */
+/** The linked networks through `/api/federation` (kiwi-server 2.213.0 and newer). A new one is linked by both networks' link files ([Federation.linkFile], [Federation.take]). */
 /** A network linked by its link file: its name and domain, and what the control node said of it. */
 data class Linked(
     val network: String,

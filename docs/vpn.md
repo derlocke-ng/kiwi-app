@@ -26,7 +26,8 @@ network stand, for example your home. There you are on the network already.
 
 - Kiwi recognises a site by a machine that answers there with a certificate of
   your network. The name of the Wi-Fi does not matter.
-- The switch at the top is greyed while *Auto-connect* is on.
+- There is no switch at the top while *Auto-connect* is on: it turns the VPN on and
+  off.
 - Auto-connect needs a network that Kiwi knows. After *Join as controller* or *Use
   a network* it can be turned on.
 - A notification stays visible, because Android lets an app watch the networks in
