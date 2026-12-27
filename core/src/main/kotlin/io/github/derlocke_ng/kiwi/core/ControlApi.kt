@@ -670,6 +670,7 @@ private class FleetTrust(caPem: String) : X509TrustManager {
         // leads to is no longer trusted
         var failed: GeneralSecurityException? = null
         val path = (sent.size downTo 1).firstNotNullOfOrNull { n ->
+            if (CrossPath.holds(sent.take(n), cas)) return@firstNotNullOfOrNull sent.take(n)
             try {
                 CertPathValidator.getInstance("PKIX").validate(factory.generateCertPath(sent.take(n)), rules)
                 sent.take(n)

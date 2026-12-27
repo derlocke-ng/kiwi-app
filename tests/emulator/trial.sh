@@ -212,14 +212,13 @@ kept_cas() { adb shell run-as $PKG cat files/controller.json | grep -o 'BEGIN CE
 kept_sum() { adb shell run-as $PKG cat files/controller.json | md5sum; }
 look_now() { adb shell cmd jobscheduler run -f $PKG 1 >/dev/null; }
 due() { adb shell dumpsys jobscheduler $PKG | grep -q 'PERIODIC: interval=+15m'; }
-# the overlap begins: the look that is due within 15 minutes learns both, nobody opening Kiwi
+# the overlap begins: the next look learns both, nobody opening Kiwi. Android has it run once in every 15 minutes, so two
+# may lie half an hour apart: BY_ITSELF=1 waits for that, else it is asked for at once
 learns() {
   closed && net rotate || return 1
-  local b=$SECONDS; until [ "$(kept_cas)" = 2 ]; do
-    [ $((SECONDS - b)) -gt 1200 ] && { say "      no look by itself in 20 minutes: asked for by hand"; look_now; sleep 30; [ "$(kept_cas)" = 2 ]; return; }
-    sleep 10
-  done
-  say "      both CAs known $((SECONDS - b)) s after it began, by its own look"
+  [ -n "$BY_ITSELF" ] || look_now
+  local b=$SECONDS; until [ "$(kept_cas)" = 2 ]; do [ $((SECONDS - b)) -gt $([ -n "$BY_ITSELF" ] && echo 1900 || echo 60) ] && return 1; sleep 2; done
+  say "      both CAs known $((SECONDS - b)) s after it began${BY_ITSELF:+, by its own look}"
 }
 # Finish: the next look leaves the new one alone
 follows() {

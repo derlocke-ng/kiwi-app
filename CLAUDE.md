@@ -47,7 +47,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   bundle, over a connection checked against the CA it trusts, only where it keeps a certificate
   trusted already (overlap, Finish, Undo) and a new CA in it has a cross certificate the trusted
   CA signed; after each login, every half hour and when the registry names another CA, for the
-  session, the people's part and Auto-connect. A chain still ending in the cross certificate after
+  session, the people's part and Auto-connect. The cross certificate is checked by `CrossPath` (Android's own check refuses the
+  domain as kiwi-server writes it, with a dot). A chain still ending in the cross certificate after
   Finish counts up to the new CA. The background look (`Watcher`, every 15 minutes, no token) takes the
   bundle too: only a phone switched off through the whole overlap joins again.
 - **At home the control node answers at its LAN address** (the LAN's DNS gives it). From

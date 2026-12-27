@@ -151,6 +151,37 @@ class CaBundleTest {
         assertFalse(isOfFleet(old.pem, listOf(leaf, TestCa("someone else's CA").vouchFor(next)), "cloud.papaya.home"))
     }
 
+    /** kiwi-server writes the domain a CA may sign for with a dot before it, which Java's and Android's own check refuses. */
+    @Test
+    fun `a cross certificate for one domain vouches for its names, with the dot or without, and for no others`() {
+        val old = TestCa("old")
+        val next = TestCa("next")
+        val leaf = next.leaf("cloud.papaya.home")
+        for (only in listOf(".papaya.home", "papaya.home")) {
+            assertTrue(only, isOfFleet(old.pem, listOf(leaf, old.vouchFor(next, only)), "cloud.papaya.home"))
+            // (Java's own check takes the dot by now, so this one is asked by itself)
+            assertTrue(only, CrossPath.holds(listOf(leaf, old.vouchFor(next, only)), listOf(old.cert)))
+            for (bad in listOf(
+                listOf(next.leaf("cloud.elsewhere.example"), old.vouchFor(next, only)),
+                listOf(next.leaf("cloudpapaya.home"), old.vouchFor(next, only)),
+                listOf(leaf, TestCa("someone else's CA").vouchFor(next, only)),
+                listOf(TestCa("third").leaf("cloud.papaya.home"), old.vouchFor(next, only)),
+                listOf(next.leaf("cloud.papaya.home", expired = true), old.vouchFor(next, only)),
+                listOf(leaf, old.leaf("next")),
+                listOf(old.vouchFor(next, only)),
+                emptyList(),
+            )) assertFalse("$only $bad", CrossPath.holds(bad, listOf(old.cert)))
+            val other = next.leaf("cloud.elsewhere.example")
+            assertFalse(only, isOfFleet(old.pem, listOf(other, old.vouchFor(next, only)), "cloud.elsewhere.example"))
+            // a name that only ends in the same letters is another domain
+            val near = next.leaf("cloudpapaya.home")
+            assertFalse(only, isOfFleet(old.pem, listOf(near, old.vouchFor(next, only)), "cloudpapaya.home"))
+            // vouched for by a CA nobody trusts, or run out: nothing
+            assertFalse(only, isOfFleet(old.pem, listOf(leaf, TestCa("someone else's CA").vouchFor(next, only)), "cloud.papaya.home"))
+            assertFalse(only, isOfFleet(old.pem, listOf(next.leaf("cloud.papaya.home", expired = true), old.vouchFor(next, only)), "cloud.papaya.home"))
+        }
+    }
+
     @Test
     fun `the people's part keeps the bundle the status name shows`() {
         FakeControlNode().use { node ->

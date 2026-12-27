@@ -59,8 +59,11 @@ class TestCa(name: String = "kiwi test CA") {
     fun leaf(host: String, expired: Boolean = false): X509Certificate =
         sign(X500Name("CN=$host"), newKeys().public, ca = false, host = host, expired = expired)
 
-    /** A cross certificate: this CA vouches for [next]'s key under [next]'s name, as kiwi-server's rotation makes it. */
-    fun vouchFor(next: TestCa): X509Certificate = sign(next.subject, next.cert.publicKey, ca = true, host = null)
+    /**
+     * A cross certificate: this CA vouches for [next]'s key under [next]'s name, as kiwi-server's rotation makes it;
+     * [only] for the names of that domain (kiwi-server writes ".papaya.home", with the dot).
+     */
+    fun vouchFor(next: TestCa, only: String? = null): X509Certificate = sign(next.subject, next.cert.publicKey, ca = true, host = null, only = only)
 
     private fun sign(
         who: X500Name,
@@ -69,6 +72,7 @@ class TestCa(name: String = "kiwi test CA") {
         host: String?,
         expired: Boolean = false,
         forServers: Boolean = true,
+        only: String? = null,
     ): X509Certificate {
         val now = System.currentTimeMillis()
         val from = Date(now - if (expired) 3_600_000 else 60_000)
@@ -79,6 +83,10 @@ class TestCa(name: String = "kiwi test CA") {
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(use))
         }
         builder.addExtension(Extension.basicConstraints, true, BasicConstraints(ca))
+        if (only != null) {
+            val tree = org.bouncycastle.asn1.x509.GeneralSubtree(GeneralName(GeneralName.dNSName, only))
+            builder.addExtension(Extension.nameConstraints, true, org.bouncycastle.asn1.x509.NameConstraints(arrayOf(tree), null))
+        }
         if (host != null) {
             builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(GeneralName(GeneralName.dNSName, host)))
         }
