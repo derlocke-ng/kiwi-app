@@ -258,13 +258,16 @@ cut_off() {
   sleep 90; ! through || { home; return 1; }
 }
 home_again() {
+  # Kiwi ended meanwhile (an update, Android short of memory): its VPN is a new network then, whose names nobody has asked
+  # yet, and whose name server is as silent as the masters. Left running, a name found before hid the fault (27 Dec 2026).
+  adb shell am force-stop $PKG; sleep 2
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
   U has "Kiwi's password" && { U edit 0 "$LOCK"; U tap "Unlock Kiwi"; }
-  until_seen "The control node does not answer" 90 || until_seen "Waiting for the control node" 5 || { home; return 1; }
+  until_seen "The control node does not answer" 90 || until_seen "Waiting for the control node" 5 || { say "HARNESS away, Kiwi does not wait for the control node"; home; return 1; }
   sleep 30; U shot away; home; local b=$SECONDS
-  until U is Overview && ! U has "The control node does not answer"; do [ $((SECONDS - b)) -gt 240 ] && return 1; sleep 2; done
+  until U is Overview && ! U has "The control node does not answer"; do [ $((SECONDS - b)) -gt 240 ] && { say "      at home for $((SECONDS - b)) s, and Kiwi is not in"; return 1; }; sleep 2; done
   say "      Kiwi is in $((SECONDS - b)) s after coming home, no master answering"; U tap Overview -1; sleep 3; U shot home-again
-  until through; do [ $((SECONDS - b)) -gt 420 ] && return 1; sleep 3; done
+  until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after coming home"
 }
 # off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back

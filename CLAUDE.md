@@ -58,7 +58,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   `GET /api/control/where` for the control node's static LAN addresses and keeps them; `Lookup` gives
   them after the name's own addresses (alone where the name gives none), a connection to one is bound
   to the Wi-Fi (`LanSockets`), and TLS still checks the control node's name and the network's CA. From
-  the LAN the control node takes a controller's token only.
+  the LAN the control node takes a controller's token only. Where such an address is kept, the name is waited for 2 seconds
+  only (`Lookup`, `NAME_WAIT_MS`): every master silent and Kiwi just started, the VPN's name server is silent too, and Kiwi
+  stood at home and said that the control node does not answer (27 Dec 2026).
 - **The app finds the control node's name itself where the phone does not**: on some phones
   the resolver answers apps with a blank address for a name of the network while a browser
   finds it. `Lookup` in `core` then asks the DNS servers of the phone's networks directly. The
@@ -505,7 +507,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone (`trial.sh APK restore`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

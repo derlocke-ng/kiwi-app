@@ -1907,10 +1907,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) = run(action, hosts, "", "", then)
 
     /** The same with what the action needs besides: [at] (a container's op, a snapshot's time), [module] (a container, a part). */
-    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) = run(action, hosts, at, module, false, then)
+    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) = run(action, hosts, at, module, false, false, then)
 
-    /** The same, [only] set up (a setup step's "Set it up": never install). */
-    fun run(action: String, hosts: List<String>, at: String, module: String, only: Boolean, then: (id: String) -> Unit) {
+    /** A button of a setup step: the page's own form, or its job just as the control node gave it. */
+    fun runStep(step: io.github.derlocke_ng.kiwi.core.StepAction, at: String, then: (id: String) -> Unit) {
+        val form = step.send
+        if (form != null) placeSend("/", form, emptyList()) {} else run(step.action, step.hosts, at, "", step.only, step.again, then)
+    }
+
+    /** The same, [only] set up (a setup step's "Set it up": never install), or installed [again] (its "Install at …"). */
+    private fun run(action: String, hosts: List<String>, at: String, module: String, only: Boolean, again: Boolean, then: (id: String) -> Unit) {
         val now = session as? Session.In ?: return
         if (starting) return
         starting = true
@@ -1919,7 +1925,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         if (action.startsWith("firmware") && firmware?.first in hosts) firmware = null
         viewModelScope.launch {
             try {
-                val id = io { Jobs.start(now.api, action, hosts, at, module, only) }
+                val id = io { Jobs.start(now.api, action, hosts, at, module, only, again) }
                 startedHere(id)
                 askedDown(now, action, hosts)
                 then(id)

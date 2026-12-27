@@ -62,6 +62,10 @@ class Lookup(
         } catch (e: java.util.concurrent.ExecutionException) {
             if (e.cause !is IOException) throw e
             emptyList()
+        } catch (e: InterruptedException) {
+            // (who asked no longer waits: said as the network's own faults are, which every caller knows)
+            Thread.currentThread().interrupt()
+            throw java.io.InterruptedIOException("the lookup was given up")
         }
         return (names + also).distinct()
     }
