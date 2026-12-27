@@ -37,6 +37,15 @@ class VaultProblemTest {
         }
     }
 
+    /** One was added since: the Keystore says "not authenticated" for ever, and Kiwi that this way is gone. */
+    @Test
+    fun aFingerprintThatWasTakenAndOpensNothingIsGone() {
+        assertEquals(Problem.KeyLost, afterAsking(Lock.Biometric, Problem.Locked, asked = true))
+        assertEquals(Problem.Locked, afterAsking(Lock.Biometric, Problem.Locked, asked = false))
+        assertEquals(Problem.Locked, afterAsking(Lock.ScreenLock, Problem.Locked, asked = true))
+        assertEquals(Problem.NoAnswer, afterAsking(Lock.Biometric, Problem.NoAnswer, asked = true))
+    }
+
     @Test
     fun aPasswordsKeyThatDoesNotAnswerIsNotLost() {
         for (e in listOf(ProviderException(), InvalidKeyException(), IllegalBlockSizeException())) {

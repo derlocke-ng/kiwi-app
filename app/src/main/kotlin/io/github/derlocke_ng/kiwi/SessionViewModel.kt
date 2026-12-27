@@ -3023,7 +3023,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 } else if (e.problem == Problem.Locked && !afterAsking) {
                     now.copy(busy = false, ask = lock, problem = null, detail = null)
                 } else {
-                    now.copy(busy = false, ask = null, problem = e.told(), detail = e.detail)
+                    now.copy(busy = false, ask = null, problem = io.github.derlocke_ng.kiwi.lock.afterAsking(lock, e.told(), afterAsking), detail = e.detail)
                 }
             }
             silent?.cancel()

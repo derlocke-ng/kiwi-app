@@ -42,6 +42,14 @@ internal fun vaultProblem(lock: Lock, e: Throwable): Problem {
 }
 
 /**
+ * The key of [lock] is still shut though its owner was [asked] a moment ago and said yes. For a fingerprint or face that
+ * is for good: the Keystore bound the key to those there were when it was made, and one was added since. It says only
+ * "not authenticated" to that (tried on Android 16, 27 Dec 2026), and would say so for ever.
+ */
+internal fun afterAsking(lock: Lock, problem: Problem, asked: Boolean): Problem =
+    if (asked && lock == Lock.Biometric && problem == Problem.Locked) Problem.KeyLost else problem
+
+/**
  * An RSA key in the Android Keystore for every lock. Wrapping uses the public half and asks
  * nothing; opening uses the private half, which never leaves the Keystore:
  * - [Lock.Password]: at any time (the password itself is checked by the app);
