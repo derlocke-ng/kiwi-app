@@ -1,0 +1,78 @@
+{
+ "place": {
+  "key": "card",
+  "title": "Write SD card",
+  "sub": "loquat",
+  "back": {
+   "to": "/hosts/loquat/install-media",
+   "label": "Image ready"
+  },
+  "parts": [
+   {
+    "kind": "note",
+    "text": "loquat.img.xz needs 3.4 GB on the card.",
+    "links": []
+   },
+   {
+    "kind": "group",
+    "title": "papaya",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "mark": [
+       "drive",
+       "sda"
+      ],
+      "icon": null,
+      "go": "card-drive:loquat:papaya:/dev/disk/by-id/usb-Generic_SD_MMC_000000000101-0:0",
+      "title": "32 GB SD card",
+      "sub": "Generic SD/MMC \u00b7 2 partitions"
+     },
+     {
+      "mark": [
+       "drive",
+       "sdb"
+      ],
+      "icon": null,
+      "go": "card-drive:loquat:papaya:/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0",
+      "title": "16 GB USB drive",
+      "sub": "Made Up Stick \u00b7 1 partition"
+     },
+     {
+      "mark": [
+       "drive",
+       "sdc"
+      ],
+      "icon": [
+       "process-stop-symbolic",
+       "dim",
+       "Mounted at /mnt/backup"
+      ],
+      "go": null,
+      "title": "500 GB USB drive",
+      "sub": "Mounted, in use"
+     }
+    ]
+   },
+   {
+    "kind": "note",
+    "text": "Read back after the write. A write that is cut off leaves no partition table.",
+    "links": []
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/loquat/card",
+ "acts": {
+  "card-drive:loquat:papaya:/dev/disk/by-id/usb-Generic_SD_MMC_000000000101-0:0": {
+   "href": "/hosts/loquat/card?on=papaya&drive=%2Fdev%2Fdisk%2Fby-id%2Fusb-Generic_SD_MMC_000000000101-0%3A0",
+   "type": "page"
+  },
+  "card-drive:loquat:papaya:/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0": {
+   "href": "/hosts/loquat/card?on=papaya&drive=%2Fdev%2Fdisk%2Fby-id%2Fusb-Made_Up_Stick_0000000000000102-0%3A0",
+   "type": "page"
+  }
+ }
+}

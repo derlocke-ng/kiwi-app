@@ -395,6 +395,39 @@ class PicturesTest {
         PlaceScreen("/hosts/quince/disks", io.github.derlocke_ng.kiwi.Shown(value = place("disks")), {}, noWays)
     }
 
+    /** Write card… (kiwi-server 2.444): the drives in papaya's card reader, from kiwi-server's own place with its made-up drives. */
+    @Test
+    fun placeCard() = picture("place-card", dark = true) {
+        PlaceScreen("/hosts/loquat/card", io.github.derlocke_ng.kiwi.Shown(value = place("card")), {}, noWays)
+    }
+
+    /** An SD card before it is written: what is on it, and Write. */
+    @Test
+    fun placeCardDrive() = picture("place-card-drive", dark = true) {
+        PlaceScreen("/hosts/loquat/card?on=papaya", io.github.derlocke_ng.kiwi.Shown(value = place("card_drive")), {}, noWays)
+    }
+
+    /** A USB stick: written only with its name typed. */
+    @Test
+    fun placeCardTyped() = picture("place-card-typed", dark = true) {
+        PlaceScreen("/hosts/loquat/card?on=papaya", io.github.derlocke_ng.kiwi.Shown(value = place("card_drive_typed")), {}, noWays)
+    }
+
+    /** No machine has a card in its reader. */
+    @Test
+    fun placeCardNone() = picture("place-card-none", dark = true) {
+        PlaceScreen("/hosts/loquat/card", io.github.derlocke_ng.kiwi.Shown(value = place("card_none")), {}, noWays)
+    }
+
+    /** The card written in papaya's reader: where it goes now. */
+    @Test
+    fun jobCard() = picture("job-card", dark = true) {
+        JobScreen(
+            Followed(id = "20261227-111500-d4e5f6", job = Job("20261227-111500-d4e5f6", "card", listOf("loquat", "papaya"), "pixel", "ok"), text = "written\n", state = "ok"),
+            "20261227-111500-d4e5f6", {}, {},
+        )
+    }
+
     /** Use for data… of an empty disk: one way, said before it. */
     @Test
     fun placeDiskUse() = picture("place-disk-use", dark = true) {

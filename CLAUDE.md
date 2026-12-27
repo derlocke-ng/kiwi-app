@@ -243,7 +243,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   does (take-in, adopt, routers, add; a password only in that body), signs in at netcup and
   lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
   downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
-  shows) for EtchDroid to write. A board's Image ready (kiwi-server 1255), on its page and on its setup step, is fetched the same way. No VMs yet (kiwi-server has none).
+  shows) for EtchDroid to write. A board's Image ready (kiwi-server 1255), on its page and on its setup step, is fetched the same way. Its Write card… (kiwi-server 2.444) is the page's place `/hosts/NAME/card`: a card in a reader of a machine of the network, written there by the job `card`. No VMs yet (kiwi-server has none).
   A desktop's page (from its row) has its install media the same way and how it is installed
   (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
   machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.
