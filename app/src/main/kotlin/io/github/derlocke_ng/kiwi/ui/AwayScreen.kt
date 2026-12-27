@@ -44,6 +44,8 @@ fun AwayScreen(
     onLock: () -> Unit,
     onVpn: () -> Unit = {},
     vpnOn: Boolean = false,
+    /** On, and no master answers through it. */
+    vpnSilent: Boolean = false,
     /** The control node's machine where it restarts as planned; null: it just does not answer. */
     restarting: String? = null,
     /** The spare control node that could go on in its place. */
@@ -124,7 +126,7 @@ fun AwayScreen(
                 }
             }
         }
-        VpnCard(onVpn, vpnOn)
+        VpnCard(onVpn, vpnOn, vpnSilent)
         OutlinedButton(onClick = onLock) { Text(stringResource(R.string.away_lock)) }
     }
 }

@@ -332,6 +332,8 @@ fun LockedScreen(
     onForget: () -> Unit,
     onVpn: () -> Unit = {},
     vpnOn: Boolean = false,
+    /** On, and no master answers through it. */
+    vpnSilent: Boolean = false,
     repin: String? = null,
     onRepinLook: () -> Unit = {},
     onRepinSame: (Boolean) -> Unit = {},
@@ -429,7 +431,7 @@ fun LockedScreen(
             }
         }
         // the VPN is what leads to the control node: it is reached with Kiwi locked
-        VpnCard(onVpn, vpnOn)
+        VpnCard(onVpn, vpnOn, vpnSilent)
         OutlinedButton(onClick = { forgetting = true }, enabled = !state.busy) {
             Text(stringResource(R.string.join_again))
         }
