@@ -1694,34 +1694,6 @@ private fun SiteCard(name: String, group: io.github.derlocke_ng.kiwi.core.TableG
 /** A site's name as the page's filter takes it (kiwi-server's slug): small letters, digits and dashes. */
 internal fun slugOf(text: String): String = text.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-/** A machine in a row of cards. */
-@Composable
-private fun MachineCard(machine: Machine, state: State, onClick: () -> Unit) {
-    val tone = state.tone()
-    Card(onClick = onClick, modifier = Modifier.width(148.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Letter(machine.name, tone, 48.dp)
-            Spacer(Modifier.height(8.dp))
-            Text(machine.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = machine.what(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                text = stringResource(state.label()),
-                color = tone.color,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-    }
-}
-
 /** A service: what it is called, where it runs, a lock where it is for the owner only. With [address], its whole address. */
 @Composable
 private fun ServiceTile(service: Service, modifier: Modifier = Modifier, address: Boolean = false, onClick: () -> Unit) {

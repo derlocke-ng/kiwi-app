@@ -431,8 +431,6 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
         // (as the page's header bar has it; Android's back does the same)
         topBar = {
             val sub = current != null && Destination.entries.none { it.route == current.route }
-            val previous = navController.previousBackStackEntry?.destination?.route
-            val tab = Destination.entries.firstOrNull { it.route == previous }
             // the search is its own bar
             if (current?.route != "search") Column {
                 TopBar(
@@ -1230,31 +1228,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         can = model::can,
                         onSetLock = model::setLock,
                         onLock = { model.lock() },
-                        onActivity = { if (usePlaces) openPlace("/activity") else navController.navigate("${Destination.More.route}/activity") },
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
-                        onDevices = { if (usePlaces) openPlace("/devices") else navController.navigate("${Destination.More.route}/devices") },
-                        onAccounts = { if (usePlaces) openPlace("/accounts") else navController.navigate("${Destination.More.route}/accounts") },
-                        onSettings = { navController.navigate("${Destination.More.route}/settings") },
-                        onAccess = { if (usePlaces) openPlace("/access") else navController.navigate("${Destination.More.route}/access") },
-                        onSources = { if (usePlaces) openPlace("/modules") else navController.navigate("${Destination.More.route}/sources") },
-                        onLinked = { if (usePlaces) openPlace("/federation") else navController.navigate("${Destination.More.route}/linked") },
-                        onDisks = { if (usePlaces) openPlace("/unlock") else navController.navigate("${Destination.More.route}/disks") },
-                        onControllers = { if (usePlaces) openPlace("/controllers") else navController.navigate("${Destination.More.route}/controllers") },
-                        onBackups = { if (usePlaces) openPlace("/backups") else navController.navigate("${Destination.More.route}/backups") },
-                        // from a control node before places: the control page's own, in Kiwi
-                        onRecovery = {
-                            if (usePlaces) { openPlace("/recovery"); return@MoreScreen }
-                            val page = session.membership.url.trimEnd('/') + "/recovery"
-                            // the first machine's own certificate is not of the network's CA: its pages go to the browser
-                            if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
-                        },
-                        onHelp = { if (usePlaces) openPlace("/help") else navController.navigate("${Destination.More.route}/help") },
-                        onCompliance = if (usePlaces && "/compliance" in model.areasThere) ({ openPlace("/compliance") }) else null,
                         onAbout = { navController.navigate("${Destination.More.route}/about") },
                         onAppLog = { navController.navigate("${Destination.More.route}/log") },
-                        areas = null,
                     )
                 }
                 composable("${Destination.More.route}/about") {
@@ -1631,27 +1609,6 @@ private fun MenuRow(title: String, icon: String, on: Boolean, modifier: Modifier
         Icon(AreaIcons[icon], contentDescription = null, Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
-    }
-}
-
-/**
- * The page's back (its header bar's go-previous), on every screen opened from a tab: it does what
- * Android's back does, so a screen with steps of its own goes back a step first.
- */
-@Composable
-private fun BackBar(label: String) {
-    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(48.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = { dispatcher?.onBackPressed() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(label)
-            }
-        }
     }
 }
 

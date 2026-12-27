@@ -62,7 +62,6 @@ fun ControllersScreen(
     onDeleteOldStore: () -> Unit = {},
     onRekey: () -> Unit = {},
     keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
-    onPassword: (old: String, new: String, again: String) -> Unit = { _, _, _ -> },
     onSign: (key: String, days: Int) -> Unit = { _, _ -> },
     onRotateKeys: () -> Unit = {},
 ) {

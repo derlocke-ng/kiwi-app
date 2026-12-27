@@ -48,9 +48,6 @@ object Watch {
         }
     }
 
-    /** The machines waiting now, asked with a watch token; null when that token is no longer taken (withdrawn). */
-    fun waiting(api: ControlApi): List<Wait>? = look(api)?.waiting
-
     /**
      * The machines waiting now and, with [device] (this phone's VPN, kiwi-server 2.404), its `vpn_next` as
      * `GET /api/devices/{name}` gives it, so a master's key rotation is followed while Kiwi is closed. Null when

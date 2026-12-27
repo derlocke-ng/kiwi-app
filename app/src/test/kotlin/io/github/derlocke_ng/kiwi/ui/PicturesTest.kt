@@ -1309,9 +1309,7 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
     fun more() = picture("more") {
         MoreScreen(
-            Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {}, {},
-            onDevices = {}, onAccounts = {}, onSettings = {}, onAccess = {}, onSources = {}, onLinked = {}, onDisks = {}, onControllers = {},
-            onBackups = {}, onRecovery = {}, onHelp = {},
+            Session.In(membership, ControlApi("https://control.gate.home", null), AgeKey.new(), setOf(Lock.Password, Lock.Biometric)), { true }, { _, _, _ -> }, {}, {},
         )
     }
 
