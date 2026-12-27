@@ -51,12 +51,22 @@ config() {
   printf '[Interface]\nPrivateKey = \nAddress = 10.162.3.4/16\nDNS = 10.162.0.1, 10.163.0.2\nMTU = 1280\n\n'
   printf '[Peer]\nPublicKey = %s\nAllowedIPs = %s\nEndpoint = %s:51820\nPersistentKeepalive = 25\n\n' "$(cat "$W/io/a.pub")" "$1" a.masters.trial "$(cat "$W/io/b.pub")" 10.163.0.0/16 $B
 }
-# master M's next WireGuard key: announced (made and told), then switched to (the interface takes it, the phone still let in)
-announce() {
-  $P exec kiwi-$1 sh -c "wg genkey > /key2; wg pubkey < /key2" > "$W/io/$1.new"
-  printf '[{"address": "10.162.0.%s", "old": "%s", "new": "%s"}]' "$2" "$(cat "$W/io/$1.pub")" "$(cat "$W/io/$1.new")" > "$W/io/next.json"
+# the first master as the control node knows it: the key it has in the network's data, and a login for a rotation of that key
+real_master() {
+  local dir=/home/user/docker/km-vpn-server
+  $P exec kiwi-node cat /fleet/secrets/wg-easy/cobbler.json | $P exec -i kiwi-a sh -c "cat > $dir/wg0.json; chown core $dir/wg0.json; jq -r .server.privateKey $dir/wg0.json > /key; wg set wg0 private-key /key"
+  $P exec kiwi-a sh -c "wg pubkey < /key" > "$W/io/a.pub"
+  $P exec kiwi-node cat /fleet/secrets/admin_ed25519.pub | $P exec -i kiwi-a sh -c "cat > /home/core/.ssh/authorized_keys; chown core /home/core/.ssh/authorized_keys; chmod 600 /home/core/.ssh/authorized_keys; /usr/sbin/sshd"
+  # what a master's own run.sh does: the file the control node writes is loaded within seconds (here its key alone, as the
+  # phone is no device of the network's data)
+  $P exec -d kiwi-a sh -c "while sleep 2; do k=\$(sed -n 's/^PrivateKey = //p' $dir/wg0.conf 2>/dev/null); [ -n \"\$k\" ] && [ \"\$(echo \"\$k\" | wg pubkey)\" != \"\$(wg show wg0 public-key)\" ] && echo \"\$k\" > /k && wg set wg0 private-key /k; done"
+  config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"
 }
-switch_key() { $P exec kiwi-$1 wg set wg0 private-key /key2; }
+# whether the first master has the new key now, and the devices' configs as the control node would write them from then on
+has_new() { local n; n=$($P exec kiwi-node python3 -c 'import json;print(json.load(open("/fleet/secrets/rotation.json"))["wireguard"]["cobbler"]["new"])'); [ "$($P exec kiwi-a wg show wg0 public-key)" = "$n" ]; }
+new_configs() { $P exec kiwi-a wg show wg0 public-key > "$W/io/a.pub"; config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"; }
+# (the control node's container is made anew with each version: it is told anew where the master is)
+master_named() { $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts || echo '$A cobbler.papaya.home cobbler' >> /etc/hosts"; }
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 

@@ -44,15 +44,26 @@ class Lookup(
      * The name's addresses, then those it is also reached at: OkHttp tries them in order, so the LAN address
      * comes in where the VPN's path gives no connection; alone where the name gives no address at all.
      * The connection is checked against the network's CA and the name the same, whatever the address.
+     *
+     * Where such an address is known the name is not waited for: with every master silent the VPN's own name server is
+     * too, and the phone's resolver asks it for longer than whoever wants to know has patience. Kiwi stood at home, over
+     * the Wi-Fi of a control node that answered, and said it did not (27 Dec 2026). The name's last answer stands in.
      */
     override fun lookup(hostname: String): List<InetAddress> {
         val also = beside.addresses[hostname.lowercase().trimEnd('.')].orEmpty()
         if (also.isEmpty()) return found(hostname)
-        return try {
-            (found(hostname) + also).distinct()
-        } catch (e: IOException) {
-            also
+        val asked = java.util.concurrent.FutureTask { found(hostname).also { beside.last = hostname to it } }
+        Thread(asked, "kiwi-lookup").apply { isDaemon = true }.start()
+        val names = try {
+            asked.get(NAME_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            // (it goes on, and its answer is there for the next time)
+            beside.last?.takeIf { it.first == hostname }?.second.orEmpty()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            if (e.cause !is IOException) throw e
+            emptyList()
         }
+        return (names + also).distinct()
     }
 
     private fun found(hostname: String): List<InetAddress> {
@@ -119,6 +130,10 @@ class Beside {
     @Volatile
     var sockets: javax.net.SocketFactory? = null
 
+    /** What the name gave the last time it was found, for a name server that takes long. */
+    @Volatile
+    internal var last: Pair<String, List<InetAddress>>? = null
+
     /** Whether [address] is one of them. */
     fun has(address: InetAddress?): Boolean = address != null && addresses.values.any { address in it }
 
@@ -144,6 +159,9 @@ internal fun InetAddress.isInside(): Boolean {
 }
 
 private const val ALL_ANSWERS_MS = 4000L
+
+/** How long the control node's name is waited for where its LAN address is known. */
+private const val NAME_WAIT_MS = 2000L
 
 /** One question to one DNS server over UDP: the IPv4 addresses of a name. */
 internal object DnsQuery {

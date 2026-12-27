@@ -1,4 +1,4 @@
-"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | rotate [finish|undo] | ways | backup | all_admins  -- beside the throwaway control node, in its container.
+"""net.py setup CODE | ask METHOD PATH [json] | login | front | second A B | spare | rotate [finish|undo] | wireguard [switch|back|finish] | ways | backup | all_admins  -- beside the throwaway control node, in its container.
 
 The network lives for one run. Its password comes in PW, its first controller's key (laptop-2) rests in /io."""
 import base64, http.cookiejar, json, os, re, shutil, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -76,6 +76,21 @@ def rotate(at=""):
         time.sleep(1)
     front()
     print(job.get("state"), job.get("error") or "", call("GET", "/api/ca")[1]["ca"].count("BEGIN CERTIFICATE"), "CA")
+    sys.exit(job.get("state") != "ok")
+
+
+def wireguard(at=""):
+    """A step of the first master's WireGuard key's rotation, as the page starts it, waited for."""
+    who = token()
+    status, said = call("POST", "/api/jobs", {"action": "rotate-wireguard", "hosts": [], "module": "cobbler", "at": at}, who)
+    if status != 200:
+        sys.exit("%s %s" % (status, said))
+    for _ in range(120):
+        job = call("GET", "/api/jobs/" + said["job"], token=who)[1]
+        if job.get("state") not in ("running", "waiting"):
+            break
+        time.sleep(1)
+    print("wireguard", at or "announce", job.get("state"), job.get("error") or "")
     sys.exit(job.get("state") != "ok")
 
 
@@ -175,4 +190,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "ways": ways, "backup": backup, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "all_admins": all_admins}[what](*more)

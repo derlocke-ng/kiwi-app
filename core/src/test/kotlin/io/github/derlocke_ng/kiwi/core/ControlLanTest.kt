@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -25,6 +26,24 @@ class ControlLanTest {
         assertThrows(UnknownHostException::class.java) { lookup.lookup("status.damson.example") }
         lookup.beside.set("control.damson.example", emptyList())
         assertThrows(UnknownHostException::class.java) { lookup.lookup("control.damson.example") }
+    }
+
+    /** Every master silent, the VPN's name server with them: the phone's resolver asks it for longer than Kiwi waits. */
+    @Test
+    fun `a name server that takes long holds up nobody where the LAN address is known`() {
+        val lan = InetAddress.getByName("192.168.178.20")
+        val named = InetAddress.getByName("10.7.0.4")
+        var slowMs = 60_000L
+        val lookup = Lookup(own = { Thread.sleep(slowMs); arrayOf(named) })
+        lookup.beside.set("control.papaya.home", listOf("192.168.178.20"))
+        val began = System.nanoTime()
+        assertEquals(listOf(lan), lookup.lookup("control.papaya.home"))
+        assertTrue((System.nanoTime() - began) / 1_000_000 < 5_000)
+        // found once, it stands in the next time the name takes long: a VPN that only answers slowly is still tried first
+        slowMs = 0
+        assertEquals(listOf(named, lan), lookup.lookup("control.papaya.home"))
+        slowMs = 60_000
+        assertEquals(listOf(named, lan), lookup.lookup("control.papaya.home"))
     }
 
     @Test

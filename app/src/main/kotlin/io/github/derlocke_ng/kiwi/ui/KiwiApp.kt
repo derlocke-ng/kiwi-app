@@ -273,6 +273,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 model::forget,
                 { vpnOpen = true },
                 vpnOn = vpn?.seen?.on == true,
+                vpnSilent = vpn?.seen?.quiet == true,
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
                 onRepinSame = model::repinSame,
@@ -295,6 +296,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             onLock = { model.lock() },
             onVpn = { vpnOpen = true },
             vpnOn = vpn?.seen?.on == true,
+            vpnSilent = vpn?.seen?.quiet == true,
         )
             model.takeOver?.let { TakeOverDialog(it, model::takeOver, model::takeOverLater) }
             model.allowing?.let { AllowDialog(it, model.dials, model::allowOnce, model::allowLater) }
