@@ -2299,7 +2299,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         // read away from the screen's thread: a slow phone's storage never holds Kiwi's first frame
-        viewModelScope.launch { crash = withContext(Dispatchers.IO) { runCatching { crashFile.takeIf { it.isFile }?.readText() }.getOrNull() } }
+        viewModelScope.launch(AFTER_MADE) { crash = withContext(Dispatchers.IO) { runCatching { crashFile.takeIf { it.isFile }?.readText() }.getOrNull() } }
     }
 
     fun crashSeen() {
@@ -2317,7 +2317,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     }
 
     private fun readKept() {
-        viewModelScope.launch {
+        viewModelScope.launch(AFTER_MADE) {
             suspend fun read() = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
             var kept = read()
             // there is one that cannot be read at this moment: asked again, and never taken for a phone that did not join
@@ -2720,7 +2720,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         }
         firstRun = FirstRunState(starter = starter, busy = true)
         val handle = restore.get<String>(SAVED_HOSTER)
-        viewModelScope.launch {
+        viewModelScope.launch(AFTER_MADE) {
             // the phone is in a network by now (a Keystore read: not on the screen's thread)
             if (io { phone.membership() } != null) {
                 firstRun = FirstRunState()
@@ -2730,7 +2730,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             readFirstRun()
             val api = starterApi() ?: return@launch
             if (handle.isNullOrEmpty() || firstRun.form == null) return@launch
-            hosterFollow = viewModelScope.launch {
+            hosterFollow = viewModelScope.launch(AFTER_MADE) {
                 runCatching {
                     val signIn = io { FirstRun.hosterState(api, handle) }
                     firstRun = firstRun.copy(hoster = signIn)
@@ -2761,7 +2761,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     init {
         firstRunBack()
-        viewModelScope.launch { recoveryOpen = io { firstRunPrefs.getBoolean("recovery-open", false) } }
+        viewModelScope.launch(AFTER_MADE) { recoveryOpen = io { firstRunPrefs.getBoolean("recovery-open", false) } }
     }
 
     /** Make the network: this phone its first controller, under [name]; its key rests under [password], or the screen lock. */

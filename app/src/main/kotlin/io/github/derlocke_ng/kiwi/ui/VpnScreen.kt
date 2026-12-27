@@ -108,6 +108,8 @@ fun VpnPane(
     /** Read by Kiwi's own camera a moment ago, not handed over by another app. */
     scanned: Boolean = false,
     onOffered: () -> Unit = {},
+    /** This phone manages the network, and Kiwi is locked: what is changed at the control node waits for that. */
+    locked: Boolean = false,
 ) {
     val context = LocalContext.current
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -211,6 +213,7 @@ fun VpnPane(
         },
         onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         onAutoAgain = vpn::inSight,
+        locked = locked,
     )
 }
 
@@ -229,6 +232,7 @@ fun VpnScreen(
     mayBeByItself: Boolean = false,
     onByItself: (Boolean) -> Unit = {},
     onAutoAgain: () -> Unit = {},
+    locked: Boolean = false,
 ) {
     var forgetting by rememberSaveable { mutableStateOf(false) }
     // off by hand on a phone that blocks everything without a VPN: asked first
@@ -354,7 +358,8 @@ fun VpnScreen(
             }
             if (!mayAsk) {
                 Text(
-                    text = stringResource(R.string.vpn_through_where),
+                    // (a place Kiwi made itself has no code: its key is on this phone alone)
+                    text = stringResource(if (locked && seen.name.isNotEmpty()) R.string.vpn_through_unlock else R.string.vpn_through_where),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,

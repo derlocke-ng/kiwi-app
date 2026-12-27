@@ -129,7 +129,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             is Session.Visiting -> homeOf(now.visit.url, now.visit.caPem, model.offered.value?.domain.orEmpty())
             else -> null
         }
-        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, scanned = model.sharedScanned, onOffered = model::sharedConfigTaken) } }
+        Surface(Modifier.fillMaxSize()) { Box(Modifier.safeDrawingPadding()) { VpnPane(vpn, home = home, offered = model.sharedConfig, scanned = model.sharedScanned, onOffered = model::sharedConfigTaken, locked = model.session is Session.Locked || model.session is Session.Away) } }
         return
     }
     // where the owner was (a job followed, a machine's page) outlives Kiwi locking itself: unlocked, it is
