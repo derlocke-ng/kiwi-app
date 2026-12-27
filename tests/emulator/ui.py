@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py ls | tap TEXT [n] | edit N TEXT | has TEXT | shot NAME  -- Kiwi's screen on the emulator, by its words."""
+"""ui.py ls | tap TEXT [n] | edit N TEXT | has TEXT | is TEXT | shot NAME  -- Kiwi's screen on the emulator, by its words."""
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 W = os.environ.get("W", "/tmp/kiwi-trial")
@@ -39,6 +39,8 @@ if what == "ls":
             print(at, "" if kind == "TextView" else kind, repr(text), "CHECKED" if n.get("checked") == "true" else "", "" if n.get("enabled") == "true" else "DISABLED")
 elif what == "has":
     sys.exit(not found(more[0]))
+elif what == "is":       # the very words, nothing that only holds them ("Close", not "[Close]")
+    sys.exit(not [x for x in nodes() if x[0] == more[0]])
 elif what == "tap":
     hits = found(more[0])
     if not hits:

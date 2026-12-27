@@ -161,21 +161,26 @@ other_ca() {
   openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
   cat "$d/leaf.pem" "$d/ca.pem" > "$d/fullchain.pem"; rm -f "$d/ca.key"
 }
-seen() { local at; at=$(echo "$2" | tr 'A-Z ' 'a-z-'); U shot "$1-$at"; { echo "== $1 · $2"; U ls; } >> "$W/faults.txt"; }
+# what the screen says, then any question or error in a window closed, so the walk goes on
+seen() { local at; at=$(echo "$2" | tr 'A-Z ' 'a-z-'); U shot "$1-$at"; { echo "== $1 · $2"; U ls; } >> "$W/faults.txt"; U is Close && { U tap Close; sleep 1; }; true; }
 screens() {
   local f=$1 wait=$2 area
-  for area in Overview Machines Services; do U tap "$area"; sleep "$wait"; seen "$f" "$area"; done
+  # the bar's own (a machine's page has an Overview tab too): the last of its words on the screen
+  for area in Overview Machines Services; do U tap "$area" -1; sleep "$wait"; seen "$f" "$area"; done
   for area in "${AREAS[@]}"; do menu "$area"; sleep "$wait"; seen "$f" "$area"; done
   # what is sent: Check now on Overview, and on a machine's page
-  U tap Overview; sleep 2; U tap "Check now" && { sleep "$wait"; seen "$f" "check now"; }
-  U tap Machines; sleep 3; U tap cobbler && { sleep "$wait"; seen "$f" "machine"; U tap "Check now" && { sleep "$wait"; seen "$f" "machine check now"; }; adb shell input keyevent 4; sleep 2; }
+  U tap Overview -1; sleep 2; U tap "Check now" && { sleep "$wait"; seen "$f" "check now"; }
+  U tap Machines -1; sleep 3; U tap cobbler && { sleep "$wait"; seen "$f" "machine"; U tap "Check now" && { sleep "$wait"; seen "$f" "machine check now"; }; adb shell input keyevent 4; sleep 2; }
 }
 # back after the fault is gone: unlocked again where Kiwi locked itself, then Overview as it was
 back_after() {
   echo none > "$W/io/fault"; sleep 15
   if U has "Kiwi's password"; then U edit 0 "$LOCK"; U tap "Unlock Kiwi"; sleep 8; fi
-  U tap Overview; sleep 10; seen "$1-back" Overview
-  ! U has "does not answer" && ! U has "certificate" && U has "Overview"
+  U is Close && U tap Close
+  U tap Overview -1; sleep 10
+  local fine=0; ! U has "does not answer" && ! U has "certificate" && U has "Overview" || fine=1
+  seen "$1-back" Overview
+  return $fine
 }
 faults() {
   other_ca; echo none > "$W/io/fault"; screens none 5
