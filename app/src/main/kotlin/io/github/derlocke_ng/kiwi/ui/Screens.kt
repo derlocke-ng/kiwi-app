@@ -1595,7 +1595,7 @@ private fun LoginCard(login: Login) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(login.label, style = MaterialTheme.typography.titleMedium)
             if (login.address.isNotEmpty()) {
-                Text(login.address, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(bareAddress(login.address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             if (login.user.isNotEmpty()) SelectionContainer { Text(login.user) }
             if (password != null) {
@@ -2017,3 +2017,7 @@ internal fun PullRefresh(loading: Boolean, onRefresh: () -> Unit, modifier: Modi
         content = content,
     )
 }
+
+/** An address as words: no scheme, no slash at the end. The whole one stays where it is opened or copied. */
+internal fun bareAddress(url: String): String =
+    url.substringAfter("://").removeSuffix("/").removeSuffix(".git")
