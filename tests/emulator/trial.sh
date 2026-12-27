@@ -21,11 +21,12 @@ let_be() { U has "isn't responding" && U tap Wait; }
 until_seen() { local b=$SECONDS; until U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; let_be; sleep 1; done; }
 gone_from() { local b=$SECONDS; while U has "$1"; do [ $((SECONDS - b)) -gt "${2:-30}" ] && return 1; sleep 1; done; }
 # reach TEXT [n]: tapped where it is, looked for further down the screen too
-reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1700 540 700 300; sleep 1; done; U tap "$@"; }
-menu() { U tap More; sleep 2; U tap "$1" -1; sleep 4; }
+reach() { local i; for i in 1 2 3 4 5 6; do U has "$1" && { U tap "$@"; return; }; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap "$@"; }
+# (on a shorter screen the menu's last entries are below its edge: Android 8 on a 1080 x 1920 one)
+menu() { U tap More; sleep 2; U has "$1" || { adb shell input swipe 540 1300 540 500 300; sleep 1; }; U tap "$1" -1; sleep 4; }
 
 # Kiwi may show notes: Android's question comes once the network is read, over whatever is looked at by then
-quiet_notes() { adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS; }
+quiet_notes() { [ "$(adb shell getprop ro.build.version.sdk)" -lt 33 ] || adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS; }
 
 join() {
   adb install "$1" >/dev/null || return 1
@@ -53,7 +54,7 @@ vpn_on() {
   U shot vpn
   adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss" && U has "Your Internet goes through cobbler."
 }
-name_server() { adb shell dumpsys connectivity | grep -oE 'InterfaceName: tun[^}]*DnsAddresses: \[[^]]*\]' | head -1 | tee -a "$W/report.txt" | grep -q 'DnsAddresses: \[ /10.162.254.53 \]'; }
+name_server() { adb shell dumpsys connectivity | grep -oE 'InterfaceName: tun[^}]*DnsAddresses: \[[^]]*\]' | head -1 | tee -a "$W/report.txt" | grep -qE 'DnsAddresses: \[ ?/?10\.162\.254\.53,? ?\]'; }
 
 # lines NAME PORT COUNT down|back MOST: a line every 0.2 s from the phone to the machine behind both masters. The first
 # master dies after 6 s (down), or is just there again (back). Every line has to arrive, and no pause may last longer than MOST.
@@ -104,7 +105,7 @@ named_late() {
   adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
   adb shell input keyevent 82; b=$SECONDS
   until adb shell dumpsys connectivity 2>/dev/null | grep -q 'InterfaceName: tun'; do
-    [ $((SECONDS - b)) -gt 90 ] && { $P start kiwi-dns >/dev/null; return 1; }
+    [ $((SECONDS - b)) -gt 45 ] && { $P start kiwi-dns >/dev/null; return 1; }
     sleep 2
   done
   say "      up $((SECONDS - b)) s after the start, the first master's name not found"
