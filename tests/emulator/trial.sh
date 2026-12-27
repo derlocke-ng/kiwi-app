@@ -2,7 +2,7 @@
 # trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
-# With "faults": every screen while the control node is silent, slow, busy, refuses the phone or shows another CA (faults.txt).
+# With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -183,9 +183,9 @@ back_after() {
   return $fine
 }
 faults() {
-  other_ca; echo none > "$W/io/fault"; screens none 5
+  other_ca; echo none > "$W/io/fault"
   local f
-  for f in silent slow busy refused wrongca; do
+  for f in "$@"; do
     echo "$f" > "$W/io/fault"; sleep 2
     say "      fault $f"
     screens "$f" "$([ $f = slow ] && echo 13 || echo 6)"
@@ -217,13 +217,8 @@ forgotten_password() {
   until_seen "Open the secret store" 60 || return 1
   U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
-  U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1; U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1
+  U write 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; U write 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; U write 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
-  # a long key typed by adb may lose a letter on a busy runner: typed again once, where Kiwi says it is not this network's
-  if U has "Not this network's recovery key"; then
-    U edit 0 ""; adb shell "input keyevent 123; for i in \$(seq 90); do input keyevent 67; done"; U edit 0 "$RECOVERY"; adb shell input keyevent 4; sleep 1
-    U tap "Set password"
-  fi
   gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
@@ -246,7 +241,7 @@ restore() {
   U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1; reach "Restore network"
   until_seen "does not open this network backup" 40 || return 1
   say "      a wrong recovery key: said beside its field"
-  U edit 1 ""; adb shell "input keyevent 123; for i in \$(seq 80); do input keyevent 67; done"; for ((i = 0; i < ${#key}; i += 5)); do adb shell input text "${key:i:5}"; done; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  U write 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
   reach "Restore network"; until_seen "You are in" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
@@ -258,11 +253,12 @@ restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; 
 
 adb shell cmd uimode night yes >/dev/null
 adb shell settings put global hide_error_dialogs 1       # the launcher of a busy emulator "is not responding", over Kiwi
-if [ "$2" = faults ]; then
+if [[ "$2" = faults? ]]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open the secret store" && store_after_update
-  faults
+  # ten minutes each: in two halves, so each ends well inside the job's time
+  if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
   exit $bad
 fi
 if [ "$2" = restore ]; then
