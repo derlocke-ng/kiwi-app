@@ -137,6 +137,7 @@ object Places {
     fun send(api: ControlApi, path: String, fields: List<Pair<String, String>>): Sent {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
         val answer = api.form(path, fields)
+        SwitchWaits.of(answer)?.let { throw it }
         val to = answer.location?.let { loc -> loc.substringAfter("://", "").let { if (it.isEmpty()) loc else "/" + it.substringAfter('/', "") } }
         return when {
             answer.status in 300..399 && to != null -> {

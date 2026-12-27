@@ -1013,6 +1013,9 @@ class PicturesTest {
 
     // the ways that ended nowhere: a machine removed, a forgotten network password, a new recovery key
     @Test
+    fun switchWaits() = picture("switch-waits") { SwitchWaitsDialog(listOf("pixel", "anna-phone"), {}, {}) }
+
+    @Test
     fun removeMachine() = picture("remove-machine") { RemoveMachineDialog("papaya", {}, {}) }
 
     @Test

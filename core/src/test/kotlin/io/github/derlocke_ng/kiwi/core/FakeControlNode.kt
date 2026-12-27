@@ -143,6 +143,9 @@ class FakeControlNode(
 
     val jobs = linkedMapOf<String, FakeJob>()
 
+    /** What a master's key switch (`at` "switch") is refused with, by `/api/jobs` and the page's form alike; "" for not at all. */
+    var switchRefused = ""
+
     /** What `GET /api/accounts` answers, and what `POST /api/accounts` was asked: its op, name, hint, note. */
     var accounts = """{"available": false, "people": [], "invites": [], "waiting": [], "jabber": null, "error": null}"""
     val accountOps = mutableListOf<List<String>>()
@@ -679,6 +682,8 @@ class FakeControlNode(
                         x.send(401, "error" to "who?")
                     } else if (form.contains("action" to "backup") && noBackup.isNotEmpty()) {
                         x.sendText(200, """{"place": {"title": "Backups", "parts": []}, "said": "", "here": "/backups", "acts": {}, "error": "$noBackup"}""")
+                    } else if (form.contains("at" to "switch") && switchRefused.isNotEmpty()) {
+                        x.sendText(400, switchRefused)
                     } else {
                         val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
                         val action = form.firstOrNull { it.first == "action" }?.second.orEmpty()
@@ -700,6 +705,7 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
+                        text("at") == "switch" && switchRefused.isNotEmpty() -> x.sendText(400, switchRefused)
                         action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build", "rotate-ca", "rotate-wireguard") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)

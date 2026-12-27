@@ -1208,6 +1208,8 @@
     <string name="wg_announced">Announced %1$s</string>
     <string name="wg_switch_now">Switch now…</string>
     <string name="wg_switch_ask">Switch %1$s to its new key now? Tunnels drop for minutes, then follow.</string>
+    <string name="wg_not_fetched">Not fetched yet: %1$s. They are cut off from the VPN until they have it.</string>
+    <string name="wg_switch_yes">Switch now</string>
     <string name="wg_cancel">Cancel…</string>
     <string name="wg_cancel_ask">Forget the new WireGuard key of %1$s? Nothing has switched yet.</string>
     <string name="wg_switched_waits">Switched; finish waits for: %1$s</string>

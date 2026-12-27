@@ -34,6 +34,26 @@ data class Rotation(
 data class Waiting(val name: String, val why: String)
 
 /**
+ * A master's WireGuard key was not switched: [waits] have not fetched the new config yet and would be cut off from the VPN
+ * until they have it (kiwi-server's 400 with the reason `switch-waits`). Asked for with `at` [ANYWAY] it is done all the same.
+ */
+class SwitchWaits(said: String, val waits: List<Waiting>) : TurnedDown(said) {
+    companion object {
+        const val ANYWAY = "switch-anyway"
+
+        /** [answer] as such a refusal; null for any other, whose own words are shown. */
+        fun of(answer: Answer): SwitchWaits? {
+            if (answer.status != 400 || answer.text("reason") != "switch-waits") return null
+            return waitsOf(answer.json).takeIf { it.isNotEmpty() }?.let { SwitchWaits(answer.text("error").orEmpty(), it) }
+        }
+    }
+}
+
+private fun waitsOf(j: kotlinx.serialization.json.JsonObject, key: String = "waits") = j.objects(key).mapNotNull { w ->
+    w.text("name")?.takeIf { it.isNotEmpty() }?.let { Waiting(it, w.text("why").orEmpty()) }
+}
+
+/**
  * The network's CA as Rotate keys shows it: its [kind] (rsa4096, ecdsa-p384, ecdsa-p256,
  * ed25519), when it was [last] rotated; while [underWay] since [begun], who Finish [waits] for, or
  * when the control node finishes by itself ([finishesWords]).
@@ -122,10 +142,6 @@ object Controllers {
     fun remove(api: ControlApi, name: String): List<ControllerRow> {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         return rows(answered(api.call("DELETE", "/api/controllers/$name")))
-    }
-
-    private fun waitsOf(j: kotlinx.serialization.json.JsonObject, key: String = "waits") = j.objects(key).mapNotNull { w ->
-        w.text("name")?.takeIf { it.isNotEmpty() }?.let { Waiting(it, w.text("why").orEmpty()) }
     }
 
     /** The CA's kinds, as the page offers them: (key, name, one line). */
