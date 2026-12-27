@@ -17,7 +17,7 @@ class StepsTest {
         FakeControlNode().use { node ->
             node.steps = """{"steps": [
               {"machine": "crumble", "role": "master", "phase": "build", "title": "It is a rented server at netcup.", "text": "Everything on that server is erased.",
-               "here": false, "actions": [{"label": "Install it at netcup", "job": {"action": "setup", "hosts": ["crumble"]}, "confirm": "Install crumble now?"}], "provider": "netcup"},
+               "here": false, "actions": [{"label": "Install it at netcup", "job": {"action": "setup", "hosts": ["crumble"], "again": true}, "confirm": "Install crumble now?"}], "provider": "netcup"},
               {"machine": "papaya", "role": "node", "phase": "install", "title": "It is the machine this page runs on.", "text": "Setting it up takes a few minutes.\nThis page moves then.",
                "here": true, "moves_to": "https://control.papaya.home", "reach": {"ok": false, "waiting": ["pixel"]},
                "actions": [{"label": "Set it up", "job": {"action": "setup", "hosts": ["papaya"], "only": true}, "needs": ["at"], "ask": {"at": {"label": "Its address right now", "help": "The router's page lists it."}}},
@@ -45,6 +45,14 @@ class StepsTest {
             val job = node.jobs.values.last()
             assertEquals("setup" to "192.168.1.30", job.action to job.at)
             assertTrue(job.only)
+            // installed again, everything on it gone: only where the step itself says so, and never said otherwise
+            assertEquals(null, job.again)
+            assertEquals(listOf(false, false), papaya.actions.map { it.again })
+            val install = cards[0].actions[0]
+            assertTrue(install.again)
+            Jobs.start(api, install.action, install.hosts, only = install.only, again = install.again)
+            assertEquals("true", node.jobs.values.last().again)
+            assertEquals(listOf("crumble"), node.jobs.values.last().hosts)
         }
         FakeControlNode(old = true).use { node -> assertEquals(emptyList<SetupCard>(), Steps.read(loggedIn(node))) }
     }

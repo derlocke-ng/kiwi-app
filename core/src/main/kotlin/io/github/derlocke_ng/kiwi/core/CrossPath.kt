@@ -13,7 +13,7 @@ import java.security.cert.X509Certificate
 
 /**
  * A chain that ends in a cross certificate, as every machine sends it while the network's CA is rotated: the CA trusted now
- * vouches for the new one, and only for names of the network's domain. kiwi-server writes that domain as ".papaya.home",
+ * vouches for the new one, and only for names of the network's domain. kiwi-server before 2.446 writes it as ".papaya.home",
  * and Android's own check refuses every name under a domain written with the dot (libcore's DNSName; a Java 21 takes it):
  * Kiwi would lose its network the moment a rotation begins (tried on Android 16, 27 Dec 2026). So the cross certificate is checked here,
  * by the same rules, and the certificates under it by the phone's own check, with it as their anchor.

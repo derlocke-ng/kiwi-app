@@ -22,8 +22,15 @@ object Jobs {
     /** What a job's name looks like: its day and time, then a few hex digits (20261118-054012-a1b2c3). */
     fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
 
-    /** Start [action] on [hosts] (none: what the action means for the whole network). Returns the job's name. */
-    fun start(api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = "", only: Boolean = false): String {
+    /**
+     * Start [action] on [hosts] (none: what the action means for the whole network). Returns the job's name.
+     * [again]: a server installed before is installed again, everything on it gone. Never Kiwi's own guess: the control
+     * node's step says it ([StepAction.again]); without it a setup only sets up.
+     */
+    fun start(
+        api: ControlApi, action: String, hosts: List<String> = emptyList(), at: String = "", module: String = "", only: Boolean = false,
+        again: Boolean = false,
+    ): String {
         if (hosts.any { !isControllerName(it) && !isDeviceName(it) }) throw KiwiException(Problem.BadName)
         val body = JsonObject(
             mapOf(
@@ -31,7 +38,7 @@ object Jobs {
                 "hosts" to JsonArray(hosts.map { JsonPrimitive(it) }),
                 "at" to JsonPrimitive(at),
                 "module" to JsonPrimitive(module),
-            ) + (if (only) mapOf("only" to JsonPrimitive(true)) else emptyMap()),
+            ) + (if (only) mapOf("only" to JsonPrimitive(true)) else emptyMap()) + (if (again) mapOf("again" to JsonPrimitive(true)) else emptyMap()),
         )
         val answer = api.call("POST", "/api/jobs", body)
         val json = answered(answer)

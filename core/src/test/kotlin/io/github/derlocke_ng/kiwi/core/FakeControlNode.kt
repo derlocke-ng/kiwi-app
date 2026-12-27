@@ -139,7 +139,7 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -703,7 +703,7 @@ class FakeControlNode(
                         action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build", "rotate-ca", "rotate-wireguard") -> x.send(400, "error" to "unknown action")
                         else -> {
                             val id = "20261208-0900%02d-a1b2c%d".format(jobs.size, jobs.size)
-                            jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"), only = (body["only"] as? JsonPrimitive)?.content == "true")
+                            jobs[id] = FakeJob(action, hosts, at = text("at"), module = text("module"), only = (body["only"] as? JsonPrimitive)?.content == "true", again = (body["again"] as? JsonPrimitive)?.content)
                             x.send(200, "job" to id)
                         }
                     }

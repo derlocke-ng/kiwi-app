@@ -22,6 +22,8 @@ data class StepAction(
     val fetch: Act.Fetch? = null,
     /** A form of the page sent as the page sends it (Remove image, kiwi-server 1255), asked first where [confirm] says. */
     val send: Act.Send? = null,
+    /** A rented server installed before, installed again (kiwi-server 2.447): only where the control node's own step says it. */
+    val again: Boolean = false,
 )
 
 /**
@@ -104,6 +106,7 @@ object Steps {
             action = job?.text("action").orEmpty(),
             hosts = job?.texts("hosts").orEmpty(),
             only = job?.flag("only") == true,
+            again = job?.flag("again") == true,
             confirm = a.text("confirm").orEmpty().ifEmpty { send?.confirm.orEmpty() },
             askAt = if (needsAt) ask?.text("label") ?: "" else null,
             askAtHelp = ask?.text("help").orEmpty(),
