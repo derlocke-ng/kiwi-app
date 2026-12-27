@@ -2018,6 +2018,6 @@ internal fun PullRefresh(loading: Boolean, onRefresh: () -> Unit, modifier: Modi
     )
 }
 
-/** An address as words: no scheme, no slash at the end. The whole one stays where it is opened or copied. */
+/** An address as words: without https:// and a slash at the end. http:// and a port stay: they say something. */
 internal fun bareAddress(url: String): String =
-    url.substringAfter("://").removeSuffix("/").removeSuffix(".git")
+    url.removePrefix("https://").removeSuffix("/").removeSuffix(".git")
