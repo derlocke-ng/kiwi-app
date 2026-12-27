@@ -32,6 +32,14 @@ OPEN = ("/healthz", "/api/charge", "/api/ca", "/api/controller/hello")
 open_now = set()
 
 
+def made():
+    """When the certificate was made: a rotation of the CA makes it anew."""
+    try:
+        return os.stat(IO + "/tls/fullchain.pem").st_mtime_ns
+    except OSError:
+        return 0
+
+
 def fault():
     try:
         return open(FAULT).read().strip()
@@ -105,20 +113,23 @@ async def one(reader, writer):
 
 
 async def watch():
-    """A changed fault closes what is open: the phone's kept connections meet the new one at once."""
-    was = fault()
+    """A changed fault or certificate closes what is open: the phone's kept connections meet the new one at once."""
+    was = fault(), made()
     while True:
         await asyncio.sleep(0.5)
-        if fault() != was:
-            was = fault()
+        if (fault(), made()) != was:
+            was = fault(), made()
             for w in list(open_now):
                 w.close()
 
 
 def by_name(sock, name, ctx):
-    # the other CA's certificate where the fault says so, chosen as each connection starts
-    if fault() == "wrongca" and os.path.exists(IO + "/tls-other/fullchain.pem"):
-        sock.context = context(IO + "/tls-other")
+    # the certificate as it is now, and the other CA's where the fault says so: chosen as each connection starts
+    other = fault() == "wrongca" and os.path.exists(IO + "/tls-other/fullchain.pem")
+    try:
+        sock.context = context(IO + ("/tls-other" if other else "/tls"))
+    except (OSError, ssl.SSLError):
+        pass            # (its two files are being written: the one before)
 
 
 async def main():
