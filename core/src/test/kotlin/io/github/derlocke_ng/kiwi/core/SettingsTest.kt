@@ -156,4 +156,31 @@ class SettingsTest {
         assertNull(Settings.textOf("string", JsonNull))
         assertFalse(Field("x", "object", "", "", "", emptyList(), "{}", null, false, true, false).editable)
     }
+
+    @Test
+    fun `a nested block is shown and sent as the page's YAML, and only seen where a control node gives none`() {
+        fun fields(vararg f: String) = Settings.of(kotlinx.serialization.json.Json.parseToJsonElement("""{"groups": [{"id": "g", "fields": [${f.joinToString()}]}]}""") as JsonObject).groups[0].fields
+        val (vlans, standby, none, old, plain) = fields(
+            """{"name": "network.vlans", "type": "object", "value": [{"id": 20, "name": "iot"}], "text": "- id: 20\n  name: iot", "inherited": [], "inherited_text": ""}""",
+            """{"name": "keep_ready", "type": "object", "value": null, "text": "", "inherited": {"vault": "medlar"}, "inherited_text": "vault: medlar"}""",
+            """{"name": "x", "type": "object", "value": null, "text": "", "inherited": null, "inherited_text": ""}""",
+            """{"name": "y", "type": "object", "value": {"a": 1}, "inherited": null}""",
+            """{"name": "z", "type": "string", "value": "b", "text": "not this"}""",
+        )
+        assertEquals("- id: 20\n  name: iot", vlans.value)
+        assertTrue(vlans.editable && vlans.multiline)
+        // not set here: what every machine has counts, as with any other setting
+        assertNull(standby.value)
+        assertEquals("vault: medlar", standby.shown)
+        assertNull(none.value)
+        assertNull(none.inherited)
+        assertFalse(old.editable)
+        assertEquals("b", plain.value)
+        FakeControlNode().use { node ->
+            Settings.save(loggedIn(node), "papaya", mapOf("network.vlans" to Change.Text("- id: 30\n  name: guests"), "keep_ready" to Change.Text("")), apply = false)
+            val sent = node.settingsPosted.last()["values"] as JsonObject
+            assertEquals(JsonPrimitive("- id: 30\n  name: guests"), sent["network.vlans"])
+            assertEquals(JsonPrimitive(""), sent["keep_ready"])
+        }
+    }
 }

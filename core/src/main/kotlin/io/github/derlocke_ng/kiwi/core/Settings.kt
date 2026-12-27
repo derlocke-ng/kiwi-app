@@ -34,12 +34,14 @@ data class Field(
     val inheritedModules: List<String>? = null,
     /** The field's own buttons, as the settings place has them (kiwi-server 1279: Data disks' "Disks it has…"). */
     val buttons: List<FieldButton> = emptyList(),
+    /** A nested block as the page's form has it, YAML, and taken back so (kiwi-server after 2.447). */
+    val yaml: Boolean = false,
 ) {
     /** What counts now: what is set here, or what is inherited. */
     val shown: String get() = value ?: inherited.orEmpty()
 
-    /** A field the app can change: everything but a nested block, which stays the control page's. */
-    val editable: Boolean get() = type != "object"
+    /** A field the app can change: everything but a nested block of an older control node, which gives it as JSON only. */
+    val editable: Boolean get() = type != "object" || yaml
 
     /** Whether it is many lines of text. */
     val multiline: Boolean get() = type in setOf("lines", "map", "text", "object")
@@ -149,6 +151,9 @@ object Settings {
         val name = f.text("name")?.takeIf { it.isNotEmpty() } ?: return null
         val type = f.text("type").orEmpty()
         val modules = type == "modules"
+        // a nested block with its text: that is what is shown and sent; what is not set stays null, not ""
+        val yaml = type == "object" && f.text("text") != null
+        fun shown(key: String, text: String) = if (yaml) f.text(text)?.takeIf { it.isNotEmpty() || f[key] !is JsonNull && f[key] != null } else textOf(type, f[key])
         return Field(
             name = name,
             type = type,
@@ -157,14 +162,15 @@ object Settings {
             help = f.text("help").orEmpty(),
             placeholder = f.text("placeholder").orEmpty(),
             choices = f.objects("options").mapNotNull { o -> o.text("value")?.let { Choice(it, o.text("label").orEmpty().ifEmpty { it }, o.text("help").orEmpty()) } },
-            value = if (modules) null else textOf(type, f["value"]),
-            inherited = if (modules) null else textOf(type, f["inherited"]),
+            value = if (modules) null else shown("value", "text"),
+            inherited = if (modules) null else shown("inherited", "inherited_text"),
             secret = f.flag("secret"),
             set = f.flag("set"),
             more = f.flag("more"),
             modules = if (modules) (f["value"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
             inheritedModules = if (modules) (f["inherited"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } else null,
             buttons = f.objects("buttons").mapNotNull(::button),
+            yaml = yaml,
         )
     }
 

@@ -1468,7 +1468,7 @@ class PicturesTest {
                                 Field("updates.day", "enum", "Its day", "", "", listOf(Choice("Sun", "Sunday"), Choice("Sat", "Saturday")), null, "Sun", false, false, false),
                                 Field("admin.password", "secret", "Admin password", "", "", emptyList(), null, null, true, true, false),
                                 Field("network.mtu", "int", "MTU", "", "", emptyList(), null, "1420", false, false, true),
-                                Field("network.vlans", "lines", "Tagged VLANs", "", "", emptyList(), null, null, false, false, true),
+                                Field("network.vlans", "object", "Tagged VLANs", "Tagged VLANs (managed switch). No default route.", "", emptyList(), "- id: 20\n  address: 192.168.20.5/24\n  name: iot\n- id: 30\n  address: 192.168.30.5/24\n  name: guests", null, false, true, false, yaml = true),
                             ),
                         ),
                         Group(
