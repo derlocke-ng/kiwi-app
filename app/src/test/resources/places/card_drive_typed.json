@@ -1,0 +1,93 @@
+{
+ "place": {
+  "key": "card",
+  "title": "USB drive",
+  "sub": "papaya",
+  "back": {
+   "to": "/hosts/loquat/card",
+   "label": "Write SD card"
+  },
+  "parts": [
+   {
+    "kind": "group",
+    "title": "Drive",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "property": true,
+      "title": "Model",
+      "sub": "Made Up Stick"
+     },
+     {
+      "property": true,
+      "title": "Size",
+      "sub": "16 GB"
+     },
+     {
+      "property": true,
+      "title": "Serial",
+      "sub": "0000000000000102"
+     },
+     {
+      "property": true,
+      "lines": 0,
+      "title": "Name",
+      "sub": "sdb \u00b7 usb-Made_Up_Stick_0000000000000102-0:0"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "On it",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "title": "sdb1 \u00b7 16 GB",
+      "sub": "exfat \u00b7 STICK"
+     }
+    ]
+   },
+   {
+    "kind": "form",
+    "title": "Write",
+    "do": "card:loquat:papaya:a67811836acf905e:/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0",
+    "key": "card",
+    "complete": true,
+    "desc": "Not an SD card: a USB drive. Everything on it is erased.",
+    "info": "A drive that is not plainly an SD card is written only with its name typed, never by one click.",
+    "fields": [
+     {
+      "name": "typed",
+      "label": "Type sdb",
+      "required": true,
+      "pattern": "sdb"
+     }
+    ],
+    "submit": {
+     "label": "Write",
+     "do": "card:loquat:papaya:a67811836acf905e:/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0",
+     "style": "destructive",
+     "ask": null,
+     "icon": ""
+    }
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/loquat/card?on=papaya",
+ "acts": {
+  "card:loquat:papaya:a67811836acf905e:/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0": {
+   "post": "/hosts/loquat/card",
+   "fields": {
+    "on": "papaya",
+    "drive": "/dev/disk/by-id/usb-Made_Up_Stick_0000000000000102-0:0",
+    "seen": "a67811836acf905e"
+   },
+   "type": "form"
+  }
+ }
+}

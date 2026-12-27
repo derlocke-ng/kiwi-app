@@ -114,6 +114,8 @@ internal data class PlaceHands(
     val busy: Boolean = false,
     /** A row's drop-down that acts at once (kiwi-server 1228): its `do`, where `%s` stands for [value], the value chosen. */
     val pick: (doing: String, value: String) -> Unit = { doing, value -> doIt(doing.replace("%s", value), emptyList(), null) },
+    /** Whether a row's `go` opens a place (its chevron): a path, or a `do` whose act is one (`card-drive:…`). */
+    val leads: (String) -> Boolean = { it.startsWith("/") },
 )
 
 /** The parts of a place, in their order. */
@@ -260,6 +262,12 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     if (title.isEmpty() && desc.isEmpty() && p.s("info").isEmpty() && buttons.isEmpty() && folded == null) {
         // two lists without a word between them are still two
         Spacer(Modifier.height(12.dp))
+        return
+    }
+    // only its ⓘ, and that short: said as a line, not an icon alone above the list
+    val info = p.s("info")
+    if (title.isEmpty() && desc.isEmpty() && buttons.isEmpty() && folded == null && info.length <= 120) {
+        Text(info, Modifier.padding(start = Side, end = Side, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     Row(
@@ -431,7 +439,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
                     Spacer(Modifier.width(8.dp))
                 }
                 expand.isNotEmpty() -> Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                go != null && go.startsWith("/") && buttons.none { it.s("do") == go } -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                go != null && hands.leads(go) && buttons.none { it.s("do") == go } -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 go != null && r.b("link") -> Icon(AreaIcons["out"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }

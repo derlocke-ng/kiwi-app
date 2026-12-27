@@ -76,13 +76,19 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "rotate-luks" -> R.string.job_rotate_luks
     "rotate-ca" -> R.string.job_rotate_ca
     "rotate-wireguard" -> R.string.job_rotate_wireguard
+    "card" -> R.string.job_card
     else -> null
 }
 
 @Composable
 fun actionText(action: String, hosts: List<String>, module: String? = null): String =
     // a master's WireGuard key is named by its module (the job names no machine)
-    listOf(actionLabel(action, module)?.let { stringResource(it) } ?: action, hosts.ifEmpty { listOfNotNull(module?.takeIf { action == "rotate-wireguard" && it.isNotEmpty() }) }.joinToString(", "))
+    listOf(
+        actionLabel(action, module)?.let { stringResource(it) } ?: action,
+        // a board's SD card: its image, then the machine whose card reader holds it, as the page says it
+        if (action == "card" && hosts.size == 2) hosts.joinToString(" in ")
+        else hosts.ifEmpty { listOfNotNull(module?.takeIf { action == "rotate-wireguard" && it.isNotEmpty() }) }.joinToString(", "),
+    )
         .filter { it.isNotEmpty() }.joinToString(" ")
 
 /** A [Notice] in words: what was saved, or what a job did and how it ended. */
@@ -172,6 +178,10 @@ fun JobScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
+        }
+        // a board's SD card written and read back: where the card goes now
+        if (followed?.state == "ok" && job?.action == "card" && job.machines.size == 2) {
+            Text(stringResource(R.string.job_card_done, job.machines[1], job.machines[0]), Modifier.padding(bottom = 8.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         }
         if (said.isNotEmpty()) Text(said, Modifier.padding(bottom = 8.dp), color = State.Warn.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())

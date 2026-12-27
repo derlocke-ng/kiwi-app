@@ -22,6 +22,7 @@ entry, against Kiwi v0.1.586. Kiwi draws a place from its JSON (`Places`), so "s
 | + (ten kinds, areas.py `ADD`) | differs: Kiwi's own steps | `/add`, `/machines/add` lead to Kiwi's add screens |
 | A machine's Disks and Use for data… (kiwi-server 1271) | same | places; Erase it takes the disk's name typed |
 | A machine's ⋮ (`MACHINE_MENU`, Install media, Inspect) | same | acts: jobs, forms, places `/install-media`, `/inspect`, `/luks-new`, `/remove` |
+| A board's Image ready: Download, Write card… (#1255, #1282) | same | the image fetched into Downloads; Write card… the place `/hosts/NAME/card`, a card in a reader of a machine of the network |
 | Rebuild…, Remove…, Move an app… | differs: Kiwi's own | `#rebuild`, `#remove`, `/hosts/NAME/move` are no place |
 | Restore… (`/backups/NAME`) | differs: Kiwi's own | HTML only on the page |
 | A desktop's ⋮ | same | acts |
@@ -35,5 +36,5 @@ entry, against Kiwi v0.1.586. Kiwi draws a place from its JSON (`Places`), so "s
 | Network settings' status page (`/status`) | the page inside Kiwi | by design: a page for everyone |
 | Open the secret store with the controller key | the network password is typed | kiwi-server's design |
 | On a computer (delete network, set up a control node, synced folder) | not there | waits for the owner (PR 200) |
-| Image ready (#1255), Power on (#1260), #1258 | not there | waits for main |
+| Power on (#1260), #1258 | not there | waits for main |
 | VMs, AmneziaWG | not there | kiwi-server has no VMs; AmneziaWG not built |

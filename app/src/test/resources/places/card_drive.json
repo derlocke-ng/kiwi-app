@@ -1,0 +1,99 @@
+{
+ "place": {
+  "key": "card",
+  "title": "SD card",
+  "sub": "papaya",
+  "back": {
+   "to": "/hosts/loquat/card",
+   "label": "Write SD card"
+  },
+  "parts": [
+   {
+    "kind": "group",
+    "title": "Drive",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "property": true,
+      "title": "Model",
+      "sub": "Generic SD/MMC"
+     },
+     {
+      "property": true,
+      "title": "Size",
+      "sub": "32 GB"
+     },
+     {
+      "property": true,
+      "title": "Serial",
+      "sub": "000000000101"
+     },
+     {
+      "property": true,
+      "lines": 0,
+      "title": "Name",
+      "sub": "sda \u00b7 usb-Generic_SD_MMC_000000000101-0:0"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "On it",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "title": "sda1 \u00b7 268 MB",
+      "sub": "ext4 \u00b7 armbi_boot"
+     },
+     {
+      "title": "sda2 \u00b7 3.2 GB",
+      "sub": "crypto_LUKS"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "",
+    "desc": "",
+    "info": "Read back after the write. A write that is cut off leaves no partition table.",
+    "link": "",
+    "rows": [
+     {
+      "buttons": [
+       {
+        "label": "Write",
+        "do": "card:loquat:papaya:ea354b55ecaf186c:/dev/disk/by-id/usb-Generic_SD_MMC_000000000101-0:0",
+        "style": "destructive",
+        "ask": [
+         "Write the SD card?",
+         "loquat's image onto the 32 GB SD card in papaya (Generic SD/MMC). Everything on it is erased.",
+         "Write"
+        ],
+        "icon": ""
+       }
+      ],
+      "title": "Write loquat's image",
+      "sub": "Everything on it is erased"
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/loquat/card?on=papaya",
+ "acts": {
+  "card:loquat:papaya:ea354b55ecaf186c:/dev/disk/by-id/usb-Generic_SD_MMC_000000000101-0:0": {
+   "post": "/hosts/loquat/card",
+   "fields": {
+    "on": "papaya",
+    "drive": "/dev/disk/by-id/usb-Generic_SD_MMC_000000000101-0:0",
+    "seen": "ea354b55ecaf186c"
+   },
+   "type": "form"
+  }
+ }
+}

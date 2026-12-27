@@ -1,0 +1,40 @@
+{
+ "place": {
+  "key": "card",
+  "title": "Write SD card",
+  "sub": "loquat",
+  "back": {
+   "to": "/hosts/loquat/install-media",
+   "label": "Image ready"
+  },
+  "parts": [
+   {
+    "kind": "note",
+    "text": "loquat.img.xz needs 3.4 GB on the card.",
+    "links": []
+   },
+   {
+    "kind": "group",
+    "title": "",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "title": "No card found",
+      "sub": "Put it into a card reader of a machine."
+     }
+    ],
+    "where": "page"
+   },
+   {
+    "kind": "note",
+    "text": "Read back after the write. A write that is cut off leaves no partition table.",
+    "links": []
+   }
+  ]
+ },
+ "said": "",
+ "here": "/hosts/loquat/card",
+ "acts": {}
+}
