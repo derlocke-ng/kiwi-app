@@ -18,17 +18,17 @@ class WatchTest {
             val (membership, key) = joined(node)
             val token = Watch.token(Controller.login(membership, key))!!
             val watch = ControlApi(membership.url, membership.caPem, token)
-            assertEquals(emptyList<Wait>(), Watch.waiting(watch))
+            assertEquals(emptyList<Wait>(), Watch.look(watch)?.waiting)
 
             node.waiting = """{"waiting": [{"name": "quince", "since": 1766000000}, {"name": "Not a name!", "since": 1}]}"""
-            assertEquals(listOf(Wait("quince", 1766000000)), Watch.waiting(watch))
+            assertEquals(listOf(Wait("quince", 1766000000)), Watch.look(watch)?.waiting)
 
             // it is no controller's token: the machines stay closed to it
             assertEquals(401, watch.call("GET", "/api/machines").status)
 
             // withdrawn (the controller removed): nothing more to ask
             node.watchTokens.clear()
-            assertNull(Watch.waiting(watch))
+            assertNull(Watch.look(watch)?.waiting)
         }
     }
 

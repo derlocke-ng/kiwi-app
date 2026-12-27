@@ -135,14 +135,6 @@ object Provision {
         else -> add(api, kind, way.way, fields, apps, checks)
     }
 
-    /** A starter stick's machine, taken in by its address and the code on its screen. */
-    fun takeIn(api: ControlApi, fields: Map<String, String>): AddedMachine =
-        added(api.call("POST", "/api/machines/take-in", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
-
-    /** A machine that runs already (Debian, Armbian, a router): its login's password once, only to its job. */
-    fun adopt(api: ControlApi, fields: Map<String, String>): AddedMachine =
-        added(api.call("POST", "/api/machines/adopt", JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
-
     private fun added(answer: Answer): AddedMachine {
         if (answer.status == 400) {
             throw FormRefused(answer.text("error").orEmpty(), (answer.json["wrong"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty())

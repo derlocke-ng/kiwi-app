@@ -1,17 +1,16 @@
 name: Pictures
 
-# Kiwi's screens drawn with a made-up network (PicturesTest), for a pull request labelled "pictures":
-# no phone and no build on the development PC needed to look at a screen, and to try the app on an emulator, before it is merged.
+# Kiwi's screens drawn with a made-up network (PicturesTest), for every pull request: no phone and no build on the development
+# PC needed to look at a screen, and to try the app on an emulator, before it is merged. Nothing is compared, but a screen that
+# crashes while it is drawn is red here: with a label only, nobody saw it without one (until 27 Dec 2026).
 on:
   pull_request:
-    types: [labeled, synchronize]
 
 permissions:
   contents: read
 
 jobs:
   pictures:
-    if: contains(github.event.pull_request.labels.*.name, 'pictures')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

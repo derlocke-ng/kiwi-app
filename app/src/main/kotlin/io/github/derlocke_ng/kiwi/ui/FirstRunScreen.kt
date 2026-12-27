@@ -220,13 +220,15 @@ private fun Questions(
             if (page == 0 && form.fromPhone.isNotEmpty()) Text(stringResource(R.string.first_from_phone, form.fromPhone.joinToString(", ")), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (page == 0) CodeField(code, state.wrong["code"], !state.busy) { code = it }
             val asked = step.questions.filter { it.asked(answers) }
-            asked.filter { !it.advanced }.forEach { q ->
+            // the advanced ones are asked as any other, only behind their fold
+            val ask: @Composable (Question) -> Unit = { q ->
                 if (q.type == "apps") AppPicker(q.label, q.help, state.wrong[q.id], form.apps, form.apps.ticked(answers[q.id], answers[q.preset])) { answers[q.id] = it } else Ask(q, answers, state, code, form.thisMachine, onHoster, apps = all.filter { it.type == "apps" && it.preset == q.id }.map { it.id })
             }
+            asked.filter { !it.advanced }.forEach { q -> ask(q) }
             val advanced = asked.filter { it.advanced }
             if (advanced.isNotEmpty()) {
                 TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.settings_less else R.string.settings_more_n, advanced.size)); androidx.compose.material3.Icon(if (more) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null) }
-                if (more) advanced.forEach { q -> Ask(q, answers, state, code, null, onHoster) }
+                if (more) advanced.forEach { q -> ask(q) }
             }
             // what still has no answer: named under the buttons, as the field may be far up the page
             val missing = (if (page == 0 && code.isBlank()) listOf(stringResource(R.string.first_code)) else emptyList()) +
@@ -355,7 +357,7 @@ private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRu
             Text(q.label, fontWeight = FontWeight.SemiBold)
             val signIn = state.hoster
             if (signIn?.servers.isNullOrEmpty()) {
-                OutlinedButton(onClick = { onHoster(code, answers[q.lookupOf()].orEmpty()) }, enabled = code.isNotBlank() && !state.busy) {
+                OutlinedButton(onClick = { onHoster(code, answers[q.lookup].orEmpty()) }, enabled = code.isNotBlank() && !state.busy) {
                     Text(stringResource(R.string.first_hoster))
                 }
                 if (signIn != null && signIn.userCode.isNotEmpty()) Text(stringResource(R.string.first_hoster_code, signIn.userCode), fontFamily = FontFamily.Monospace)
@@ -391,10 +393,6 @@ private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRu
         )
     }
 }
-
-/** Which question names the hoster for a lookup (kiwi-server's `lookup` field), else master_where. */
-private fun Question.lookupOf(): String = "master_where"
-
 
 /** The recovery key, once: kept out of screenshots, and on only with its last characters typed back. */
 @Composable

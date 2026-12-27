@@ -44,22 +44,9 @@ fun MoreScreen(
     can: (Lock) -> Boolean,
     onSetLock: (lock: Lock, on: Boolean, password: String?) -> Unit,
     onLock: () -> Unit,
-    onActivity: () -> Unit,
     onPeople: () -> Unit,
     vpn: VpnSeen = VpnSeen(),
     onVpn: () -> Unit = {},
-    onDevices: (() -> Unit)? = null,
-    onAccounts: (() -> Unit)? = null,
-    onSettings: (() -> Unit)? = null,
-    onAccess: (() -> Unit)? = null,
-    onSources: (() -> Unit)? = null,
-    onLinked: (() -> Unit)? = null,
-    onDisks: (() -> Unit)? = null,
-    onControllers: (() -> Unit)? = null,
-    onBackups: (() -> Unit)? = null,
-    onRecovery: (() -> Unit)? = null,
-    onHelp: (() -> Unit)? = null,
-    onCompliance: (() -> Unit)? = null,
     onAbout: () -> Unit = {},
     /** Kiwi's App log: every notice since it was opened. */
     onAppLog: () -> Unit = {},
@@ -68,8 +55,6 @@ fun MoreScreen(
     onMoreNotes: (Boolean) -> Unit = {},
     noShots: Boolean = false,
     onNoShots: (Boolean) -> Unit = {},
-    /** The page's own menu (`/api/areas`) and what each area opens; null: Kiwi's list below. */
-    areas: List<Pair<io.github.derlocke_ng.kiwi.core.AreaEntry, () -> Unit>>? = null,
 ) {
     var newPassword by rememberSaveable { mutableStateOf(false) }
     // a lock may go while another stays
@@ -195,7 +180,7 @@ fun MoreScreen(
     }
 }
 
-/** A group's word, as the sidebar's: Access, Safety, More. */
+/** A group's word, as the menu's. */
 @Composable
 private fun AreaGroup(@androidx.annotation.StringRes title: Int) {
     Text(
@@ -203,39 +188,5 @@ private fun AreaGroup(@androidx.annotation.StringRes title: Int) {
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall,
-    )
-}
-
-/** An area with its line drawing; [outside]: it opens the control page itself (no JSON for it yet). */
-@Composable
-private fun AreaRow(icon: String, @androidx.annotation.StringRes label: Int, onClick: () -> Unit, outside: Boolean = false) {
-    ListItem(
-        headlineContent = { Text(stringResource(label)) },
-        leadingContent = { Icon(AreaIcons[icon], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        trailingContent = {
-            Icon(if (outside) AreaIcons["out"] else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-@Composable
-private fun AreaGroupText(title: String) {
-    Text(
-        text = title,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleSmall,
-    )
-}
-
-/** An area of the control node's menu; its line drawing by name (a plain dot for one Kiwi does not know). */
-@Composable
-private fun AreaRowText(icon: String, label: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(AreaIcons[icon], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        modifier = Modifier.clickable(onClick = onClick),
     )
 }

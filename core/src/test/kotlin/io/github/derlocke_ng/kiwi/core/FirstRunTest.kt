@@ -25,6 +25,8 @@ class FirstRunTest {
            "questions": [{"id": "master_where", "label": "Where it runs", "type": "choice", "default": "netcup",
                           "options": [{"value": "netcup", "label": "netcup"}, {"value": "vps", "label": "Another"}, {"value": "later", "label": "Later"}]},
                          {"id": "master_address", "label": "Its address", "required": true, "when": "master_where in netcup,vps,home"},
+                         {"id": "provider_server", "label": "Your server there", "type": "lookup", "lookup": "master_where", "when": "master_where == 'netcup'"},
+                         {"id": "other_server", "label": "Another", "type": "lookup", "lookup": "backup_where", "when": "exit == 'custom'"},
                          {"id": "exit_peer", "label": "Server public key", "required": true, "when": "exit == 'custom'"}]},
           {"step": "At home", "id": "home", "intro": "This machine is the first.",
            "questions": [{"id": "nodes", "label": "Machines at home", "type": "machines", "default": [],
@@ -77,6 +79,8 @@ class FirstRunTest {
             // no default: empty, never the word "null" (a required one then waits for its answer)
             assertEquals("", where[1].defaultText)
             assertEquals("netcup", where[0].defaultText)
+            // a lookup asks at the hoster its own field names, not always the master's
+            assertEquals(listOf("master_where", "backup_where"), where.filter { it.type == "lookup" }.map { it.lookup })
 
             val key = AgeKey.new()
             val wrong = assertThrows(SetupRefused::class.java) {

@@ -55,6 +55,8 @@ data class Question(
     val fields: List<Question> = emptyList(),
     /** An apps list: the question whose preset says where its ticks start. */
     val preset: String = "",
+    /** A lookup (a server at a hoster): the question that names the hoster. */
+    val lookup: String = "master_where",
 ) {
     /** Whether it is asked with these [answers] (what is not answered counts as its default). */
     fun asked(answers: Map<String, String>): Boolean = When.holds(whenText, answers)
@@ -172,6 +174,7 @@ object FirstRun {
         whenText = q.text("when").orEmpty(),
         fields = q.objects("fields").map(::question),
         preset = q.text("preset").orEmpty(),
+        lookup = q.text("lookup")?.takeIf { it.isNotEmpty() } ?: "master_where",
     )
 
     /**
