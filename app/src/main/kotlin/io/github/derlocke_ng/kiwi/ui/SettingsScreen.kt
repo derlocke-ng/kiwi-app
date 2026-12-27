@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -278,6 +279,9 @@ private const val ONE_LINE = 52
 // a sentence ends at its full stop, at a semicolon or a dash, not at "e.g."
 private val SENTENCE_END = Regex("""(?<!e\.g|i\.e)\.\s+|;\s+|\s+[—–]\s+""")
 
+/** The start of a long block of text, where it is only mentioned: three lines, and that there is more. */
+internal fun fewLines(text: String): String = text.lines().let { if (it.size <= 3) text else it.take(3).joinToString("\n") + "\n…" }
+
 /** One setting, by its kind; [change] is what the owner made of it here, or null. */
 @OptIn(ExperimentalLayoutApi::class)
 /** What a field's buttons can do here: open a place, save a file. A copy needs neither. */
@@ -319,7 +323,7 @@ private fun FieldRow(f: Field, change: Change?, ofOne: Boolean, wrong: String?, 
 @Composable
 private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?, enabled: Boolean, onChange: (Change?) -> Unit) {
     // what the field says when nothing is set here: what every machine has
-    val inherited = f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_inherited, it) }
+    val inherited = f.inherited?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_inherited, if (f.yaml) fewLines(it) else it) }
     val (line, all) = shortHelp(f.help)
     val info: (@Composable () -> Unit)? = if (all.isEmpty()) null else ({ InfoMark(all) })
     val supporting = wrong ?: inherited?.takeIf { f.value == null && ofOne }.let { from -> listOfNotNull((if (from != null) line.trimEnd('.') else line).takeIf { it.isNotEmpty() }, from) }.joinToString(" · ")
@@ -454,8 +458,10 @@ private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?
             OutlinedTextField(
                 value = text,
                 onValueChange = { now -> onChange(if (now == f.value.orEmpty()) null else Change.Text(now)) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).let { if (f.multiline) it.height(140.dp) else it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).let { if (f.yaml) it.heightIn(min = 140.dp, max = 320.dp) else if (f.multiline) it.height(140.dp) else it },
                 label = { Text(f.label) },
+                // YAML counts its spaces: every sign as wide as the next
+                textStyle = if (f.type == "object") MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else androidx.compose.material3.LocalTextStyle.current,
                 placeholder = (f.inherited ?: f.placeholder).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
                 supportingText = supporting.takeIf { it.isNotEmpty() || !f.editable }?.let {
                     { Text(if (!f.editable) stringResource(R.string.settings_on_the_page) else it) }

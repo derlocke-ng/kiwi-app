@@ -181,7 +181,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   form as the control page lays it out; every machine's is named Network settings, the fleet file's `defaults:` (the everyday groups open, the others folded to their
   title, "Advanced" per group, an app's group only while the app is on, "Only what X
   sets itself", a search where there is much), Save or Save and apply (the job then followed). The control
-  node checks every value; the app sends only what was changed.
+  node checks every value; the app sends only what was changed. A nested block (`object`: Tagged VLANs, a module's sites) is shown
+  and sent as the page's own YAML (`text`, `inherited_text`; kiwi-server after 2.447); an older control node gives none: seen only.
 
   Access rules (`/api/access`): the groups, the linked networks and the LAN groups, each with what it may reach, changed and saved as the page does.
 
