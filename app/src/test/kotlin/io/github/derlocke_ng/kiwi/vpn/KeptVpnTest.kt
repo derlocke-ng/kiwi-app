@@ -170,4 +170,42 @@ class KeptVpnTest {
         vpn.switch(false)
         until { !vpn.seen.on && !vpn.seen.busy }
     }
+
+    @Test
+    fun `a VPN Android no longer allows is told once, until it is up again`() {
+        val notes = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        fun started() = KiwiVpn(app, VpnStore(file, FakeSealer())) { Refusing(it) }.also { vpn -> until { vpn.settled.isCompleted } }
+        VpnStore(file, FakeSealer()).write(VpnKept(config(5), name = "pixel", on = true))
+        try {
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(android.content.Intent("allow"))
+            val vpn = started()
+            assertEquals(Problem.VpnNotAllowed, vpn.seen.problem)
+            assertFalse(vpn.seen.on)
+            assertEquals(1, notes.size())
+            // the phone starts again, the note wiped away: its owner knows
+            app.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+            started()
+            assertEquals(0, notes.size())
+            // allowed and up; then forgotten anew: told anew
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
+            val up = started()
+            until { up.seen.on }
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(android.content.Intent("allow"))
+            started()
+            assertEquals(1, notes.size())
+            // up again: the note goes
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
+            val again = started()
+            until { again.seen.on }
+            assertEquals(0, notes.size())
+        } finally {
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
+        }
+        // switched off by its owner: nothing to tell
+        VpnStore(file, FakeSealer()).write(VpnKept(config(5), name = "pixel", on = false))
+        org.robolectric.shadows.ShadowVpnService.setPrepareResult(android.content.Intent("allow"))
+        started()
+        org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
+        assertEquals(0, notes.size())
+    }
 }

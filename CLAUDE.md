@@ -418,6 +418,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   Auto-connect leaves the VPN on in such a LAN.
   Tried on an emulator against the test network (24 Dec 2026): home under 0.6 s, away 0.6 s, a silent node 8 s, no ping with
   the screen off. A socket opened on mobile data is Android's to close 30 s after Wi-Fi took over (netd marks it with that network).
+- **Android no longer allows Kiwi's VPN** (another VPN app took over; the first Android 14 forgets the yes at every start, for every
+  app): told once by a note, until the VPN is up again (`VpnNote`). `PageNames` in core says which names a page may lead to, the
+  tunnel's rule and the first page's alike: a rule of its own refused every linked network's service (until 27 Dec 2026).
 - **A key's switch that would cut devices off** (kiwi-server's 400 with the reason `switch-waits`): `SwitchWaits` in core, from
   `/api/jobs` and from the page's form alike; Kiwi names who has not fetched the new config and sends `switch-anyway` on a yes.
 - **A master by a DNS name is followed** (kiwi-server's `docs/design/master-at-home.md`, backlog 476; `Follow` in core): while it

@@ -63,7 +63,7 @@ class AgeKeyTest {
     /** Against the real tool, as the control node uses it (`age -e -r <public>`). Skipped where age is not installed. */
     @Test
     fun opensWhatAgeEncrypts() {
-        assumeTrue(runs("age", "--version"))
+        there("age")
         val key = AgeKey.new()
         val age = ProcessBuilder("age", "-e", "-r", key.public).redirectErrorStream(false).start()
         age.outputStream.use { it.write("a token\n".toByteArray()) }
@@ -75,7 +75,7 @@ class AgeKeyTest {
     /** age-keygen derives the same public key from our secret. */
     @Test
     fun ageAgreesOnThePublicKey() {
-        assumeTrue(runs("age-keygen", "--version"))
+        there("age-keygen")
         val key = AgeKey.new()
         val file = File.createTempFile("kiwi-test", ".key")
         try {
@@ -88,6 +88,9 @@ class AgeKeyTest {
             file.delete()
         }
     }
+
+    /** The real tool; without it the test is skipped, but not where the build says that it is there (build.yml): nobody would see it. */
+    private fun there(tool: String) = if (System.getenv("KIWI_AGE") == "there") org.junit.Assert.assertTrue("$tool is not installed", runs(tool, "--version")) else assumeTrue(runs(tool, "--version"))
 
     private fun runs(vararg command: String): Boolean = try {
         ProcessBuilder(*command).redirectErrorStream(true).start().let { p ->

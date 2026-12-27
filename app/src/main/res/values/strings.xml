@@ -422,6 +422,8 @@
     <string name="vpn_connected">Connected</string>
     <string name="vpn_connecting">Connecting…</string>
     <string name="vpn_silent">No master answers</string>
+    <string name="vpn_note_off">The VPN is off</string>
+    <string name="vpn_note_ask">Android wants to be asked again. Tap to turn it on.</string>
     <string name="vpn_disconnected">Not connected</string>
     <string name="vpn_sub_full">Your Internet goes through %1$s.</string>
     <string name="vpn_home">At home</string>

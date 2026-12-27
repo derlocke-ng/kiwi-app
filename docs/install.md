@@ -43,7 +43,7 @@ Kiwi asks for each of these only when it needs it:
 | Camera | to scan a QR code; you can paste a link instead |
 | A VPN connection | Kiwi carries the phone's VPN itself |
 | Nearby devices (Android 17 and later) | to reach your network on the same Wi-Fi |
-| Notifications | while Auto-connect is on, it shows a notification |
+| Notifications | while Auto-connect is on, it shows a notification; also when a machine waits for unlock, or the VPN needs your permission again |
 
 What Kiwi connects to and what stays on the phone is in the
 [privacy policy](https://github.com/derlocke-ng/kiwi-app/blob/main/PRIVACY.md).
