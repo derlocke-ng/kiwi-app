@@ -166,6 +166,8 @@
     <string name="job_service">A container on</string>
     <string name="job_ok">Done</string>
     <string name="job_card">Write the SD card of</string>
+    <string name="job_build">Make the install media of</string>
+    <string name="job_boot_keys">Write the boot systems\' SSH keys</string>
     <string name="job_card_done">Written and read back: put the card from %1$s into %2$s.</string>
     <string name="job_failed">Failed</string>
     <string name="job_running">Running</string>

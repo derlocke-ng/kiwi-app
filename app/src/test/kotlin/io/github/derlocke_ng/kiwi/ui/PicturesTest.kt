@@ -428,6 +428,20 @@ class PicturesTest {
         )
     }
 
+    /** A board's image not made: why, in the control node's sentence, above the log. */
+    @Test
+    fun jobBuildFailed() = picture("job-build-failed", dark = true) {
+        val why = "Armbian has no kernel ready for this build: choose an older Build version in its Settings, Armbian, or turn on Build kernel there (hours on yuzu)"
+        JobScreen(
+            Followed(
+                id = "20261227-035909-2a913b",
+                job = Job("20261227-035909-2a913b", "build", listOf("loquat"), "control", "failed", error = why),
+                text = "Artifact is not available in remote cache\nerror: loquat: $why\nerror: failed: loquat\n", state = "failed",
+            ),
+            "20261227-035909-2a913b", {}, {},
+        )
+    }
+
     /** Use for data… of an empty disk: one way, said before it. */
     @Test
     fun placeDiskUse() = picture("place-disk-use", dark = true) {
