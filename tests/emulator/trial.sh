@@ -47,7 +47,9 @@ store_after_update() {
 
 vpn_on() {
   # Android's question stays open while Kiwi's activity is made anew twice (dark mode off and on): its yes still counts
-  menu VPN; until_seen "Add this phone" 30; U tap "Add this phone"; sleep 5; let_in
+  menu VPN; until_seen "Add this phone" 30
+  # (there before it can be used, while the page still reads: tapped until the control node has the phone's key)
+  local i; for i in 1 2 3 4 5 6; do U tap "Add this phone"; sleep 5; [ -s "$W/io/phone.pub" ] && break; done; let_in
   adb shell cmd uimode night no >/dev/null; sleep 3; adb shell cmd uimode night yes >/dev/null; sleep 3
   U tap OK; sleep 8
   U has "Your Internet goes through" || { U tap "Full tunnel"; sleep 3; U has "Change to" && U tap Change; sleep 8; }

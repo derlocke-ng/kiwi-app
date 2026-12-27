@@ -83,6 +83,8 @@ def wireguard(at=""):
     """A step of the first master's WireGuard key's rotation, as the page starts it, waited for."""
     who = token()
     status, said = call("POST", "/api/jobs", {"action": "rotate-wireguard", "hosts": [], "module": "cobbler", "at": at}, who)
+    if status == 400 and said.get("reason") == "switch-waits":     # (the phone that is away has not fetched it: the very case tried)
+        status, said = call("POST", "/api/jobs", {"action": "rotate-wireguard", "hosts": [], "module": "cobbler", "at": "switch-anyway"}, who)
     if status != 200:
         sys.exit("%s %s" % (status, said))
     for _ in range(120):
