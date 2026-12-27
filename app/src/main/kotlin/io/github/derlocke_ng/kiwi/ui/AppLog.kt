@@ -35,12 +35,14 @@ internal fun AppLogScreen(told: List<Pair<Long, Notice>>, onJob: (String) -> Uni
             }
         }
         items(told) { (at, n) ->
-            val job = n.what == Notice.What.JobEnded && n.id.isNotEmpty()
+            // a job's word leads to it: its end, or the control node's sentence about it
+            val jobId = if (n.what == Notice.What.JobEnded) n.id else n.job?.id.orEmpty()
+            val job = jobId.isNotEmpty()
             ListItem(
                 headlineContent = { Text(noticeText(n)) },
                 supportingContent = { Text(time.format(Date(at))) },
                 trailingContent = if (job) ({ Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }) else null,
-                modifier = if (job) Modifier.clickable { onJob(n.id) } else Modifier,
+                modifier = if (job) Modifier.clickable { onJob(jobId) } else Modifier,
             )
         }
     }

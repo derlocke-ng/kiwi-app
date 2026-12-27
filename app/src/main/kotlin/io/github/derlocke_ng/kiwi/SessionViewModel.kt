@@ -1876,7 +1876,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         running.remove(id)
         if (mine.remove(id)) {
             jobsTold += id
-            notice = Notice(Notice.What.JobEnded, job, id, state)
+            // done, but a master was not told of the machine: the control node's sentence in place of "done"
+            val said = job?.said.orEmpty()
+            notice = if (state == "ok" && said.isNotEmpty()) Notice(Notice.What.Said, job, said, state) else Notice(Notice.What.JobEnded, job, id, state)
         }
     }
 
@@ -2128,10 +2130,13 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
      * straight [to] the VPN and is kept nowhere else.
      */
     fun addThisPhone(name: String, group: String, everything: Boolean, to: (config: String, sum: String) -> Unit) =
-        device({ api -> ownPlace(api, name, group, everything, devices.value?.devices) }) { (config, sum, _) -> to(config, sum) }
+        device({ api -> ownPlace(api, name, group, everything, devices.value?.devices) }) { place ->
+            if (place.said.isNotEmpty()) notice = Notice(Notice.What.Said, id = place.said)
+            to(place.config, place.sum)
+        }
 
     /** This phone's own place: its config, its sum, and what each master said of its key (null: not known). */
-    private data class OwnPlace(val config: String, val sum: String, val masters: List<io.github.derlocke_ng.kiwi.core.MasterReady>? = null)
+    private data class OwnPlace(val config: String, val sum: String, val masters: List<io.github.derlocke_ng.kiwi.core.MasterReady>? = null, val said: String = "")
 
     /**
      * This phone's own place on the VPN, made by the control node with this phone's key, or the
@@ -2155,7 +2160,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         val mine = before ?: vpn.keyFor(name)
         return try {
             val added = Devices.added(api, name, into, split = !everything, publicKey = WireKey.publicOf(mine))
-            OwnPlace(WireKey.fill(added.config, mine), "", added.masters)
+            OwnPlace(WireKey.fill(added.config, mine), "", added.masters, added.said)
         } catch (e: KiwiException) {
             if (e.problem != Problem.DeviceExists) throw e
             // made before, its answer lost: the place is there with the key made then; a key made just
@@ -2171,7 +2176,9 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
 
     /** Put another device on the VPN; its config is shown on its screen, [then]. */
     fun addDevice(name: String, group: String, everything: Boolean, then: (name: String) -> Unit) =
-        device({ api -> Devices.add(api, name, group, split = !everything) }) { config ->
+        device({ api -> Devices.added(api, name, group, split = !everything) }) { added ->
+            val config = added.config
+            if (added.said.isNotEmpty()) notice = Notice(Notice.What.Said, id = added.said)
             // its screen's: the config (its key in it) goes when that screen closes (forgetDevice)
             deviceRead?.cancel()
             deviceName = name
@@ -2432,7 +2439,10 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         var tries = 0
         while (true) {
             try {
-                val (config, sum, masters) = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
+                val place = io { ownPlace(now.api, placeName, group, everything = true, known = null) }
+                val (config, sum, masters) = place
+                // a master that was not told of this phone: it gets it with its next update; said once, at the foot
+                if (place.said.isNotEmpty()) notice = Notice(Notice.What.Said, id = place.said)
                 // the config as the login's look reads it (POST's answer is written otherwise), with one address with every
                 // master and the keys being rotated: else that look takes it again a few seconds later, on a new interface
                 val info = io { runCatching { Devices.find(now.api, placeName) }.getOrNull() }

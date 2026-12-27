@@ -20,7 +20,11 @@ data class AddChoices(val kinds: List<AddKind>, val pcWays: List<AddKind>, val g
  * its QR code needs none when the config has the device's own key), a desktop's enrolment code
  * ([joinCode]), a controller invite for Kiwi Server ([invite]).
  */
-class Added(val link: String, val until: Long?, val config: String, val joinCode: String, val invite: String, val ownKey: Boolean) {
+class Added(
+    val link: String, val until: Long?, val config: String, val joinCode: String, val invite: String, val ownKey: Boolean,
+    /** A master that was not told of the new device, in the control node's words (kiwi-server 2.444); "" where all were. */
+    val said: String = "",
+) {
     override fun toString(): String = "Added(…)"
 }
 
@@ -68,6 +72,7 @@ object Add {
             joinCode = j.text("join_code").orEmpty(),
             invite = j.text("invite").orEmpty(),
             ownKey = j.text("config")?.isNotEmpty() == true && j.text("qr").isNullOrEmpty(),
+            said = j.text("said").orEmpty(),
         )
     }
 

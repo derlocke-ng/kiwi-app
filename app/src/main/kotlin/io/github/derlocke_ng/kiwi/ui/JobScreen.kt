@@ -157,7 +157,10 @@ fun JobScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val job = followed?.takeIf { it.id == id }?.job
         Title(job?.let { actionText(it.action, it.machines, it.module) } ?: id)
-        val (word, state) = jobState(followed?.state.orEmpty())
+        val (word, okState) = jobState(followed?.state.orEmpty())
+        // done, but a master was not told of the machine (kiwi-server 2.444): as the page, a warning with its sentence
+        val said = job?.said?.takeIf { followed?.state == "ok" }.orEmpty()
+        val state = if (said.isNotEmpty()) State.Warn else okState
         // in the queue: what it waits for, in the control node's words
         val waiting = followed != null && followed.state == "waiting"
         val waits = followed?.waits.orEmpty()
@@ -170,6 +173,7 @@ fun JobScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if (said.isNotEmpty()) Text(said, Modifier.padding(bottom = 8.dp), color = State.Warn.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
         // a job that hangs holds up every other: stopped from here, asked first
         var stopping by remember(id) { mutableStateOf(false) }

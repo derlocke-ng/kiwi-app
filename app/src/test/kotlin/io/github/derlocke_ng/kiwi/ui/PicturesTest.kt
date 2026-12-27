@@ -913,6 +913,22 @@ class PicturesTest {
         )
     }
 
+    // done, but a master was not told of the new machine (kiwi-server 2.444): the control node's sentence as a warning
+    @Test
+    fun jobSaid() = picture("job-said", dark = true) {
+        JobScreen(
+            Followed(
+                id = "20261227-101500-c4d5e6",
+                job = Job(
+                    "20261227-101500-c4d5e6", "setup", listOf("quince"), "pixel", "ok",
+                    said = "quince was added to the VPN. crumble was not told: it gets it with its next update.",
+                ),
+                text = "quince: enrolled\n", state = "ok",
+            ),
+            "20261227-101500-c4d5e6", {}, {},
+        )
+    }
+
     @Test
     fun machineLogins() = picture("machine-logins", dark = true) { MachineScreen(seen, "papaya", Shown(value = logins), {}, {}, onRun = {}, onService = { _, _ -> }, firstTab = 1) }
 
@@ -1714,6 +1730,17 @@ class PicturesTest {
     fun addedWaiting() = picture("add-given-waiting") {
         Given(
             io.github.derlocke_ng.kiwi.core.Added("", null, "[Interface]\nPrivateKey = made-up\nAddress = 10.9.0.40/32\n", "", "", false),
+            {}, "annas-phone", io.github.derlocke_ng.kiwi.SessionViewModel.OnVpn.Waiting,
+        )
+    }
+
+    @Test
+    fun addedSaid() = picture("add-given-said", dark = true) {
+        Given(
+            io.github.derlocke_ng.kiwi.core.Added(
+                "", null, "[Interface]\nPrivateKey = made-up\nAddress = 10.9.0.41/32\n", "", "", false,
+                said = "annas-phone was added to the VPN. crumble was not told: it gets it with its next update.",
+            ),
             {}, "annas-phone", io.github.derlocke_ng.kiwi.SessionViewModel.OnVpn.Waiting,
         )
     }

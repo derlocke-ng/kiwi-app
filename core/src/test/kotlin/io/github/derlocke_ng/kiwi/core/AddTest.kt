@@ -50,6 +50,22 @@ class AddTest {
     }
 
     @Test
+    fun `a master that was not told of the new device is said in the control node's words`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.deviceConfig = "[Interface]\nPrivateKey = x\n"
+            node.deviceConfigFull = node.deviceConfig
+            assertEquals("", Add.add(api, "vpn", "router", "family", manage = false).said)
+            assertEquals("", Devices.added(api, "tablet", "family").said)
+            node.untold = "annas-phone was added to the VPN. crumble was not told: it gets it with its next update."
+            assertEquals(node.untold, Add.add(api, "phone", "annas-phone", "family", manage = false).said)
+            assertEquals(node.untold, Devices.added(api, "laptop", "family").said)
+            // a desktop's code has no VPN of its own yet: nothing to say
+            assertEquals("", Add.add(api, "desktop", "annas-laptop", "family", manage = false).said)
+        }
+    }
+
+    @Test
     fun `invites that are out are listed and withdrawn, never with their code`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)

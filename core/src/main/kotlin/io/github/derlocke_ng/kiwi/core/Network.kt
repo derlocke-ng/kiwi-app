@@ -137,6 +137,8 @@ data class Job(
     val person: String = "",
     /** What it waits for in the control node's queue, in its words; "" where it does not wait or an older one does not say. */
     val waits: String = "",
+    /** A master that was not told of the machine it set up or adopted, in the control node's words (kiwi-server 2.444); "" else. */
+    val said: String = "",
 ) {
     /** Who started it, as a person reads it: the person where one is known, else the controller. */
     val who: String get() = person.ifEmpty { user }
