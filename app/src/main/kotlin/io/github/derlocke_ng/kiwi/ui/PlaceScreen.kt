@@ -146,7 +146,7 @@ internal fun PlaceScreen(
     asking?.let { (q, go) ->
         val verb = q.getOrNull(2).orEmpty().ifEmpty { verbOf(q[0]) ?: stringResource(R.string.yes) }
         // the page's red verbs (uihtml.DESTRUCTIVE): what cannot be taken back
-        val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw")
+        val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw", "Write")
         AlertDialog(
             onDismissRequest = { asking = null },
             title = { Text(q[0]) },
@@ -167,6 +167,7 @@ internal fun PlaceScreen(
         slot = slot,
         busy = ways.busy,
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
+        leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull
     val checkLabel = stringResource(R.string.check_now)
