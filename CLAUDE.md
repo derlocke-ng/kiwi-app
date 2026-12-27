@@ -504,7 +504,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
   beside it a lost network restored from the phone (`trial.sh APK restore`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
-  shows another CA (`faults1`, `faults2`); the CA rotated while Kiwi is closed (`rotate`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  shows another CA (`faults1`, `faults2`); the CA rotated while Kiwi is closed (`rotate`), a
+  master's WireGuard key while it is out of sight (`rekey`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 
