@@ -4,6 +4,7 @@
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
+# With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -228,6 +229,17 @@ follows() {
 }
 opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Kiwi's password" 40 && U edit 0 "$LOCK" && U tap "Unlock Kiwi"; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# a master's WireGuard key: the first master alone, so nothing takes over; Kiwi out of sight with its VPN on
+announced() {
+  $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; sleep 3; announce a 1; look_now; sleep 12
+  adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"     # (told, and nothing changed yet)
+}
+# switched [MOST]: the master takes the new key, and the phone has to follow by itself within that many seconds
+switched() {
+  switch_key a; local b=$SECONDS; sleep 5
+  until adb shell "ping -c 1 -W 2 10.162.0.9" | grep -q " 0% packet loss"; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
+  say "      through the new key $((SECONDS - b)) s after the switch"
+}
 # off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back
 missed() {
   closed && net rotate && net rotate finish || return 1
@@ -312,6 +324,16 @@ if [ "$2" = rotate ]; then
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
+  ended
+fi
+if [ "$2" = rekey ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
+  check "the phone on the VPN of both masters" vpn_on
+  check "a master's new key heard of, out of sight" announced
+  check "the new key taken by itself" switched 420
   ended
 fi
 if [ "$2" = restore ]; then

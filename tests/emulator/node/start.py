@@ -24,6 +24,14 @@ def split(self, name, split, user="admin", **more):
     json.dump({"name": name, "split": bool(split)}, open("/io/device.json", "w"))
     return config(self, name)
 
-C.device_config, C.add_device, C.set_device_split = config, add, split
+
+def coming(self, config):
+    """The masters whose key is being rotated, as net.sh wrote them (new_key): the real one reads them from the network file."""
+    try:
+        return [e for e in json.load(open("/io/next.json")) if e["old"] in config or e["new"] in config]
+    except OSError:
+        return []
+
+C.device_config, C.add_device, C.set_device_split, C.device_vpn_next = config, add, split, coming
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")

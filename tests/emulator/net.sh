@@ -51,6 +51,12 @@ config() {
   printf '[Interface]\nPrivateKey = \nAddress = 10.162.3.4/16\nDNS = 10.162.0.1, 10.163.0.2\nMTU = 1280\n\n'
   printf '[Peer]\nPublicKey = %s\nAllowedIPs = %s\nEndpoint = %s:51820\nPersistentKeepalive = 25\n\n' "$(cat "$W/io/a.pub")" "$1" a.masters.trial "$(cat "$W/io/b.pub")" 10.163.0.0/16 $B
 }
+# master M's next WireGuard key: announced (made and told), then switched to (the interface takes it, the phone still let in)
+announce() {
+  $P exec kiwi-$1 sh -c "wg genkey > /key2; wg pubkey < /key2" > "$W/io/$1.new"
+  printf '[{"address": "10.162.0.%s", "old": "%s", "new": "%s"}]' "$2" "$(cat "$W/io/$1.pub")" "$(cat "$W/io/$1.new")" > "$W/io/next.json"
+}
+switch_key() { $P exec kiwi-$1 wg set wg0 private-key /key2; }
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
