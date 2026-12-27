@@ -553,6 +553,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     asked == "/recover" -> model.askForgotten(true)
                     asked == "/controllers/recovery" -> navController.navigate("${Destination.More.route}/recovery-key")
                     asked == "/controllers/move" -> navController.navigate("${Destination.More.route}/rekey")
+                    // the status page, for everyone on the network (HTML only): Kiwi's Service directory reads the same
+                    path.substringBefore('?') in setOf("/status", "/start") -> navController.navigate("${Destination.More.route}/people")
                     path.substringBefore('?') == "/machines/add" -> navController.navigate("add/machine")
                     job != null -> toJob(job)
                     // an address that only shows something once (a LUKS password): shown here, Kiwi stays
