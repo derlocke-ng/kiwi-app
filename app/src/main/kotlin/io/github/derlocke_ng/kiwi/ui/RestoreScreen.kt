@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +100,7 @@ internal fun RestoreNetwork(
             title = { Text(stringResource(R.string.restore_unsigned)) },
             text = { Text(stringResource(R.string.restore_unsigned_what)) },
             confirmButton = { Button(onClick = { asked = false; onRestore(code, opens, password, name, true) }) { Text(stringResource(R.string.restore_unsigned_open)) } },
-            dismissButton = { TextButton(onClick = { asked = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asked = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     Page {

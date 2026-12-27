@@ -705,7 +705,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onDismissRequest = model::startProblemSeen,
                     // its own window, over the line that says the control node is silent: said here too
                     text = { CompositionLocalProvider(LocalSilent provides false) { Trouble(problem, detail) } },
-                    confirmButton = { TextButton(onClick = model::startProblemSeen) { Text(stringResource(R.string.close)) } },
+                    confirmButton = { androidx.compose.material3.OutlinedButton(onClick = model::startProblemSeen) { Text(stringResource(R.string.close)) } },
                 )
             }
             // between the tabs a crossfade; a page opened slides in over the one it came from, as in F-Droid
@@ -929,7 +929,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                                     }
                                 }) { Text(stringResource(R.string.yes)) }
                             },
-                            dismissButton = { androidx.compose.material3.TextButton(onClick = { foundAsked = null }) { Text(stringResource(R.string.cancel)) } },
+                            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { foundAsked = null }) { Text(stringResource(R.string.cancel)) } },
                         )
                     }
                 }
@@ -1446,14 +1446,14 @@ private fun CrashReport(text: String, onSeen: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            androidx.compose.material3.Button(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText(label, text))
             }) {
                 Text(stringResource(R.string.copy))
             }
         },
-        dismissButton = { TextButton(onClick = onSeen) { Text(stringResource(R.string.close)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onSeen) { Text(stringResource(R.string.close)) } },
     )
 }
 

@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,7 +77,7 @@ fun JoinAskDialog(
         confirmButton = { Button(onClick = onAllow, enabled = ready && !busy) { Text(stringResource(R.string.join_allow)) } },
         dismissButton = {
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.join_later)) }
+                androidx.compose.material3.OutlinedButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.join_later)) }
                 OutlinedButton(onClick = onRefuse, enabled = ready && !busy) { Text(stringResource(R.string.join_refuse)) }
             }
         },

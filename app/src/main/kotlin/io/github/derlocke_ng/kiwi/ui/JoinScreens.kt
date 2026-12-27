@@ -24,7 +24,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -155,7 +154,7 @@ internal fun Detail(problem: Problem, detail: String, align: androidx.compose.ui
     if (open) {
         Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = align)
     } else {
-        TextButton(onClick = { open = true }) { Text(stringResource(R.string.details)) }
+        androidx.compose.material3.OutlinedButton(onClick = { open = true }) { Text(stringResource(R.string.details)) }
     }
 }
 
@@ -246,7 +245,7 @@ fun JoinScreen(
                         Text(host, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(if (invite.vpn != null) R.string.join_with_vpn else R.string.join_link), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { link = "" }, enabled = !state.busy) { Text(stringResource(R.string.join_change)) }
+                    androidx.compose.material3.OutlinedButton(onClick = { link = "" }, enabled = !state.busy) { Text(stringResource(R.string.join_change)) }
                 }
             }
         } else {
@@ -338,8 +337,8 @@ fun LockedScreen(
                     Text(repin, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
             },
-            confirmButton = { TextButton(onClick = { onRepinSame(true) }) { Text(stringResource(R.string.first_same)) } },
-            dismissButton = { TextButton(onClick = { onRepinSame(false) }) { Text(stringResource(R.string.first_not_same)) } },
+            confirmButton = { androidx.compose.material3.Button(onClick = { onRepinSame(true) }) { Text(stringResource(R.string.first_same)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { onRepinSame(false) }) { Text(stringResource(R.string.first_not_same)) } },
         )
     }
     val title = stringResource(R.string.unlock_title)
@@ -429,10 +428,10 @@ fun LockedScreen(
             title = { Text(stringResource(R.string.forget_title)) },
             text = { Text(stringResource(R.string.forget_what, state.membership.name)) },
             confirmButton = {
-                TextButton(onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.forget)) }
+                androidx.compose.material3.Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onError), onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.forget)) }
             },
             dismissButton = {
-                TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) }
+                androidx.compose.material3.OutlinedButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

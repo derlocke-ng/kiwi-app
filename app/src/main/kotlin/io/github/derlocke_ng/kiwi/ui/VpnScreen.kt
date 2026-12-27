@@ -45,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
@@ -155,12 +154,12 @@ fun VpnPane(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                androidx.compose.material3.Button(onClick = {
                     sharedOffer = null
                     vpn.take(config, "") { taken -> if (taken) switchOn() }
                 }) { Text(stringResource(R.string.vpn_shared_use)) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { sharedOffer = null }) { Text(stringResource(R.string.not_now)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { sharedOffer = null }) { Text(stringResource(R.string.not_now)) } },
         )
     }
     if (scanning) {
@@ -410,8 +409,8 @@ fun VpnScreen(
             onDismissRequest = { forgetting = false },
             title = { Text(stringResource(R.string.vpn_forget_title)) },
             text = { Text(if (seen.name.isEmpty()) stringResource(R.string.vpn_forget_what) else stringResource(R.string.vpn_forget_what_named, seen.name)) },
-            confirmButton = { TextButton(onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.remove)) } },
-            dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { androidx.compose.material3.Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onError), onClick = { forgetting = false; onForget() }) { Text(stringResource(R.string.remove)) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

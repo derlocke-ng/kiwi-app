@@ -11,7 +11,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -34,7 +33,7 @@ internal fun RemoveMachineDialog(name: String, onRemove: () -> Unit, onNo: () ->
                 Text(stringResource(R.string.remove))
             }
         },
-        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

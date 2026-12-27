@@ -30,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -256,7 +255,7 @@ private fun Recent(recent: List<String>, onClear: () -> Unit, onPick: (String) -
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.search_recent), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                TextButton(onClick = onClear) { Text(stringResource(R.string.clear)) }
+                androidx.compose.material3.OutlinedButton(onClick = onClear) { Text(stringResource(R.string.clear)) }
             }
         }
         itemsIndexed(recent, key = { i, q -> "r $i $q" }) { _, q ->

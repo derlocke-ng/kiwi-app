@@ -11,7 +11,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,8 +51,8 @@ fun SnapshotsScreen(host: String, snapshots: Shown<Snapshots>, busy: Boolean, on
                     if (all.missed.isNotEmpty()) Text(stringResource(R.string.backups_missed, all.missed.joinToString(", ")), color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { askingAll = false; onRestoreAll() }) { Text(stringResource(R.string.restore_all), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { askingAll = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { androidx.compose.material3.Button(onClick = { askingAll = false; onRestoreAll() }) { Text(stringResource(R.string.restore_all), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { askingAll = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {

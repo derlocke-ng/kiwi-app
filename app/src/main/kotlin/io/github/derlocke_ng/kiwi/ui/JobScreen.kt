@@ -16,7 +16,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -195,8 +194,8 @@ fun JobScreen(
                 onDismissRequest = { stopping = false },
                 title = { Text(stringResource(R.string.job_stop_ask)) },
                 text = { Text(stringResource(if (waiting) R.string.job_stop_waiting else R.string.job_stop_what)) },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { stopping = false; onStop?.invoke(id) }) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) } },
-                dismissButton = { androidx.compose.material3.TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.cancel)) } },
+                confirmButton = { androidx.compose.material3.Button(onClick = { stopping = false; onStop?.invoke(id) }) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) } },
+                dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { stopping = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
         if (onShare != null && followed?.ended == true) {
@@ -298,8 +297,8 @@ fun ConfirmAction(question: String, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
         text = { Text(question) },
-        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(R.string.yes)) } },
-        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { androidx.compose.material3.Button(onClick = onYes) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -309,8 +308,8 @@ fun ConfirmAction(@StringRes question: Int, vararg args: Any, onYes: () -> Unit,
     AlertDialog(
         onDismissRequest = onNo,
         text = { Text(stringResource(question, *args)) },
-        confirmButton = { TextButton(onClick = onYes) { Text(stringResource(R.string.yes)) } },
-        dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { androidx.compose.material3.Button(onClick = onYes) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { androidx.compose.material3.OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
