@@ -4,8 +4,8 @@
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
-# With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" while the phone
-# is offline.
+# With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
+# and unheard, and the phone comes home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -245,21 +245,27 @@ switched() {
   local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after the switch"
 }
-# the phone offline while its only master takes a new key: it never heard of it. Back online at home, Kiwi reaches the control
-# node over the Wi-Fi, past the VPN that leads nowhere, hears of the key there and follows. (Away from home nothing can tell it.)
-offline() {
-  $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; adb shell "svc wifi disable; svc data disable"; sleep 5
-  net wireguard && net wireguard switch || return 1
-  local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && break; sleep 2; done; has_new || { say "HARNESS the master did not take the new key"; return 1; }
-  adb shell "svc data enable; svc wifi enable"; sleep 25; ! through
+# away from home the only master takes a new key before the phone heard of it: the VPN leads nowhere, and nothing out there can
+# tell it. Coming home with Kiwi open and waiting, it reaches the control node over the Wi-Fi, past that VPN, and follows.
+# Away: the control node is reached through the VPN alone (the emulator's own packets are this host's). The phone keeps its
+# Wi-Fi all along: one that was offline in between looks names up anew, and hid the fault this is for (27 Dec 2026).
+away() { sudo iptables -I OUTPUT -d $N -j DROP; }
+home() { while sudo iptables -D OUTPUT -d $N -j DROP 2>/dev/null; do :; done; }
+cut_off() {
+  $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; away; sleep 2; through || { say "HARNESS away, the VPN does not carry"; home; return 1; }
+  net wireguard && net wireguard switch || { home; return 1; }
+  local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && break; sleep 2; done; has_new || { say "HARNESS the master did not take the new key"; home; return 1; }
+  sleep 90; ! through || { home; return 1; }
 }
 home_again() {
-  local b=$SECONDS; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
   U has "Kiwi's password" && { U edit 0 "$LOCK"; U tap "Unlock Kiwi"; }
-  until_seen "Setup steps" 90 || return 1
-  say "      logged in at home, no master answering, $((SECONDS - b)) s after Kiwi was opened"; U shot home-again
+  until_seen "The control node does not answer" 90 || until_seen "Waiting for the control node" 5 || { home; return 1; }
+  sleep 30; U shot away; home; local b=$SECONDS
+  until U is Overview && ! U has "The control node does not answer"; do [ $((SECONDS - b)) -gt 240 ] && return 1; sleep 2; done
+  say "      Kiwi is in $((SECONDS - b)) s after coming home, no master answering"; U tap Overview -1; sleep 3; U shot home-again
   until through; do [ $((SECONDS - b)) -gt 420 ] && return 1; sleep 3; done
-  say "      through the new key $((SECONDS - b)) s after Kiwi was opened"
+  say "      through the new key $((SECONDS - b)) s after coming home"
 }
 # off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back
 missed() {
@@ -354,8 +360,8 @@ if [[ "$2" = rekey* ]]; then
   masters && real_master && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   check "the phone on the VPN of both masters" vpn_on
   if [ "$2" = rekey-missed ]; then
-    check "offline while the only master takes a new key" offline
-    check "at home Kiwi hears of it, and follows" home_again
+    check "away, the only master takes a new key" cut_off
+    check "coming home Kiwi hears of it, and follows" home_again
     ended
   fi
   check "a master's new key heard of, out of sight" announced
