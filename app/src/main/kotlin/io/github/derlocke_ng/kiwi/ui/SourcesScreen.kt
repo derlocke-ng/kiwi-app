@@ -64,7 +64,7 @@ fun SourcesScreen(sources: Shown<SourcesView>, busy: Boolean, said: String?, onR
                 Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(s.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                        Text(s.url, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(bareAddress(s.url), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.source_at, s.tag.ifEmpty { s.ref.ifEmpty { s.commit.take(7) } }))
                         if (s.modules.isNotEmpty()) {
                             Text(s.modules.joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

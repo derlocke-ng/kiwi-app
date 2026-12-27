@@ -1595,7 +1595,7 @@ private fun LoginCard(login: Login) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(login.label, style = MaterialTheme.typography.titleMedium)
             if (login.address.isNotEmpty()) {
-                Text(login.address, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(bareAddress(login.address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             if (login.user.isNotEmpty()) SelectionContainer { Text(login.user) }
             if (password != null) {
@@ -2017,3 +2017,7 @@ internal fun PullRefresh(loading: Boolean, onRefresh: () -> Unit, modifier: Modi
         content = content,
     )
 }
+
+/** An address as words: without https:// and a slash at the end. http:// and a port stay: they say something. */
+internal fun bareAddress(url: String): String =
+    url.removePrefix("https://").removeSuffix("/").removeSuffix(".git")
