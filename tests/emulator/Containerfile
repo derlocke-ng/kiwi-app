@@ -1,3 +1,6 @@
 # A master as far as a phone sees one: WireGuard, a name server, and tools to look at what comes through.
 FROM docker.io/library/alpine:3.22
-RUN apk add --no-cache wireguard-tools dnsmasq iptables tcpdump iputils
+RUN apk add --no-cache wireguard-tools dnsmasq iptables tcpdump iputils bash jq coreutils sudo openssh-server
+# and a login for the control node, which writes the VPN server's file there when its WireGuard key is switched
+RUN adduser -D -s /bin/bash core && sed -i "s|^core:!|core:*|" /etc/shadow && echo "core ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/core && ssh-keygen -A \
+ && mkdir -p /home/core/.ssh /home/user/docker/km-vpn-server && chown -R core /home/user /home/core

@@ -24,6 +24,8 @@ def split(self, name, split, user="admin", **more):
     json.dump({"name": name, "split": bool(split)}, open("/io/device.json", "w"))
     return config(self, name)
 
+
+
 C.device_config, C.add_device, C.set_device_split = config, add, split
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")

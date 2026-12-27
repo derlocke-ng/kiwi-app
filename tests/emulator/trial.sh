@@ -4,6 +4,8 @@
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
+# With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
+# and unheard, and the phone comes home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -228,6 +230,46 @@ follows() {
 }
 opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Kiwi's password" 40 && U edit 0 "$LOCK" && U tap "Unlock Kiwi"; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
+# of sight with its VPN on
+announced() {
+  $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; sleep 3; net wireguard || return 1; look_now; sleep 12
+  adb shell "ping -c 3 -W 2 10.162.0.9" | grep -q " 0% packet loss"     # (told, and nothing changed yet)
+}
+through() { adb shell "ping -c 1 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
+# the master really has it (the job says ok before anybody looked), and the phone's session by the old one is over
+until_new() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && { sleep 3; ! through && return 0; }; sleep 2; done; say "HARNESS the master did not take the new key"; return 1; }
+# the master takes the new key, and the phone has to follow by itself within MOST seconds
+switched() {
+  net wireguard switch && until_new || return 1
+  local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
+  say "      through the new key $((SECONDS - b)) s after the switch"
+}
+# away from home the only master takes a new key before the phone heard of it: the VPN leads nowhere, and nothing out there can
+# tell it. Coming home with Kiwi open and waiting, it reaches the control node over the Wi-Fi, past that VPN, and follows.
+# Away: the control node is reached through the VPN alone (the emulator's own packets are this host's). The phone keeps its
+# Wi-Fi all along: one that was offline in between looks names up anew, and hid the fault this is for (27 Dec 2026).
+away() { sudo iptables -I OUTPUT -d $N -j DROP; }
+home() { while sudo iptables -D OUTPUT -d $N -j DROP 2>/dev/null; do :; done; }
+cut_off() {
+  $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; away; sleep 2; through || { say "HARNESS away, the VPN does not carry"; home; return 1; }
+  net wireguard && net wireguard switch || { home; return 1; }
+  local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && break; sleep 2; done; has_new || { say "HARNESS the master did not take the new key"; home; return 1; }
+  sleep 90; ! through || { home; return 1; }
+}
+home_again() {
+  # Kiwi ended meanwhile (an update, Android short of memory): its VPN is a new network then, whose names nobody has asked
+  # yet, and whose name server is as silent as the masters. Left running, a name found before hid the fault (27 Dec 2026).
+  adb shell am force-stop $PKG; sleep 2
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
+  U has "Kiwi's password" && { U edit 0 "$LOCK"; U tap "Unlock Kiwi"; }
+  until_seen "The control node does not answer" 90 || until_seen "Waiting for the control node" 5 || { say "HARNESS away, Kiwi does not wait for the control node"; home; return 1; }
+  sleep 30; U shot away; home; local b=$SECONDS
+  until U is Overview && ! U has "The control node does not answer"; do [ $((SECONDS - b)) -gt 240 ] && { say "      at home for $((SECONDS - b)) s, and Kiwi is not in"; return 1; }; sleep 2; done
+  say "      Kiwi is in $((SECONDS - b)) s after coming home, no master answering"; U tap Overview -1; sleep 3; U shot home-again
+  until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
+  say "      through the new key $((SECONDS - b)) s after coming home"
+}
 # off through a whole one: nothing of it is taken, Kiwi says what is wrong and has the way back
 missed() {
   closed && net rotate && net rotate finish || return 1
@@ -312,6 +354,21 @@ if [ "$2" = rotate ]; then
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
+  ended
+fi
+if [[ "$2" = rekey* ]]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  masters && real_master && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
+  check "the phone on the VPN of both masters" vpn_on
+  if [ "$2" = rekey-missed ]; then
+    check "away, the only master takes a new key" cut_off
+    check "coming home Kiwi hears of it, and follows" home_again
+    ended
+  fi
+  check "a master's new key heard of, out of sight" announced
+  check "the new key taken by itself" switched 420
   ended
 fi
 if [ "$2" = restore ]; then
