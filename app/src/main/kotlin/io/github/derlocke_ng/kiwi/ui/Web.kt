@@ -347,7 +347,7 @@ private fun newWebView(
     onFailed: (what: String, notTrusted: Boolean) -> Unit,
     onFiles: (ValueCallback<Array<Uri>>) -> Unit,
     onKeep: (url: String, agent: String?, disposition: String, type: String, bridge: KeepBridge, view: WebView) -> Unit,
-): WebView = WebView(context).apply {
+): WebView = TouchedWebView(context).apply {
     // as tall and wide as its place: left to itself a web view grows with the page, and a page cannot centre anything
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     settings.javaScriptEnabled = true
@@ -407,6 +407,7 @@ private fun newWebView(
         }
     }
     // what a page offers to keep is fetched by Kiwi, into Downloads: the browser does not know the network's CA
+    letPagesCopy(ofNetwork)
     val bridge = KeepBridge()
     addJavascriptInterface(bridge, KEEP_BRIDGE)
     setDownloadListener { from, agent, disposition, type, _ -> onKeep(from, agent, disposition.orEmpty(), type.orEmpty(), bridge, this) }

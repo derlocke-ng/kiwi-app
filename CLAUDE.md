@@ -376,6 +376,8 @@ network: a user is no controller, has no key and never asks the control node's A
 - **A file a page offers to keep** (`PageFile` in core, `WebKeep`): Kiwi fetches it itself, with the page's cookies,
   checked as the page was (the network's CA, the name, names of the network only, a redirect too), into Downloads; a file
   the page made (`data:`, `blob:`) up to 16 MB. One line at the page's foot says how far, and Open. Another place's: the browser.
+- **A page's Copy** (`WebCopy`): Android's web view refuses a page the clipboard, and most say "Copied" all the same. Kiwi copies
+  for it: a page of the network, just touched; never reading.
 - **Not there yet**: registration other than the network's sign-up page.
 - **On the admin's phone** the same view is under More, "Service directory": the registry read
   from the status name beside the control page's, with the network's CA and without the token.
