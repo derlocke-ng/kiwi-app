@@ -1629,6 +1629,24 @@ class PicturesTest {
     }
 
     @Test
+    fun designJoin() = picture("lock-1-join", dark = true) { DesignJoin() }
+
+    @Test
+    fun designSettings() = picture("lock-2-app-lock", dark = true) { DesignSettings() }
+
+    @Test
+    fun designTime() = picture("lock-3-time", dark = true) { DesignTime() }
+
+    @Test
+    fun designWait() = picture("lock-4-wrong", dark = true) { DesignWait() }
+
+    @Test
+    fun designForgot() = picture("lock-5-forgot", dark = true) { DesignForgot() }
+
+    @Test
+    fun designBoth() = picture("lock-6-both", dark = true) { DesignBoth() }
+
+    @Test
     fun start() = picture("start") { StartScreen({}, {}) }
 
     /** What Kiwi keeps of its network cannot be read: said, before it looks like a phone that never joined. */
