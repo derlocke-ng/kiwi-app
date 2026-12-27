@@ -252,10 +252,3 @@ internal fun Context.openKept(uri: Uri, type: String): Boolean = runCatching {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }.isSuccess
-
-private fun sizeWords(bytes: Long): String = when {
-    bytes >= 1L shl 30 -> "%.1f GB".format(bytes / 1073741824.0)
-    bytes >= 1L shl 20 -> "%.1f MB".format(bytes / 1048576.0)
-    bytes >= 1024 -> "${bytes / 1024} KB"
-    else -> "$bytes B"
-}
