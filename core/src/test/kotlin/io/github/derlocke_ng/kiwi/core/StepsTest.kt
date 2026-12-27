@@ -77,6 +77,9 @@ class StepsTest {
         assertEquals("Download", download.label)
         assertEquals(Act.Fetch("/api/machines/node1/media", "node1.img.xz", 851443712, sum), download.fetch)
         assertEquals("/hosts/node1/media", download.href)
-        assertEquals(listOf("Download", "Set it up"), card.actions.map { it.label })
+        assertEquals(listOf("Download", "Remove image", "Set it up"), card.actions.map { it.label })
+        // the page's own form, sent as the page sends it
+        assertEquals(Act.Send("/hosts/node1/media/drop", listOf("back" to "media")), card.actions[1].send)
+        assertEquals(null, card.actions[2].send)
     }
 }

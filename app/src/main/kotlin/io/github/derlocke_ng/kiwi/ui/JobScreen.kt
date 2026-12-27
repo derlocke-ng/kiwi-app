@@ -76,6 +76,8 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "rotate-ca" -> R.string.job_rotate_ca
     "rotate-wireguard" -> R.string.job_rotate_wireguard
     "card" -> R.string.job_card
+    "build", "desk-build" -> R.string.job_build
+    "boot-keys" -> R.string.job_boot_keys
     else -> null
 }
 
@@ -183,6 +185,9 @@ fun JobScreen(
             Text(stringResource(R.string.job_card_done, job.machines[1], job.machines[0]), Modifier.padding(bottom = 8.dp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         }
         if (said.isNotEmpty()) Text(said, Modifier.padding(bottom = 8.dp), color = State.Warn.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        // failed: why, in the control node's sentence, above the log that ends with it
+        val why = job?.error?.takeIf { followed?.state == "failed" && job?.summary?.stopped.isNullOrEmpty() }.orEmpty()
+        if (why.isNotEmpty()) Text(why, Modifier.padding(bottom = 8.dp), color = State.Bad.tone().color, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
         // a job that hangs holds up every other: stopped from here, asked first
         var stopping by remember(id) { mutableStateOf(false) }

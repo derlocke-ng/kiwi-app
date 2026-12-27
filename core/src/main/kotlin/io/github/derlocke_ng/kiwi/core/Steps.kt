@@ -20,6 +20,8 @@ data class StepAction(
     val href: String,
     /** A file to fetch into Downloads (a board's image, kiwi-server 1255), resumed and checked; [href] its page beside. */
     val fetch: Act.Fetch? = null,
+    /** A form of the page sent as the page sends it (Remove image, kiwi-server 1255), asked first where [confirm] says. */
+    val send: Act.Send? = null,
 )
 
 /**
@@ -90,9 +92,11 @@ object Steps {
         val label = a.text("label")?.takeIf { it.isNotEmpty() } ?: return null
         val job = a["job"] as? JsonObject
         val href = a.text("href").orEmpty()
-        val fetch = Places.actOf(a) as? Act.Fetch
+        val act = if (job == null) Places.actOf(a) else null
+        val fetch = act as? Act.Fetch
+        val send = act as? Act.Send
         // a page path only, on the control node itself
-        if (job == null && fetch == null && !(href.startsWith("/") && !href.startsWith("//"))) return null
+        if (job == null && fetch == null && send == null && !(href.startsWith("/") && !href.startsWith("//"))) return null
         val ask = ((a["ask"] as? JsonObject)?.get("at") as? JsonObject)
         val needsAt = a.texts("needs").contains("at")
         return StepAction(
@@ -100,11 +104,12 @@ object Steps {
             action = job?.text("action").orEmpty(),
             hosts = job?.texts("hosts").orEmpty(),
             only = job?.flag("only") == true,
-            confirm = a.text("confirm").orEmpty(),
+            confirm = a.text("confirm").orEmpty().ifEmpty { send?.confirm.orEmpty() },
             askAt = if (needsAt) ask?.text("label") ?: "" else null,
             askAtHelp = ask?.text("help").orEmpty(),
             href = if (job == null && (href.startsWith("/") && !href.startsWith("//"))) href else "",
             fetch = fetch,
+            send = send,
         )
     }
 }

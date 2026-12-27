@@ -60,6 +60,7 @@ object Jobs {
             person = j.text("person").orEmpty(),
             waits = waitsOf(j),
             said = j.text("said").orEmpty(),
+            error = j.text("error").orEmpty(),
         )
     }
 

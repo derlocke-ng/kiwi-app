@@ -798,7 +798,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onSearch = { navController.navigate("search") },
                         onUpdateAll = { model.run("update", emptyList(), toJob) },
                         steps = model.steps,
-                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        onStep = { a, at -> a.send?.let { model.placeSend("/", it, emptyList()) {} } ?: model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openStep,
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
                         onPublishRestored = { without -> model.publishRestored(without) },
@@ -870,7 +870,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onRead = model::readMachineForm,
                         onAdd = { kind, way, fields, apps, checks -> model.addMachine(kind, way, fields, apps, checks) },
                         onHoster = { provider -> model.machineHosterLogin(provider) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
-                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        onStep = { a, at -> a.send?.let { model.placeSend("/", it, emptyList()) {} } ?: model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
                         startKind = entry.arguments?.getString("kind").orEmpty(),
@@ -1012,7 +1012,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     val name = entry.arguments?.getString("name").orEmpty()
                     RebuildScreen(
                         name, model.rebuild?.takeIf { it.first == name }?.second, { model.readRebuild(name) },
-                        onStep = { a, at -> model.run(a.action, a.hosts, at, "", a.only, toJob) },
+                        onStep = { a, at -> a.send?.let { model.placeSend("/", it, emptyList()) {} } ?: model.run(a.action, a.hosts, at, "", a.only, toJob) },
                         onPage = openStep,
                     )
                 }

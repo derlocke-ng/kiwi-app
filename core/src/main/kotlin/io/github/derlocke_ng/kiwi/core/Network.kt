@@ -135,6 +135,8 @@ data class Job(
     val retrySaid: Boolean = false,
     /** Whom the controller that started it ([user]) belongs to (kiwi-server 970); "" where nobody is set, or an older one. */
     val person: String = "",
+    /** Why it failed, in the control node's one sentence ("" where it says none). */
+    val error: String = "",
     /** What it waits for in the control node's queue, in its words; "" where it does not wait or an older one does not say. */
     val waits: String = "",
     /** A master that was not told of the machine it set up or adopted, in the control node's words (kiwi-server 2.444); "" else. */
