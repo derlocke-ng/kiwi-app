@@ -17,7 +17,7 @@ import android.os.SystemClock
  */
 object LockTimer {
     const val AFTER_MS = 5 * 60 * 1000L
-    private val hand = Handler(Looper.getMainLooper())
+    private val hand by lazy { Handler(Looper.getMainLooper()) }
 
     fun start(context: Context, ms: Long) {
         stop(context)
