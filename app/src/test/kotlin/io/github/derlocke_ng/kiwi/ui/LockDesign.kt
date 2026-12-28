@@ -210,26 +210,36 @@ internal fun DesignJoinByLogin() = Column(Modifier.padding(bottom = 12.dp)) {
     }
 }
 
-/** 10: the PIN forgotten: the same login once more; the second proof where the account has a password alone. */
+/** 10: after the login (the owner, 29 Dec 2026): with 2FA it is enough; without, another device or person says yes; the
+ * network password counts as that yes only where nobody else could give it. */
 @Composable
-internal fun DesignForgot() = Column(Modifier.padding(bottom = 12.dp)) {
-    DHead("After Unlock with account")
-    DPage("Log in again", "Then you set a new password or PIN. The VPN stays on.") {
-        DWide("Log in with account", true)
+internal fun DesignAfterLogin() = Column(Modifier.padding(bottom = 12.dp)) {
+    DHead("With 2FA")
+    DPage("Added", "This phone manages papaya.home with you.") { DWide("Next", true) }
+    DHead("Without 2FA")
+    DPage("Waits for a yes", "On another device, or by another admin. Compare the number there:") {
+        DBox {
+            DLine("Z57F-NARR-GFIG-QW7R", "This phone's number") {}
+            HorizontalDivider()
+            DLine("Who can say yes", "mira's laptop · tom · lena") {}
+        }
         DWide("Cancel")
     }
-    DHead("Only for accounts without 2FA")
-    DPage("One more proof", "Your account has a password alone. One of the two is enough:") {
-        DBox {
-            DLine("Another device", "Waiting for its yes…") {}
-            HorizontalDivider()
-            Column(Modifier.padding(16.dp)) { OutlinedTextField("", {}, Modifier.fillMaxWidth(), label = { Text("Network password") }, singleLine = true) }
-        }
+    DHead("Without 2FA, nobody else there")
+    DPage("One more proof", "No other device can say yes, so the network password does.") {
+        OutlinedTextField("••••••••••••", {}, Modifier.fillMaxWidth(), label = { Text("Network password") }, singleLine = true)
         DWide("Add this phone", true)
     }
 }
 
-/** 11: what the person's other devices and the other admins see at once. */
+/** 11: the PIN forgotten: the same login once more, and the same three cases after it. */
+@Composable
+internal fun DesignForgot() = DPage("Log in again", "Then you set a new password or PIN. The VPN stays on.") {
+    DWide("Log in with account", true)
+    DWide("Cancel")
+}
+
+/** 12: what the person's other devices and the other admins see at once. */
 @Composable
 internal fun DesignTold() = Column(Modifier.padding(bottom = 12.dp)) {
     DHead("On every other device, at once")

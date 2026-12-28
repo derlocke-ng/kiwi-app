@@ -1885,35 +1885,38 @@ class PicturesTest {
     }
 
     @Test
-    fun designSetUp() = picture("lock-1-set-up", dark = true) { DesignSetUp() }
+    fun designSetUp() = picture("lock-01-set-up", dark = true) { DesignSetUp() }
 
     @Test
-    fun designLocked() = picture("lock-2-locked", dark = true) { DesignLocked() }
+    fun designLocked() = picture("lock-02-locked", dark = true) { DesignLocked() }
 
     @Test
-    fun designRestarted() = picture("lock-3-restarted", dark = true) { DesignRestarted() }
+    fun designRestarted() = picture("lock-03-restarted", dark = true) { DesignRestarted() }
 
     @Test
-    fun designAppLock() = picture("lock-4-app-lock", dark = true) { DesignAppLock() }
+    fun designAppLock() = picture("lock-04-app-lock", dark = true) { DesignAppLock() }
 
     @Test
-    fun designChange() = picture("lock-5-change", dark = true) { DesignChange() }
+    fun designChange() = picture("lock-05-change", dark = true) { DesignChange() }
 
     @Test
-    fun designAutoLock() = picture("lock-6-auto-lock", dark = true) { DesignAutoLock() }
+    fun designAutoLock() = picture("lock-06-auto-lock", dark = true) { DesignAutoLock() }
 
     @Test
-    fun designLogIn() = picture("lock-7-log-in", dark = true) { DesignLogIn() }
+    fun designLogIn() = picture("lock-07-log-in", dark = true) { DesignLogIn() }
 
     @Test
-    fun designEmergency() = picture("lock-8-emergency", dark = true) { DesignEmergency() }
+    fun designEmergency() = picture("lock-08-emergency", dark = true) { DesignEmergency() }
 
     @Test
-    fun designJoinByLogin() = picture("lock-9-join", dark = true) { DesignJoinByLogin() }
+    fun designJoinByLogin() = picture("lock-09-join", dark = true) { DesignJoinByLogin() }
 
     @Test
-    fun designForgot() = picture("lock-a-forgot", dark = true) { DesignForgot() }
+    fun designForgot() = picture("lock-11-forgot", dark = true) { DesignForgot() }
 
     @Test
-    fun designTold() = picture("lock-b-told", dark = true) { DesignTold() }
+    fun designTold() = picture("lock-12-told", dark = true) { DesignTold() }
+
+    @Test
+    fun designAfterLogin() = picture("lock-10-after-login", dark = true) { DesignAfterLogin() }
 }
