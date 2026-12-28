@@ -1,0 +1,141 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.PlaceAnswer
+import io.github.derlocke_ng.kiwi.core.Places
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * How Kiwi's lists stand with many machines and people (kiwi-server's backlog 396): measured and drawn with made-up data, never
+ * judged. The times are this computer's: they say how a list grows, not how long a phone takes. Into `build/pictures/lists.txt`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-420dpi")
+class LongListsPicturesTest {
+    // only when pictures are asked for: the release build has no activity to draw them in
+    private val asked = System.getProperty("kiwi.pictures") == "true"
+    private val drawn = if (asked) createComposeRule() else null
+
+    @get:Rule
+    val rule: org.junit.rules.TestRule = drawn ?: org.junit.rules.TestRule { base, _ -> base }
+
+    private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
+
+    @Before
+    fun onlyWhenAsked() = assumeTrue(asked)
+
+    private fun answer(name: String): JsonObject =
+        Json.parseToJsonElement(javaClass.getResource("/places/$name.json")!!.readText()).jsonObject
+
+    private fun JsonObject.with(vararg new: Pair<String, kotlinx.serialization.json.JsonElement>) = JsonObject(this + new)
+
+    /** The place [json] with its part number [part] changed. */
+    private fun changed(json: JsonObject, part: Int, how: (JsonObject) -> JsonObject): PlaceAnswer {
+        val place = json.getValue("place").jsonObject
+        val parts = place.getValue("parts").jsonArray.mapIndexed { i, p -> if (i == part) how(p.jsonObject) else p }
+        return Places.of(json.with("place" to place.with("parts" to JsonArray(parts))))!!
+    }
+
+    /** [n] machines, twelve at each site. */
+    private fun machines(n: Int): PlaceAnswer = changed(answer("machines"), 0) { table ->
+        val group = table.getValue("groups").jsonArray.maxBy { it.jsonObject.getValue("rows").jsonArray.size }.jsonObject
+        val rows = group.getValue("rows").jsonArray.map { it.jsonObject }
+        table.with(
+            "groups" to JsonArray(
+                (0 until n).chunked(12).mapIndexed { site, those ->
+                    val names = those.map { "machine-%03d".format(it + 1) }
+                    group.with(
+                        "title" to JsonPrimitive("site-%02d".format(site + 1)), "slug" to JsonPrimitive("site-$site"), "n" to JsonPrimitive(those.size),
+                        "machines" to JsonArray(names.map { JsonPrimitive(it) }),
+                        "rows" to JsonArray(names.mapIndexed { i, name -> rows[i % rows.size].with("name" to JsonPrimitive(name), "go" to JsonPrimitive("/hosts/$name")) }),
+                    )
+                },
+            ),
+        )
+    }
+
+    /** [n] people with an account. */
+    private fun people(n: Int): PlaceAnswer = changed(answer("accounts"), 1) { group ->
+        val rows = group.getValue("rows").jsonArray.map { it.jsonObject }
+        group.with("rows" to JsonArray((1..n).map { i -> rows[i % rows.size].with("title" to JsonPrimitive("person-%04d".format(i)), "sub" to JsonPrimitive("Made up $i")) }))
+    }
+
+    private fun measured(what: String, path: String, sizes: List<Int>, of: (Int) -> PlaceAnswer) {
+        val compose = drawn ?: return
+        var shown by mutableStateOf<Pair<Int, PlaceAnswer>?>(null)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
+                KiwiTheme(darkTheme = true) {
+                    Surface {
+                        Column {
+                            Text("Made up: ${shown?.first ?: 0} $what", Modifier.fillMaxWidth().background(Color(0xFFB3261E)).padding(horizontal = 12.dp, vertical = 4.dp), color = Color.White)
+                            shown?.let { (n, place) -> key(n) { PlaceScreen(path, Shown(value = place), {}, noWays) } }
+                        }
+                    }
+                }
+            }
+        }
+        val out = File("build/pictures/lists.txt").apply { parentFile?.mkdirs() }
+        // once for nothing: the classes are loaded
+        val all = listOf(sizes.first()) + sizes
+        all.forEachIndexed { turn, n ->
+            val place = of(n)
+            val times = (1..3).map {
+                shown = null
+                compose.mainClock.advanceTimeBy(100)
+                compose.waitForIdle()
+                val from = System.nanoTime()
+                shown = n to place
+                compose.mainClock.advanceTimeBy(100)
+                compose.waitForIdle()
+                (System.nanoTime() - from) / 1_000_000
+            }
+            val range = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+                .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() }.maxOrNull() ?: 0f
+            val screens = 1 + range / (compose.onRoot().fetchSemanticsNode().size.height.toFloat())
+            if (turn > 0) out.appendText("$what: $n, ${times.joinToString(" / ")} ms, %.0f screens high\n".format(screens))
+            if (turn == all.lastIndex) compose.onRoot().captureRoboImage("build/pictures/many-$what.png")
+        }
+    }
+
+    @Test
+    fun manyMachines() = measured("machines", "/machines", listOf(9, 30, 100, 300), ::machines)
+
+    @Test
+    fun manyPeople() = measured("people", "/accounts", listOf(3, 20, 200, 2000), ::people)
+}
