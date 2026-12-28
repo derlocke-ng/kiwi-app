@@ -90,4 +90,39 @@ class StepsTest {
         assertEquals(Act.Send("/hosts/node1/media/drop", listOf("back" to "media")), card.actions[1].send)
         assertEquals(null, card.actions[2].send)
     }
+
+    @Test
+    fun `an install goes with the mark of the question answered, and one that no longer fits starts nothing`() {
+        FakeControlNode().use { node ->
+            fun card(mark: String, disk: String) = """{"steps": [{"machine": "crumble", "role": "master", "phase": "build", "title": "", "text": "", "actions": [
+                {"label": "Install at netcup", "confirm": "Install crumble? ERASES $disk.", "job": {"action": "setup", "hosts": ["crumble"], "again": true, "confirmed": "$mark"}},
+                {"label": "Set up", "job": {"action": "setup", "hosts": ["crumble"], "only": true}}]}]}"""
+            val api = loggedIn(node)
+            fun start(a: StepAction) = Jobs.start(api, a.action, a.hosts, only = a.only, again = a.again, confirmed = a.confirmed)
+            val old = "a".repeat(64); val new = "b".repeat(64)
+            node.installNow = old
+            node.steps = card(old, "vda")
+            val (install, setUp) = Steps.read(api).single().actions
+            assertEquals(old, install.confirmed)
+            // taken
+            start(install)
+            assertEquals(1, node.jobs.size)
+            // changed meanwhile: refused in its own words, nothing started
+            node.installNow = new
+            node.steps = card(new, "vda, vdb")
+            val e = org.junit.Assert.assertThrows(KiwiException::class.java) { start(install) }
+            assertEquals(Problem.JobRefused, e.problem)
+            assertTrue(e.detail.orEmpty().startsWith("The server, its disks"))
+            assertEquals(1, node.jobs.size)
+            // read again: the new question, and its mark is taken
+            val again = Steps.read(api).single().actions[0]
+            assertEquals("Install crumble? ERASES vda, vdb.", again.confirm)
+            start(again)
+            assertEquals(2, node.jobs.size)
+            // a set-up installs nothing: it has no mark and needs none
+            assertEquals("", setUp.confirmed)
+            start(setUp)
+            assertEquals(3, node.jobs.size)
+        }
+    }
 }

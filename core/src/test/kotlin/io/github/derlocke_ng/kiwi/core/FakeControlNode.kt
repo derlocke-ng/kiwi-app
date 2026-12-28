@@ -143,6 +143,9 @@ class FakeControlNode(
 
     val jobs = linkedMapOf<String, FakeJob>()
 
+    /** The mark of the install question as it stands now; an install again with any other is refused. "" for an older one, which asks for none. */
+    var installNow = ""
+
     /** What a master's key switch (`at` "switch") is refused with, by `/api/jobs` and the page's form alike; "" for not at all. */
     var switchRefused = ""
 
@@ -705,6 +708,8 @@ class FakeControlNode(
                     val hosts = (body["hosts"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { (it as JsonPrimitive).content }
                     when {
                         who == null -> x.send(401, "error" to "who?")
+                        installNow.isNotEmpty() && body["again"] != null && text("confirmed") != installNow ->
+                            x.send(400, "error" to "The server, its disks or its install media changed. Check the install again.")
                         text("at") == "switch" && switchRefused.isNotEmpty() -> x.sendText(400, switchRefused)
                         action !in setOf("apply", "plan", "reboot", "update", "status", "restore", "firmware", "firmware-now", "rotate", "rotate-seed", "move", "move-gone", "switch", "setup", "build", "rotate-ca", "rotate-wireguard") -> x.send(400, "error" to "unknown action")
                         else -> {

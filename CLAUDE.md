@@ -423,6 +423,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - **Android no longer allows Kiwi's VPN** (another VPN app took over; the first Android 14 forgets the yes at every start, for every
   app): told once by a note, until the VPN is up again (`VpnNote`). `PageNames` in core says which names a page may lead to, the
   tunnel's rule and the first page's alike: a rule of its own refused every linked network's service (until 27 Dec 2026).
+- **Install at …** erases a server: its question's mark (`confirmed`, the step's own job) goes back with the answer, and the control
+  node refuses an old one (400): the steps are read again, and only the owner's own press asks anew. An open question never changes
+  under the finger (`SetupSteps`, `held`).
 - **A key's switch that would cut devices off** (kiwi-server's 400 with the reason `switch-waits`): `SwitchWaits` in core, from
   `/api/jobs` and from the page's form alike; Kiwi names who has not fetched the new config and sends `switch-anyway` on a yes.
 - **A master by a DNS name is followed** (kiwi-server's `docs/design/master-at-home.md`, backlog 476; `Follow` in core): while it
