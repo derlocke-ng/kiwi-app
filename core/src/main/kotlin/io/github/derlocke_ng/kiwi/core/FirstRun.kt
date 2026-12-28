@@ -96,6 +96,8 @@ class Made(
     val error: String,
     val restored: Boolean = false,
     val controller: String? = null,
+    /** Which of this phone's two keys the network took, where both were offered ([PhoneKeys]). */
+    val key: AgeKey? = null,
 ) {
     override fun toString(): String = "Made($domain)"
 }
@@ -255,11 +257,13 @@ object FirstRun {
      * machine fetches itself; no file of it is on the phone. Else as [restore]. One request, open to the end: over SFTP
      * more than ten minutes. An SFTP server whose host key nobody confirmed yet is refused with `offsite-confirm` and its
      * [RestoreRefused.fingerprints]; until then nothing secret is sent along. No answer ([Problem.NoAnswer]) says nothing
-     * of how it ended: the machine goes on, and [cameBack] asks.
+     * of how it ended: the machine goes on, and [cameBack] asks. Both of this phone's [keys] are offered, as only the backup
+     * knows the kind the network's are of, and a second fetch would take as long again: [Made.key] is the one taken. A
+     * backup without a signature is not opened this way (`unsigned-copy`): with its file in hand [restore] can.
      */
-    fun restoreFrom(api: ControlApi, code: String, from: BackupAt, recovery: String, name: String, key: AgeKey): Made {
+    fun restoreFrom(api: ControlApi, code: String, from: BackupAt, recovery: String, name: String, keys: PhoneKeys): Made {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
-        val me = arrayOf("controller_name" to name, "controller_key" to key.public)
+        val me = arrayOf("controller_name" to name, "controller_key" to keys.classic.public, "controller_key_pq" to keys.combined.public)
         val answer = when (from) {
             is BackupAt.Machine -> api.call(
                 "POST", "/api/setup/fetch",
@@ -280,22 +284,29 @@ object FirstRun {
                 readSeconds = FETCH_SECONDS,
             )
         }
-        return broughtBack(answer)
+        val made = broughtBack(answer)
+        val taken = answer.text("controller_key")
+        return Made(
+            made.recoveryKey, made.token, made.domain, made.controlUrl, made.ca, made.error, restored = true, controller = made.controller,
+            key = if (taken == keys.combined.public) keys.combined else keys.classic,
+        )
     }
 
     /**
      * How a restore ended whose answer never came: null while the machine still has no network (it goes on, or it failed:
-     * the machine cannot tell the two apart), else the network, this phone logged in under [name] with the [key] it sent.
+     * the machine cannot tell the two apart), else the network, this phone logged in under [name] with the one of its [keys] that is of the network's kind.
      * A network that does not know this phone is not the one asked for: the login's own problem.
      */
-    fun cameBack(api: ControlApi, starter: Starter, name: String, key: AgeKey): Made? {
+    fun cameBack(api: ControlApi, starter: Starter, name: String, keys: PhoneKeys): Made? {
         val answer = api.call("GET", "/api/setup")
         if (answer.status == 200) return null
         if (answer.status != 409) answered(answer)
-        val ca = answered(api.call("GET", "/api/ca")).text("ca")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+        val said = answered(api.call("GET", "/api/ca"))
+        val ca = said.text("ca")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+        val key = if (said.flag("pq")) keys.combined else keys.classic
         val pin = starter.pin?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
         val login = Controller.login(Membership(starter.url, name, "", ca, pin), key)
-        return Made("", login.token, null, login.page, ca, "", restored = true, controller = name)
+        return Made("", login.token, null, login.page, ca, "", restored = true, controller = name, key = key)
     }
 
     /** The longest a machine takes to fetch a backup and bring the network back (SFTP asks for its files one after the other). */
@@ -355,6 +366,11 @@ class RestoreRefused(
     /** `offsite-confirm`: the SFTP server's host keys as it shows them now (`SHA256:… (ED25519)`), to compare with its provider's. */
     val fingerprints: List<String> = emptyList(),
 ) : TurnedDown(said)
+
+/** A new key of each kind for this phone, while nobody can say yet which kind the network's are. Both are kept until one is taken. */
+class PhoneKeys(val classic: AgeKey = AgeKey.new(), val combined: AgeKey = AgeKey.new(true)) {
+    override fun toString(): String = "PhoneKeys"
+}
 
 /** Where a lost network's backup is, when no file of it is on this phone. */
 sealed interface BackupAt {

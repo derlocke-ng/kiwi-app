@@ -879,6 +879,7 @@ class FakeControlNode(
                     fun no(reason: String, why: String, status: Int = 400) = x.send(status, "error" to why, "reason" to reason)
                     fetches += way to body
                     val name = text("controller_name")
+                    val key = text(if (restoreHybrid) "controller_key_pq" else "controller_key")
                     val sftp = way == "offsite" && text("url").startsWith("sftp://")
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
@@ -893,9 +894,9 @@ class FakeControlNode(
                         way == "fetch" && text("password") != "a long password" -> no("copy-login-refused", "Recovery key and password do not fit together.")
                         text("recovery") != "AGE-SECRET-KEY-1RIGHT" -> no("copy-key-wrong", "That recovery key does not open this network backup.")
                         name in controllers -> no("controller-name", "The network has a controller named $name already: take another name.")
-                        (text("controller_key").length > 100) != restoreHybrid -> no("controller-key", "The network's keys are of the other kind.")
+                        key.startsWith("age1pq1") != restoreHybrid -> no("controller-key", "The network's keys are of the other kind.")
                         else -> {
-                            controllers[name] = text("controller_key")
+                            controllers[name] = key
                             val cut = restoreCut
                             if (cut != null) {
                                 looksLeft = cut
@@ -909,6 +910,7 @@ class FakeControlNode(
                                     put("token", "token-fetched")
                                     put("network", buildJsonObject { put("domain", "home"); put("control_url", "https://control.kiwi.home"); put("ca", ca.pem) })
                                     put("controller", name)
+                                    put("controller_key", key)
                                     put("role", "admin")
                                     put("error", "")
                                 }.toString())

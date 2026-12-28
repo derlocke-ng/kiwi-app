@@ -219,7 +219,7 @@ class FirstRunTest {
             val (_, api) = pinned(node)
             node.controllers["pixel"] = "age1thephonebefore"
             fun from(password: String = "a long password", code: String = "abcd-1234", name: String = "pixel-b", recovery: String = "age-secret-key-1 right\n") =
-                FirstRun.restoreFrom(api, code, BackupAt.Machine(" 203.0.113.40:2222 ", password), recovery, name, AgeKey.new())
+                FirstRun.restoreFrom(api, code, BackupAt.Machine(" 203.0.113.40:2222 ", password), recovery, name, PhoneKeys())
             fun why(ask: () -> Unit) = assertThrows(RestoreRefused::class.java) { ask() }.reason
             assertEquals("code", why { from(code = "0000-0000") })
             assertEquals("code", why { from(code = "5555-5555") })
@@ -236,6 +236,7 @@ class FirstRunTest {
             assertTrue(made.restored)
             assertEquals("token-fetched", made.token)
             assertEquals("pixel-b", made.controller)
+            assertFalse(made.key!!.combined)
             assertEquals(Problem.SetUpAlready, assertThrows(KiwiException::class.java) { from(name = "pixel-c") }.problem)
         }
     }
@@ -245,7 +246,7 @@ class FirstRunTest {
         FakeControlNode().use { node ->
             val (_, api) = pinned(node)
             fun from(fingerprint: String, password: String = "storage") =
-                FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Offsite("sftp://u1.storage.example:23/kiwi", "u1", password, "a new password", fingerprint), "AGE-SECRET-KEY-1RIGHT", "pixel", AgeKey.new())
+                FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Offsite("sftp://u1.storage.example:23/kiwi", "u1", password, "a new password", fingerprint), "AGE-SECRET-KEY-1RIGHT", "pixel", PhoneKeys())
             val ask = assertThrows(RestoreRefused::class.java) { from("") }
             assertEquals("offsite-confirm", ask.reason)
             assertEquals(listOf("SHA256:right (ED25519)", "SHA256:also (RSA)"), ask.fingerprints)
@@ -261,7 +262,7 @@ class FirstRunTest {
     fun `a WebDAV storage has its certificate, so no host key is asked`() {
         FakeControlNode().use { node ->
             val (_, api) = pinned(node)
-            assertTrue(FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Offsite("https://cloud.example/dav/kiwi", "u1", "storage", "a new password"), "AGE-SECRET-KEY-1RIGHT", "pixel", AgeKey.new()).restored)
+            assertTrue(FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Offsite("https://cloud.example/dav/kiwi", "u1", "storage", "a new password"), "AGE-SECRET-KEY-1RIGHT", "pixel", PhoneKeys()).restored)
         }
     }
 
@@ -270,15 +271,15 @@ class FirstRunTest {
         FakeControlNode().use { node ->
             val (starter, api) = pinned(node)
             node.restoreCut = 2
-            val key = AgeKey.new()
+            val keys = PhoneKeys()
             val from = BackupAt.Machine("203.0.113.40", "a long password")
-            assertEquals(Problem.NoAnswer, assertThrows(KiwiException::class.java) { FirstRun.restoreFrom(api, "abcd-1234", from, "AGE-SECRET-KEY-1RIGHT", "pixel", key) }.problem)
+            assertEquals(Problem.NoAnswer, assertThrows(KiwiException::class.java) { FirstRun.restoreFrom(api, "abcd-1234", from, "AGE-SECRET-KEY-1RIGHT", "pixel", keys) }.problem)
             // sent once and no more: a second one would begin a second restore
             assertEquals(1, node.fetches.size)
             // still at work: nothing is said yet
-            assertNull(FirstRun.cameBack(api, starter, "pixel", key))
-            assertNull(FirstRun.cameBack(api, starter, "pixel", key))
-            val made = FirstRun.cameBack(api, starter, "pixel", key)!!
+            assertNull(FirstRun.cameBack(api, starter, "pixel", keys))
+            assertNull(FirstRun.cameBack(api, starter, "pixel", keys))
+            val made = FirstRun.cameBack(api, starter, "pixel", keys)!!
             assertTrue(made.restored)
             assertEquals("pixel", made.controller)
             assertEquals(node.ca.pem, made.ca)
@@ -287,11 +288,34 @@ class FirstRunTest {
     }
 
     @Test
+    fun `a network with post-quantum keys is fetched once, and takes the phone's key of its kind`() {
+        for (cut in listOf(false, true)) {
+            FakeControlNode().use { node ->
+                node.combined = true
+                val (starter, api) = pinned(node)
+                node.restoreHybrid = true
+                if (cut) node.restoreCut = 0
+                val keys = PhoneKeys()
+                fun ask() = FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Machine("203.0.113.40", "a long password"), "AGE-SECRET-KEY-1RIGHT", "pixel", keys)
+                val made = if (cut) {
+                    assertThrows(KiwiException::class.java) { ask() }
+                    FirstRun.cameBack(api, starter, "pixel", keys)!!
+                } else {
+                    ask()
+                }
+                assertEquals(1, node.fetches.size)
+                assertEquals(keys.combined.public, node.controllers["pixel"])
+                assertEquals(keys.combined.secret, made.key?.secret)
+            }
+        }
+    }
+
+    @Test
     fun `a machine that has another network by then is not this phone's`() {
         FakeControlNode().use { node ->
             val (starter, api) = pinned(node)
             node.setupOpen = false
-            assertThrows(KiwiException::class.java) { FirstRun.cameBack(api, starter, "pixel", AgeKey.new()) }
+            assertThrows(KiwiException::class.java) { FirstRun.cameBack(api, starter, "pixel", PhoneKeys()) }
         }
     }
 
@@ -301,7 +325,7 @@ class FirstRunTest {
             val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
             val e = assertThrows(KiwiException::class.java) { FirstRun.restore(api, "abcd-1234", NetworkBackup("a.tar", ByteArray(9)), "AGE-SECRET-KEY-1", "a long password", "pixel", AgeKey.new()) }
             assertEquals(Problem.OldControlNode, e.problem)
-            val f = assertThrows(KiwiException::class.java) { FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Machine("203.0.113.40", "a long password"), "AGE-SECRET-KEY-1", "pixel", AgeKey.new()) }
+            val f = assertThrows(KiwiException::class.java) { FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Machine("203.0.113.40", "a long password"), "AGE-SECRET-KEY-1", "pixel", PhoneKeys()) }
             assertEquals(Problem.OldControlNode, f.problem)
         }
     }
