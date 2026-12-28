@@ -249,9 +249,10 @@ object FirstRun {
     fun hoster(api: ControlApi, code: String, hoster: String): HosterSignIn = signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster))))))
 
     /** How the sign-in at the hoster stands, with the account's servers once listed. */
+    /** How that sign-in goes; [handle] stays the one asked with, as the answer does not say it again. */
     fun hosterState(api: ControlApi, handle: String): HosterSignIn {
         if (!Regex("[A-Za-z0-9_-]{1,80}").matches(handle)) throw KiwiException(Problem.BadAnswer)
-        return signIn(answered(api.call("GET", "/api/setup/hoster/$handle")))
+        return signIn(answered(api.call("GET", "/api/setup/hoster/$handle"))).copy(handle = handle)
     }
 
     private fun signIn(j: JsonObject) = HosterSignIn(

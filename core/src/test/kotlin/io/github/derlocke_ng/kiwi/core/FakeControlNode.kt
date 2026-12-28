@@ -143,6 +143,9 @@ class FakeControlNode(
 
     val jobs = linkedMapOf<String, FakeJob>()
 
+    /** How many looks a sign-in at the hoster still waits for its person. */
+    var hosterWaits = 0
+
     /** The mark of the install question as it stands now; an install again with any other is refused. "" for an older one, which asks for none. */
     var installNow = ""
 
@@ -1272,8 +1275,16 @@ class FakeControlNode(
                             }
                         }
                     }
-                } else if (x.requestURI.path.matches(Regex("/api/hosters/netcup/login/[^/]+"))) {
-                    x.sendText(200, """{"provider": "netcup", "state": "listed", "url": "", "user_code": "", "error": "", "servers": [{"id": "v1", "name": "v2202612", "address": "188.68.1.2"}]}""")
+                } else if (x.requestURI.path.matches(Regex("/api/(hosters/netcup/login|setup/hoster)/[^/]+"))) {
+                    // as kiwi-server's: the answer never says the handle, and a person takes a while to sign in
+                    if (!x.requestURI.path.endsWith("/h1")) {
+                        x.send(404, "error" to "no such sign-in")
+                    } else if (hosterWaits > 0) {
+                        hosterWaits--
+                        x.sendText(200, """{"provider": "netcup", "state": "signing-in", "url": "", "user_code": "ABCD-1234", "error": "", "servers": []}""")
+                    } else {
+                        x.sendText(200, """{"provider": "netcup", "state": "listed", "url": "", "user_code": "", "error": "", "servers": [{"id": "v1", "name": "v2202612", "address": "188.68.1.2"}]}""")
+                    }
                 } else if (x.requestURI.path == "/api/files/papaya-board.img.xz") {
                     val who = tokens[(x.requestHeaders.getFirst("Authorization") ?: "").removePrefix("Bearer ")]
                     val from = (x.requestHeaders.getFirst("Range") ?: "").removePrefix("bytes=").removeSuffix("-").toIntOrNull() ?: 0

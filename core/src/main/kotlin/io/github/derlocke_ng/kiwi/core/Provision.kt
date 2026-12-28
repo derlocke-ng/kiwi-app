@@ -156,9 +156,10 @@ object Provision {
         return signIn(answered(api.call("POST", "/api/hosters/$provider/login", JsonObject(emptyMap()))))
     }
 
+    /** How that sign-in goes. The answer does not say its [handle] again: it stays the one asked with, for the next look and for the machine. */
     fun hosterState(api: ControlApi, provider: String, handle: String): HosterSignIn {
         if (!isControllerName(provider) || !Regex("[A-Za-z0-9_-]{1,80}").matches(handle)) throw KiwiException(Problem.BadAnswer)
-        return signIn(answered(api.call("GET", "/api/hosters/$provider/login/$handle")))
+        return signIn(answered(api.call("GET", "/api/hosters/$provider/login/$handle"))).copy(handle = handle)
     }
 
     private fun signIn(j: JsonObject) = HosterSignIn(
