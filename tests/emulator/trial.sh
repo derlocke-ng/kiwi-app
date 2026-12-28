@@ -245,7 +245,7 @@ through() { adb shell "ping -c 1 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
 until_new() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && { sleep 3; ! through && return 0; }; sleep 2; done; say "HARNESS the master did not take the new key"; return 1; }
 # the master takes the new key, and the phone has to follow by itself within MOST seconds
 switched() {
-  net wireguard switch && until_new || return 1
+  net wireguard switch || { say "HARNESS the control node did not switch the master's key"; return 1; }; until_new || return 1
   local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after the switch"
 }
@@ -257,7 +257,7 @@ away() { sudo iptables -I OUTPUT -d $N -j DROP; }
 home() { while sudo iptables -D OUTPUT -d $N -j DROP 2>/dev/null; do :; done; }
 cut_off() {
   $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; away; sleep 2; through || { say "HARNESS away, the VPN does not carry"; home; return 1; }
-  net wireguard && net wireguard switch || { home; return 1; }
+  net wireguard && net wireguard switch || { say "HARNESS the control node did not switch the master's key"; home; return 1; }
   local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && break; sleep 2; done; has_new || { say "HARNESS the master did not take the new key"; home; return 1; }
   sleep 90; ! through || { home; return 1; }
 }
