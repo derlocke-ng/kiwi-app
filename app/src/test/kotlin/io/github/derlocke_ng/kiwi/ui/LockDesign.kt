@@ -90,8 +90,8 @@ internal fun DesignSetUp() = Column(Modifier.padding(vertical = 20.dp), vertical
         OutlinedTextField("••••••", {}, Modifier.fillMaxWidth(), label = { Text("Type it again") }, singleLine = true)
     }
     DBox { DLine("Fingerprint", "Quicker. After a restart, the password is asked for.") { Switch(false, {}) } }
-    DQuiet("Forgotten, this phone has to join again. Your network stays.", Modifier.padding(horizontal = 20.dp))
-    Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Join") }
+    DQuiet("Forgotten? Log in once more. Nothing in your network is lost.", Modifier.padding(horizontal = 20.dp))
+    Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Done") }
 }
 
 /** The head of the control page's own lock and login: its picture, its word, who is meant. */
@@ -180,6 +180,78 @@ internal fun DesignEmergency() = Column(Modifier.padding(bottom = 20.dp)) {
     }
 }
 
+@Composable
+private fun DPage(title: String, line: String, content: @Composable () -> Unit) = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(title, style = MaterialTheme.typography.headlineMedium)
+    DQuiet(line)
+    content()
+}
+
+@Composable
+private fun DWide(text: String, main: Boolean = false) =
+    if (main) Button({}, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(text) } else OutlinedButton({}, Modifier.fillMaxWidth()) { Text(text) }
+
+/** 9: joining is logging in; the login itself is in a browser tab. */
+@Composable
+internal fun DesignJoinByLogin() = Column(Modifier.padding(bottom = 12.dp)) {
+    DHead("First")
+    DPage("Add this phone", "papaya.home answers. Log in, and this phone manages it with you.") {
+        OutlinedTextField("mira's phone", {}, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+        DWide("Log in with account", true)
+        DWide("Network password")
+        DWide("Scan QR code")
+    }
+    DHead("While the browser asks")
+    DPage("Log in there", "The page shows the same number. Then Kiwi goes on by itself.") {
+        DBox { DLine("Z57F-NARR-GFIG-QW7R", "This phone's number") {} }
+        DWide("Open again")
+        DWide("Cancel")
+    }
+}
+
+/** 10: the PIN forgotten: the same login once more; the second proof where the account has a password alone. */
+@Composable
+internal fun DesignForgot() = Column(Modifier.padding(bottom = 12.dp)) {
+    DHead("After Forgot it?")
+    DPage("Log in again", "Then you set a new password or PIN. The VPN stays on.") {
+        DWide("Log in with account", true)
+        DWide("Cancel")
+    }
+    DHead("Only for accounts without 2FA")
+    DPage("One more proof", "Your account has a password alone. One of the two is enough:") {
+        DBox {
+            DLine("Another device", "Waiting for its yes…") {}
+            HorizontalDivider()
+            Column(Modifier.padding(16.dp)) { OutlinedTextField("", {}, Modifier.fillMaxWidth(), label = { Text("Network password") }, singleLine = true) }
+        }
+        DWide("Add this phone", true)
+    }
+}
+
+/** 11: what the person's other devices and the other admins see at once. */
+@Composable
+internal fun DesignTold() = Column(Modifier.padding(bottom = 12.dp)) {
+    DHead("On every other device, at once")
+    DBox {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("New phone for mira", style = MaterialTheme.typography.headlineSmall)
+            DQuiet("Pixel, today at 00:52, from 10.9.3.4")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({}, Modifier.weight(1f)) { Text("That was me") }
+                OutlinedButton({}, Modifier.weight(1f)) { Text("That was not me") }
+            }
+        }
+    }
+    DHead("After That was not me")
+    DBox {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("The phone is out", style = MaterialTheme.typography.headlineSmall)
+            DQuiet("It may have read secrets. Change mira's password, then rotate the keys.")
+            Button({}, Modifier.fillMaxWidth()) { Text("Rotate keys") }
+        }
+    }
+}
+
 /** 4: App lock, in More. */
 @Composable
 internal fun DesignAppLock() = Column(Modifier.padding(bottom = 20.dp)) {
@@ -214,7 +286,7 @@ internal fun DesignChange() = Column(Modifier.padding(bottom = 20.dp)) {
     DHead("From Kiwi's password")
     DAsk("Use Android's protection?", listOf("Everything Kiwi keeps stays, encrypted with a key of the phone.", "Kiwi's password is gone. Whoever unlocks the phone opens Kiwi."), "Change")
     DHead("From Android's protection")
-    DAsk("Use Kiwi's password?", listOf("Everything Kiwi keeps stays, encrypted with your password too.", "Forgotten, this phone has to join again. Your network stays."), "Set password")
+    DAsk("Use Kiwi's password?", listOf("Everything Kiwi keeps stays, encrypted with your password too.", "Forgotten? Log in once more. Nothing in your network is lost."), "Set password")
 }
 
 /** 6: when Kiwi locks by itself; "At once" says what it means. */

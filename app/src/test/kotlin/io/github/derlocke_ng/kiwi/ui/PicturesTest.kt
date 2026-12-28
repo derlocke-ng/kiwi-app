@@ -1907,4 +1907,13 @@ class PicturesTest {
 
     @Test
     fun designEmergency() = picture("lock-8-emergency", dark = true) { DesignEmergency() }
+
+    @Test
+    fun designJoinByLogin() = picture("lock-9-join", dark = true) { DesignJoinByLogin() }
+
+    @Test
+    fun designForgot() = picture("lock-a-forgot", dark = true) { DesignForgot() }
+
+    @Test
+    fun designTold() = picture("lock-b-told", dark = true) { DesignTold() }
 }
