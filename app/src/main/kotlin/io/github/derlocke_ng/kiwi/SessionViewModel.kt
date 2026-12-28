@@ -300,7 +300,12 @@ data class Shown<T>(
     val detail: String? = null,
 )
 
-class SessionViewModel(app: Application, private val restore: androidx.lifecycle.SavedStateHandle) : AndroidViewModel(app) {
+class SessionViewModel @JvmOverloads constructor(
+    app: Application,
+    private val restore: androidx.lifecycle.SavedStateHandle,
+    /** What guards this phone's key: Android's Keystore, but in a test. (Android makes this class by its first two.) */
+    private val vault: io.github.derlocke_ng.kiwi.core.Vault = KeystoreVault(app),
+) : AndroidViewModel(app) {
     companion object {
         /** How long a join's own key may go without a handshake before the one-time place carries the phone again. */
         const val OWN_KEY_WAIT_MS = 20_000L
@@ -381,7 +386,6 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         private const val LOG_KEPT = 200_000
     }
 
-    private val vault = KeystoreVault(app)
     /** Finds the addresses of the network's names, for the app's connections and the pages inside it. */
     val lookup = Lookup(servers = ::dnsServers)
     private val phone = Phone(File(app.filesDir, "controller.json"), vault, lookup)
@@ -1077,6 +1081,8 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         } catch (e: KiwiException) {
             mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped })
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // Kiwi was locked: said as stopped, it goes on from there. Left "running", its wheel turned for ever, with no way to close it
+            mediaFetch = mediaFetch?.copy(state = "stopped")
             throw e
         } catch (e: Exception) {
             // the file went away under it, or Downloads refused: said, never a crash

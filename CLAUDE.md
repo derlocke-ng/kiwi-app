@@ -511,6 +511,8 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
 - No phone is at hand where the app is built. `container/gradlew :app:testDebugUnitTest -Ppictures`
   draws the screens with a made-up network into `app/build/pictures` (`PicturesTest`): look at
   them after changing a screen, and add a picture for a new one.
+- The made-up control node and lock of `core`'s tests are its test fixtures (`core/src/testFixtures`): the app's tests use them too
+  (`SessionViewModelTest`: a session as the screens use it). What the control node never says there hides a fault: keep it honest.
 - The development PC is Fedora Atomic: build in a container with podman, not with SDKs
   installed on the host. `container/gradlew` is `./gradlew` in that container. GitHub Actions
   runs `./gradlew assembleDebug lint test` on every pull request. Every push to main

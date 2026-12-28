@@ -241,6 +241,9 @@ class FakeControlNode(
     val addedBodies = mutableListOf<JsonObject>()
     var media = ByteArray(0)
 
+    /** Set, the media stop half way until it is opened: a download under way. */
+    var mediaHeld: java.util.concurrent.CountDownLatch? = null
+
     /** A board's image behind the download act (`board-image:papaya`), and where a fetch of it breaks off once. */
     var board = ByteArray(0)
     var boardBreaksAt = -1
@@ -1316,7 +1319,15 @@ class FakeControlNode(
                                 x.responseBody.use { it.write(media, from, media.size - from) }
                             } else {
                                 x.sendResponseHeaders(200, media.size.toLong())
-                                x.responseBody.use { it.write(media) }
+                                val half = if (mediaHeld != null) media.size / 2 else 0
+                                runCatching {
+                                    x.responseBody.use {
+                                        it.write(media, 0, half)
+                                        it.flush()
+                                        mediaHeld?.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                                        it.write(media, half, media.size - half)
+                                    }
+                                }
                             }
                         }
                     }
