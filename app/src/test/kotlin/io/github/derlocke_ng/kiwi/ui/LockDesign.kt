@@ -211,25 +211,28 @@ internal fun DesignJoinByLogin() = Column(Modifier.padding(bottom = 12.dp)) {
 }
 
 /** 10: after the login (the owner, 29 Dec 2026): with 2FA it is enough; without, another device or person says yes; the
- * network password counts as that yes only where nobody else could give it. */
+ * network password counts as that yes only for an admin, and only where nobody else could give it. No other person is named
+ * to somebody who is not in yet. */
 @Composable
 internal fun DesignAfterLogin() = Column(Modifier.padding(bottom = 12.dp)) {
     DHead("With 2FA")
     DPage("Added", "This phone manages papaya.home with you.") { DWide("Next", true) }
     DHead("Without 2FA")
-    DPage("Waits for a yes", "On another device, or by another admin. Compare the code there:") {
+    DPage("Waits for a yes", "Compare the code on the device that says yes:") {
         DBox {
             DLine("Z57F-NARR-GFIG-QW7R", "This phone's code") {}
             HorizontalDivider()
-            DLine("Who can say yes", "mira's laptop · tom · lena") {}
+            DLine("Who can say yes", "mira's laptop, or another admin") {}
         }
         DWide("Cancel")
     }
-    DHead("Without 2FA, nobody else there")
+    DHead("Without 2FA, the only admin")
     DPage("One more proof", "No other device can say yes, so the network password does.") {
         OutlinedTextField("••••••••••••", {}, Modifier.fillMaxWidth(), label = { Text("Network password") }, singleLine = true)
         DWide("Add this phone", true)
     }
+    DHead("Without 2FA, no admin, nobody can say yes")
+    DPage("Ask an admin", "An admin has to add this phone, or say yes to it.") { DWide("Cancel") }
 }
 
 /** 11: the PIN forgotten: the same login once more, and the same three cases after it. */
