@@ -1901,4 +1901,10 @@ class PicturesTest {
 
     @Test
     fun designAutoLock() = picture("lock-6-auto-lock", dark = true) { DesignAutoLock() }
+
+    @Test
+    fun designLogIn() = picture("lock-7-log-in", dark = true) { DesignLogIn() }
+
+    @Test
+    fun designEmergency() = picture("lock-8-emergency", dark = true) { DesignEmergency() }
 }

@@ -1,5 +1,13 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +62,7 @@ private fun DLine(title: String, what: String, end: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold)
-            DQuiet(what)
+            if (what.isNotEmpty()) DQuiet(what)
         }
         end()
     }
@@ -86,31 +94,91 @@ internal fun DesignSetUp() = Column(Modifier.padding(vertical = 20.dp), vertical
     Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Join") }
 }
 
+/** The head of the control page's own lock and login: its picture, its word, who is meant. */
 @Composable
-private fun DLocked(why: String, finger: Boolean, typed: String) = Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Text("Kiwi is locked", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineLarge)
+private fun DWho(icon: ImageVector, title: String, line: String, name: String) =
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, Modifier.size(44.dp))
+        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            buildAnnotatedString {
+                append(line)
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) { append(name) }
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+@Composable
+private fun DLocked(name: String, why: String, finger: Boolean, typed: String, other: @Composable () -> Unit) = Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    DWho(Icons.Filled.Lock, "Locked", "Logged in as ", name)
     DBox {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("papaya.home", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (why.isNotEmpty()) DQuiet(why)
             OutlinedTextField(typed, {}, Modifier.fillMaxWidth(), label = { Text("Password or PIN") }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({}, enabled = typed.isNotEmpty()) { Text("Unlock Kiwi") }
-                if (finger) OutlinedButton({}) { Text("Fingerprint") }
+                Button({}, Modifier.weight(1f), enabled = typed.isNotEmpty()) { Text("Unlock") }
+                if (finger) OutlinedButton({}, Modifier.weight(1f)) { Text("Fingerprint") }
             }
         }
     }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        other()
+        OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Switch user") }
+    }
     DBox { DLine("VPN", "On, through sorbet. Unlock Kiwi to change it.") { Switch(true, {}) } }
-    OutlinedButton({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text("Forgot it?") }
 }
 
-/** 2: locked: the PIN or, where switched on, the fingerprint; the VPN on and off, no more of it. */
+/** 2: locked: whose it is, the PIN or the fingerprint as the quick way, the account as on the page; the VPN on and off, no more of it. */
 @Composable
-internal fun DesignLocked() = DLocked("", true, "••••")
+internal fun DesignLocked() = DLocked("mira", "", true, "••••") { OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Unlock with account") } }
 
-/** 3: after a restart of the phone: typed once, no fingerprint before. */
+/** 3: after a restart: what Kiwi keeps opens with its own password only, no fingerprint and no account can. */
 @Composable
-internal fun DesignRestarted() = DLocked("The phone was restarted. Fingerprint works again after this.", false, "")
+internal fun DesignRestarted() = DLocked("mira", "The phone was restarted: no fingerprint this time.", false, "") { OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Forgot it?") } }
+
+@Composable
+private fun DFold(title: String) = DBox { DLine(title, "") { Icon(Icons.Filled.KeyboardArrowDown, null) } }
+
+@Composable
+private fun DLogIn(under: String) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    DWho(Icons.Filled.Person, "Log in", "Kiwi · papaya.home", "")
+    Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Log in with account") }
+    DFold(under)
+}
+
+/** 7: after Switch user, the page's login: nobody is listed, and the network password only where it would be taken. */
+@Composable
+internal fun DesignLogIn() = Column(Modifier.padding(bottom = 20.dp)) {
+    DHead("As usual")
+    DLogIn("Network password")
+    DHead("With Emergency only on")
+    DLogIn("Trouble logging in?")
+}
+
+/** 8: an emergency login belongs to a person: asked after the password, confirmed later by that person. */
+@Composable
+internal fun DesignEmergency() = Column(Modifier.padding(bottom = 20.dp)) {
+    DHead("After the network password")
+    DBox {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Who are you?", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField("mira", {}, Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
+            Button({}, Modifier.fillMaxWidth()) { Text("Log in") }
+        }
+    }
+    DHead("Later, on mira's phone")
+    DBox {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Emergency login", style = MaterialTheme.typography.headlineSmall)
+            DQuiet("As mira, today at 00:40, from 10.9.3.4. The accounts were down.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({}, Modifier.weight(1f)) { Text("That was me") }
+                OutlinedButton({}, Modifier.weight(1f)) { Text("That was not me") }
+            }
+        }
+    }
+}
 
 /** 4: App lock, in More. */
 @Composable
