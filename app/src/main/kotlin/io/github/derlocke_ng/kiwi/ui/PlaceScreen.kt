@@ -194,8 +194,9 @@ internal fun PlaceScreen(
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalAnchor provides anchor) {
         Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.verticalScroll(scroll).padding(bottom = 32.dp)) {
-            above()
+            // first: under Overview's setup steps a certificate that does not fit was said below the screen's edge
             Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            above()
             (said ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
                 Text(
                     text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
