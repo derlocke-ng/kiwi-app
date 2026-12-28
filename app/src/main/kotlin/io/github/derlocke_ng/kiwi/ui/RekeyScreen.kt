@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -121,9 +119,7 @@ fun RekeyScreen(
 @Composable
 internal fun KeyWrittenDown(secret: String, nothingYet: String, typed: String, onTyped: (String) -> Unit) {
     Text(stringResource(R.string.rekey_write_down), fontWeight = FontWeight.SemiBold)
-    Card(Modifier.fillMaxWidth()) {
-        Text(secret, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace)
-    }
+    RecoveryPaper(secret)
     Text(nothingYet, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(
         value = typed,

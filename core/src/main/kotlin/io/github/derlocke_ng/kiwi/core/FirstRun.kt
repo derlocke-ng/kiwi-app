@@ -99,6 +99,8 @@ class Made(
     /** Which of this phone's two keys the network took, where both were offered ([PhoneKeys]). */
     val key: AgeKey? = null,
 ) {
+    internal fun with(key: AgeKey) = Made(recoveryKey, token, domain, controlUrl, ca, error, restored, controller, key)
+
     override fun toString(): String = "Made($domain)"
 }
 
@@ -221,9 +223,10 @@ object FirstRun {
      * The network back from its [backup] on this first machine (`POST /api/setup/restore`), opened with [opens]: the
      * recovery key, or an older one's backup passphrase. This phone becomes a controller of it under [name] with [key],
      * which has to be of the kind the network's keys are. [unsigned]: opened without a signature, once the owner said so.
-     * Refused ([RestoreRefused]): nothing was brought back.
+     * Refused ([RestoreRefused]): nothing was brought back. [other]: this phone's key of the other kind, of which a
+     * newer kiwi-server takes the one that fits ([Made.key]); an older one refuses [key] with `controller-key`.
      */
-    fun restore(api: ControlApi, code: String, backup: NetworkBackup, opens: String, password: String, name: String, key: AgeKey, unsigned: Boolean = false): Made {
+    fun restore(api: ControlApi, code: String, backup: NetworkBackup, opens: String, password: String, name: String, key: AgeKey, unsigned: Boolean = false, other: AgeKey? = null): Made {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val answer = api.upload(
             "/api/setup/restore",
@@ -235,10 +238,10 @@ object FirstRun {
                 "unsigned" to if (unsigned) "1" else "",
                 "controller_name" to name,
                 "controller_key" to key.public,
-            ),
+            ) + listOfNotNull(other?.let { "controller_key_pq" to it.public }),
             "copy", backup.name, backup.bytes,
         )
-        return broughtBack(answer)
+        return broughtBack(answer).with(if (other != null && answer.text("controller_key") == other.public) other else key)
     }
 
     /** What a restore answered: the network back, or [RestoreRefused] with why not. */
@@ -284,12 +287,7 @@ object FirstRun {
                 readSeconds = FETCH_SECONDS,
             )
         }
-        val made = broughtBack(answer)
-        val taken = answer.text("controller_key")
-        return Made(
-            made.recoveryKey, made.token, made.domain, made.controlUrl, made.ca, made.error, restored = true, controller = made.controller,
-            key = if (taken == keys.combined.public) keys.combined else keys.classic,
-        )
+        return broughtBack(answer).with(if (answer.text("controller_key") == keys.combined.public) keys.combined else keys.classic)
     }
 
     /**

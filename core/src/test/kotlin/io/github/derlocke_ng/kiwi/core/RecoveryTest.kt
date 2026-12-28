@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.core
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,5 +50,21 @@ class RecoveryTest {
             node.recoveryAnswer = 503 to """{"error": "starting"}"""
             assertEquals(Recovery.End.NotKnown, Recovery.replace(api, "page-pw", key))
         }
+    }
+
+    @Test
+    fun `a printed key is known by its own checksum, and one wrong character is said`() {
+        for (key in listOf(AgeKey.new().secret, AgeKey.new(true).secret)) {
+            assertEquals(key, Recovery.scanned(" $key\n"))
+            // read from paper in its groups of four, in small letters
+            assertTrue(Recovery.whole(Recovery.grouped(key).lowercase()))
+            val wrong = key.dropLast(1) + if (key.last() == 'Q') 'P' else 'Q'
+            assertFalse(Recovery.whole(wrong))
+            assertTrue(Recovery.mistyped(wrong))
+            assertNull(Recovery.scanned(wrong))
+            // not whole yet is not wrong yet
+            assertFalse(Recovery.mistyped(key.dropLast(1)))
+        }
+        assertNull(Recovery.scanned("https://control.papaya.home/#join=A"))
     }
 }
