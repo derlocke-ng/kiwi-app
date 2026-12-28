@@ -180,10 +180,10 @@ class LongListsPicturesTest {
     @Test
     fun muchActivity() = measured("entries of a day", "/activity", listOf(3, 30, 300), ::activity)
 
-    /** The map as kiwi-server's own layout has it for so many machines (picture.py, `resources/many`); from about 292 on Kiwi leaves it out (`Pages.map`). */
+    /** The map as kiwi-server's own layout has it for so many machines (picture.py, `resources/many`); from 119 (a site each) to 211 (all at one) on Kiwi leaves it out (`Pages.map`). */
     @Test
     fun aBigMap() = measuredAs(
-        "machines on the map", listOf(30, 100, 280),
+        "machines on the map", listOf(30, 100, 180),
         { n -> io.github.derlocke_ng.kiwi.core.Pages.homeOf(javaClass.getResource("/many/map-$n.json")!!.readText()).map!! },
     ) { map -> Column(Modifier.verticalScroll(rememberScrollState())) { MapView(map) {} } }
 }
