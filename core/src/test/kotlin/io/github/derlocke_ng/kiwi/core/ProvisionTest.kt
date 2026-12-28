@@ -155,4 +155,22 @@ class ProvisionTest {
         assertEquals(null, of("""{"download": "https://elsewhere.example/f"}"""))
         assertEquals(null, of("""{"download": "//elsewhere.example/f"}"""))
     }
+
+    @Test
+    fun `a sign-in at the hoster is followed for as long as its person takes, and its handle stays`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            for (state in listOf<(String) -> HosterSignIn>({ Provision.hosterState(api, "netcup", it) }, { FirstRun.hosterState(api, it) })) {
+                node.hosterWaits = 3
+                var now = Provision.hosterLogin(api, "netcup")
+                val seen = mutableListOf<String>()
+                // as the screens do: the next look goes by what the one before gave
+                while (now.state != "listed" && seen.size < 10) { now = state(now.handle); seen += now.state }
+                assertEquals(listOf("signing-in", "signing-in", "signing-in", "listed"), seen)
+                // the machine is made with it: the control node knows by it whose servers these are
+                assertEquals("h1", now.handle)
+                assertEquals("v1", now.servers.single().id)
+            }
+        }
+    }
 }
