@@ -1510,18 +1510,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
             try {
                 val done = io { Settings.save(now.api, host, changes, apply) }
                 saved = done
-                settingsBusy = false
                 if (done.wrong.isEmpty()) {
-                    // what was typed goes, a password too, also where the form reads back the same
-                    settingsSaves++
                     readSettings(host)
                     saved = done
                     if (done.error == null) notice = Notice(if (done.job != null) Notice.What.SavedApplying else Notice.What.Saved)
                     done.job?.let { startedHere(it); toJob(it) }
+                    // what was typed stays, greyed, until the form is read again: gone at once, it looked lost. Then it goes, a
+                    // password too, also where the form reads back the same
+                    settingsRead?.join()
+                    settingsSaves++
                 }
             } catch (e: KiwiException) {
-                settingsBusy = false
                 if (!loggedOut(now, e)) settings = settings.copy(problem = e.told(), detail = e.detail)
+            } finally {
+                settingsBusy = false
             }
         }
     }
