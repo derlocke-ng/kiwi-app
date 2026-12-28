@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -117,11 +118,11 @@ class LongListsPicturesTest {
         all.forEachIndexed { turn, n ->
             val place = of(n)
             val times = (1..3).map {
-                shown = null
+                compose.runOnUiThread { shown = null; Snapshot.sendApplyNotifications() }
                 compose.mainClock.advanceTimeBy(100)
                 compose.waitForIdle()
                 val from = System.nanoTime()
-                shown = n to place
+                compose.runOnUiThread { shown = n to place; Snapshot.sendApplyNotifications() }
                 compose.mainClock.advanceTimeBy(100)
                 compose.waitForIdle()
                 (System.nanoTime() - from) / 1_000_000
@@ -129,6 +130,8 @@ class LongListsPicturesTest {
             val range = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
                 .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() }.maxOrNull() ?: 0f
             val screens = 1 + range / (compose.onRoot().fetchSemanticsNode().size.height.toFloat())
+            // nothing drawn would look fast
+            check(n < 30 || screens > 1.5) { "$n $what are no list: $screens screens" }
             if (turn > 0) out.appendText("$what: $n, ${times.joinToString(" / ")} ms, %.0f screens high\n".format(screens))
             if (turn == all.lastIndex) compose.onRoot().captureRoboImage("build/pictures/many-$what.png")
         }
