@@ -66,7 +66,11 @@ real_master() {
 has_new() { local n; n=$($P exec kiwi-node python3 -c 'import json;print(json.load(open("/fleet/secrets/rotation.json"))["wireguard"]["cobbler"]["new"])'); [ "$($P exec kiwi-a wg show wg0 public-key)" = "$n" ]; }
 new_configs() { $P exec kiwi-a wg show wg0 public-key > "$W/io/a.pub"; config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"; }
 # (the control node's container is made anew with each version: it is told anew where the master is)
-master_named() { $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts || echo '$A cobbler.papaya.home cobbler' >> /etc/hosts"; }
+# and its SSH host key is the one on record: this master was never installed by it
+master_named() {
+  $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts || echo '$A cobbler.papaya.home cobbler' >> /etc/hosts
+    k=/fleet/secrets/known_hosts; [ ! -f \$k ] || ssh-keygen -R cobbler.papaya.home -f \$k >/dev/null 2>&1; ssh-keyscan cobbler.papaya.home 2>/dev/null >> \$k; chmod 600 \$k"
+}
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
