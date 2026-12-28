@@ -141,15 +141,13 @@ def spare():
 # pages of the control page that are no place: Kiwi has a screen of its own for each (KiwiApp.kt, openPlace; PageScreens.kt, machineOwn)
 KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
                        r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
-# known, and waiting for kiwi-server: a place for it
-WAITING = re.compile(r"/hosts/[a-z0-9-]+/disks")
 
 
 def ways():
     """Every button that leads on from the control page's places, followed: each has to be a place, a file or Kiwi's own screen."""
     who = token()
     todo = [(a["to"], "the menu") for a in call("GET", "/api/areas", token=who)[1]["nav"]]
-    seen, lost, waiting = set(), [], []
+    seen, lost = set(), []
     many = {}
     while todo and len(seen) < 1000:
         to, where = todo.pop(0)
@@ -171,7 +169,7 @@ def ways():
                 said = json.loads(a.read()) if "json" in a.headers.get("Content-Type", "") else {}
         except urllib.error.HTTPError as e:
             if e.code == 406:
-                (waiting if WAITING.fullmatch(path) else lost).append((to, where))
+                lost.append((to, where))
             continue
         for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
             on = (act or {}).get("href") or ""
@@ -181,8 +179,6 @@ def ways():
     print("%d pages of %d kinds, %d buttons to nowhere%s" % (len(seen), len(many), len(lost), ", more not followed" if todo else ""))
     for to, where in lost:
         print("nowhere:", to, "from", where)
-    for to, where in waiting:
-        print("waits for kiwi-server:", to, "from", where)
     sys.exit(bool(lost or todo) or len(seen) < 12)
 
 
