@@ -1912,11 +1912,17 @@ class PicturesTest {
     fun designJoinByLogin() = picture("lock-09-join", dark = true) { DesignJoinByLogin() }
 
     @Test
-    fun designForgot() = picture("lock-11-forgot", dark = true) { DesignForgot() }
+    fun designAsks() = picture("lock-11-asks", dark = true) { DesignAsks() }
 
     @Test
     fun designTold() = picture("lock-12-told", dark = true) { DesignTold() }
 
     @Test
     fun designAfterLogin() = picture("lock-10-after-login", dark = true) { DesignAfterLogin() }
+
+    @Test
+    fun designNoScreenLock() = picture("lock-13-no-screen-lock", dark = true) { DesignNoScreenLock() }
+
+    @Test
+    fun designLockedOther() = picture("lock-14-locked-other", dark = true) { DesignLockedOther() }
 }
