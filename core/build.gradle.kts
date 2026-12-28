@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // What the app does with the control node, without Android: it is tested on any JVM.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    // the made-up control node and lock, for the app's tests too (src/testFixtures)
+    `java-test-fixtures`
 }
 
 java {
@@ -30,6 +32,11 @@ dependencies {
     api(libs.okhttp) // Lookup is an okhttp3.Dns
     // SSH to a machine that waits at boot (DiskUnlock.kt): Ed25519 and X25519 by the BouncyCastle above
     implementation(libs.jsch)
+
+    testFixturesImplementation(libs.kage)
+    testFixturesImplementation(libs.serialization.json)
+    testFixturesImplementation(libs.bouncycastle.prov)
+    testFixturesImplementation(libs.bouncycastle.pkix)
 
     testImplementation(libs.junit)
     testImplementation(libs.bouncycastle.pkix)

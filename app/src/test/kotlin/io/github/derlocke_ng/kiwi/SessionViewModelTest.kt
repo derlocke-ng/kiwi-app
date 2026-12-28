@@ -1,0 +1,141 @@
+package io.github.derlocke_ng.kiwi
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import io.github.derlocke_ng.kiwi.core.FakeControlNode
+import io.github.derlocke_ng.kiwi.core.FakeVault
+import io.github.derlocke_ng.kiwi.core.Lock
+import io.github.derlocke_ng.kiwi.core.Phone
+import io.github.derlocke_ng.kiwi.core.Problem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import java.io.File
+import java.util.concurrent.CountDownLatch
+
+/** Kiwi's session as the screens use it, against a made-up control node: unlocked, a job, a sign-in, a download. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class SessionViewModelTest {
+    private val app: KiwiApplication = ApplicationProvider.getApplicationContext()
+
+    /** Waits for what goes on beside the screen's thread; the waits Kiwi makes itself pass at once. */
+    private fun until(what: String, there: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!there()) {
+            check(System.currentTimeMillis() < end) { "waited too long: $what" }
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+            Thread.sleep(5)
+        }
+    }
+
+    /** A phone that joined [node], started anew: it stands on its lock screen. */
+    private fun locked(node: FakeControlNode, vault: FakeVault = FakeVault()): SessionViewModel {
+        Phone(File(app.filesDir, "controller.json"), vault).join(node.newInvite(), "pixel")
+        return SessionViewModel(app, SavedStateHandle(), vault).also { model -> until("the lock screen") { model.session is Session.Locked } }
+    }
+
+    private fun open(node: FakeControlNode): SessionViewModel = locked(node).also { model ->
+        model.unlock(Lock.ScreenLock)
+        until("the login") { model.session is Session.In }
+    }
+
+    @Test
+    fun `the lock is asked first, and opens into the network`() {
+        FakeControlNode().use { node ->
+            val vault = FakeVault()
+            val model = locked(node, vault)
+            vault.locked += Lock.ScreenLock
+            model.unlock(Lock.ScreenLock)
+            until("Android's question") { (model.session as? Session.Locked)?.ask == Lock.ScreenLock }
+            vault.locked -= Lock.ScreenLock
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+            model.lock()
+            assertTrue(model.session is Session.Locked)
+        }
+    }
+
+    @Test
+    fun `a job goes out as it was asked, and one refused says why and lets the next one go`() {
+        FakeControlNode().use { node ->
+            val model = open(node)
+            var id = ""
+            model.run("status", listOf("papaya")) { id = it }
+            until("the job") { id.isNotEmpty() && !model.starting }
+            assertEquals("status" to listOf("papaya"), node.jobs.getValue(id).run { action to hosts })
+            assertNull(model.startProblem)
+
+            model.run("no-such-action", listOf("papaya")) { id = "started" }
+            until("the refusal") { model.startProblem != null && !model.starting }
+            assertEquals(Problem.JobRefused, model.startProblem?.first)
+            assertTrue(id != "started")
+            model.startProblemSeen()
+            model.run("status", emptyList()) { id = "next" }
+            until("the next job") { id == "next" }
+        }
+    }
+
+    @Test
+    fun `an install refused for an old question starts nothing, and the new question is there`() {
+        FakeControlNode().use { node ->
+            fun card(mark: String, disk: String) = """{"steps": [{"machine": "crumble", "role": "master", "phase": "build", "title": "", "text": "", "actions": [
+                {"label": "Install at netcup", "confirm": "ERASES $disk.", "job": {"action": "setup", "hosts": ["crumble"], "again": true, "confirmed": "$mark"}}]}]}"""
+            node.steps = card("old", "vda")
+            node.installNow = "old"
+            val model = open(node)
+            until("the steps") { model.steps.isNotEmpty() }
+            val asked = model.steps.single().actions.single()
+            node.steps = card("new", "vda, vdb")
+            node.installNow = "new"
+            var started = false
+            model.runStep(asked, "") { started = true }
+            until("the refusal and the new question") { model.startProblem != null && model.steps.single().actions.single().confirm == "ERASES vda, vdb." }
+            assertTrue(!started && node.jobs.values.none { it.action == "setup" })
+            // answered anew
+            model.runStep(model.steps.single().actions.single(), "") { started = true }
+            until("the install") { started }
+            assertEquals(1, node.jobs.values.count { it.action == "setup" })
+        }
+    }
+
+    @Test
+    fun `a sign-in at the hosting provider waits for its person`() {
+        FakeControlNode().use { node ->
+            val model = open(node)
+            node.hosterWaits = 4
+            var page = ""
+            model.machineHosterLogin("netcup") { page = it }
+            until("the servers") { model.machineHoster?.state == "listed" }
+            assertTrue(page.startsWith("https://"))
+            assertEquals("h1", model.machineHoster?.handle)
+            assertNull(model.machineProblem)
+        }
+    }
+
+    @Test
+    fun `a download that a lock ends is said as stopped, not left running`() {
+        FakeControlNode().use { node ->
+            node.media = ByteArray(6 shl 20) { it.toByte() }
+            node.mediaHeld = CountDownLatch(1)
+            val model = open(node)
+            model.fetchMedia("papaya")
+            until("half of it") { (model.mediaFetch?.done ?: 0) > 0 }
+            assertEquals("running", model.mediaFetch?.state)
+            model.lock()
+            node.mediaHeld?.countDown()
+            until("its end") { model.mediaFetch?.state != "running" }
+            assertEquals("stopped", model.mediaFetch?.state)
+            // and it can be put away
+            model.mediaFetchSeen()
+            assertNull(model.mediaFetch)
+        }
+    }
+}
