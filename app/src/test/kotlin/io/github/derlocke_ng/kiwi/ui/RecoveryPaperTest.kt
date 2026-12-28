@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RecoveryPaperTest {
-    private val words = PaperWords("Kiwi recovery key", "What it opens.", "Where to keep it.", "Who can open it.", "Printed on 29 December 2026")
+    private val words = PaperWords("Kiwi recovery key", "What it opens.", "Where to keep it.", "Who can open it.", "Printed on 29 December 2026", "Network:", "An older one opens less.")
 
     /** The code on a sheet of [width] by [height] points, printed at 150 dots an inch. */
     private fun readBack(secret: String, width: Int, height: Int): String {

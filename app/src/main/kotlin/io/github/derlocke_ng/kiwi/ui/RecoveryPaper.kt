@@ -147,7 +147,7 @@ private fun ScanRecoveryKey(onCancel: () -> Unit, onKey: (String) -> Unit) {
 }
 
 /** What stands on the paper, in its order. */
-internal class PaperWords(val title: String, val what: String, val keep: String, val warn: String, val date: String)
+internal class PaperWords(val title: String, val what: String, val keep: String, val warn: String, val date: String, val network: String, val older: String)
 
 /**
  * The paper, [width] by [height] points (72 an inch) from the corner: the words, the QR code five centimetres wide at
@@ -176,7 +176,11 @@ internal fun drawRecoveryPaper(canvas: Canvas, width: Float, height: Float, secr
     y += matrix.height * module + 32f
     for (part in wrapped(Recovery.grouped(secret), letters, room)) { canvas.drawText(part, side, y, letters); y += 21f }
     y += 12f
-    canvas.drawText(words.date, side, y, plain)
+    // whose it is, a person writes there: a paper somebody finds does not say what it opens
+    canvas.drawText(words.network, side, y, plain)
+    canvas.drawLine(side + plain.measureText(words.network) + 6f, y + 2f, side + minOf(room, 300f), y + 2f, plain)
+    y += 24f
+    for (line in listOf(words.date, words.older)) { canvas.drawText(line, side, y, plain); y += 17f }
 }
 
 /** [text] in lines no wider than [room], broken at its spaces. */
@@ -192,6 +196,7 @@ private fun wrapped(text: String, paint: Paint, room: Float): List<String> {
 private fun Context.paperWords() = PaperWords(
     getString(R.string.recovery_paper_title), getString(R.string.recovery_paper_what), getString(R.string.recovery_paper_keep),
     getString(R.string.recovery_print_warn), getString(R.string.recovery_paper_date, DateFormat.getDateInstance(DateFormat.LONG).format(Date())),
+    getString(R.string.recovery_paper_network), getString(R.string.recovery_paper_older),
 )
 
 /** Android's own print screen with the one page. Nothing of it is written to a file by Kiwi. */

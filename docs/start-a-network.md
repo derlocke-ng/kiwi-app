@@ -36,7 +36,8 @@ comes afterwards is in kiwi-server's guide
 5. Choose the network password, which opens the control page, and press *Make the network*.
 6. **Put the recovery key on paper.** It is shown once, as a QR code and as letters.
    Write it down, or press *Print…*. Type its last 8 characters to go on. Whoever has
-   the paper can open the network's secrets: keep it away from the phone, use a printer
+   the paper can open the network's secrets: it does not name the network, so write that
+   on its line only if you keep it safe. Keep it away from the phone, use a printer
    you trust, and do not save it as a PDF.
 
 Stay in Kiwi until the network is made. If Android closes Kiwi on the way, you

@@ -1194,7 +1194,7 @@ class PicturesTest {
                 val canvas = android.graphics.Canvas(b).apply { scale(2f, 2f) }
                 drawRecoveryPaper(
                     canvas, 595f, 842f, "AGE-SECRET-KEY-PQ-1QQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSN7ZUY2YQSZZQQQSYQCYQ5RQWZQ",
-                    PaperWords("Kiwi recovery key", "It opens this network's backups and its secret store.", "Keep it like a passport, apart from the phone.", "Whoever has this code or paper can open your network's secrets.", "Printed on 29 December 2026"),
+                    PaperWords("Kiwi recovery key", "It opens this network's backups and its secret store.", "Keep it like a passport, apart from the phone.", "Whoever has this code or paper can open your network's secrets.", "Printed on 29 December 2026", "Network:", "An older recovery key opens only older network backups."),
                 )
             }.asImageBitmap()
         }
