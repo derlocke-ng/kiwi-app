@@ -35,7 +35,7 @@ class VpnTile : TileService() {
         val v = vpn ?: return
         val seen = v.seen
         when {
-            !v.loaded || !seen.has || seen.auto || seen.busy || v.consent() != null || (seen.on && seen.blocks) -> openKiwi()
+            !switchesByItself(v.loaded, seen, asks = v.consent() != null) -> openKiwi()
             else -> {
                 v.switch(!seen.on)
                 // the switch takes a moment: the tile shows where it goes at once (the shade binds it anew when opened)
@@ -76,6 +76,13 @@ class VpnTile : TileService() {
     }
 
     companion object {
+        /**
+         * Whether a tap may turn it on or off by itself. Not without a config, under Auto-connect, while it changes, where Android
+         * [asks] first, nor off on a phone that blocks everything without a VPN: Kiwi's screen says what that means.
+         */
+        internal fun switchesByItself(loaded: Boolean, seen: VpnSeen, asks: Boolean): Boolean =
+            loaded && seen.has && !seen.auto && !seen.busy && !asks && !(seen.on && seen.blocks)
+
         /** The VPN changed: the tile shows it, where the system takes the request (it binds the tile anew whenever the shade opens). */
         fun refresh(context: Context) {
             runCatching { requestListeningState(context, ComponentName(context, VpnTile::class.java)) }

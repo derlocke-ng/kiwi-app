@@ -48,6 +48,10 @@ object Watcher {
     private const val CHANNEL = "waits"
     private const val PREFS = "watch"
 
+    /** What seals the watch token: Android's Keystore, but in a test. */
+    @Volatile
+    internal var sealer: () -> io.github.derlocke_ng.kiwi.Sealer = { KeystoreSealer("kiwi-watch") }
+
     /** Kiwi is on the screen: it shows a wait of the control node itself there, no note beside it. */
     @Volatile
     var inFront = false
@@ -437,7 +441,7 @@ class WatchJob : JobService() {
 /** The watch token and the control node it is for, sealed by a Keystore key no lock guards (it reads only who waits). */
 private class WatchStore(context: Context) {
     private val file = File(context.filesDir, "watch.bin")
-    private val sealer = KeystoreSealer("kiwi-watch")
+    private val sealer = Watcher.sealer()
 
     /** Null where there is none, or it cannot be read: the next login asks for another. */
     fun read(): Pair<String, String>? = runCatching {
