@@ -89,7 +89,7 @@ internal fun DesignSetUp() = Column(Modifier.padding(vertical = 20.dp), vertical
         OutlinedTextField("••••••", {}, Modifier.fillMaxWidth(), label = { Text("Password or PIN") }, supportingText = { Text("6 digits or more") }, singleLine = true)
         OutlinedTextField("••••••", {}, Modifier.fillMaxWidth(), label = { Text("Type it again") }, singleLine = true)
     }
-    DBox { DLine("Fingerprint", "Quicker. After a restart, the password is asked for.") { Switch(false, {}) } }
+    DBox { DLine("Fingerprint", "After a restart, the password is asked for") { Switch(false, {}) } }
     DQuiet("Forgotten? Log in once more. Nothing in your network is lost.", Modifier.padding(horizontal = 20.dp))
     Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Done") }
 }
@@ -110,7 +110,7 @@ private fun DWho(icon: ImageVector, title: String, line: String, name: String) =
     }
 
 @Composable
-private fun DLocked(name: String, why: String, finger: Boolean, typed: String, other: @Composable () -> Unit) = Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun DLocked(name: String, why: String, finger: Boolean, typed: String) = Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     DWho(Icons.Filled.Lock, "Locked", "Logged in as ", name)
     DBox {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -123,7 +123,8 @@ private fun DLocked(name: String, why: String, finger: Boolean, typed: String, o
         }
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        other()
+        // what Kiwi keeps opens with its password alone: the account logs this phone in anew, then a new password or PIN is set
+        OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Unlock with account") }
         OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Switch user") }
     }
     DBox { DLine("VPN", "On, through sorbet. Unlock Kiwi to change it.") { Switch(true, {}) } }
@@ -131,11 +132,11 @@ private fun DLocked(name: String, why: String, finger: Boolean, typed: String, o
 
 /** 2: locked: whose it is, the PIN or the fingerprint as the quick way, the account as on the page; the VPN on and off, no more of it. */
 @Composable
-internal fun DesignLocked() = DLocked("mira", "", true, "••••") { OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Unlock with account") } }
+internal fun DesignLocked() = DLocked("mira", "", true, "••••••")
 
 /** 3: after a restart: what Kiwi keeps opens with its own password only, no fingerprint and no account can. */
 @Composable
-internal fun DesignRestarted() = DLocked("mira", "The phone was restarted: no fingerprint this time.", false, "") { OutlinedButton({}, Modifier.fillMaxWidth()) { Text("Forgot it?") } }
+internal fun DesignRestarted() = DLocked("mira", "The phone was restarted: no fingerprint this time.", false, "")
 
 @Composable
 private fun DFold(title: String) = DBox { DLine(title, "") { Icon(Icons.Filled.KeyboardArrowDown, null) } }
@@ -212,7 +213,7 @@ internal fun DesignJoinByLogin() = Column(Modifier.padding(bottom = 12.dp)) {
 /** 10: the PIN forgotten: the same login once more; the second proof where the account has a password alone. */
 @Composable
 internal fun DesignForgot() = Column(Modifier.padding(bottom = 12.dp)) {
-    DHead("After Forgot it?")
+    DHead("After Unlock with account")
     DPage("Log in again", "Then you set a new password or PIN. The VPN stays on.") {
         DWide("Log in with account", true)
         DWide("Cancel")
