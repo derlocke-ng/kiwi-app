@@ -1883,4 +1883,22 @@ class PicturesTest {
             KeepLine(Keeping("report.pdf", failed = io.github.derlocke_ng.kiwi.R.string.web_keep_untrusted), {}, {})
         }
     }
+
+    @Test
+    fun designSetUp() = picture("lock-1-set-up", dark = true) { DesignSetUp() }
+
+    @Test
+    fun designLocked() = picture("lock-2-locked", dark = true) { DesignLocked() }
+
+    @Test
+    fun designRestarted() = picture("lock-3-restarted", dark = true) { DesignRestarted() }
+
+    @Test
+    fun designAppLock() = picture("lock-4-app-lock", dark = true) { DesignAppLock() }
+
+    @Test
+    fun designChange() = picture("lock-5-change", dark = true) { DesignChange() }
+
+    @Test
+    fun designAutoLock() = picture("lock-6-auto-lock", dark = true) { DesignAutoLock() }
 }

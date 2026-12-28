@@ -1,0 +1,171 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/** Drawings for the lock (29 Dec 2026, after the owner's answers; Molly is the model): nothing of it is in Kiwi, and this branch is never merged. */
+
+@Composable
+private fun DHead(text: String) = Text(
+    text, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall,
+)
+
+@Composable
+private fun DQuiet(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+@Composable
+private fun DChoice(title: String, what: String, on: Boolean, mark: String = "") {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = on, onClick = {})
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            DQuiet(what)
+        }
+        if (mark.isNotEmpty()) Text(mark, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun DLine(title: String, what: String, end: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            DQuiet(what)
+        }
+        end()
+    }
+}
+
+@Composable
+private fun DBox(content: @Composable () -> Unit) =
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(20.dp)) { Column { content() } }
+
+@Composable
+private fun DWhich(own: Boolean) = DBox {
+    DChoice("Kiwi's password", "Encrypts what Kiwi keeps on this phone", own)
+    HorizontalDivider()
+    DChoice("Android's protection", "Opens with whatever unlocks the phone", !own)
+}
+
+/** 1: while joining. The person chooses; nothing is chosen for them. */
+@Composable
+internal fun DesignSetUp() = Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Text("Protect Kiwi", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineLarge)
+    DQuiet("This phone will manage the network. What opens Kiwi?", Modifier.padding(horizontal = 20.dp))
+    DWhich(true)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField("••••••", {}, Modifier.fillMaxWidth(), label = { Text("Password or PIN") }, supportingText = { Text("6 digits or more") }, singleLine = true)
+        OutlinedTextField("••••••", {}, Modifier.fillMaxWidth(), label = { Text("Type it again") }, singleLine = true)
+    }
+    DBox { DLine("Fingerprint", "Quicker. After a restart, the password is asked for.") { Switch(false, {}) } }
+    DQuiet("Forgotten, this phone has to join again. Your network stays.", Modifier.padding(horizontal = 20.dp))
+    Button({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp)) { Text("Join") }
+}
+
+@Composable
+private fun DLocked(why: String, finger: Boolean, typed: String) = Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text("Kiwi is locked", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineLarge)
+    DBox {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("papaya.home", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+            if (why.isNotEmpty()) DQuiet(why)
+            OutlinedTextField(typed, {}, Modifier.fillMaxWidth(), label = { Text("Password or PIN") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({}, enabled = typed.isNotEmpty()) { Text("Unlock Kiwi") }
+                if (finger) OutlinedButton({}) { Text("Fingerprint") }
+            }
+        }
+    }
+    DBox { DLine("VPN", "On, through sorbet. Unlock Kiwi to change it.") { Switch(true, {}) } }
+    OutlinedButton({}, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text("Forgot it?") }
+}
+
+/** 2: locked: the PIN or, where switched on, the fingerprint; the VPN on and off, no more of it. */
+@Composable
+internal fun DesignLocked() = DLocked("", true, "••••")
+
+/** 3: after a restart of the phone: typed once, no fingerprint before. */
+@Composable
+internal fun DesignRestarted() = DLocked("The phone was restarted. Fingerprint works again after this.", false, "")
+
+/** 4: App lock, in More. */
+@Composable
+internal fun DesignAppLock() = Column(Modifier.padding(bottom = 20.dp)) {
+    DHead("What opens Kiwi")
+    DWhich(true)
+    DHead("With Kiwi's password")
+    DBox {
+        DLine("Fingerprint", "After a restart, the password is asked for") { Switch(true, {}) }
+        HorizontalDivider()
+        DLine("Password or PIN", "Last changed on 29 December") { OutlinedButton({}) { Text("Change…") } }
+    }
+    DHead("Locking")
+    DBox { DLine("Auto-lock", "After 5 minutes out of sight") { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) } }
+    OutlinedButton({}, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) { Text("Lock now") }
+}
+
+@Composable
+private fun DAsk(title: String, says: List<String>, yes: String) = Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(28.dp)) {
+    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        says.forEach { DQuiet(it) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            OutlinedButton({}) { Text("Cancel") }
+            Button({}) { Text(yes) }
+        }
+    }
+}
+
+/** 5: what a change does with what Kiwi keeps: each way's question. */
+@Composable
+internal fun DesignChange() = Column(Modifier.padding(bottom = 20.dp)) {
+    DHead("From Kiwi's password")
+    DAsk("Use Android's protection?", listOf("Everything Kiwi keeps stays, encrypted with a key of the phone.", "Kiwi's password is gone. Whoever unlocks the phone opens Kiwi."), "Change")
+    DHead("From Android's protection")
+    DAsk("Use Kiwi's password?", listOf("Everything Kiwi keeps stays, encrypted with your password too.", "Forgotten, this phone has to join again. Your network stays."), "Set password")
+}
+
+/** 6: when Kiwi locks by itself; "At once" says what it means. */
+@Composable
+internal fun DesignAutoLock() = Column(Modifier.padding(bottom = 20.dp)) {
+    Text("Auto-lock", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall)
+    DBox {
+        val times = listOf("At once" to "The screen locks or Kiwi is closed", "1 minute" to "", "5 minutes" to "", "15 minutes" to "", "1 hour" to "", "Own time" to "45 minutes", "Never" to "Until Kiwi is closed or the phone restarts")
+        for ((i, t) in times.withIndex()) {
+            if (i > 0) HorizontalDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(t.first == "Own time", {})
+                Column(Modifier.weight(1f)) {
+                    Text(t.first, fontWeight = FontWeight.SemiBold)
+                    if (t.second.isNotEmpty()) DQuiet(t.second)
+                }
+                if (t.first == "Own time") OutlinedButton({}) { Text("Change…") }
+            }
+        }
+    }
+    DQuiet("Counted from when Kiwi is out of sight", Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+}
