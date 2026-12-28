@@ -64,6 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -895,10 +898,18 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
             if (g.b("fine")) {
                 Text(stringResource(R.string.all_ok), color = State.Ok.tone().color, style = MaterialTheme.typography.bodySmall)
             } else {
-                (g["counts"] as? JsonArray)?.forEachIndexed { i, c ->
-                    val pair = c as? JsonArray ?: return@forEachIndexed
-                    Text((if (i > 0) " · " else "") + pair.getOrNull(0)?.str().orEmpty(), color = levelText(pair.getOrNull(1)?.str().orEmpty()), style = MaterialTheme.typography.bodySmall)
-                }
+                // one text, so a site with many states goes onto a second line at a whole count ("1 suspended"), never inside a word
+                Text(
+                    buildAnnotatedString {
+                        (g["counts"] as? JsonArray)?.mapNotNull { it as? JsonArray }?.forEachIndexed { i, pair ->
+                            if (i > 0) append(" · ")
+                            withStyle(SpanStyle(color = levelText(pair.getOrNull(1)?.str().orEmpty()))) { append(pair.getOrNull(0)?.str().orEmpty().replace(' ', '\u00A0')) }
+                        }
+                    },
+                    Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         if (folded) return@forEach
