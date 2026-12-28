@@ -34,8 +34,10 @@ comes afterwards is in kiwi-server's guide
 4. Answer the questions. If *Next* stays grey, the line under it says what is still
    missing.
 5. Choose the network password, which opens the control page, and press *Make the network*.
-6. **Write the recovery key down.** It is shown once. Type its last 8 characters to
-   go on. Keep it away from the phone.
+6. **Put the recovery key on paper.** It is shown once, as a QR code and as letters.
+   Write it down, or press *Print…*. Type its last 8 characters to go on. Whoever has
+   the paper can open the network's secrets: keep it away from the phone, use a printer
+   you trust, and do not save it as a PDF.
 
 Stay in Kiwi until the network is made. If Android closes Kiwi on the way, you
 answer the questions again.
@@ -47,16 +49,46 @@ The phone is now the network's first controller.
 
 ## Restore a network
 
-If a network's control node is lost, you can bring the network back on a first
-machine. You need its network backup (a file named `fleet-….tar`) on the phone, and
-its recovery key. The starter stick must carry kiwi-server 2.422.0 or newer;
-an older one restores on its own page only.
+If a network's control node is lost, you can bring the network back on a new first
+machine. You always need the network's recovery key, printed or written down, and its
+network backup from one of three places:
+
+| Where the backup is | What else you need |
+|---|---|
+| **Another machine** of the network that still runs | its address, and the network password as it was last |
+| **Offsite storage** | its address, user name and password |
+| **A file** on the phone or a USB stick (`fleet-….tar`) | nothing |
+
+The first two need a starter stick with kiwi-server 2.449.0 or newer, a file needs
+2.422.0 or newer. An older one restores on its own page only.
 
 1. Do steps 1 to 3 of [Make the first machine](#make-the-first-machine).
 2. In Kiwi, press *Restore a network*, then scan the QR code on the machine's screen.
-3. Type the setup code, choose the network backup, and type the recovery key. An older
-   backup (`.tar.enc`) opens with its backup passphrase instead.
-4. Choose a new network password and press *Restore network*.
+3. Choose where the backup is.
+4. Type the setup code from the new first machine's screen and what that place needs.
+   Then *Scan* the recovery key's QR code, or *Type* the key. An older backup file
+   (`.tar.enc`) opens with its backup passphrase instead.
+5. For an offsite storage over SFTP, Kiwi shows the server's host key. Compare it with
+   your provider's page. The storage's password is sent only after you press *Same*.
+6. Name the phone and press *Restore network*. With a backup from another machine, the
+   network password stays as it was. Otherwise you choose a new one here.
+
+What goes into *Offsite URL* depends on the storage:
+
+| Storage | Offsite URL |
+|---|---|
+| Hetzner Storage Box | `sftp://u12345.your-storagebox.de:23/kiwi` |
+| Nextcloud | `https://HOST/remote.php/dav/files/USER/kiwi` |
+| Another WebDAV server | `https://HOST/PATH` |
+| Another SFTP server | `sftp://HOST:PORT/FOLDER` |
+
+Fetching the backup takes a few minutes, over SFTP more than ten. Keep Kiwi open. If
+the connection breaks meanwhile, the machine goes on: Kiwi asks it every few seconds
+and logs in once the network is back.
+
+A backup without a signature, from before kiwi-server signed them, is not opened from
+another machine or an offsite storage. Save the file and restore from it. In an offsite
+storage it is in the folder `network`.
 
 The phone becomes a controller of the network. If the network has a controller with
 the same name, for example this phone from before, choose another name.
