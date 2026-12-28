@@ -1779,12 +1779,17 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
     // a button that asks first (a confirm, or the machine's address right now): "machine|label"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var at by rememberSaveable { mutableStateOf("") }
-    val pending = asking?.let { key -> steps.firstNotNullOfOrNull { c -> c.actions.firstOrNull { "${c.machine}|${it.label}" == key } } }
+    // the question as it was asked: new steps from the control node meanwhile never change it under the finger, and what was
+    // read is what is sent (it refuses an answer to an old question)
+    var held by remember { mutableStateOf<StepAction?>(null) }
+    val pending = asking?.let { key -> held ?: steps.firstNotNullOfOrNull { c -> c.actions.firstOrNull { "${c.machine}|${it.label}" == key } } }
+    androidx.compose.runtime.SideEffect { held = pending }
     if (pending != null) {
         AlertDialog(
             onDismissRequest = { asking = null },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // (a server, its disks and its media: longer than a small phone)
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pending.confirm.isNotEmpty()) Text(pending.confirm)
                     if (pending.askAt != null) {
                         OutlinedTextField(

@@ -24,6 +24,11 @@ data class StepAction(
     val send: Act.Send? = null,
     /** A rented server installed before, installed again (kiwi-server 2.447): only where the control node's own step says it. */
     val again: Boolean = false,
+    /**
+     * What [confirm] was asked about (the server, its disks, its install media), as the control node's own mark: sent back
+     * with the job as it came. It refuses one that no longer fits, so nothing is erased on an old question.
+     */
+    val confirmed: String = "",
 )
 
 /**
@@ -107,6 +112,7 @@ object Steps {
             hosts = job?.texts("hosts").orEmpty(),
             only = job?.flag("only") == true,
             again = job?.flag("again") == true,
+            confirmed = job?.text("confirmed").orEmpty(),
             confirm = a.text("confirm").orEmpty().ifEmpty { send?.confirm.orEmpty() },
             askAt = if (needsAt) ask?.text("label") ?: "" else null,
             askAtHelp = ask?.text("help").orEmpty(),

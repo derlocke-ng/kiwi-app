@@ -1910,16 +1910,16 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
     fun run(action: String, hosts: List<String>, then: (id: String) -> Unit) = run(action, hosts, "", "", then)
 
     /** The same with what the action needs besides: [at] (a container's op, a snapshot's time), [module] (a container, a part). */
-    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) = run(action, hosts, at, module, false, false, then)
+    fun run(action: String, hosts: List<String>, at: String, module: String, then: (id: String) -> Unit) = run(action, hosts, at, module, false, false, "", then)
 
     /** A button of a setup step: the page's own form, or its job just as the control node gave it. */
     fun runStep(step: io.github.derlocke_ng.kiwi.core.StepAction, at: String, then: (id: String) -> Unit) {
         val form = step.send
-        if (form != null) placeSend("/", form, emptyList()) {} else run(step.action, step.hosts, at, "", step.only, step.again, then)
+        if (form != null) placeSend("/", form, emptyList()) {} else run(step.action, step.hosts, at, "", step.only, step.again, step.confirmed, then)
     }
 
-    /** The same, [only] set up (a setup step's "Set it up": never install), or installed [again] (its "Install at …"). */
-    private fun run(action: String, hosts: List<String>, at: String, module: String, only: Boolean, again: Boolean, then: (id: String) -> Unit) {
+    /** The same, [only] set up (a setup step's "Set it up": never install), or installed [again] (its "Install at …", its question [confirmed]). */
+    private fun run(action: String, hosts: List<String>, at: String, module: String, only: Boolean, again: Boolean, confirmed: String, then: (id: String) -> Unit) {
         val now = session as? Session.In ?: return
         if (starting) return
         starting = true
@@ -1928,7 +1928,7 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
         if (action.startsWith("firmware") && firmware?.first in hosts) firmware = null
         viewModelScope.launch {
             try {
-                val id = io { Jobs.start(now.api, action, hosts, at, module, only, again) }
+                val id = io { Jobs.start(now.api, action, hosts, at, module, only, again, confirmed) }
                 startedHere(id)
                 askedDown(now, action, hosts)
                 then(id)
@@ -1936,9 +1936,20 @@ class SessionViewModel(app: Application, private val restore: androidx.lifecycle
                 askSwitch(now, e, at) { run(action, hosts, SwitchWaits.ANYWAY, module, then) }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) startProblem = e.told() to e.detail
+                // what the question was about changed meanwhile: the steps with the new question, asked by the owner's own press
+                if (confirmed.isNotEmpty() && stillIn(now)) questionAgain(now, hosts)
             } finally {
                 starting = false
             }
+        }
+    }
+
+    /** The steps of [hosts] read again wherever they are shown: Overview, Rebuild, a machine just added. */
+    private suspend fun questionAgain(now: Session.In, hosts: List<String>) {
+        readSteps(now)
+        rebuild?.first?.takeIf { it in hosts }?.let(::readRebuild)
+        machineAdded?.takeIf { it.name in hosts && it.next != null && stillIn(now) }?.let { a ->
+            machineAdded = AddedMachine(a.kind, a.name, a.job, steps.firstOrNull { it.machine == a.name }, a.joinCode)
         }
     }
 
