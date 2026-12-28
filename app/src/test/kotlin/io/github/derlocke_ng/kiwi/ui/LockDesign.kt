@@ -198,13 +198,13 @@ internal fun DesignJoinByLogin() = Column(Modifier.padding(bottom = 12.dp)) {
     DHead("First")
     DPage("Add this phone", "papaya.home answers. Log in, and this phone manages it with you.") {
         OutlinedTextField("mira's phone", {}, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
-        DWide("Log in with account", true)
-        DWide("Network password")
+        // the page it opens has the account first and the network password folded under it, as every login
+        DWide("Log in", true)
         DWide("Scan QR code")
     }
     DHead("While the browser asks")
-    DPage("Log in there", "The page shows the same number. Then Kiwi goes on by itself.") {
-        DBox { DLine("Z57F-NARR-GFIG-QW7R", "This phone's number") {} }
+    DPage("Log in there", "The page shows the same code. Then Kiwi goes on by itself.") {
+        DBox { DLine("Z57F-NARR-GFIG-QW7R", "This phone's code") {} }
         DWide("Open again")
         DWide("Cancel")
     }
@@ -217,9 +217,9 @@ internal fun DesignAfterLogin() = Column(Modifier.padding(bottom = 12.dp)) {
     DHead("With 2FA")
     DPage("Added", "This phone manages papaya.home with you.") { DWide("Next", true) }
     DHead("Without 2FA")
-    DPage("Waits for a yes", "On another device, or by another admin. Compare the number there:") {
+    DPage("Waits for a yes", "On another device, or by another admin. Compare the code there:") {
         DBox {
-            DLine("Z57F-NARR-GFIG-QW7R", "This phone's number") {}
+            DLine("Z57F-NARR-GFIG-QW7R", "This phone's code") {}
             HorizontalDivider()
             DLine("Who can say yes", "mira's laptop · tom · lena") {}
         }
