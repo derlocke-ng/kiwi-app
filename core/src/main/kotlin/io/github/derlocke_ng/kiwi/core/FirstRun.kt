@@ -236,14 +236,70 @@ object FirstRun {
             ),
             "copy", backup.name, backup.bytes,
         )
-        if (answer.status in setOf(400, 408, 413, 429)) {
-            // (five wrong setup codes are told as at the first run: by what is wrong, not by a reason)
+        return broughtBack(answer)
+    }
+
+    /** What a restore answered: the network back, or [RestoreRefused] with why not. */
+    private fun broughtBack(answer: Answer): Made {
+        if (answer.status in setOf(400, 408, 413, 415, 429)) {
+            // (an older starter tells five wrong setup codes as at the first run: by what is wrong, not by a reason)
             val reason = answer.text("reason") ?: if ((answer.json["wrong"] as? JsonObject)?.containsKey("code") == true) "code" else ""
-            throw RestoreRefused(answer.text("error").orEmpty(), reason)
+            throw RestoreRefused(answer.text("error").orEmpty(), reason, answer.json.texts("fingerprints"))
         }
         val j = answered(answer)
         return madeOf(j, (j["recovery_key"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty(), restored = true)
     }
+
+    /**
+     * The network back from where its backup is ([from]: another machine of it, or its offsite storage), which this first
+     * machine fetches itself; no file of it is on the phone. Else as [restore]. One request, open to the end: over SFTP
+     * more than ten minutes. An SFTP server whose host key nobody confirmed yet is refused with `offsite-confirm` and its
+     * [RestoreRefused.fingerprints]; until then nothing secret is sent along. No answer ([Problem.NoAnswer]) says nothing
+     * of how it ended: the machine goes on, and [cameBack] asks.
+     */
+    fun restoreFrom(api: ControlApi, code: String, from: BackupAt, recovery: String, name: String, key: AgeKey): Made {
+        if (!isControllerName(name)) throw KiwiException(Problem.BadName)
+        val me = arrayOf("controller_name" to name, "controller_key" to key.public)
+        val answer = when (from) {
+            is BackupAt.Machine -> api.call(
+                "POST", "/api/setup/fetch",
+                jsonOf("code" to code.trim(), "machine" to from.address.trim(), "recovery" to Recovery.tidy(recovery), "password" to from.password, *me),
+                readSeconds = FETCH_SECONDS,
+            )
+            is BackupAt.Offsite -> api.call(
+                "POST", "/api/setup/offsite",
+                if (from.unconfirmed) {
+                    jsonOf("code" to code.trim(), "url" to from.url.trim())
+                } else {
+                    jsonOf(
+                        "code" to code.trim(), "url" to from.url.trim(), "user" to from.user.trim(), "offsite_password" to from.password,
+                        "recovery" to Recovery.tidy(recovery), "password" to from.newPassword, "again" to from.newPassword,
+                        "fingerprint" to from.fingerprint.trim(), *me,
+                    )
+                },
+                readSeconds = FETCH_SECONDS,
+            )
+        }
+        return broughtBack(answer)
+    }
+
+    /**
+     * How a restore ended whose answer never came: null while the machine still has no network (it goes on, or it failed:
+     * the machine cannot tell the two apart), else the network, this phone logged in under [name] with the [key] it sent.
+     * A network that does not know this phone is not the one asked for: the login's own problem.
+     */
+    fun cameBack(api: ControlApi, starter: Starter, name: String, key: AgeKey): Made? {
+        val answer = api.call("GET", "/api/setup")
+        if (answer.status == 200) return null
+        if (answer.status != 409) answered(answer)
+        val ca = answered(api.call("GET", "/api/ca")).text("ca")?.takeIf { it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+        val pin = starter.pin?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        val login = Controller.login(Membership(starter.url, name, "", ca, pin), key)
+        return Made("", login.token, null, login.page, ca, "", restored = true, controller = name)
+    }
+
+    /** The longest a machine takes to fetch a backup and bring the network back (SFTP asks for its files one after the other). */
+    private const val FETCH_SECONDS = 900L
 
     /** Sign in at the hoster for the master: where to sign in and the code to type there. */
     fun hoster(api: ControlApi, code: String, hoster: String): HosterSignIn = signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster))))))
@@ -293,7 +349,24 @@ class NetworkBackup(val name: String, val bytes: ByteArray) {
 }
 
 /** The network was not brought back: kiwi-server's own [reason] (`code`, `unsigned-copy`, `controller-name`...), empty for any other. */
-class RestoreRefused(said: String, val reason: String) : TurnedDown(said)
+class RestoreRefused(
+    said: String,
+    val reason: String,
+    /** `offsite-confirm`: the SFTP server's host keys as it shows them now (`SHA256:… (ED25519)`), to compare with its provider's. */
+    val fingerprints: List<String> = emptyList(),
+) : TurnedDown(said)
+
+/** Where a lost network's backup is, when no file of it is on this phone. */
+sealed interface BackupAt {
+    /** Another machine of the network at [address] (`203.0.113.40`, `203.0.113.40:2222`); [password]: the network's as it was last, which stays. */
+    class Machine(val address: String, val password: String) : BackupAt
+
+    /** The offsite storage (`https://…` for WebDAV, `sftp://host:port/path`) with its login; the network gets [newPassword]. */
+    class Offsite(val url: String, val user: String, val password: String, val newPassword: String, val fingerprint: String = "") : BackupAt {
+        /** An SFTP server whose host key a person has yet to compare. */
+        val unconfirmed: Boolean get() = url.trim().startsWith("sftp:", ignoreCase = true) && fingerprint.isBlank()
+    }
+}
 
 /** The answers were refused: what is wrong with each, by question id (`code` for the setup code). */
 class SetupRefused(said: String, val wrong: Map<String, String>) : TurnedDown(said)

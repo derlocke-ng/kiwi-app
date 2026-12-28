@@ -354,6 +354,12 @@ class FakeControlNode(
     var restoreSigned = true
     var restoreMakes: String? = null
 
+    /** A restore that fetches its backup itself (`/api/setup/fetch`, `/api/setup/offsite`): each request as it came. [restoreCut]: the
+     *  connection breaks before the answer; the network comes back all the same, seen as such after so many looks. */
+    val fetches = mutableListOf<Pair<String, JsonObject>>()
+    var restoreCut: Int? = null
+    private var looksLeft = 0
+
     /** Whether the setup code can be asked by itself (`POST /api/setup/code`); an older starter cannot. */
     var setupCodeAsked = true
 
@@ -868,7 +874,51 @@ class FakeControlNode(
                         }
                     }
                 }
+                "POST /api/setup/fetch", "POST /api/setup/offsite" -> {
+                    val way = x.requestURI.path.substringAfterLast('/')
+                    fun no(reason: String, why: String, status: Int = 400) = x.send(status, "error" to why, "reason" to reason)
+                    fetches += way to body
+                    val name = text("controller_name")
+                    val sftp = way == "offsite" && text("url").startsWith("sftp://")
+                    when {
+                        old -> x.sendText(404, """{"detail": "Not Found"}""")
+                        !setupOpen -> x.send(409, "error" to "This machine has a network already: log in.")
+                        text("code") == "5555-5555" -> x.sendText(429, """{"error": "Five wrong setup codes.", "locked_until": 5, "wrong": {"code": "Five wrong setup codes."}, "reason": "code"}""")
+                        text("code") != "abcd-1234" -> no("code", "That is not the setup code.")
+                        sftp && text("fingerprint").isEmpty() ->
+                            x.sendText(400, """{"error": "Is this the host key?", "reason": "offsite-confirm", "fingerprints": ["SHA256:right (ED25519)", "SHA256:also (RSA)"]}""")
+                        sftp && !text("fingerprint").startsWith("SHA256:right") -> no("offsite-host-key", "Another host key: nothing was sent there.")
+                        way == "offsite" && text("password") != text("again") -> no("password", "The two passwords are not the same.")
+                        way == "offsite" && text("offsite_password") != "storage" -> no("offsite-login", "The offsite host refuses this login.")
+                        way == "fetch" && text("password") != "a long password" -> no("copy-login-refused", "Recovery key and password do not fit together.")
+                        text("recovery") != "AGE-SECRET-KEY-1RIGHT" -> no("copy-key-wrong", "That recovery key does not open this network backup.")
+                        name in controllers -> no("controller-name", "The network has a controller named $name already: take another name.")
+                        (text("controller_key").length > 100) != restoreHybrid -> no("controller-key", "The network's keys are of the other kind.")
+                        else -> {
+                            controllers[name] = text("controller_key")
+                            val cut = restoreCut
+                            if (cut != null) {
+                                looksLeft = cut
+                                if (cut == 0) setupOpen = false
+                                x.close()
+                            } else {
+                                setupOpen = false
+                                tokens["token-fetched"] = name
+                                x.sendText(200, buildJsonObject {
+                                    put("recovery_key", null as String?)
+                                    put("token", "token-fetched")
+                                    put("network", buildJsonObject { put("domain", "home"); put("control_url", "https://control.kiwi.home"); put("ca", ca.pem) })
+                                    put("controller", name)
+                                    put("role", "admin")
+                                    put("error", "")
+                                }.toString())
+                            }
+                        }
+                    }
+                }
                 "GET /api/setup", "POST /api/setup" -> when {
+                    // a restore whose answer was cut off, still at work: the first run looks open until it is done
+                    looksLeft > 0 && x.requestMethod == "GET" -> { if (--looksLeft == 0) setupOpen = false; x.sendText(200, setupForm) }
                     old -> x.sendText(404, """{"detail": "Not Found"}""")
                     !setupOpen -> x.send(409, "error" to "This machine has its network already.")
                     x.requestMethod == "GET" -> { setupAsked = x.requestURI.rawQuery.orEmpty(); x.sendText(200, setupForm) }
