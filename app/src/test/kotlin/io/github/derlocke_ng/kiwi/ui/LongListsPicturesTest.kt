@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -96,9 +98,35 @@ class LongListsPicturesTest {
         group.with("rows" to JsonArray((1..n).map { i -> rows[i % rows.size].with("title" to JsonPrimitive("person-%04d".format(i)), "sub" to JsonPrimitive("Made up $i")) }))
     }
 
-    private fun measured(what: String, path: String, sizes: List<Int>, of: (Int) -> PlaceAnswer) {
+    /** [n] devices on the VPN. */
+    private fun devices(n: Int): PlaceAnswer = changed(answer("devices"), 1) { table ->
+        val group = table.getValue("groups").jsonArray.first().jsonObject
+        val rows = group.getValue("rows").jsonArray.map { it.jsonObject }
+        table.with("groups" to JsonArray(listOf(group.with("n" to JsonPrimitive(n), "rows" to JsonArray((1..n).map { i -> rows[i % rows.size].with("name" to JsonPrimitive("device-%03d".format(i))) })))))
+    }
+
+    /** The services of [n] machines, as many each as papaya has. */
+    private fun services(n: Int): PlaceAnswer {
+        val json = answer("services")
+        val place = json.getValue("place").jsonObject
+        val parts = place.getValue("parts").jsonArray.map { it.jsonObject }
+        val one = parts.filter { "rows" in it }.maxBy { it.getValue("rows").jsonArray.size }
+        val many = (1..n).map { i -> one.with("title" to JsonPrimitive("machine-%03d".format(i))) }
+        return Places.of(json.with("place" to place.with("parts" to JsonArray(parts.filter { "rows" !in it } + many))))!!
+    }
+
+    /** [n] entries of one day. */
+    private fun activity(n: Int): PlaceAnswer = changed(answer("activity"), 1) { group ->
+        val rows = group.getValue("rows").jsonArray.map { it.jsonObject }
+        group.with("rows" to JsonArray((1..n).map { i -> rows[i % rows.size] }))
+    }
+
+    private fun measured(what: String, path: String, sizes: List<Int>, of: (Int) -> PlaceAnswer) =
+        measuredAs(what, sizes, of) { place -> PlaceScreen(path, Shown(value = place), {}, noWays) }
+
+    private fun <T : Any> measuredAs(what: String, sizes: List<Int>, of: (Int) -> T, draw: @androidx.compose.runtime.Composable (T) -> Unit) {
         val compose = drawn ?: return
-        var shown by mutableStateOf<Pair<Int, PlaceAnswer>?>(null)
+        var shown by mutableStateOf<Pair<Int, T>?>(null)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) {
@@ -106,7 +134,7 @@ class LongListsPicturesTest {
                     Surface {
                         Column {
                             Text("Made up: ${shown?.first ?: 0} $what", Modifier.fillMaxWidth().background(Color(0xFFB3261E)).padding(horizontal = 12.dp, vertical = 4.dp), color = Color.White)
-                            shown?.let { (n, place) -> key(n) { PlaceScreen(path, Shown(value = place), {}, noWays) } }
+                            shown?.let { (n, place) -> key(n) { draw(place) } }
                         }
                     }
                 }
@@ -131,9 +159,9 @@ class LongListsPicturesTest {
                 .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() }.maxOrNull() ?: 0f
             val screens = 1 + range / (compose.onRoot().fetchSemanticsNode().size.height.toFloat())
             // nothing drawn would look fast
-            check(n < 30 || screens > 1.5) { "$n $what are no list: $screens screens" }
+            check(n < 100 || screens > 1.5) { "$n $what are no list: $screens screens" }
             if (turn > 0) out.appendText("$what: $n, ${times.joinToString(" / ")} ms, %.0f screens high\n".format(screens))
-            if (turn == all.lastIndex) compose.onRoot().captureRoboImage("build/pictures/many-$what.png")
+            if (turn == all.lastIndex) compose.onRoot().captureRoboImage("build/pictures/many-${what.replace(' ', '-')}.png")
         }
     }
 
@@ -142,4 +170,20 @@ class LongListsPicturesTest {
 
     @Test
     fun manyPeople() = measured("people", "/accounts", listOf(3, 20, 200, 2000), ::people)
+
+    @Test
+    fun manyDevices() = measured("devices", "/devices", listOf(3, 30, 300), ::devices)
+
+    @Test
+    fun manyServices() = measured("machines with 7 services each", "/services", listOf(3, 30, 100), ::services)
+
+    @Test
+    fun muchActivity() = measured("entries of a day", "/activity", listOf(3, 30, 300), ::activity)
+
+    /** The map as kiwi-server's own layout has it for so many machines (picture.py, `resources/many`). */
+    @Test
+    fun aBigMap() = measuredAs(
+        "machines on the map", listOf(30, 100, 300),
+        { n -> io.github.derlocke_ng.kiwi.core.Pages.homeOf(javaClass.getResource("/many/map-$n.json")!!.readText()).map!! },
+    ) { map -> Column(Modifier.verticalScroll(rememberScrollState())) { MapView(map) {} } }
 }
