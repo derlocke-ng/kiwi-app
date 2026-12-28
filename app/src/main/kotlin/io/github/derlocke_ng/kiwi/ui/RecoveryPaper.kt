@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color as Ink
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -166,11 +167,12 @@ internal fun drawRecoveryPaper(canvas: Canvas, width: Float, height: Float, secr
     y += 12f
     val matrix = QRCodeWriter().encode(secret, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.Q, EncodeHintType.MARGIN to 0))
     val module = minOf(room, 200f) / matrix.width
-    // (no antialiasing: hairlines between the modules would print)
-    val ink = Paint().apply { color = Ink.BLACK }
+    // one shape for all of it, without antialiasing: drawn one by one, white hairlines would print between the modules
+    val shape = Path()
     for (row in 0 until matrix.height) for (col in 0 until matrix.width) if (matrix[col, row]) {
-        canvas.drawRect(side + col * module, y + row * module, side + (col + 1) * module, y + (row + 1) * module, ink)
+        shape.addRect(side + col * module, y + row * module, side + (col + 1) * module, y + (row + 1) * module, Path.Direction.CW)
     }
+    canvas.drawPath(shape, Paint().apply { color = Ink.BLACK })
     y += matrix.height * module + 32f
     for (part in wrapped(Recovery.grouped(secret), letters, room)) { canvas.drawText(part, side, y, letters); y += 21f }
     y += 12f

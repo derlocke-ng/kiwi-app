@@ -110,14 +110,14 @@ internal fun LockFirst(onSetLock: () -> Unit) {
 
 /** The setup code from the machine's screen: typed first, and again where it was wrong. */
 @Composable
-internal fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
+internal fun CodeField(code: String, wrong: String?, enabled: Boolean, what: Int = R.string.first_code_what, onCode: (String) -> Unit) {
     KeepOutOfScreenshots()
     OutlinedTextField(
         value = code,
         onValueChange = { onCode(it.trim()) },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.first_code)) },
-        supportingText = { Text(wrong ?: stringResource(R.string.first_code_what)) },
+        supportingText = { Text(wrong ?: stringResource(what)) },
         isError = wrong != null,
         enabled = enabled,
         singleLine = true,

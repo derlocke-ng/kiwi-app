@@ -113,7 +113,7 @@ internal fun RestoreFetched(
         if (page == 0) {
             Text(stringResource(if (offsite) R.string.restore_offsite else R.string.restore_machine), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(if (offsite) R.string.restore_offsite_needs else R.string.restore_machine_needs), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            CodeField(code, state.wrong["code"], !state.busy) { code = it }
+            CodeField(code, state.wrong["code"], !state.busy, R.string.restore_code_what) { code = it }
             if (offsite) {
                 OffsiteAddress(where, wrong(OF_THE_URL), !state.busy) { where = it }
                 Plain(user, R.string.restore_user, wrong(setOf("offsite-user")), !state.busy) { user = it }
@@ -126,7 +126,7 @@ internal fun RestoreFetched(
             if (said != null) Text(said, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             RecoveryKeyField(opens, wrong(OF_THE_KEY), !state.busy) { opens = it }
         } else {
-            Text(stringResource(R.string.first_last), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(if (offsite) R.string.first_last else R.string.restore_phone), style = MaterialTheme.typography.headlineMedium)
             if (offsite) {
                 PhoneAndPassword(
                     name, state.wrong["controller-name"], { name = it },

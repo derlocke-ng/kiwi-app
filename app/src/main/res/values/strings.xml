@@ -907,6 +907,8 @@
     <string name="restore_unsigned">Not signed</string>
     <string name="restore_unsigned_what">Nobody can tell if this backup was changed. Open it only if it is yours.</string>
     <string name="restore_unsigned_open">Open it</string>
+    <string name="restore_code_what">On the screen of the new first machine.</string>
+    <string name="restore_phone">This phone</string>
     <string name="restore_where">Where is its network backup?</string>
     <string name="restore_needs_key">Each way needs the recovery key.</string>
     <string name="restore_machine">Another machine</string>
