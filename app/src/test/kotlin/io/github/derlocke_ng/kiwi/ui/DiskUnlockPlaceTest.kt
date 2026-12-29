@@ -113,6 +113,25 @@ class DiskUnlockPlaceTest {
         assertEquals(2, sent.single().second.count { it.first.startsWith("data-from:") && it.second in setOf("docker", "podman") })
     }
 
+    /** End link… is a menu of the linked network's whole group; and a row says it where the other side ended (kiwi-server's backlog 698). */
+    @Test
+    fun aLinkIsEndedFromItsGroupsMenuAndWhereTheOtherSideDid() {
+        val place = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/link_end.json")!!.readText()) as JsonObject)!!
+        val ways = PlaceWays({ _, doing, then -> then(place.acts?.get(doing)) }, { _, act, typed, _ -> sent += act to typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/federation", Shown(value = place), {}, ways) }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("kiwi2")).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("What is shared stops").performClick()
+        compose.onNodeWithText("End the link with kiwi2?").assertExists()
+        compose.onNodeWithText("kiwi2 no longer reaches papaya", substring = true).assertExists()
+        compose.onNodeWithText("You no longer reach damson there.", substring = true).assertExists()
+        assertEquals(0, sent.size)
+        compose.onNodeWithText("End link").performClick()
+        compose.waitForIdle()
+        assertEquals("/federation/end" to listOf("name" to "kiwi2"), sent.single().first.let { it.path to it.fields })
+        compose.onNodeWithText("club ended the link").performScrollTo().assertExists()
+    }
+
     @Test
     fun aWarningNoteIsInTheWarningsColour() {
         val json = Json.parseToJsonElement(

@@ -403,6 +403,21 @@ class PicturesTest {
     @Test
     fun placeWhichDataTwo() = picture("place-which-data-two", dark = true) { PlaceScreen("/hosts/quince/data", io.github.derlocke_ng.kiwi.Shown(value = place("which_data_two")), {}, noWays) }
 
+    /** Linked networks with End link… in each one's menu, and one whose other side ended it (kiwi-server's backlog 698). */
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeLinkEnd() = picture("place-link-end", dark = true) { PlaceScreen("/federation", io.github.derlocke_ng.kiwi.Shown(value = place("link_end")), {}, noWays) }
+
+    /** A hosting provider without a page for the sign-in: its keys typed in Kiwi. */
+    @Test
+    fun hosterKeys() = screen("hoster-keys") {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(16.dp)) {
+                HosterAsk(listOf(io.github.derlocke_ng.kiwi.core.HosterKey("id", "Client ID", false, "In its panel, under API"), io.github.derlocke_ng.kiwi.core.HosterKey("secret", "Client secret", true, "")), true) {}
+            }
+        }
+    }
+
     /** A machine's Disks (kiwi-server 1271), with tests/test_datadisk.py's drives: Use for data… and Add data disk. */
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
