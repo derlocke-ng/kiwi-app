@@ -3329,17 +3329,31 @@ class SessionViewModel @JvmOverloads constructor(
         return Session.In(moved, api, key, locks)
     }
 
-    /** The first machine's certificate changed (its page restarted): its start, to compare with its screen again. */
+    /**
+     * The first machine's certificate changed (its page restarted): its start, to compare with its screen again. Asked of whoever
+     * just opened Kiwi's lock ([unlock] got as far as the certificate), and of nobody later: whoever finds the locked phone could
+     * have it trust another machine.
+     */
     var repin: String? by mutableStateOf(null)
         private set
     private var repinSum: ByteArray? = null
 
+    /** Kiwi is left: the question goes, and comes again with the next unlock. */
+    private fun repinLeft() {
+        repin = null
+        repinSum = null
+        (session as? Session.Locked)?.takeIf { !it.busy && it.membership.pin != null && it.problem == Problem.NotTrusted }?.let {
+            session = it.copy(problem = null, detail = null)
+        }
+    }
+
     fun repinLook() {
         val now = session as? Session.Locked ?: return
-        if (now.membership.pin == null) return
+        if (now.membership.pin == null || now.problem != Problem.NotTrusted) return
         viewModelScope.launch {
             try {
                 val sum = io { ControlApi(now.membership.url, null).certificateSha256() }
+                if (session !== now) return@launch
                 repinSum = sum
                 repin = sum.take(8).joinToString(":") { "%02X".format(it) }
             } catch (e: KiwiException) {
@@ -3353,7 +3367,7 @@ class SessionViewModel @JvmOverloads constructor(
         val sum = repinSum
         repin = null
         repinSum = null
-        if (!same || now == null || sum == null) return
+        if (!same || now == null || sum == null || now.problem != Problem.NotTrusted) return
         val me = now.membership.copy(pin = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sum))
         viewModelScope.launch {
             runCatching { io { phone.moved(me) } }
@@ -4063,6 +4077,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     fun foreground(on: Boolean) {
         inFront = on
+        if (!on) repinLeft()
         getApplication<KiwiApplication>().lockAway = ::lockAway
         getApplication<KiwiApplication>().screenOff = { if (autoLock == 0) lock(Session.Why.Idle) }
         // (locked already, nothing is left to wait for)
