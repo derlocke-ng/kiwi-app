@@ -63,6 +63,27 @@ class DiskUnlockPlaceTest {
         assertEquals(listOf("action" to "self-unlock-on", "host" to "quince"), sent.single().first.fields)
     }
 
+    /** Automatic for a VPN group's PCs (kiwi-server after 2.450), as its own page answers it: at once, for hours, and Stop. */
+    @Test
+    fun aGroupsComputersAreAutomaticForHoursAndStopped() {
+        val groups = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/unlock_groups.json")!!.readText()) as JsonObject)!!
+        val ways = PlaceWays({ _, doing, then -> then(groups.acts?.get(doing)) }, { _, act, typed, _ -> sent += act to typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/unlock", Shown(value = groups), {}, ways) }
+        compose.onNodeWithText("2 PCs, 1 laptop · On demand").assertExists()
+        compose.onNodeWithText("2 PCs · Automatic until 17:12 · mira").assertExists()
+        compose.onAllNodesWithText("Automatic for 8 h")[0].performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Stop").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("/unlock/group" to listOf("hours" to "8", "group" to "secure-dev"), "/unlock/group" to listOf("hours" to "off", "group" to "workshop")), sent.map { it.first.path to it.first.fields })
+        // the row opens to its computers, each with its chip
+        compose.onNodeWithText("dev-book").assertDoesNotExist()
+        compose.onNodeWithText("secure-dev").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("dev-book").assertExists()
+        compose.onNodeWithText("LUKS password").assertExists()
+    }
+
     @Test
     fun aWarningNoteIsInTheWarningsColour() {
         val json = Json.parseToJsonElement(

@@ -389,6 +389,13 @@ class PicturesTest {
         PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
     }
 
+    /** The PCs of VPN groups on Disk unlock (kiwi-server after 2.450): On demand, Automatic until 17:12, and one with a computer of its own way. */
+    @Test
+    @Config(qualifiers = "w411dp-h1000dp-420dpi")
+    fun placeUnlockGroups() = picture("place-unlock-groups", dark = true) {
+        PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock_groups")), {}, noWays)
+    }
+
     /** A machine's Disks (kiwi-server 1271), with tests/test_datadisk.py's drives: Use for data… and Add data disk. */
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
