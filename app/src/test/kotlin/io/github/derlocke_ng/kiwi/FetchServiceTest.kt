@@ -3,6 +3,8 @@ package io.github.derlocke_ng.kiwi
 import android.app.Notification
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,5 +51,25 @@ class FetchServiceTest {
         // the next one begins unstopped
         FetchService.begin(app, "crumble.iso", 1)
         assertFalse(FetchService.stopAsked)
+    }
+
+    @Test
+    fun `a download over before Android came to start its service ends it in order`() {
+        FetchService.begin(app, "papaya.iso", 1)
+        val started = shadowOf(app).nextStartedService
+        FetchService.end(app)
+        // stopped now, Android would end Kiwi: it had asked for a service that never came to the front
+        assertNull(shadowOf(app).nextStoppedService)
+        val service = Robolectric.buildService(FetchService::class.java, started).create().startCommand(0, 1)
+        assertNotNull(shadowOf(service.get()).lastForegroundNotification)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `Stop on a note that is left over ends the service`() {
+        FetchService.end(app)
+        val stop = android.content.Intent(app, FetchService::class.java).setAction("io.github.derlocke_ng.kiwi.STOP_FETCH")
+        val service = Robolectric.buildService(FetchService::class.java, stop).create().startCommand(0, 1)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
     }
 }
