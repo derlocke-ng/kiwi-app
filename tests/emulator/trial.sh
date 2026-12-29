@@ -398,6 +398,14 @@ if [[ "$2" = faults? ]]; then
 fi
 # ---- Kiwi's own lock ----
 kiwi_opens() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+# the phone just started: awake, past its PIN, and Kiwi's lock screen really there. A PIN typed too early is lost, and all that
+# follows would meet a black screen and be called Kiwi's fault
+kiwi_after_start() {
+  local i; for i in 1 2 3 4 5 6 7 8; do
+    adb shell "input keyevent 224; sleep 1; wm dismiss-keyguard" >/dev/null 2>&1; sleep 2; U has "Logged in as" && return 0
+    adb shell "input text 1234; input keyevent 66"; sleep 4; kiwi_opens; until_seen "Logged in as" 10 && return 0
+  done; say "HARNESS the phone did not get past its PIN after the start"; return 1
+}
 finger() { adb emu finger touch "$1" >/dev/null; sleep 0.6; adb emu finger remove >/dev/null 2>&1; sleep 0.4; }
 prints() { adb shell dumpsys fingerprint | grep -oE '"count":[0-9]+' | head -1; }
 # finger N taught to the phone, in Android's own settings
@@ -429,7 +437,7 @@ with_finger() {
 }
 phone_restarts() {
   adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
-  adb shell "input keyevent 82; sleep 2; input text 1234; input keyevent 66"; sleep 6; kiwi_opens
+  kiwi_after_start || return 1
   until_seen "The phone was restarted" 40 && U shot lock-restarted && ! U has "Fingerprint or face" || return 1
   with_password && locked_now || return 1
   U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
@@ -441,6 +449,8 @@ finger_added() {
   U tap "Fingerprint or face"; sleep 2; finger 2; until_seen Overview 40
 }
 screen_lock() {
+  # (whatever became of the part before)
+  kiwi_opens; sleep 4; U has "Logged in as" && U has "Password or PIN" && { with_password || return 1; }
   app_lock; reach "Android's protection"; until_seen "Use Android's protection?" 10 && U tap Change; sleep 3; reach "Lock now"; until_seen "Logged in as" 20 || return 1
   U has "Password or PIN" && return 1; U shot lock-android
   # (locked a moment ago, and the phone opened a moment before: asked all the same)
