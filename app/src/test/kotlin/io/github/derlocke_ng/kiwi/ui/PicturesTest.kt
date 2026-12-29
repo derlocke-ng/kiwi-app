@@ -1938,6 +1938,11 @@ class PicturesTest {
     fun people() = picture("people") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry), {}, { _, _ -> }, {}) }
 
     @Test
+    fun peopleManage() = picture("people-manage", dark = true) {
+        NetworkScreen(visit.url, visit.caMark, Shown(value = registry.copy(control = "https://control.home/", games = emptyList(), services = registry.services.take(2))), {}, { _, _ -> }, {}, onVpn = {}, onManage = {})
+    }
+
+    @Test
     fun peopleDark() = picture("people-dark", dark = true) { NetworkScreen(visit.url, null, Shown(value = registry), {}, { _, _ -> }, null) }
 
     @Test

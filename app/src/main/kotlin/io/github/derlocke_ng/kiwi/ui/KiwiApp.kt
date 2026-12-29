@@ -160,20 +160,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 )
                 // the network is known here: its person logs in, without any code
                 "run" -> if (model.known != null && model.offeredLink == null) {
-                    val here = LocalContext.current
-                    var screenLock by remember { mutableStateOf(model.can(Lock.ScreenLock)) }
-                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-                        screenLock = model.can(Lock.ScreenLock)
-                        onPauseOrDispose { }
-                    }
                     LaunchedEffect(Unit) { model.loginOffer() }
-                    model.loginJoin?.let { login ->
-                        LoginJoinScreen(
-                            login, model.known?.caPem.orEmpty(), model.lookup, Build.MODEL, screenLock, { setScreenLock(here) }, onScan = model::loginLeave,
-                            onLogin = { name, password -> onLocalNetwork { model.loginAsk(name, password) } },
-                            onElsewhere = model::loginElsewhere, onRecovery = model::loginRecovery, onKey = model::loginRecoveryKey, onCancel = model::loginCancel,
-                        )
-                    }
+                    LoginJoinHere(model, onLocalNetwork = { onLocalNetwork(it) }, onScan = model::loginLeave)
                 } else {
                     // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN. The join
                     // waits in the model, which outlives a new activity (dark mode at night); after Kiwi's process ended, the form is
@@ -268,7 +256,11 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 }
             }
         }
-        is Session.Visiting -> {
+        is Session.Visiting -> if (model.loginJoin != null) {
+            // this phone is to manage the network it uses: its person logs in
+            BackHandler { model.loginLeave() }
+            LoginJoinHere(model, onLocalNetwork = { onLocalNetwork(it) }, onScan = null)
+        } else {
             LaunchedEffect(session.visit) { if (model.offered.value == null) onLocalNetwork { model.readRegistry() } }
             var open by remember { mutableStateOf<Pair<String, String>?>(null) }
             Box(Modifier.fillMaxSize()) {
@@ -283,6 +275,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         model.leave()
                     },
                     onVpn = { vpnOpen = true },
+                    onManage = model::loginFromVisit,
                 )
                 open?.let { (url, title) ->
                     val linked = model.offered.value?.linkedCas.orEmpty()
@@ -1663,4 +1656,23 @@ internal fun machineKind(entry: String): String = when (entry) {
 private fun setScreenLock(context: android.content.Context) {
     runCatching { context.startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+}
+
+/** Joining by the person's login, whichever step it is at: from the lock's "Join as controller again", or a network this phone uses. */
+@Composable
+private fun LoginJoinHere(model: SessionViewModel, onLocalNetwork: (() -> Unit) -> Unit, onScan: (() -> Unit)?) {
+    val here = LocalContext.current
+    // looked at again when the owner comes back from the phone's settings
+    var screenLock by remember { mutableStateOf(model.can(Lock.ScreenLock)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        screenLock = model.can(Lock.ScreenLock)
+        onPauseOrDispose { }
+    }
+    model.loginJoin?.let { login ->
+        LoginJoinScreen(
+            login, model.known?.caPem.orEmpty(), model.lookup, Build.MODEL, screenLock, { setScreenLock(here) }, onScan = onScan,
+            onLogin = { name, password -> onLocalNetwork { model.loginAsk(name, password) } },
+            onElsewhere = model::loginElsewhere, onRecovery = model::loginRecovery, onKey = model::loginRecoveryKey, onCancel = model::loginCancel,
+        )
+    }
 }

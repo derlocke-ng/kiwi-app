@@ -210,6 +210,30 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `a phone that uses a network comes to manage it by its person's login`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            node.registry = """{"kind": "kiwi-registry", "network": "Kiwi", "domain": "papaya.home", "status": "${node.url}/", "control": "${node.url}/", "services": []}"""
+            io.github.derlocke_ng.kiwi.core.Visitor(File(app.filesDir, "network.json")).keep(io.github.derlocke_ng.kiwi.core.Visit(node.url, node.ca.pem))
+            val model = SessionViewModel(app, SavedStateHandle(), FakeVault())
+            until("the network used") { model.session is Session.Visiting }
+            model.readRegistry()
+            until("its registry") { model.offered.value != null }
+            model.loginFromVisit()
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin?.step)
+            // back: it uses the network as before, and nothing was sent
+            model.loginLeave()
+            assertTrue(model.loginJoin == null && model.known == null && model.session is Session.Visiting)
+            model.loginFromVisit()
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinIn()
+            until("the login") { model.session is Session.In }
+            assertFalse(File(app.filesDir, "network.json").exists())
+        }
+    }
+
+    @Test
     fun `the phone from before stays until its person says otherwise`() {
         FakeControlNode().use { node ->
             node.loginJoins = true

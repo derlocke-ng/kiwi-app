@@ -89,7 +89,7 @@ internal fun loginNames(page: String): (host: String) -> Boolean {
 /** Joining by login, whichever step it is at. */
 @Composable
 fun LoginJoinScreen(
-    state: LoginJoinState, caPem: String, lookup: io.github.derlocke_ng.kiwi.core.Lookup, model: String, screenLock: Boolean, onSetScreenLock: () -> Unit, onScan: () -> Unit,
+    state: LoginJoinState, caPem: String, lookup: io.github.derlocke_ng.kiwi.core.Lookup, model: String, screenLock: Boolean, onSetScreenLock: () -> Unit, onScan: (() -> Unit)?,
     onLogin: (name: String, password: String?) -> Unit, onElsewhere: () -> Unit, onRecovery: (open: Boolean) -> Unit, onKey: (String) -> Unit, onCancel: () -> Unit,
 ) {
     androidx.activity.compose.BackHandler(enabled = state.step != LoginStep.Start) { if (state.step == LoginStep.Recovery) onRecovery(false) else onCancel() }
@@ -118,7 +118,7 @@ fun LoginJoinScreen(
 
 /** Join a network this phone knows: its account logs in, no code and no link. A phone that is new to it scans one. */
 @Composable
-fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, onSetScreenLock: () -> Unit, onScan: () -> Unit, onLogin: (name: String, password: String?) -> Unit) {
+fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, onSetScreenLock: () -> Unit, onScan: (() -> Unit)?, onLogin: (name: String, password: String?) -> Unit) {
     var name by rememberSaveable { mutableStateOf(controllerNameFrom(model)) }
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -150,12 +150,13 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
         LockChoice(own, screenLock, !state.busy, { own = it }, onSetScreenLock)
         if (own == true) PasswordFields(password, { password = it }, again, { again = it }, R.string.password_or_pin, !state.busy)
         Trouble(state.problem, state.detail)
+        state.said?.takeIf { it.isNotEmpty() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(
             onClick = { onLogin(name, password.takeIf { own == true }) },
             enabled = !state.busy && isControllerName(name) && lockFits, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(stringResource(R.string.login_join_do)) }
-        OutlinedButton(onClick = onScan, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.login_join_scan)) }
+        if (onScan != null) OutlinedButton(onClick = onScan, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.login_join_scan)) }
     }
 }
 

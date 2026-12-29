@@ -338,6 +338,8 @@ fun NetworkScreen(
     onLeave: (() -> Unit)?,
     onVpn: (() -> Unit)? = null,
     letIn: UseCode? = null,
+    /** To manage the network from this phone, by its person's login; asked only where the registry names the control page. */
+    onManage: (() -> Unit)? = null,
 ) {
     val registry = offered.value
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -412,6 +414,7 @@ fun NetworkScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             if (onVpn != null) OutlinedButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
+                            if (onManage != null && registry?.controlPage?.isNotEmpty() == true) OutlinedButton(onClick = onManage) { Text(stringResource(R.string.manage_network)) }
                             OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.leave)) }
                         }
                     }

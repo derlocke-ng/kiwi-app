@@ -715,6 +715,8 @@
     <string name="old_phone_last">You have a phone of that name already, last seen %1$s.</string>
     <string name="old_phone_never">You have a phone of that name already. It was never seen.</string>
     <string name="old_phone_keep">Keep both</string>
+    <string name="manage_network">Manage this network</string>
+    <string name="login_needs_invite">This network takes an invite only. Ask an admin for one.</string>
     <string name="login_over">Time is up</string>
     <string name="login_over_what">Nobody said yes within 15 minutes.</string>
     <string name="join_step_waits">Waiting for a yes</string>

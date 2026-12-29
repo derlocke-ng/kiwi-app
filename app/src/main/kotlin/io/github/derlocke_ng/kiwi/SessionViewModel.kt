@@ -5324,6 +5324,14 @@ class SessionViewModel @JvmOverloads constructor(
         if (loginJoin == null) loginJoin = loginStart()
     }
 
+    /** From a network this phone only uses: its CA is known, and the registry names the control page. */
+    fun loginFromVisit() {
+        val visit = (session as? Session.Visiting)?.visit ?: return
+        val page = offered.value?.controlPage?.takeIf { it.isNotEmpty() } ?: return
+        known = io.github.derlocke_ng.kiwi.core.Fleet(page, visit.caPem, "")
+        loginJoin = loginStart()
+    }
+
     /** By the invite, as before: chosen, or the control node knows no other way. */
     fun loginLeave() {
         loginCancel()
@@ -5339,7 +5347,9 @@ class SessionViewModel @JvmOverloads constructor(
             val waiting = try {
                 io { phone.askLogin(network, name, password) }
             } catch (e: KiwiException) {
-                if (e.problem == Problem.OldControlNode) {
+                if (e.problem == Problem.OldControlNode && session is Session.Visiting) {
+                    loginJoin = loginStart()?.copy(said = getApplication<Application>().getString(R.string.login_needs_invite))
+                } else if (e.problem == Problem.OldControlNode) {
                     // it takes an invite only: on with that, and nothing went wrong
                     loginJoin = null
                     knows(null)
@@ -5436,6 +5446,11 @@ class SessionViewModel @JvmOverloads constructor(
         }
         loginEnded(waiting) { null }
         knows(null)
+        // it manages the network it used until now: the service directory is under More
+        if (session is Session.Visiting) {
+            runCatching { io { visitor.leave() } }
+            offered = Shown()
+        }
         triedByItself = true
         session = try {
             Session.In(me, io { loginHere(me, waiting.key) }, waiting.key, locks)
