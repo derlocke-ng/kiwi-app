@@ -52,14 +52,20 @@ It also locks when you press *Lock now*, and when Android ended it in the backgr
 key is never kept open, whatever *Auto-lock* says. A restart of the control node does not
 lock Kiwi.
 
+A password or a code you copied in Kiwi leaves the clipboard as Kiwi locks. Where Kiwi locked out of
+sight, it can only do that when you open it the next time, because Android hides the clipboard from
+apps that are not in front: until then the copy stays, and any app you open can paste it. From
+Android 13 on, Android also clears the clipboard itself after a while. What you copied in
+another app stays.
+
 The VPN keeps running while Kiwi is locked. You can turn it on and off on the lock
 screen. To replace it, take it off the phone or change *Auto-connect*, unlock Kiwi first.
 
 ## Block screenshots
 
 *Block screenshots*, under *App lock and notifications*, keeps all of Kiwi out of screenshots and
-screen recordings, and hides it in the list of recent apps. It is off until you
-turn it on. Screens that show a password, a code or a key are always kept out.
+screen recordings. It is off until you turn it on. The list of recent apps never shows a picture
+of a Kiwi that has a lock. Screens that show a password, a code or a key are always kept out.
 
 ## If you cannot open it any more
 

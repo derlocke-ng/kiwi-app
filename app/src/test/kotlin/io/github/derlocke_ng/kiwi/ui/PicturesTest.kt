@@ -1724,6 +1724,10 @@ class PicturesTest {
     @Test
     fun lockedBoth() = picture("locked-both", content = lockScreen(setOf(Lock.Password, Lock.ScreenLock), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off)))
 
+    /** The VPN's page while Kiwi is locked: how it stands, and no names. */
+    @Test
+    fun lockedVpn() = picture("locked-vpn") { VpnScreen(vpnOn, null, {}, {}, { _, _, _ -> }, {}, {}, locked = true, shut = true) }
+
     @Test
     fun lockedWaits() = picture("locked-waits", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, waits = 30_000), Problem.TooManyTries))
 

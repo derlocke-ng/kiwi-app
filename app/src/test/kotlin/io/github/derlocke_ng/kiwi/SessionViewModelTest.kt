@@ -119,6 +119,29 @@ class SessionViewModelTest {
         }
     }
 
+    @Test
+    fun `a copied password leaves the clipboard as Kiwi locks, whatever else was copied stays`() {
+        FakeControlNode().use { node ->
+            val model = open(node)
+            val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
+            io.github.derlocke_ng.kiwi.ui.copy(app, "papaya", "papaya.home", secret = false)
+            model.lock()
+            assertEquals("papaya.home", clipboard.primaryClip?.getItemAt(0)?.text)
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+            io.github.derlocke_ng.kiwi.ui.copy(app, "papaya", "a password")
+            model.lock()
+            assertTrue(clipboard.primaryClip?.getItemAt(0)?.text.isNullOrEmpty())
+            // another app's, after a password of Kiwi's: never Kiwi's to take
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+            io.github.derlocke_ng.kiwi.ui.copy(app, "papaya", "a password")
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("notes", "milk, bread"))
+            model.lock()
+            assertEquals("milk, bread", clipboard.primaryClip?.getItemAt(0)?.text)
+        }
+    }
+
     /** At once is at once: the login that was on its way opens nothing on a phone whose screen went off. */
     @Test
     fun `locked while it is being opened, Kiwi stays locked`() {

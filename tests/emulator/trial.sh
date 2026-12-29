@@ -8,6 +8,7 @@
 # With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
 # and unheard, and the phone comes home.
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
+# With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
@@ -470,6 +471,35 @@ screen_lock() {
   U tap Unlock; sleep 3; U has Overview && { say "      opened without asking"; return 1; }
   finger_opens 1
 }
+# ---- what a locked Kiwi leaves behind ----
+# the card in the list of recent apps: one colour all over, or a picture
+card() { adb shell input keyevent 187; sleep 3; U shot "$1"; adb exec-out screencap | python3 -c '
+import struct, sys
+d = sys.stdin.buffer.read(); w, h = struct.unpack("<II", d[:8]); at = len(d) - w * h * 4
+seen = [d[at + (y * w + x) * 4:at + (y * w + x) * 4 + 3] for y in range(h * 25 // 100, h * 55 // 100, 4) for x in range(w * 32 // 100, w * 68 // 100, 4)]
+off = sum(max(abs(a - b) for a, b in zip(p, seen[0])) > 6 for p in seen)
+print("      the card: %d of %d points of another colour" % (off, len(seen))); sys.exit(off > 0)'; }
+no_picture() {
+  U tap Machines -1; sleep 3; adb shell input keyevent 3; sleep 2; card recents-open || return 1
+  adb shell input keyevent 3; sleep 1; kiwi_opens; sleep 3; locked_now || return 1
+  adb shell input keyevent 3; sleep 2; card recents-locked || return 1; adb shell input keyevent 3; sleep 1; kiwi_opens; sleep 2; with_password
+}
+# what any app gets to paste: the text of a new message
+box() { U ls | grep EditText | tail -1; }
+message() { adb shell am start -a android.intent.action.SENDTO -d sms:5550100 >/dev/null 2>&1; sleep 4; U has "security and privacy" && { U tap OK; sleep 3; }; adb shell input tap $(box | sed 's/^(\([0-9]*\), \([0-9]*\)).*/\1 \2/'); sleep 1; }
+pasted() { message; adb shell input keyevent 279; sleep 2; box | cut -d"'" -f2; adb shell input keyevent $(printf '67 %.0s' $(seq 150)) >/dev/null; }
+invite_copied() { menu Controllers; U tap "Add controller"; until_seen "Copy link" 30 || return 1; U tap "Copy link"; sleep 1; }
+secret_goes() {
+  invite_copied || return 1; pasted | grep -q "join=" || { say "HARNESS nothing was copied"; return 1; }
+  kiwi_opens; sleep 3; U tap Close; sleep 2; locked_now || return 1
+  pasted | grep -q "join=" && return 1; kiwi_opens; sleep 2; with_password
+}
+others_stay() {
+  invite_copied || return 1; message; adb shell input text milkbread; sleep 1
+  local at; at=$(box | sed 's/^([0-9]*, \([0-9]*\)).*/200 \1/'); adb shell input swipe $at $at 900; sleep 1; adb shell input keyevent 278; sleep 1
+  pasted | grep -q milkbread || { say "HARNESS the other app copied nothing"; return 1; }
+  kiwi_opens; sleep 3; U tap Close; sleep 2; locked_now && pasted | grep -q milkbread
+}
 # Kiwi v0.1.706 (OLD_APK) with one of the locks it had, updated to this one: it opens, and has the one lock it should
 kept_locks() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(",".join(sorted(json.load(sys.stdin)["locks"])))'; }
 flip() { local i y; for i in 1 2 3 4 5; do y=$(U ls | grep -m1 "'$1'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/'); [ -n "$y" ] && break; adb shell input swipe 540 1450 540 750 300; sleep 1; done; adb shell input tap 980 "$y"; sleep 3; }
@@ -497,6 +527,15 @@ if [ "$2" = lock-update ]; then
   check "an older Kiwi with the screen lock" updated_lock screen screenlock screenlock
   check "an older Kiwi with a fingerprint alone" updated_lock finger biometric screenlock
   check "an older Kiwi with all three" updated_lock all biometric,password,screenlock biometric,password
+  ended
+fi
+if [ "$2" = behind ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  check "recent apps show nothing of Kiwi" no_picture
+  check "what Kiwi copied goes as it locks" secret_goes
+  check "what another app copied stays" others_stay
   ended
 fi
 if [ "$2" = lock ]; then

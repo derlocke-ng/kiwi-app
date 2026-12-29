@@ -158,6 +158,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`Detail` in `JoinScreens`), the control node's own do not.
 - **No walls of text, no raw links** (the owner, 22 Dec 2026: "nobody will read that properly"; the bar is the best user
   experience of any such tool). Look at a screen with real data on an emulator before it goes out.
+- **What a locked Kiwi leaves behind** (29 Dec 2026): no picture in the list of recent apps while it has a lock
+  (`Screenshots.behindLock`), and only its own secret leaves the clipboard (`forgetCopied`: a mark in the clip's description, never
+  its contents). A new secret is copied with `copy`, never by hand.
 - **Screenshots**: `KeepOutOfScreenshots` where a secret is shown, and the owner's own switch for all of Kiwi (More).
   Never set or clear the window's flag elsewhere: one secret closing would open the window for another.
 - **The control node does the work.** The app shows and asks: applies, updates, backups and logs
@@ -528,7 +531,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
   beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
-  shows another CA (`faults1`, `faults2`); the CA rotated while Kiwi is closed (`rotate`), a
+  shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
   master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).

@@ -40,6 +40,24 @@ internal object Screenshots {
         show(window)
     }
 
+    /**
+     * Kiwi has a lock ([has]): Android's list of recent apps shows no picture of what stood behind it. Android 13 and newer have
+     * a word for that alone; before, the window is held while Kiwi is not in front ([front]), as Android takes the picture then.
+     */
+    fun behindLock(activity: android.app.Activity, has: Boolean, front: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            activity.setRecentsScreenshotEnabled(!has)
+            return
+        }
+        val window = activity.window
+        val cover = has && !front
+        if (cover == (covered[window] == true)) return
+        covered[window] = cover
+        if (cover) hold(window) else letGo(window)
+    }
+
+    private val covered = WeakHashMap<Window, Boolean>()
+
     private fun show(window: Window) {
         if (blocked[window] == true || (held[window] ?: 0) > 0) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
