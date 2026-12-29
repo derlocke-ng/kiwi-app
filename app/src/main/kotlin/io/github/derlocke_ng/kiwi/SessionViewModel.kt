@@ -3893,6 +3893,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     private suspend fun readApplying(now: Session.In) {
         if (noApplying) return
+        val stood = applying != null
         val shown = applying?.job.orEmpty()
         val answer = try {
             io { io.github.derlocke_ng.kiwi.core.Applyings.ask(now.api, shown) }
@@ -3907,8 +3908,9 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         applying = answer.bar?.takeUnless { it.level == "bad" && it.job in jobsOpened }
-        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself
-        if (answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
+        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself. Asked with nothing shown before, the
+        // control node says "The machines took the change" all the same (it takes it for the end of a bar): no word then
+        if (stood && answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
         if (shown.isNotEmpty()) jobsTold += shown
         // asked again every 3 seconds while it runs, as the page does
         if (applying?.level == "run" && applyingLoop?.isActive != true) {
