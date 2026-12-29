@@ -36,6 +36,10 @@ class MainActivity : FragmentActivity() {
             KiwiTheme {
                 // under every screen: one that draws no ground of its own had black words on the window's grey
                 Surface(Modifier.fillMaxSize()) { KiwiApp(model) }
+                // Kiwi was ended out of sight, and is found locked only after it has the focus
+                androidx.compose.runtime.LaunchedEffect(model.session is Session.Locked) {
+                    if (model.session is Session.Locked && hasWindowFocus()) io.github.derlocke_ng.kiwi.ui.forgetCopied(this@MainActivity)
+                }
                 // joined, or left the network, while it is looked at
                 androidx.compose.runtime.LaunchedEffect(model.session is Session.Out || model.session is Session.Visiting) {
                     if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) behindLock(true)
@@ -101,6 +105,12 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         behindLock(true)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // (locked while it was out of sight: only now does Android say whose the copy is)
+        if (hasFocus && model.session is Session.Locked) io.github.derlocke_ng.kiwi.ui.forgetCopied(this)
     }
 
     override fun onStop() {
