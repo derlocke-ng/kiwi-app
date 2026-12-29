@@ -273,6 +273,19 @@ class PhoneTest {
     }
 
     @Test
+    fun `a phone that does not count its starts always asks for the password`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(file(), FakeVault(), boot = { 0 })
+            val (_, key) = phone.join(node.newInvite(), "phone", "428913")
+            phone.set(Lock.Biometric, key)
+            assertEquals(Phone.Finger.Restarted, phone.finger())
+            assertEquals(Problem.PasswordFirst, problem { phone.open(Lock.Biometric) })
+            phone.open(Lock.Password, "428913")
+            assertEquals(Problem.PasswordFirst, problem { phone.open(Lock.Biometric) })
+        }
+    }
+
+    @Test
     fun refusesALockThePhoneCannotGuard() {
         FakeControlNode().use { node ->
             val phone = Phone(file(), FakeVault(cannot = setOf(Lock.Biometric)))

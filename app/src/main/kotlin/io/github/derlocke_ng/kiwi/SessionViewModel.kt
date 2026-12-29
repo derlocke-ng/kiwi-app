@@ -2383,6 +2383,8 @@ class SessionViewModel @JvmOverloads constructor(
     private fun readKept() {
         viewModelScope.launch(AFTER_MADE) {
             suspend fun read() = runCatching { io { phone.membership()?.let { it to phone.locks() } } }.getOrNull()
+            // (the phone started, and told Kiwi nothing of it: it does not where Kiwi was stopped by hand before)
+            io { runCatching { phone.restarted() } }
             var kept = read()
             // there is one that cannot be read at this moment: asked again, and never taken for a phone that did not join
             for (n in 1..3) if (kept == null && io { phone.unread() }) { delay(500); kept = read() }
@@ -2415,7 +2417,8 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             lookAtLock()
             // (after a start of the phone the password comes first: no fingerprint is asked for that would open nothing)
-            val by = if (Lock.ScreenLock in now.locks) Lock.ScreenLock else Lock.Biometric.takeIf { lockSeen.finger == Phone.Finger.Now }
+            // (beside a password, as an older Kiwi had it, the screen lock waits to be asked for)
+            val by = if (Lock.ScreenLock in now.locks && Lock.Password !in now.locks) Lock.ScreenLock else Lock.Biometric.takeIf { lockSeen.finger == Phone.Finger.Now }
             if (by != null && (session as? Session.Locked)?.busy == false) unlock(by)
         }
     }
@@ -4042,7 +4045,7 @@ class SessionViewModel @JvmOverloads constructor(
         getApplication<KiwiApplication>().lockAway = ::lockAway
         getApplication<KiwiApplication>().screenOff = { if (autoLock == 0) lock(Session.Why.Idle) }
         // (locked already, nothing is left to wait for)
-        if (on || autoLock <= 0 || !(session is Session.In || session is Session.Away)) LockTimer.stop(getApplication()) else LockTimer.start(getApplication(), autoLock * 60_000L)
+        if (on || autoLock <= 0 || !(session is Session.In || session is Session.Away || (session as? Session.Locked)?.busy == true)) LockTimer.stop(getApplication()) else LockTimer.start(getApplication(), autoLock * 60_000L)
         io.github.derlocke_ng.kiwi.unlock.Watcher.inFront = on
         letGo?.cancel()
         if (on) {
@@ -4426,6 +4429,17 @@ class SessionViewModel @JvmOverloads constructor(
         movePlanRead?.cancel()
         movePlan = Shown()
         shownOnce = null
+        onceNext.clear()
+        shownAsCode = false
+        joinWatch?.cancel()
+        joinAsks = emptyList()
+        joinShown = null
+        applyingLoop?.cancel()
+        applying = null
+        rebuild = null
+        desktopInstall = null
+        linkedNow = null
+        clearAppLog()
         settings = Shown()
         saved = null
         access = Shown()
@@ -5220,6 +5234,13 @@ class SessionViewModel @JvmOverloads constructor(
             forgetWhatWasRead()
             session = Session.Locked(away.membership, away.locks, why = why)
             awayForget()
+            return
+        }
+        // it is being opened, and the phone's screen went off or Kiwi was left meanwhile: that opens nothing any more
+        (session as? Session.Locked)?.takeIf { it.busy }?.let { opening ->
+            triedByItself = true
+            unlocking++
+            session = opening.copy(busy = false, ask = null, cipher = null, why = why)
             return
         }
         val now = session as? Session.In ?: return

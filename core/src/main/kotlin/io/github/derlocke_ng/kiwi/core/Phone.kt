@@ -46,7 +46,7 @@ interface Vault {
     fun open(lock: Lock, wrapped: ByteArray, released: javax.crypto.Cipher? = null): ByteArray
 
     /** Deletes every key that guards none of [kept]. */
-    fun clean(kept: Collection<ByteArray>)
+    fun clean(kept: Collection<Pair<Lock, ByteArray>>)
 }
 
 /** A rekey asked of the control node whose end is not known here yet: its [id] and this phone's new key's public half. */
@@ -66,7 +66,7 @@ class Phone(
     /** Wrong tries at Kiwi's password; null where nobody types one (the background look). */
     private val tries: LockTries? = null,
     /** Which start of the phone this is. */
-    private val boot: () -> Int = { 0 },
+    private val boot: () -> Int = { 1 },
 ) {
     /**
      * [finger]: the owner wants the fingerprint beside the password. Its box is among the [locks] only while it may open:
@@ -154,7 +154,7 @@ class Phone(
         return when {
             fingerIn(kept) -> Finger.Now
             !kept.finger -> Finger.Off
-            kept.since == boot() -> Finger.Changed
+            sameStart(kept) -> Finger.Changed
             else -> Finger.Restarted
         }
     }
@@ -162,13 +162,16 @@ class Phone(
     private fun fingerIn(kept: Kept): Boolean =
         // (not while a rekey waits: which of two keys holds is tried then, and a finger releases one)
         // One that an older Kiwi set alone has no password beside it to be asked first, and opens both keys
-        Lock.Biometric in kept.locks && (Lock.Password !in kept.locks || kept.rekey == null && kept.finger && kept.since == boot())
+        Lock.Biometric in kept.locks && (Lock.Password !in kept.locks || kept.rekey == null && kept.finger && sameStart(kept))
+
+    /** The password was given since the phone started. A phone that does not count its starts never says so: the password, then. */
+    private fun sameStart(kept: Kept): Boolean = boot().let { it > 0 && kept.since == it }
 
     /** The phone started: no fingerprint opens Kiwi before the password did. */
     fun restarted() {
         synchronized(WRITING) {
             val kept = read() ?: return
-            if (Lock.Password !in kept.locks || Lock.Biometric !in kept.locks || fingerIn(kept)) return
+            if (Lock.Password !in kept.locks || Lock.Biometric !in kept.locks || sameStart(kept)) return
             keep(kept.with(locks = kept.locks - Lock.Biometric))
         }
     }
@@ -482,7 +485,7 @@ class Phone(
     /** On the disk first, then the Keystore keys that guard nothing of it any more go. */
     private fun keep(kept: Kept) {
         write(kept)
-        vault.clean(kept.locks.values + kept.rekey?.locks?.values.orEmpty())
+        vault.clean(kept.locks.toList() + kept.rekey?.locks?.toList().orEmpty())
     }
 
     private fun write(kept: Kept) {

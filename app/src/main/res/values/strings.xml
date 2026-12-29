@@ -598,7 +598,7 @@
     <string name="lock_both_yet">The phone\'s screen lock opens Kiwi too, until you type the password once.</string>
     <string name="lock_which">What opens Kiwi?</string>
     <string name="lock_own">Kiwi\'s password</string>
-    <string name="lock_own_what">Encrypts what Kiwi keeps on this phone</string>
+    <string name="lock_own_what">Encrypts this phone\'s controller key</string>
     <string name="lock_own_ask">Use Kiwi\'s password?</string>
     <string name="lock_own_ask_data">Everything Kiwi keeps stays, encrypted with your password too.</string>
     <string name="lock_own_forgotten">Forgotten, this phone has to join again. Your network stays.</string>

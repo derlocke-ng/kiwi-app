@@ -38,8 +38,8 @@ class FakeVault(val cannot: Set<Lock> = emptySet()) : Vault {
         return wrapped.drop(1).toByteArray().reversedArray()
     }
 
-    override fun clean(kept: Collection<ByteArray>) {
-        val stay = kept.map { it[0] }.toSet()
+    override fun clean(kept: Collection<Pair<Lock, ByteArray>>) {
+        val stay = kept.map { it.second[0] }.toSet()
         for (key in keys.keys.toList()) if (key !in stay) {
             step()
             keys.remove(key)

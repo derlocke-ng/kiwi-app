@@ -158,9 +158,10 @@ class KeystoreVault(private val context: Context) : Vault {
         throw KiwiException(vaultProblem(lock, e, wrapped.size == OLD), e)
     }
 
-    override fun clean(kept: Collection<ByteArray>) {
+    override fun clean(kept: Collection<Pair<Lock, ByteArray>>) {
         runCatching {
-            val stay = kept.flatMap { box -> Lock.entries.map { aliasOf(it, box) } }.toSet()
+            // (each by its own lock: what an older Kiwi wrapped says no name, and must not keep the other locks' old keys)
+            val stay = kept.map { (lock, box) -> aliasOf(lock, box) }.toSet()
             val store = keystore()
             store.aliases().toList().filter { alias -> Lock.entries.any { alias.startsWith(alias(it, "")) } && alias !in stay }.forEach { runCatching { store.deleteEntry(it) } }
         }

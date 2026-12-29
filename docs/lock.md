@@ -10,7 +10,7 @@ Open the menu with *More*, then *App lock and notifications*. One of two opens K
 
 | Choice | What it means |
 |---|---|
-| *Kiwi's password* | a password or PIN of Kiwi's own, with at least 6 characters or digits. It encrypts what Kiwi keeps on the phone. |
+| *Kiwi's password* | a password or PIN of Kiwi's own, with at least 6 characters or digits. It encrypts this phone's controller key. |
 | *Android's protection* | the phone's screen lock: PIN, pattern, password, fingerprint or face. The phone needs one. |
 
 You can change from one to the other at any time. Everything Kiwi keeps stays, and is
@@ -52,7 +52,7 @@ key is never kept open, whatever *Auto-lock* says. A restart of the control node
 lock Kiwi.
 
 The VPN keeps running while Kiwi is locked. You can turn it on and off on the lock
-screen. To replace it or take it off the phone, unlock Kiwi first.
+screen. To replace it, take it off the phone or change *Auto-connect*, unlock Kiwi first.
 
 ## Block screenshots
 
@@ -74,6 +74,11 @@ stored encrypted, with a key in the Android Keystore, the part of Android that
 guards keys, in the phone's own security chip where it has one. With *Kiwi's password*,
 your password is needed as well. Android's backup
 and its transfer to a new phone leave Kiwi out.
+
+Some things have to work while Kiwi is locked, so its lock does not guard them. The
+Android Keystore encrypts them, without your password: the VPN's config, a token that can only
+ask whether something needs you, and the SSH key with which Kiwi looks for machines that wait
+for unlock. The password of a disk is never among them.
 
 Some networks use hybrid keys, which combine a classical and a post-quantum key.
 Kiwi makes the kind its network uses. *Rekey to hybrid…* under *Controllers*

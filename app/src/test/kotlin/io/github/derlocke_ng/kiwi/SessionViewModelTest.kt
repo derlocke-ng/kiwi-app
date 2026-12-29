@@ -119,9 +119,30 @@ class SessionViewModelTest {
         }
     }
 
+    /** At once is at once: the login that was on its way opens nothing on a phone whose screen went off. */
+    @Test
+    fun `locked while it is being opened, Kiwi stays locked`() {
+        FakeControlNode().use { node ->
+            val model = locked(node)
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            assertEquals(true, (model.session as Session.Locked).busy)
+            model.lock(Session.Why.Idle)
+            assertEquals(false, (model.session as Session.Locked).busy)
+            val end = System.currentTimeMillis() + 2_000
+            while (System.currentTimeMillis() < end) {
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+                Thread.sleep(20)
+                assertTrue(model.session is Session.Locked)
+            }
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+        }
+    }
+
     @Test
     fun `the lock is changed to a password with a fingerprint beside it, and back`() {
         FakeControlNode().use { node ->
+            android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 3)
             val model = open(node)
             fun locks() = (model.session as Session.In).takeIf { !it.busy }?.locks
             model.setLock(Lock.Password, true, "428913")
