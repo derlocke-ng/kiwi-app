@@ -36,6 +36,10 @@ class MainActivity : FragmentActivity() {
             KiwiTheme {
                 // under every screen: one that draws no ground of its own had black words on the window's grey
                 Surface(Modifier.fillMaxSize()) { KiwiApp(model) }
+                // joined, or left the network, while it is looked at
+                androidx.compose.runtime.LaunchedEffect(model.session is Session.Out || model.session is Session.Visiting) {
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) behindLock(true)
+                }
             }
         }
         // a task brought back from Recents carries its first intent again: no old link or share taken twice
@@ -84,6 +88,19 @@ class MainActivity : FragmentActivity() {
         @Suppress("DEPRECATION")
         val uri = (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)) ?: return null
         return SHARED.text { contentResolver.openInputStream(uri) }
+    }
+
+    // (what is not known yet, as Kiwi starts, counts as a lock)
+    private fun behindLock(front: Boolean) = Screenshots.behindLock(this, model.session !is Session.Out && model.session !is Session.Visiting, front)
+
+    override fun onPause() {
+        behindLock(false)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        behindLock(true)
     }
 
     override fun onStop() {

@@ -4461,6 +4461,7 @@ class SessionViewModel @JvmOverloads constructor(
         desktopInstall = null
         linkedNow = null
         clearAppLog()
+        io.github.derlocke_ng.kiwi.ui.forgetCopied(getApplication())
         settings = Shown()
         saved = null
         access = Shown()

@@ -110,6 +110,8 @@ fun VpnPane(
     onOffered: () -> Unit = {},
     /** This phone manages the network, and Kiwi is locked: what is changed at the control node waits for that. */
     locked: Boolean = false,
+    /** And nobody opened it: no names or addresses of the network are shown either. */
+    shut: Boolean = false,
 ) {
     val context = LocalContext.current
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -219,6 +221,7 @@ fun VpnPane(
         onPhoneSettings = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         onAutoAgain = vpn::inSight,
         locked = locked,
+        shut = shut,
     )
 }
 
@@ -238,6 +241,7 @@ fun VpnScreen(
     onByItself: (Boolean) -> Unit = {},
     onAutoAgain: () -> Unit = {},
     locked: Boolean = false,
+    shut: Boolean = false,
 ) {
     var forgetting by rememberSaveable { mutableStateOf(false) }
     // off by hand on a phone that blocks everything without a VPN: asked first
@@ -307,7 +311,7 @@ fun VpnScreen(
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
                 null -> ""
             }
-            VpnHead(seen, where, onAgain = if (locked) ({}) else onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
+            VpnHead(seen, where, names = !shut, onAgain = if (locked) ({}) else onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
@@ -374,36 +378,42 @@ fun VpnScreen(
                 Trouble(adding.problem, adding.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
 
-            seen.atHome?.let { node ->
-                Heading(R.string.vpn_home)
-                // (where the Internet leaves is the node's own way out, often a master: not said here)
-                ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers)) })
-            }
-            Heading(R.string.masters)
             // no master heard of: a clock that is off may be why (a problem above says it there)
             val answered = seen.masters.any { m -> m.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true }
-            if (seen.on && seen.atHome == null && !answered && seen.problem?.mayBeTheClock() != true) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            seen.masters.forEachIndexed { i, master ->
-                val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
-                val heard = when {
-                    !seen.on -> stringResource(R.string.vpn_off)
-                    seen.atHome != null -> stringResource(R.string.vpn_rests)
-                    seen.quiet -> stringResource(R.string.vpn_does_not_answer)
-                    fresh -> stringResource(R.string.vpn_answers)
-                    master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
-                    else -> stringResource(R.string.vpn_not_heard)
+            val clock = seen.on && seen.atHome == null && !answered && seen.problem?.mayBeTheClock() != true
+            // (whose network this is, and where, is nobody's business who only holds the phone)
+            if (shut) {
+                if (clock) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            } else {
+                seen.atHome?.let { node ->
+                    Heading(R.string.vpn_home)
+                    // (where the Internet leaves is the node's own way out, often a master: not said here)
+                    ListItem(headlineContent = { Text(node.called) }, supportingContent = { Text(stringResource(R.string.vpn_answers)) })
                 }
-                val exit = seen.through == Through.Everything && i == seen.exit && seen.atHome == null
-                ListItem(
-                    headlineContent = { Text(master.called) },
-                    supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
+                Heading(R.string.masters)
+                if (clock) PhoneClockNote(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                seen.masters.forEachIndexed { i, master ->
+                    val fresh = master.heard?.let { System.currentTimeMillis() - it < Wire.STALE_MS } == true
+                    val heard = when {
+                        !seen.on -> stringResource(R.string.vpn_off)
+                        seen.atHome != null -> stringResource(R.string.vpn_rests)
+                        seen.quiet -> stringResource(R.string.vpn_does_not_answer)
+                        fresh -> stringResource(R.string.vpn_answers)
+                        master.heard != null -> stringResource(R.string.vpn_silent_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(master.heard)))
+                        else -> stringResource(R.string.vpn_not_heard)
+                    }
+                    val exit = seen.through == Through.Everything && i == seen.exit && seen.atHome == null
+                    ListItem(
+                        headlineContent = { Text(master.called) },
+                        supportingContent = { Text(if (exit) heard + " · " + stringResource(R.string.vpn_exit) else heard) },
+                    )
+                }
+                Heading(R.string.vpn_phone)
+                Text(
+                    (listOf(seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Heading(R.string.vpn_phone)
-            Text(
-                (listOf(seen.name) + seen.addresses).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_phone_settings)) },
                 supportingContent = { Text(stringResource(R.string.vpn_phone_what)) },
@@ -453,7 +463,7 @@ private const val CONNECTS_MS = 20_000L
  * list of settings with a handshake's time in it.
  */
 @Composable
-private fun VpnHead(seen: VpnSeen, where: String, onAgain: () -> Unit, onSwitch: (Boolean) -> Unit) {
+private fun VpnHead(seen: VpnSeen, where: String, names: Boolean, onAgain: () -> Unit, onSwitch: (Boolean) -> Unit) {
     // looked at again by itself: an answer grows old without anything else changing
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     // a new tunnel (split or full chosen) has heard of nobody yet: it connects anew, and nobody has failed to answer
@@ -496,6 +506,7 @@ private fun VpnHead(seen: VpnSeen, where: String, onAgain: () -> Unit, onSwitch:
                         // tried on the emulator: the Internet by address goes on beside a split tunnel, its names are the masters'
                         stands == Stands.Silent -> stringResource(if (seen.through == Through.Network) R.string.vpn_sub_silent_split else R.string.vpn_sub_silent)
                         stands == Stands.Connecting -> stringResource(R.string.vpn_sub_connecting)
+                        !names -> stringResource(if (seen.through == Through.Everything) R.string.vpn_sub_full_shut else R.string.vpn_sub_split)
                         seen.through == Through.Everything && master.isNotEmpty() -> stringResource(R.string.vpn_sub_full, master)
                         seen.atHome != null -> stringResource(R.string.vpn_sub_home, master)
                         else -> stringResource(R.string.vpn_sub_split)

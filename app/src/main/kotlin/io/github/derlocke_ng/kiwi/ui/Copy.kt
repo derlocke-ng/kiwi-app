@@ -14,4 +14,21 @@ internal fun copy(context: Context, label: String, text: String, secret: Boolean
         clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     }
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+    secretCopied = secret
+}
+
+/** A secret of Kiwi's went to the clipboard, and nothing of Kiwi's after it. */
+@Volatile private var secretCopied = false
+
+/**
+ * As Kiwi locks: a secret it copied is not left for whoever holds the phone. Android tells an app out of sight nothing of the
+ * clipboard, so what another app copied since goes with it.
+ */
+internal fun forgetCopied(context: Context) {
+    if (!secretCopied) return
+    secretCopied = false
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
 }
