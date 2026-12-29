@@ -942,6 +942,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onArea = { to -> navController.popBackStack(); openPlace(to) },
                         pageFound = model.pageFound,
                         onFindOnPage = model::findOnPage,
+                        waits = model.waitingNow(),
                         onFound = { f ->
                             when (val act = f.act) {
                                 is io.github.derlocke_ng.kiwi.core.Act.Open -> { navController.popBackStack(); openPlace(act.to) }
