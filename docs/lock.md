@@ -35,6 +35,7 @@ Then the fingerprint works again.
 Five wrong passwords or PINs are free. Then you wait 30 seconds, and longer after
 each further one, half an hour at most. Nothing is ever erased. Closing Kiwi,
 restarting the phone or changing its clock does not make the wait shorter.
+If the phone has no space left at all, Kiwi waits 30 seconds before it looks at a password.
 
 This protects against somebody who holds your phone. Somebody who has full control of
 its system (root) can get around the wait, and can try all PINs of six digits in a day

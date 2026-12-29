@@ -121,7 +121,7 @@ class PhoneTest {
         private val tries = LockTries(
             object : LockTries.Kept {
                 override fun read() = count
-                override fun write(text: String) { count = text }
+                override fun write(text: String) = true.also { count = text }
             },
             object : LockTries.Clock {
                 override fun running() = now
@@ -377,6 +377,14 @@ class PasswordBoxTest {
         for ((set, typed) in listOf("\u06F4\u06F2\u06F8\u06F9\u06F1\u06F3" to "428913", "428913" to "\uFF14\uFF12\uFF18\uFF19\uFF11\uFF13", "abcde\u2764\uFE0F" to "abcde\u2764")) {
             assertArrayEquals(secret, PasswordBox.open(typed, PasswordBox.seal(set, secret)))
         }
+    }
+
+    @Test
+    fun `a password is as long as its signs`() {
+        assertEquals(6, passwordLength("428913"))
+        assertEquals(3, passwordLength("\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F"))
+        assertEquals(0, passwordLength("\uFE0F".repeat(6)))
+        assertEquals(Problem.WeakPassword, problem { PasswordBox.seal("\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F", byteArrayOf(1)) })
     }
 
     @Test

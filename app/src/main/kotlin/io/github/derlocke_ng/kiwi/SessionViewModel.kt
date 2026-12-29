@@ -1294,6 +1294,7 @@ class SessionViewModel @JvmOverloads constructor(
                     is RekeyEnd.NotDone -> {
                         io { phone.rekeyEnded(false) }
                         rekeyedKey = null
+                        settleLocks(now.key)
                         rekey = rekeyAfter(rekey.copy(busy = false, said = end.said))
                     }
                     RekeyEnd.NotKnown -> settleRekey(now, key, kept, waitSeconds = 120)
@@ -1352,6 +1353,7 @@ class SessionViewModel @JvmOverloads constructor(
                 is RekeyEnd.NotDone -> {
                     io { phone.rekeyEnded(false) }
                     rekeyedKey = null
+                    settleLocks(now.key)
                     rekey = rekeyAfter(rekey.copy(busy = false, step = if (rekey.recovery != null) "key" else "", said = end.said))
                     return
                 }
@@ -1376,10 +1378,18 @@ class SessionViewModel @JvmOverloads constructor(
         if (session is Session.In && (session as Session.In).membership == now.membership) {
             session = (session as Session.In).copy(api = api, key = key, locks = kept)
         }
+        settleLocks(key)
         // the recovery key goes from memory: it was written down, its last 8 characters typed back
         rekey = RekeyShown(step = "done", dropped = dropped.filter { it != now.membership.name }, locksGone = kept != now.locks)
         storeKeys = Shown()
         readStore()
+    }
+
+    /** What had to wait for the rekey's end: the one lock an older Kiwi's several become ([Phone.settle]). */
+    private suspend fun settleLocks(key: AgeKey) {
+        val by = openedBy ?: return
+        val locks = io { runCatching { phone.settle(key, by) }; phone.locks() }
+        (session as? Session.In)?.let { session = it.copy(locks = locks) }
     }
 
     fun readDisks() {
@@ -2429,6 +2439,11 @@ class SessionViewModel @JvmOverloads constructor(
     var lockSeen: LockSeen by mutableStateOf(LockSeen())
         private set
 
+    /** A wait is over. */
+    fun lookAtLockAgain() {
+        viewModelScope.launch { lookAtLock() }
+    }
+
     suspend fun lookAtLock() {
         lockSeen = runCatching {
             io { LockSeen(phone.finger(), phone.waits().let { if (it > 0) android.os.SystemClock.elapsedRealtime() + it else 0 }, phone.triesLeft()) }
@@ -3157,6 +3172,7 @@ class SessionViewModel @JvmOverloads constructor(
                 io {
                     val key = phone.open(lock, password, released)
                     opened = key
+                    openedBy = lock
                     // what a Kiwi before this kept: several ways in, one from here on
                     runCatching { phone.settle(key, lock) }
                     val locks = phone.locks()
@@ -3164,11 +3180,12 @@ class SessionViewModel @JvmOverloads constructor(
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
                     silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(here, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
+                    var shut: KiwiException? = null
                     val rekeyed = if (phone.pendingRekey() == null) null else try {
                         phone.openRekeyed(lock, password)
                     } catch (e: KiwiException) {
-                        // the phone was too slow and the lock is shut again: asked once more, never taken for a key that does not fit
-                        if (e.problem == Problem.Locked) throw e
+                        // (the old key may be the right one still; if not, this is why, and never "this key does not fit")
+                        shut = e.takeIf { it.problem == Problem.Locked || it.problem == Problem.KeptUnread }
                         null
                     }
                     val inside: Session = try {
@@ -3179,7 +3196,7 @@ class SessionViewModel @JvmOverloads constructor(
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
                             ?: movedLogin(now.membership, key, locks)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
-                            ?: awayWith(here, key, e) ?: throw e
+                            ?: awayWith(here, key, e) ?: throw shut?.takeIf { e.problem == Problem.WrongKey || e.problem == Problem.LoggedOut || e.problem == Problem.UnknownController } ?: e
                     }
                     rekeyedKey = rekeyed
                     inside
@@ -3189,14 +3206,15 @@ class SessionViewModel @JvmOverloads constructor(
                 if (e.problem == Problem.JoinWaits && key != null) {
                     // Kiwi was closed while its join waited: waited on, and in with the yes
                     silent?.cancel()
-                    joinHeldBefore(now, key)
+                    joinHeldBefore(now.copy(locks = runCatching { io { phone.locks() } }.getOrDefault(now.locks)), key)
                 } else {
                     // a finger set alone by an older Kiwi, taken, and its key shut all the same: another finger was added since
-                    val gone = lock == Lock.Biometric && afterAsking && released == null && e.problem == Problem.Locked
+                    val gone = lock == Lock.Biometric && afterAsking && released == null && key == null && e.problem == Problem.Locked
+                    val weak = lock == Lock.ScreenLock && afterAsking && key == null && e.problem == Problem.Locked
                     now.copy(
                         // (what an older Kiwi kept may have become another lock by now)
                         locks = runCatching { io { phone.locks() } }.getOrNull()?.takeIf { it.isNotEmpty() } ?: now.locks,
-                        busy = false, ask = null, cipher = null, problem = if (gone) Problem.KeyLost else e.told(), detail = e.detail,
+                        busy = false, ask = null, cipher = null, problem = if (gone) Problem.KeyLost else if (weak) Problem.PinNeeded else e.told(), detail = e.detail,
                     )
                 }
             }
@@ -3249,6 +3267,9 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** Which unlocking is the last one: one begun before Kiwi was locked again opens nothing. */
     private var unlocking = 0
+
+    /** What opened Kiwi: a password that was given is proven ([Phone.settle]). */
+    @Volatile private var openedBy: Lock? = null
 
     /** Still unlocking, and the control node has not answered: the kit's machines shown while the login goes on. */
     private suspend fun awayMeanwhile(now: Session.Locked, key: AgeKey, turn: Int) {

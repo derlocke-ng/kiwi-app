@@ -289,6 +289,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 model::forget,
                 // (Android asks once whether Kiwi may be the VPN: that is on the VPN's page)
                 vpn = vpn?.let { v -> LockedVpn(v.seen, { on -> if (!on || v.consent() == null) v.switch(on) else vpnOpen = true }) { vpnOpen = true } },
+                onWaited = model::lookAtLockAgain,
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
                 onRepinSame = model::repinSame,

@@ -71,6 +71,7 @@ import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.SessionViewModel.LockSeen
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.MIN_PASSWORD
+import io.github.derlocke_ng.kiwi.core.passwordLength
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.lock.askOwner
@@ -97,6 +98,7 @@ fun LockedScreen(
     repin: String? = null,
     onRepinLook: () -> Unit = {},
     onRepinSame: (Boolean) -> Unit = {},
+    onWaited: () -> Unit = {},
 ) {
     val activity = LocalActivity.current as? FragmentActivity
     // the first machine made a new certificate (its page restarted): compared with its screen again
@@ -143,10 +145,14 @@ fun LockedScreen(
             if (now >= seen.waitUntil) break
             delay(500)
         }
+        // (over, and written down as over)
+        if (seen.waitUntil > 0) onWaited()
     }
     val waits = ((seen.waitUntil - now + 999) / 1000).coerceAtLeast(0)
     var password by remember { mutableStateOf("") }
     var shown by remember { mutableStateOf(false) }
+    // left half typed: whoever comes back begins anew
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { password = ""; shown = false }
     var forgetting by rememberSaveable { mutableStateOf(false) }
     Page {
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -209,11 +215,11 @@ fun LockedScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = unlock, enabled = may) { Text(stringResource(R.string.unlock_short)) }
                         if (seen.finger == Phone.Finger.Now) {
-                            OutlinedButton(onClick = { onUnlock(Lock.Biometric, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_biometric)) }
+                            OutlinedButton(onClick = { password = ""; shown = false; onUnlock(Lock.Biometric, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_biometric)) }
                         }
                         // set beside the password by an older Kiwi: there until the password was given once
                         if (Lock.ScreenLock in state.locks) {
-                            OutlinedButton(onClick = { onUnlock(Lock.ScreenLock, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_screen)) }
+                            OutlinedButton(onClick = { password = ""; shown = false; onUnlock(Lock.ScreenLock, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_screen)) }
                         }
                     }
                 } else {
@@ -395,6 +401,7 @@ private fun NewPasswordDialog(changes: Boolean, onNo: () -> Unit, onYes: (String
     var again by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onNo,
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         title = { Text(stringResource(if (changes) R.string.password_or_pin else R.string.lock_own_ask)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -403,7 +410,7 @@ private fun NewPasswordDialog(changes: Boolean, onNo: () -> Unit, onYes: (String
                 Text(stringResource(R.string.lock_own_forgotten), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { Button(onClick = { onYes(password) }, enabled = password.length >= MIN_PASSWORD && password == again) { Text(stringResource(R.string.set)) } },
+        confirmButton = { Button(onClick = { onYes(password) }, enabled = passwordLength(password) >= MIN_PASSWORD && password == again) { Text(stringResource(R.string.set)) } },
         dismissButton = { OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
     )
 }

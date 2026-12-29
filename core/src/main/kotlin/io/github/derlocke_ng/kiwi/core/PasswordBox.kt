@@ -12,6 +12,9 @@ import javax.crypto.spec.SecretKeySpec
 /** The shortest password or PIN of Kiwi's own. */
 const val MIN_PASSWORD = 6
 
+/** How long a password is as it counts: signs, not what a keyboard writes one sign with. */
+fun passwordLength(password: String): Int = PasswordBox.typed(password).let { it.codePointCount(0, it.length) }
+
 /**
  * A secret under a password: Argon2id makes the key, AES-256-GCM seals. The box is
  * `version | salt | nonce | sealed`, 45 bytes longer than the secret.
@@ -31,7 +34,7 @@ internal object PasswordBox {
     private const val PASSES = 3
 
     fun seal(password: String, secret: ByteArray): ByteArray {
-        if (password.length < MIN_PASSWORD) throw KiwiException(Problem.WeakPassword)
+        if (passwordLength(password) < MIN_PASSWORD) throw KiwiException(Problem.WeakPassword)
         val random = SecureRandom()
         val salt = ByteArray(SALT).also(random::nextBytes)
         val nonce = ByteArray(NONCE).also(random::nextBytes)
@@ -57,7 +60,7 @@ internal object PasswordBox {
     }
 
     /** What was typed, however the keyboard writes it. */
-    private fun typed(password: String): String =
+    fun typed(password: String): String =
         Normalizer.normalize(password, Normalizer.Form.NFKC).filter { it != '\uFE0F' && it != '\uFE0E' }.map { c -> if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c }.joinToString("")
 
     private fun key(password: String, salt: ByteArray): SecretKeySpec {

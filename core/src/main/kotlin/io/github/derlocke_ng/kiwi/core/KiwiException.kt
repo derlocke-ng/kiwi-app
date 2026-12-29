@@ -163,6 +163,9 @@ enum class Problem {
     /** A fingerprint or face was added to the phone: Kiwi's password once, then they work again. */
     FingersChanged,
 
+    /** Android said yes, and the key stays shut: a face it does not trust with keys. The PIN or pattern opens it. */
+    PinNeeded,
+
     /** The password is shorter than [MIN_PASSWORD] characters. Nothing was sent. */
     WeakPassword,
 

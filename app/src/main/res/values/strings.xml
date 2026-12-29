@@ -596,11 +596,12 @@
     <string name="finger_changed">Fingerprints changed. Type your password or PIN once.</string>
     <string name="lock_screen">Screen lock</string>
     <string name="lock_both_yet">The phone\'s screen lock opens Kiwi too, until you type the password once.</string>
+    <string name="pin_needed">Android took no PIN for this. Unlock with your PIN or pattern.</string>
     <string name="lock_which">What opens Kiwi?</string>
     <string name="lock_own">Kiwi\'s password</string>
     <string name="lock_own_what">Encrypts this phone\'s controller key</string>
     <string name="lock_own_ask">Use Kiwi\'s password?</string>
-    <string name="lock_own_ask_data">Everything Kiwi keeps stays, encrypted with your password too.</string>
+    <string name="lock_own_ask_data">Everything Kiwi keeps stays. Its key is encrypted with your password too.</string>
     <string name="lock_own_forgotten">Forgotten, this phone has to join again. Your network stays.</string>
     <string name="lock_android">Android\'s protection</string>
     <string name="lock_android_what">Opens with the phone\'s screen lock</string>

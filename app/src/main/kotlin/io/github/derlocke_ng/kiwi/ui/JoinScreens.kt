@@ -48,6 +48,7 @@ import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
 import io.github.derlocke_ng.kiwi.core.Invite
 import io.github.derlocke_ng.kiwi.core.MIN_PASSWORD
+import io.github.derlocke_ng.kiwi.core.passwordLength
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.controllerNameFrom
 import io.github.derlocke_ng.kiwi.core.isControllerName
@@ -101,6 +102,7 @@ fun Problem.text(): Int = when (this) {
     Problem.TooManyTries -> R.string.problem_too_many_tries
     Problem.PasswordFirst -> R.string.finger_restarted
     Problem.FingersChanged -> R.string.finger_changed
+    Problem.PinNeeded -> R.string.pin_needed
     Problem.StoreStaysClosed -> R.string.problem_store_stays_closed
     Problem.WrongRecoveryKey -> R.string.problem_wrong_recovery_key
     Problem.Locked -> R.string.problem_locked
@@ -196,7 +198,7 @@ fun JoinScreen(
     var own by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val lockFits = when (own) {
         null -> false
-        true -> password.length >= MIN_PASSWORD && password == again
+        true -> passwordLength(password) >= MIN_PASSWORD && password == again
         false -> screenLock
     }
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -338,6 +340,7 @@ fun PasswordFields(
     // (an empty one is no secret: the join screen offers it to everybody)
     if (password.isNotEmpty()) KeepOutOfScreenshots()
     var shown by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { shown = false }
     val seen = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     OutlinedTextField(
         value = password,
@@ -345,7 +348,7 @@ fun PasswordFields(
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },
         supportingText = { Text(stringResource(R.string.problem_weak_password)) },
-        isError = password.isNotEmpty() && password.length < MIN_PASSWORD,
+        isError = password.isNotEmpty() && passwordLength(password) < MIN_PASSWORD,
         enabled = enabled,
         singleLine = true,
         visualTransformation = seen,

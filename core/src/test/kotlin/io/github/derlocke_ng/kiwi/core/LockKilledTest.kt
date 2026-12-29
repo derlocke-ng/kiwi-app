@@ -28,7 +28,7 @@ class LockKilledTest {
         }
         private val kept = object : LockTries.Kept {
             override fun read() = tries
-            override fun write(text: String) { tries = text }
+            override fun write(text: String) = true.also { tries = text }
         }
 
         fun kiwi() = Phone(file, vault, tries = LockTries(kept, clock), boot = { start })

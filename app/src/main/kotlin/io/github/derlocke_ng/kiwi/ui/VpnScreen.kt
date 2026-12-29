@@ -139,7 +139,8 @@ fun VpnPane(
     // one without a key of its own is refused (only the control node's configs for this phone are so)
     var sharedOffer by remember { mutableStateOf<Pair<String, Wire>?>(null) }
     // while Kiwi is locked the VPN there is goes on and off, and nobody replaces it or takes it away (the owner, 28 Dec 2026)
-    val fixed = locked && vpn.seen.has
+    // (one that cannot be read at this moment is there too)
+    val fixed = locked && (vpn.seen.has || vpn.seen.unread)
     LaunchedEffect(offered) {
         val config = offered ?: return@LaunchedEffect
         // (it waits for Kiwi to be unlocked)
@@ -295,8 +296,8 @@ fun VpnScreen(
                 }
                 Trouble(seen.problem, seen.detail)
                 // one is kept that stays closed: the way out, where it never opens again
-                if (seen.unread) OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy) { Text(stringResource(R.string.vpn_forget)) }
-                OutlinedButton(onClick = onScan, enabled = adding?.busy != true && !seen.busy) { Text(stringResource(R.string.vpn_scan)) }
+                if (seen.unread) OutlinedButton(onClick = { forgetting = true }, enabled = !locked && !seen.busy) { Text(stringResource(R.string.vpn_forget)) }
+                OutlinedButton(onClick = onScan, enabled = adding?.busy != true && !seen.busy && !(locked && seen.unread)) { Text(stringResource(R.string.vpn_scan)) }
             }
         } else {
             val where = when (seen.where.takeIf { seen.auto }) {

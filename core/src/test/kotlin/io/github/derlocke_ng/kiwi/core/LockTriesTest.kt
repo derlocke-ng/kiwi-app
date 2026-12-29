@@ -15,7 +15,7 @@ class LockTriesTest {
     }
     private val kept = object : LockTries.Kept {
         override fun read() = file
-        override fun write(text: String) { file = text }
+        override fun write(text: String) = true.also { file = text }
     }
 
     /** Kiwi as it is after each start: nothing but the file is remembered. */
@@ -111,15 +111,25 @@ class LockTriesTest {
     }
 
     @Test
-    fun `where nothing can be written at all, it is counted in memory`() {
+    fun `where nothing can be written at all, each try waits, and the owner once`() {
         val folder = java.io.File(java.nio.file.Files.createTempDirectory("tries").toFile(), "not-there")
         fun over() = LockTries(TriesFile(java.io.File(folder, "tries.json")), clock)
-        repeat(5) { over().begin() }
+        // no count is kept over Kiwi's end here: the first try waits already, so ending Kiwi gives nobody free ones
+        assertEquals(30_000, assertThrows(TooSoon::class.java) { over().begin() }.ms)
         assertEquals(30_000, over().waits())
+        repeat(4) {
+            now += over().waits()
+            over().begin()
+            assertEquals(30_000, over().waits())
+            assertThrows(TooSoon::class.java) { over().begin() }
+        }
         now += 30_000
         over().begin()
         over().right()
         assertEquals(5, over().left())
+        // the right one: not made to wait again
+        assertEquals(0, over().waits())
+        over().begin()
     }
 
     @Test

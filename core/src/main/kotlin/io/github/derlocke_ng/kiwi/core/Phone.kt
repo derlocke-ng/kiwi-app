@@ -446,7 +446,7 @@ class Phone(
     }
 
     private fun check(lock: Lock, password: String?) {
-        if (lock == Lock.Password && (password?.length ?: 0) < MIN_PASSWORD) throw KiwiException(Problem.WeakPassword)
+        if (lock == Lock.Password && passwordLength(password.orEmpty()) < MIN_PASSWORD) throw KiwiException(Problem.WeakPassword)
         if (!vault.can(lock)) {
             throw KiwiException(if (lock == Lock.Biometric) Problem.NoBiometric else Problem.NoScreenLock)
         }
@@ -484,11 +484,13 @@ class Phone(
 
     /** On the disk first, then the Keystore keys that guard nothing of it any more go. */
     private fun keep(kept: Kept) {
-        write(kept)
+        // (the phone does not say that it is there to stay: the old keys go with the next change, then)
+        if (!write(kept)) return
         vault.clean(kept.locks.toList() + kept.rekey?.locks?.toList().orEmpty())
     }
 
-    private fun write(kept: Kept) {
+    /** Whether it is sure to be there after a loss of power, too. */
+    private fun write(kept: Kept): Boolean {
         val me = kept.membership
         val locks = kept.locks.entries.associate { (lock, wrapped) ->
             lock.name.lowercase() to JsonPrimitive(Base64.getEncoder().encodeToString(wrapped))
@@ -510,7 +512,7 @@ class Phone(
                     )
                 } ?: emptyMap()),
         )
-        try {
+        return try {
             val tmp = File(file.path + ".new")
             // on the disk before it takes the old one's place: a phone that loses its power never keeps an empty one
             java.io.FileOutputStream(tmp).use { out ->
@@ -520,7 +522,7 @@ class Phone(
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             // the folder too: until then a phone whose battery ends may come back with the old file, whose Keystore key [keep]
             // deletes right after this
-            runCatching { java.nio.channels.FileChannel.open(file.absoluteFile.parentFile.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) } }
+            runCatching { java.nio.channels.FileChannel.open(file.absoluteFile.parentFile.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) } }.isSuccess
         } catch (e: IOException) {
             // the phone is full, say: the locks are as they were
             throw KiwiException(Problem.KeptUnwritten, e)
