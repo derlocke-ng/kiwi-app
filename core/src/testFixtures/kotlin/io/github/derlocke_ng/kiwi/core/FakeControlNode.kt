@@ -201,6 +201,10 @@ class FakeControlNode(
 
     /** What `POST /recover` takes, and how `POST /api/store/recovery` answers; what was asked there. */
     val recoveryKey = "AGE-SECRET-KEY-1TESTKEY"
+
+    /** A control node that has the page's form for it only; and why it takes no key at this moment, the right one neither. */
+    var recoverByForm = false
+    var recoverRefused: String? = null
     var recoveryAnswer = 200 to """{"changed": true}"""
     var recoveryAsked = ""
 
@@ -499,6 +503,17 @@ class FakeControlNode(
                 // the page's own login: it opens the store, and only then the control node knows the roles
                 if (raw == "password=$pagePassword") { storeLocked = false; needs = null; x.responseHeaders.add("Location", "/"); x.sendText(303, "") }
                 else x.sendText(200, "<html>Wrong password.</html>")
+                return@createContext
+            }
+            if (x.requestMethod == "POST" && x.requestURI.path == "/api/recover" && !recoverByForm) {
+                val typed = kotlinx.serialization.json.Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject
+                fun text(key: String) = (typed[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val no = recoverRefused ?: "that is not this network's recovery key; after five wrong tries, wait ten minutes".takeIf { text("recovery") != recoveryKey }
+                if (no != null) x.send(400, "error" to no) else {
+                    pagePassword = text("new").orEmpty()
+                    storeLocked = false
+                    x.sendText(200, """{"changed": true}""")
+                }
                 return@createContext
             }
             if (x.requestMethod == "POST" && x.requestURI.path == "/recover") {

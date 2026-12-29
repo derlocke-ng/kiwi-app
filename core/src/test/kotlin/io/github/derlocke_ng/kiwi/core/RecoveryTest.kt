@@ -19,6 +19,25 @@ class RecoveryTest {
         FakeControlNode().use { node ->
             val api = ControlApi(node.url, node.ca.pem)
             node.storeLocked = true
+            fun refused(key: String) = try { Recovery.newPassword(api, key, "a new password"); null } catch (e: KiwiException) { e.problem to e.detail }
+            assertEquals(Problem.Refused to "that is not this network's recovery key; after five wrong tries, wait ten minutes", refused("AGE-SECRET-KEY-1NOPE"))
+            // the right one, not looked at: never called wrong
+            node.recoverRefused = "Five wrong tries from here. The key was not looked at. Wait ten minutes."
+            assertEquals(Problem.Refused to node.recoverRefused, refused(node.recoveryKey))
+            assertTrue(storeClosed(api))
+            node.recoverRefused = null
+            Recovery.newPassword(api, " age-secret-key-1test key ", "a new password")
+            assertFalse(storeClosed(api))
+            assertEquals("a new password", node.pagePassword)
+        }
+    }
+
+    @Test
+    fun `an older control node takes the recovery key by its page's form`() {
+        FakeControlNode().use { node ->
+            node.recoverByForm = true
+            val api = ControlApi(node.url, node.ca.pem)
+            node.storeLocked = true
             assertEquals(Problem.WrongRecoveryKey, problem { Recovery.newPassword(api, "AGE-SECRET-KEY-1NOPE", "a new password") })
             assertTrue(storeClosed(api))
             // typed from paper: lower case, in groups

@@ -27,12 +27,21 @@ object Recovery {
     }
 
     /**
-     * A new network password with the [recovery] key in place of the forgotten one: the page's own form (`POST /recover`), which
-     * opens the secret store too. Sent on: done. The form once more: the key is not this network's ([Problem.WrongRecoveryKey]).
-     * The page's session that comes with it is not kept.
+     * A new network password with the [recovery] key in place of the forgotten one (`POST /api/recover`), which opens the secret
+     * store too. Refused: the control node's own words, as they are: another key, five wrong tries, or a key it could not look
+     * at are three different things ([Problem.Refused]). A control node from before has the page's form (`POST /recover`) only:
+     * sent on is done, and the form once more says that the key is not this network's ([Problem.WrongRecoveryKey]); the page's
+     * session that comes with it is not kept.
      */
     fun newPassword(api: ControlApi, recovery: String, new: String) {
         require(new.trim().length >= PASSWORD_LEAST)
+        val said = api.call("POST", "/api/recover", jsonOf("recovery" to tidy(recovery), "new" to new, "again" to new), readSeconds = 60, once = true)
+        when (said.status) {
+            200 -> return
+            401 -> throw KiwiException(Problem.LoggedOut)
+            404, 405 -> Unit
+            else -> throw KiwiException(Problem.Refused, said = said.text("error"))
+        }
         val answer = api.form("/recover", listOf("recovery" to tidy(recovery), "password" to new, "again" to new))
         when (answer.status) {
             in 300..399 -> Unit
