@@ -319,6 +319,9 @@ class FakeControlNode(
         loginJoinAs = name
     }
     var loginJoinRenamed: Pair<String, String>? = null
+
+    /** Set: no controller goes, and this is the answer (403). */
+    var removeRefused: String? = null
     var loginJoinAs = ""
 
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -1542,6 +1545,7 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" && name.isEmpty() -> x.sendText(200, rows())
+                        x.requestMethod == "DELETE" && removeRefused != null -> x.sendText(403, removeRefused!!)
                         x.requestMethod != "DELETE" || name.isEmpty() -> x.sendText(405, """{"detail": "Method Not Allowed"}""")
                         name !in controllers && name !in setOf("control", "recovery") -> x.send(404, "error" to "there is no computer called $name")
                         name == who -> x.send(409, "error" to "that is the computer asking: remove it from another one")

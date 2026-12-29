@@ -5434,7 +5434,20 @@ class SessionViewModel @JvmOverloads constructor(
     fun oldPhoneAnswered(remove: Boolean) {
         val old = oldPhone ?: return
         oldPhone = null
-        if (remove) removeController(old.name)
+        val now = session as? Session.In ?: return
+        if (!remove) return
+        // its end is said right here: asked on whichever screen the login ended, not on Controllers
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val said = try {
+                io { Controllers.remove(now.api, old.name) }
+                Notice(Notice.What.Removed, id = old.name)
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
+            }
+            if (stillIn(now)) notice = said
+        }
     }
 
     private suspend fun loginIn(waiting: Phone.LoginWaiting, stands: io.github.derlocke_ng.kiwi.core.LoginJoin.Stands) {
@@ -5471,7 +5484,7 @@ class SessionViewModel @JvmOverloads constructor(
             try {
                 io { io.github.derlocke_ng.kiwi.core.LoginJoin.elsewhere(waiting.asked, lookup) }
             } catch (e: KiwiException) {
-                notice = Notice(Notice.What.Said, id = e.detail.orEmpty())
+                notice = Notice(Notice.What.Said, id = e.words ?: getApplication<Application>().getString(R.string.login_not_sent))
             }
         }
     }
@@ -5488,7 +5501,7 @@ class SessionViewModel @JvmOverloads constructor(
                 io { io.github.derlocke_ng.kiwi.core.LoginJoin.recovery(waiting.asked, key, lookup) }
                 null
             } catch (e: KiwiException) {
-                e.detail.orEmpty()
+                e.words ?: getApplication<Application>().getString(R.string.login_not_sent)
             }
             loginJoin = loginJoin?.copy(busy = false, said = said, step = if (said == null) loginUnder else io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery)
         }

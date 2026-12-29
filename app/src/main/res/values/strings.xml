@@ -714,6 +714,9 @@
     <string name="old_phone">Remove the old %1$s?</string>
     <string name="old_phone_last">You have a phone of that name already, last seen %1$s.</string>
     <string name="old_phone_never">You have a phone of that name already. It was never seen.</string>
+    <string name="old_phone_stays">%1$s was not removed. Try again under Controllers.</string>
+    <string name="old_phone_admin">%1$s was not removed. An admin can do it.</string>
+    <string name="login_not_sent">The control node did not take it. Try again.</string>
     <string name="old_phone_keep">Keep both</string>
     <string name="manage_network">Manage this network</string>
     <string name="login_needs_invite">This network takes an invite only. Ask an admin for one.</string>

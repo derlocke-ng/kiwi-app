@@ -45,6 +45,26 @@ class ControllersTest {
     }
 
     @Test
+    fun `a refusal in words is no ended login, and only the control node's words are for people`() {
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.controllers["pixel-9"] = AgeKey.new().public
+            node.tokens["t"] = "pixel"
+            val api = ControlApi(node.url, node.ca.pem, token = "t")
+            fun refused(answer: String): KiwiException {
+                node.removeRefused = answer
+                return assertThrows(KiwiException::class.java) { Controllers.remove(api, "pixel-9") }
+            }
+            val said = refused("""{"error": "pixel-9 joined with an invite."}""")
+            assertEquals(Problem.Refused to "pixel-9 joined with an invite.", said.problem to said.words)
+            assertEquals(Problem.AdminOnly to null, refused("""{"error": "role", "needs": "admin"}""").let { it.problem to it.words })
+            assertEquals(Problem.LoggedOut, refused("""{"error": "refused"}""").problem)
+        }
+        // what a connection says is for Details, never for a line
+        assertEquals(null, KiwiException(Problem.NoAnswer, java.io.IOException("Connection reset")).words)
+    }
+
+    @Test
     fun `an older control node and a stale token are told apart`() {
         FakeControlNode(old = true).use { node -> assertEquals(Problem.OldControlNode, problem { Controllers.read(join(node, "phone")) }.problem) }
         FakeControlNode().use { node ->

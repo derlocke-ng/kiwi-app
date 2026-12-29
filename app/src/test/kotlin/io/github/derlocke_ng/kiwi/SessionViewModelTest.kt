@@ -252,6 +252,26 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `the phone from before goes, or it is said why not`() {
+        for ((answer, shown) in listOf(
+            null to "pixel-9",
+            """{"error": "role", "needs": "admin"}""" to "pixel-9 was not removed. An admin can do it.",
+            """{"error": "pixel-9 joined with an invite."}""" to "pixel-9 joined with an invite.",
+        )) FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinInAs("pixel-9-2", "pixel-9")
+            until("the question") { model.oldPhone != null }
+            node.removeRefused = answer
+            model.oldPhoneAnswered(true)
+            until("its end: $shown") { model.notice?.id == shown }
+            assertTrue(model.session is Session.In)
+        }
+    }
+
+    @Test
     fun `a control node without logins for phones leads to the invite, as today`() {
         FakeControlNode().use { node ->
             val model = left(node)

@@ -2,6 +2,9 @@ package io.github.derlocke_ng.kiwi.core
 
 /** Something the owner should read: the message is short and says what to do. */
 class KiwiException(val problem: Problem, cause: Throwable? = null, private val said: String? = null) : Exception(problem.name, cause) {
+    /** The control node's own sentence alone, for a person to read; null where it said none (never an exception's words, as [detail] has them). */
+    val words: String? get() = said?.takeIf { it.isNotEmpty() }?.take(300)
+
     /**
      * What the system said, for the problems of the connection: the error and what it came from,
      * as it is. Not for the owner to understand, but to tell someone who can. Or what the control

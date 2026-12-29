@@ -159,7 +159,8 @@ object Controllers {
 
     private fun answered(answer: Answer) = when (answer.status) {
         200 -> answer.json
-        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        // (a sentence is a refusal of this one thing; an ended login says a word at most)
+        401, 403 -> throw answer.text("error")?.takeIf { answer.status == 403 && ' ' in it.trim() }?.let { KiwiException(Problem.Refused, said = it) } ?: KiwiException(Problem.LoggedOut)
         404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
