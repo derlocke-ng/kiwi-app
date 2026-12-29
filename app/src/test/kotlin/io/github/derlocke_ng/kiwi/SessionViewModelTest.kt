@@ -210,6 +210,24 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `the phone from before stays until its person says otherwise`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinInAs("pixel-9-2", "pixel-9")
+            until("the login") { model.session is Session.In }
+            // logged in and kept under the name it was given
+            assertEquals("pixel-9-2", (model.session as Session.In).membership.name)
+            assertTrue("pixel-9-2" in File(app.filesDir, "controller.json").readText())
+            assertEquals("pixel-9", model.oldPhone?.name)
+            model.oldPhoneAnswered(false)
+            assertNull(model.oldPhone)
+        }
+    }
+
+    @Test
     fun `a control node without logins for phones leads to the invite, as today`() {
         FakeControlNode().use { node ->
             val model = left(node)

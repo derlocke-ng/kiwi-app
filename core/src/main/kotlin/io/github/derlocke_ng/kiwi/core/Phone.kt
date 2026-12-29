@@ -244,9 +244,11 @@ class Phone(
     }
 
     // one change of the kept file at a time (WRITING): each reads it, then writes it whole
-    fun keepLogin(w: LoginWaiting): Membership {
-        synchronized(WRITING) { keep(Kept(w.asked.membership, mapOf(w.lock to w.wrapped))) }
-        return w.asked.membership
+    /** It is in, as [name] where the control node gave it another one than it asked for. */
+    fun keepLogin(w: LoginWaiting, name: String? = null): Membership {
+        val me = w.asked.membership.let { if (name == null) it else it.copy(name = name) }
+        synchronized(WRITING) { keep(Kept(me, mapOf(w.lock to w.wrapped))) }
+        return me
     }
 
     /**

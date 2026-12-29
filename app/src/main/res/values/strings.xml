@@ -711,6 +711,10 @@
     <string name="login_not_allowed">Somebody who manages the network said no.</string>
     <string name="login_blocked">You reported a login as not yours. Change your password first, or ask an admin.</string>
     <string name="login_in">This phone is in.</string>
+    <string name="old_phone">Remove the old %1$s?</string>
+    <string name="old_phone_last">You have a phone of that name already, last seen %1$s.</string>
+    <string name="old_phone_never">You have a phone of that name already. It was never seen.</string>
+    <string name="old_phone_keep">Keep both</string>
     <string name="login_over">Time is up</string>
     <string name="login_over_what">Nobody said yes within 15 minutes.</string>
     <string name="join_step_waits">Waiting for a yes</string>

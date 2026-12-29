@@ -259,6 +259,21 @@ fun LoginRecoveryScreen(state: LoginJoinState, onKey: (String) -> Unit, onBack: 
     }
 }
 
+/** The same person has a phone of that name in the network already: the one from before, as a rule. It goes only by their word. */
+@Composable
+fun OldPhoneDialog(old: io.github.derlocke_ng.kiwi.core.LoginJoin.Yours, onAnswer: (remove: Boolean) -> Unit) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = { onAnswer(false) },
+    title = { Text(stringResource(R.string.old_phone, old.name)) },
+    text = {
+        Text(
+            if (old.last <= 0) stringResource(R.string.old_phone_never)
+            else stringResource(R.string.old_phone_last, android.text.format.DateUtils.getRelativeTimeSpanString(old.last * 1000).toString()),
+        )
+    },
+    confirmButton = { Button(onClick = { onAnswer(true) }) { Text(stringResource(R.string.remove)) } },
+    dismissButton = { OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.old_phone_keep)) } },
+)
+
 /** It ended without the phone in it, and what helps. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

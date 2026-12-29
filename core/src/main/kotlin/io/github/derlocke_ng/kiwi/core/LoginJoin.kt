@@ -50,7 +50,14 @@ object LoginJoin {
     data class Stands(
         val state: State, val by: List<String> = emptyList(), val admin: Boolean = false, val recovery: Boolean = false,
         val reason: Reason? = null, val until: Long = 0,
+        /** The name it gets: another one than asked where that is taken. Known only after the login. */
+        val name: String? = null,
+        /** A device of the same person that has the asked name: this very phone from before, as a rule. Never put out without their word. */
+        val yours: Yours? = null,
     )
+
+    /** [last]: when it last came, in seconds since 1970; 0: never. */
+    data class Yours(val name: String, val last: Long)
 
     /** Ask to join as [name] with [key], whose kind is the store's. [Problem.OldControlNode] where it takes a code only. */
     fun ask(fleet: Fleet, name: String, key: AgeKey, lookup: Lookup = Lookup()): Asked {
@@ -76,8 +83,13 @@ object LoginJoin {
     fun look(asked: Asked, lookup: Lookup = Lookup()): Stands? {
         val answer = api(asked, lookup).call("POST", "/api/controller/hello", jsonOf("name" to asked.membership.name, "join" to asked.id), readSeconds = 10)
         val said = answer.text("error")
+        val told = answer.json["join"] as? JsonObject
+        val name = told?.text("name")?.takeIf { isControllerName(it) }
+        val yours = (told?.get("yours") as? JsonObject)?.let { y ->
+            y.text("name")?.takeIf { isControllerName(it) }?.let { Yours(it, (y["last"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0) }
+        }
         return when {
-            answer.status == 200 -> Stands(State.In)
+            answer.status == 200 -> Stands(State.In, name = name, yours = yours)
             answer.status == 429 -> null
             // the request went with a restart of the control node, or its time ran out
             answer.status == 404 && said == "unknown" -> Stands(State.Over)
@@ -101,7 +113,7 @@ object LoginJoin {
                         "not-allowed" -> Reason.NotAllowed
                         else -> if (said == "refused") Reason.NotAllowed else null
                     },
-                    (join?.get("until") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0,
+                    (join?.get("until") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0, name, yours,
                 )
             }
             else -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)

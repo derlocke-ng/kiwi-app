@@ -92,6 +92,20 @@ class LoginJoinTest {
     }
 
     @Test
+    fun `a taken name gives another one, and says whose the taken one is`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            node.loginJoinStands = """{"state": "yes", "by": ["admin"], "name": "pixel-2", "yours": {"name": "pixel", "last": 1798540000}}"""
+            assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, admin = true, name = "pixel-2", yours = LoginJoin.Yours("pixel", 1798540000)), LoginJoin.look(asked))
+            node.loginJoinStands = """{"state": "yes", "by": ["admin"], "name": "pixel", "yours": null}"""
+            assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, admin = true, name = "pixel"), LoginJoin.look(asked))
+            node.loginJoinInAs("pixel-2", "pixel")
+            assertEquals(LoginJoin.Stands(LoginJoin.State.In, name = "pixel-2", yours = LoginJoin.Yours("pixel", 1798540000)), LoginJoin.look(asked))
+        }
+    }
+
+    @Test
     fun `an older control node is no refusal, and another key is not taken`() {
         FakeControlNode().use { node ->
             assertEquals(Problem.OldControlNode, problem { LoginJoin.ask(fleet(node), "pixel", AgeKey.new()) }.problem)

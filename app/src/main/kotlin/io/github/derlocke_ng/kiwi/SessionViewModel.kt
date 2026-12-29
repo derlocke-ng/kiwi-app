@@ -4396,6 +4396,7 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     private fun forgetWhatWasRead() {
+        oldPhone = null
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
         takeOver = null
@@ -5368,7 +5369,7 @@ class SessionViewModel @JvmOverloads constructor(
             }
             if (loginWaiting !== waiting) return
             if (stands?.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.In) {
-                loginIn(waiting)
+                loginIn(waiting, stands)
                 return
             }
             if (stands != null) loginShow(waiting, stands)
@@ -5416,9 +5417,19 @@ class SessionViewModel @JvmOverloads constructor(
         loginJoin = shown()
     }
 
-    private suspend fun loginIn(waiting: Phone.LoginWaiting) {
+    /** This person's phone of the asked name, still in beside the new one: whether it goes is asked once ([oldPhoneAnswered]). */
+    var oldPhone: io.github.derlocke_ng.kiwi.core.LoginJoin.Yours? by mutableStateOf(null)
+        private set
+
+    fun oldPhoneAnswered(remove: Boolean) {
+        val old = oldPhone ?: return
+        oldPhone = null
+        if (remove) removeController(old.name)
+    }
+
+    private suspend fun loginIn(waiting: Phone.LoginWaiting, stands: io.github.derlocke_ng.kiwi.core.LoginJoin.Stands) {
         val (me, locks) = try {
-            io { phone.keepLogin(waiting) to phone.locks() }
+            io { phone.keepLogin(waiting, stands.name) to phone.locks() }
         } catch (e: KiwiException) {
             loginEnded(waiting) { loginStart(e) }
             return
@@ -5433,6 +5444,7 @@ class SessionViewModel @JvmOverloads constructor(
         }
         if (session is Session.In) {
             notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in))
+            oldPhone = stands.yours?.takeIf { it.name != me.name }
             refresh()
         }
     }

@@ -1011,6 +1011,9 @@ class PicturesTest {
     fun loginRecovery() = picture("login-7-recovery") { LoginRecoveryScreen(loginJoin, {}, {}) }
 
     @Test
+    fun loginOldPhone() = screen("login-9-old-phone") { OldPhoneDialog(io.github.derlocke_ng.kiwi.core.LoginJoin.Yours("pixel-9", System.currentTimeMillis() / 1000 - 21 * 86_400)) {} }
+
+    @Test
     fun loginRefused() = picture("login-8-refused") { LoginRefusedScreen(LoginRefused.Blocked, {}, {}) }
 
     @Test

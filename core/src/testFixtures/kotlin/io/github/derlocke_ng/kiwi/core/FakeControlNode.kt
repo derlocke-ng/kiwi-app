@@ -311,6 +311,16 @@ class FakeControlNode(
     /** The login was enough, or somebody said yes. */
     fun loginJoinIn() { held.forEach { (n, k) -> controllers[n] = k }; held.clear() }
 
+    /** As above, and the asked name is taken by the same person's phone from before: it is in as [name], hello says so to whoever knows the request. */
+    fun loginJoinInAs(name: String, yours: String) {
+        val (asked, key) = held.entries.first()
+        controllers[name] = key; held.clear()
+        loginJoinRenamed = asked to """{"name": "$name", "yours": {"name": "$yours", "last": 1798540000}}"""
+        loginJoinAs = name
+    }
+    var loginJoinRenamed: Pair<String, String>? = null
+    var loginJoinAs = ""
+
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
     val refusedJoins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -617,7 +627,9 @@ class FakeControlNode(
                         x.send(429, "error" to "too many at once: try again")
                         return@createContext
                     }
-                    val key = controllers[text("name")]
+                    // the request's ID says which one asks, whatever name it got
+                    val renamed = loginJoinRenamed?.takeIf { it.first == text("name") && loginJoinId.isNotEmpty() && text("join") == loginJoinId }
+                    val key = controllers[if (renamed != null) loginJoinAs else text("name")]
                     if (key == null && held.containsKey(text("name"))) {
                         val print = Fingerprint.of(held.getValue(text("name")))
                         // (who may say yes, and that somebody logged in: only for whoever knows the request)
@@ -633,6 +645,10 @@ class FakeControlNode(
                         val out = ByteArrayOutputStream()
                         val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
                         Age.encryptStream(listOf(to), ByteArrayInputStream((instead ?: token).toByteArray()), out, false)
+                        if (renamed != null) {
+                            x.sendText(200, """{"challenge": "${Base64.getEncoder().encodeToString(out.toByteArray())}", "join": ${renamed.second}}""")
+                            return@createContext
+                        }
                         val challenge = "challenge" to Base64.getEncoder().encodeToString(out.toByteArray())
                         page?.let { x.send(200, challenge, "page" to it) } ?: x.send(200, challenge)
                     }
