@@ -185,7 +185,7 @@ private fun WayForm(
 /** One field of the page's form, by its type. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, apps: io.github.derlocke_ng.kiwi.core.AppCatalogue, appFields: List<String>, provider: String, onHoster: (String) -> Unit) {
+private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, apps: io.github.derlocke_ng.kiwi.core.AppCatalogue, appFields: List<String>, provider: String, onHoster: (String, Map<String, String>) -> Unit) {
     val value = values[field.name].orEmpty()
     when (field.type) {
         "choice" -> Column {
