@@ -87,4 +87,24 @@ class LockTriesTest {
         file = """{"wrong":9,"wait":99999999999,"since":$now,"boot":$start}"""
         assertEquals(1_800_000, tries.waits())
     }
+
+    @Test
+    fun `a full phone stands in nobody's way, and still counts while Kiwi runs`() {
+        val file = java.io.File(java.nio.file.Files.createTempDirectory("tries").toFile(), "tries.json")
+        fun over() = LockTries(TriesFile(file), clock)
+        repeat(2) { over().begin() }
+        assertEquals(3, over().left())
+        // nothing can be written any more
+        val blocked = java.io.File(file.path + ".new").apply { mkdirs() }
+        repeat(3) { over().begin() }
+        assertEquals(30_000, over().waits())
+        now += 30_000
+        over().begin()
+        over().right()
+        assertEquals(5, over().left())
+        blocked.delete()
+        over().begin()
+        assertEquals(4, over().left())
+        assertEquals(true, file.readText().contains("\"wrong\":1"))
+    }
 }

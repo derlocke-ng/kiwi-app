@@ -94,3 +94,30 @@ class LockTries(private val kept: Kept, private val clock: Clock) {
 
 /** A try at Kiwi's password while there is still a wait of [ms]. */
 class TooSoon(val ms: Long) : Exception()
+
+/**
+ * The count in a file of Kiwi's own, on the disk before anything goes on. Not sealed: whoever can write to Kiwi's files can put
+ * an old one back as well, and a key that fails must never stand between the owner and the right password. Neither must a phone
+ * that is full: the count is kept in memory then, for as long as Kiwi runs.
+ */
+class TriesFile(private val file: java.io.File) : LockTries.Kept {
+    override fun read(): String? = unwritten[file.path] ?: if (file.isFile) file.readText() else null
+
+    override fun write(text: String) {
+        try {
+            val next = java.io.File(file.path + ".new")
+            java.io.FileOutputStream(next).use { out ->
+                out.write(text.toByteArray())
+                out.fd.sync()
+            }
+            java.nio.file.Files.move(next.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            unwritten.remove(file.path)
+        } catch (e: java.io.IOException) {
+            unwritten[file.path] = text
+        }
+    }
+
+    private companion object {
+        val unwritten = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
+}

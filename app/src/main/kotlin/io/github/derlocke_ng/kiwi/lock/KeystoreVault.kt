@@ -4,11 +4,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.KeyGenerator
 import java.security.SecureRandom
 import java.io.File
-import io.github.derlocke_ng.kiwi.replaceWith
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.LockTries
-import io.github.derlocke_ng.kiwi.KeystoreSealer
 import android.provider.Settings
 import android.os.SystemClock
 import android.content.pm.PackageManager
@@ -22,6 +20,7 @@ import androidx.biometric.BiometricManager
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.TriesFile
 import io.github.derlocke_ng.kiwi.core.Vault
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
@@ -233,13 +232,8 @@ class KeystoreVault(private val context: Context) : Vault {
 /** This phone as a controller, with Kiwi's lock as the phone keeps it: its keys, its wrong tries, its starts. */
 internal fun phoneOf(context: Context, vault: Vault = KeystoreVault(context), lookup: Lookup = Lookup()): Phone {
     val starts = { runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) }.getOrDefault(0) }
-    val sealer = KeystoreSealer("kiwi-tries")
-    val file = File(context.filesDir, "tries.bin")
     val tries = LockTries(
-        object : LockTries.Kept {
-            override fun read() = if (file.isFile) sealer.open(file.readBytes()).decodeToString() else null
-            override fun write(text: String) = file.replaceWith(sealer.seal(text.toByteArray()))
-        },
+        TriesFile(File(context.filesDir, "tries.json")),
         object : LockTries.Clock {
             override fun running() = SystemClock.elapsedRealtime()
             override fun boot() = starts()
