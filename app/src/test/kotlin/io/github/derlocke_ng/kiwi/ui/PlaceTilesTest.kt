@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,21 @@ import org.robolectric.annotation.Config
 class PlaceTilesTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** On a real network "Add controller…" stood out over its list's edge, and "Invite code…" touched "New account…" (29 Dec 2026). */
+    @Test
+    fun aGroupsButtonsEndWithItsListAndDoNotTouch() {
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "x", "title": "X", "sub": "", "parts": [
+               {"kind": "group", "title": "Accounts", "buttons": [{"label": "Invite code…", "do": "a", "style": "flat"}, {"label": "New account…", "do": "a", "style": "accent"}], "rows": [{"title": "mira"}]},
+               {"kind": "group", "title": "Controllers", "buttons": [{"label": "Add controller…", "do": "a", "style": "flat"}], "rows": [{"title": "laptop"}]}]},
+               "acts": {"a": {"href": "/a"}}}""",
+        ) as JsonObject
+        compose.setContent { PlaceScreen("/x", Shown(value = Places.of(json)), {}, PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})) }
+        fun at(label: String) = compose.onNode(androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction()).getUnclippedBoundsInRoot()
+        assertEquals(at("New account…").right, at("Add controller…").right)
+        org.junit.Assert.assertTrue(at("New account…").left - at("Invite code…").right >= androidx.compose.ui.unit.Dp(7.5f))
+    }
 
     @Test
     fun aTileFiltersInPlace() {
