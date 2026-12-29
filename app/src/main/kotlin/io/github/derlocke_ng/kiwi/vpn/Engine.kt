@@ -293,7 +293,7 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
             running.complete(this)
             // not started by Kiwi itself: always-on, or the system after it had ended Kiwi
-            if (intent?.component?.packageName != packageName) alwaysOn?.invoke()
+            if (intent?.component?.packageName != packageName || intent.action == SERVICE_INTERFACE) alwaysOn?.invoke()
             return super.onStartCommand(intent, flags, startId)
         }
 

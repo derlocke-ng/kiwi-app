@@ -23,15 +23,22 @@ class FetchService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) {
             stopAsked = true
+            // (a note left over from a download that ended: nothing else would end this)
+            if (over) stopSelf()
             return START_NOT_STICKY
         }
         val note = note(this, intent?.getStringExtra(FILE).orEmpty(), 0, intent?.getLongExtra(TOTAL, 0) ?: 0)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(ID, note)
         } catch (e: RuntimeException) {
-            // (Android may refuse it: then the download goes on while Kiwi is on the screen, as before)
+            // (Android may refuse it, once the six hours of the day are used up: then the download goes on while Kiwi is on the
+            // screen, as before. A service that was asked for has to come to the front once all the same, or Android ends Kiwi)
+            if (Build.VERSION.SDK_INT >= 34) runCatching { startForeground(ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) }
             stopSelf()
         }
+        begun = true
+        // the download ended before Android came to start this
+        if (over) stopSelf()
         return START_NOT_STICKY
     }
 
@@ -51,6 +58,13 @@ class FetchService : Service() {
         /** Stop from the notification: the download looks at it between its pieces. */
         @Volatile
         var stopAsked = false
+
+        /** Whether the service came up for this download, and whether the download is over: one ended before the other began. */
+        @Volatile
+        private var begun = false
+
+        @Volatile
+        private var over = true
 
         private fun note(context: Context, file: String, done: Long, total: Long): Notification {
             val notes = context.getSystemService(NotificationManager::class.java)
@@ -73,6 +87,8 @@ class FetchService : Service() {
         /** The download begins: kept alive from now on. */
         fun begin(context: Context, file: String, total: Long) {
             stopAsked = false
+            begun = false
+            over = false
             runCatching {
                 context.startForegroundService(Intent(context, FetchService::class.java).putExtra(FILE, file).putExtra(TOTAL, total))
             }
@@ -84,7 +100,9 @@ class FetchService : Service() {
         }
 
         fun end(context: Context) {
-            runCatching { context.stopService(Intent(context, FetchService::class.java)) }
+            over = true
+            // (stopped before it came to the front, Android would end Kiwi: it then stops itself as it comes up)
+            if (begun) runCatching { context.stopService(Intent(context, FetchService::class.java)) }
             runCatching { context.getSystemService(NotificationManager::class.java).cancel(ID) }
         }
 

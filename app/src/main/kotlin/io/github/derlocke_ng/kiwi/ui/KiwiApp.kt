@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -200,6 +201,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                     if (asking || model.firstRun.starter != null || model.firstRun.made != null) {
                         BackHandler(enabled = model.firstRun.form == null && model.firstRun.made == null) { asking = false; restoring = false; model.firstRunAgain() }
+                        // while the machine works its answer is this phone's way in, and a recovery key is shown once: Back does nothing then
+                        BackHandler(enabled = model.firstRun.busy || model.firstRun.made != null) {}
                         // its questions asked here; the hoster's sign-in opens in the browser
                         FirstRunScreen(
                             model.firstRun, Build.MODEL,
@@ -498,7 +501,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .consumeWindowInsets(padding),
+                .consumeWindowInsets(padding)
+                // Kiwi draws from edge to edge, so nobody but Kiwi keeps the keyboard off the lower fields and Settings' Save bar
+                .imePadding(),
         ) {
             val toMachine = { name: String ->
                 if (model.placesFor(session.membership.url) != false) navController.navigate("place?to=" + Uri.encode("/hosts/$name")) else navController.navigate("${Destination.Machines.route}/$name")

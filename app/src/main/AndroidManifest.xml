@@ -91,7 +91,7 @@
         <service
             android:name=".FetchService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|shortService" />
 
         <service
             android:name=".vpn.AutoService"

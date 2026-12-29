@@ -235,11 +235,12 @@ class KiwiVpn(
 
     /** The system starts the VPN by itself (always-on, or after the app was stopped): bring it up. */
     fun alwaysOn() {
-        // on by itself, where the phone is decides: the service that watches its networks says when
         scope.launch {
             // what is kept is read first (init holds the lock while it reads): at the app's start it is not yet
             oneAtATime.withLock { }
-            if (kept != null && kept?.home == null) switch(true)
+            // with Auto-connect too: Android may not let the service that watches the networks start from behind, and a phone
+            // that Android wants on the VPN would have none. Where that service runs it goes on deciding ([at])
+            if (kept != null) switch(true)
         }
     }
 
