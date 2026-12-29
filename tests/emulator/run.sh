@@ -21,5 +21,6 @@ echo "$line"
   if [ -s "$W/faults.txt" ]; then echo '<details><summary>Every screen</summary>'; echo; echo '```'
     awk -F"'" '/^== /{printf "\n%s\n  ", $0; n=0; next} NF>2 && n<14 {printf "%s / ", $2; n++}' "$W/faults.txt" | cut -c1-400; echo; echo '```'; echo '</details>'; fi
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-adb logcat -d -t 3000 > "$W/logcat.txt" 2>/dev/null; docker logs kiwi-node > "$W/node.log" 2>&1
+# (without a phone adb waits for one for ever)
+timeout 60 adb logcat -d -t 3000 > "$W/logcat.txt" 2>/dev/null; docker logs kiwi-node > "$W/node.log" 2>&1
 if grep -q '^WRONG\|^HARNESS' "$report"; then echo "::error title=Emulator trial::$line"; exit 1; fi
