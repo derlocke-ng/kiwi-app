@@ -3155,12 +3155,19 @@ class SessionViewModel @JvmOverloads constructor(
                     val key = phone.open(lock, password, released)
                     opened = key
                     // what a Kiwi before this kept: several ways in, one from here on
-                    runCatching { phone.settle(key) }
+                    runCatching { phone.settle(key, lock) }
                     val locks = phone.locks()
+                    val here = now.copy(locks = locks)
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
-                    silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(now, key, turn) }
+                    silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(here, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
-                    val rekeyed = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
+                    val rekeyed = if (phone.pendingRekey() == null) null else try {
+                        phone.openRekeyed(lock, password)
+                    } catch (e: KiwiException) {
+                        // the phone was too slow and the lock is shut again: asked once more, never taken for a key that does not fit
+                        if (e.problem == Problem.Locked) throw e
+                        null
+                    }
                     val inside: Session = try {
                         Session.In(now.membership, loginHere(now.membership, key), key, locks)
                     } catch (e: KiwiException) {
@@ -3169,7 +3176,7 @@ class SessionViewModel @JvmOverloads constructor(
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
                             ?: movedLogin(now.membership, key, locks)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
-                            ?: awayWith(now, key, e) ?: throw e
+                            ?: awayWith(here, key, e) ?: throw e
                     }
                     rekeyedKey = rekeyed
                     inside
@@ -3181,7 +3188,13 @@ class SessionViewModel @JvmOverloads constructor(
                     silent?.cancel()
                     joinHeldBefore(now, key)
                 } else {
-                    now.copy(busy = false, ask = null, cipher = null, problem = e.told(), detail = e.detail)
+                    // a finger set alone by an older Kiwi, taken, and its key shut all the same: another finger was added since
+                    val gone = lock == Lock.Biometric && afterAsking && released == null && e.problem == Problem.Locked
+                    now.copy(
+                        // (what an older Kiwi kept may have become another lock by now)
+                        locks = runCatching { io { phone.locks() } }.getOrNull()?.takeIf { it.isNotEmpty() } ?: now.locks,
+                        busy = false, ask = null, cipher = null, problem = if (gone) Problem.KeyLost else e.told(), detail = e.detail,
+                    )
                 }
             }
             lookAtLock()

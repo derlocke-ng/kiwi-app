@@ -89,14 +89,16 @@ class LockTriesTest {
     }
 
     @Test
-    fun `a full phone stands in nobody's way, and still counts while Kiwi runs`() {
+    fun `a full phone stands in nobody's way, and still counts`() {
         val file = java.io.File(java.nio.file.Files.createTempDirectory("tries").toFile(), "tries.json")
         fun over() = LockTries(TriesFile(file), clock)
         repeat(2) { over().begin() }
         assertEquals(3, over().left())
-        // nothing can be written any more
+        // no new file can be written any more
         val blocked = java.io.File(file.path + ".new").apply { mkdirs() }
         repeat(3) { over().begin() }
+        // written over the one before: Kiwi ended meanwhile begins no count anew
+        assertEquals(true, file.readText().contains("\"wrong\":5"))
         assertEquals(30_000, over().waits())
         now += 30_000
         over().begin()
@@ -106,5 +108,32 @@ class LockTriesTest {
         over().begin()
         assertEquals(4, over().left())
         assertEquals(true, file.readText().contains("\"wrong\":1"))
+    }
+
+    @Test
+    fun `where nothing can be written at all, it is counted in memory`() {
+        val folder = java.io.File(java.nio.file.Files.createTempDirectory("tries").toFile(), "not-there")
+        fun over() = LockTries(TriesFile(java.io.File(folder, "tries.json")), clock)
+        repeat(5) { over().begin() }
+        assertEquals(30_000, over().waits())
+        now += 30_000
+        over().begin()
+        over().right()
+        assertEquals(5, over().left())
+    }
+
+    @Test
+    fun `a wait that is over does not begin again with a restart`() {
+        val file = java.io.File(java.nio.file.Files.createTempDirectory("tries").toFile(), "tries.json")
+        fun over() = LockTries(TriesFile(file), clock)
+        repeat(5) { over().begin() }
+        now += 30_000
+        assertEquals(0, over().waits())
+        start += 1
+        now = 5
+        assertEquals(0, over().waits())
+        // and the next wrong one still waits, longer
+        over().begin()
+        assertEquals(true, over().waits() > 0)
     }
 }

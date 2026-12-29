@@ -161,7 +161,8 @@ class Phone(
 
     private fun fingerIn(kept: Kept): Boolean =
         // (not while a rekey waits: which of two keys holds is tried then, and a finger releases one)
-        Lock.Biometric in kept.locks && kept.rekey == null && (Lock.Password !in kept.locks || kept.finger && kept.since == boot())
+        // One that an older Kiwi set alone has no password beside it to be asked first, and opens both keys
+        Lock.Biometric in kept.locks && (Lock.Password !in kept.locks || kept.rekey == null && kept.finger && kept.since == boot())
 
     /** The phone started: no fingerprint opens Kiwi before the password did. */
     fun restarted() {
@@ -350,8 +351,9 @@ class Phone(
     private fun <T> finger(lock: Lock, open: () -> T): T = try {
         open()
     } catch (e: KiwiException) {
-        if (lock != Lock.Biometric || e.problem != Problem.KeyLost) throw e
-        synchronized(WRITING) { read()?.let { if (Lock.Password in it.locks) keep(it.with(locks = it.locks - Lock.Biometric)) } }
+        // (set alone by an older Kiwi: there is no password to go on with, and it is said as it is)
+        if (lock != Lock.Biometric || e.problem != Problem.KeyLost || Lock.Password !in locks()) throw e
+        synchronized(WRITING) { read()?.let { keep(it.with(locks = it.locks - Lock.Biometric)) } }
         throw KiwiException(Problem.FingersChanged, e)
     }
 
@@ -412,13 +414,15 @@ class Phone(
     }
 
     /**
-     * What a Kiwi before this kept: any of three locks opened it. With the opened [key], once: the password stays where there
-     * was one, and the screen lock beside it goes; a fingerprint alone becomes the screen lock.
+     * What a Kiwi before this kept: any of three locks opened it. With the [key] opened [by] one of them: where there was a
+     * password, the screen lock beside it goes, but only once that password was given and opened it: nobody loses the way they
+     * use to one they forgot. A fingerprint alone becomes the screen lock.
      */
-    fun settle(key: AgeKey) {
+    fun settle(key: AgeKey, by: Lock) {
         val kept = read() ?: return
         if (kept.rekey != null) return
         if (Lock.Password in kept.locks && Lock.ScreenLock in kept.locks) {
+            if (by != Lock.Password) return
             synchronized(WRITING) { read()?.let { keep(it.with(locks = it.locks - Lock.ScreenLock)) } }
         } else if (Lock.Password !in kept.locks && Lock.Biometric in kept.locks && vault.can(Lock.ScreenLock)) {
             set(Lock.ScreenLock, key)
@@ -511,6 +515,9 @@ class Phone(
                 out.fd.sync()
             }
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            // the folder too: until then a phone whose battery ends may come back with the old file, whose Keystore key [keep]
+            // deletes right after this
+            runCatching { java.nio.channels.FileChannel.open(file.absoluteFile.parentFile.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) } }
         } catch (e: IOException) {
             // the phone is full, say: the locks are as they were
             throw KiwiException(Problem.KeptUnwritten, e)

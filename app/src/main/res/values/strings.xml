@@ -594,6 +594,8 @@
     <string name="wait_minutes">%1$d minutes</string>
     <string name="finger_restarted">The phone was restarted: your password or PIN first.</string>
     <string name="finger_changed">Fingerprints changed. Type your password or PIN once.</string>
+    <string name="lock_screen">Screen lock</string>
+    <string name="lock_both_yet">The phone\'s screen lock opens Kiwi too, until you type the password once.</string>
     <string name="lock_which">What opens Kiwi?</string>
     <string name="lock_own">Kiwi\'s password</string>
     <string name="lock_own_what">Encrypts what Kiwi keeps on this phone</string>

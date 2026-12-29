@@ -337,6 +337,8 @@ fun PasswordFields(
     val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
     // (an empty one is no secret: the join screen offers it to everybody)
     if (password.isNotEmpty()) KeepOutOfScreenshots()
+    var shown by remember { mutableStateOf(false) }
+    val seen = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     OutlinedTextField(
         value = password,
         onValueChange = onPassword,
@@ -346,7 +348,8 @@ fun PasswordFields(
         isError = password.isNotEmpty() && password.length < MIN_PASSWORD,
         enabled = enabled,
         singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = seen,
+        trailingIcon = { ShowTyped(shown) { shown = it } },
         keyboardOptions = keyboard,
     )
     if (password.isNotEmpty()) {
@@ -358,7 +361,7 @@ fun PasswordFields(
             isError = again.isNotEmpty() && again != password,
             enabled = enabled,
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = seen,
             keyboardOptions = keyboard,
         )
     }

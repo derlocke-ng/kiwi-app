@@ -40,7 +40,10 @@ class VaultProblemTest {
     /** A key that cannot be got at all: asked again and again, the owner's yes would change nothing. */
     @Test
     fun aKeyThatCannotBeGotIsNotAskedForForEver() {
-        for (lock in Lock.entries) assertEquals(Problem.KeptUnread, vaultProblem(lock, UnrecoverableKeyException()))
+        for (lock in listOf(Lock.Password, Lock.ScreenLock)) assertEquals(Problem.KeptUnread, vaultProblem(lock, UnrecoverableKeyException()))
+        // the fingerprint has the password beside it, which makes it a new key; an older Kiwi's stands alone
+        assertEquals(Problem.KeyLost, vaultProblem(Lock.Biometric, UnrecoverableKeyException()))
+        assertEquals(Problem.KeptUnread, vaultProblem(Lock.Biometric, UnrecoverableKeyException(), old = true))
     }
 
     /** Some Keystores wrap what they mean. */

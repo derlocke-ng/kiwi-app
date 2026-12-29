@@ -42,11 +42,14 @@ import javax.crypto.spec.PSource
  *   nobody was asked yet (an IllegalBlockSizeException, for one), so nothing unknown is ever called gone;
  * - not now: the password's key asks nobody, so a Keystore that fails there may answer the next time.
  */
-internal fun vaultProblem(lock: Lock, e: Throwable): Problem {
+internal fun vaultProblem(lock: Lock, e: Throwable, old: Boolean = false): Problem {
     val chain = generateSequence(e) { it.cause.takeIf { c -> c !== it } }.take(8).toList()
     return when {
         chain.any { it is KeyPermanentlyInvalidatedException } -> Problem.KeyLost
         chain.any { it is javax.crypto.BadPaddingException } && chain.none { it is android.security.keystore.UserNotAuthenticatedException } -> Problem.KeyLost
+        // newer phones say so of a finger's key that was made void; the password beside it goes on, and makes it a new one
+        // (an [old] one stands alone: it is called gone only where it surely is)
+        lock == Lock.Biometric && !old && chain.any { it is java.security.UnrecoverableKeyException } -> Problem.KeyLost
         // (a key that cannot be got at all: asking the owner again and again would change nothing)
         lock == Lock.Password || chain.any { it is java.security.UnrecoverableKeyException } -> Problem.KeptUnread
         else -> Problem.Locked
@@ -117,7 +120,7 @@ class KeystoreVault(private val context: Context) : Vault {
     private fun chip(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
 
     // (a key that a Kiwi before this made opens for a while after the finger, and cannot even be made ready before it)
-    override fun ready(lock: Lock, wrapped: ByteArray): Cipher? = if (lock != Lock.Biometric || wrapped.size == OLD) null else looking(lock) { rsa(lock, wrapped) }
+    override fun ready(lock: Lock, wrapped: ByteArray): Cipher? = if (lock != Lock.Biometric || wrapped.size == OLD) null else looking(lock, wrapped) { rsa(lock, wrapped) }
 
     override fun open(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = try {
         opened(lock, wrapped, released)
@@ -128,7 +131,7 @@ class KeystoreVault(private val context: Context) : Vault {
         throw e
     }
 
-    private fun opened(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = looking(lock) {
+    private fun opened(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = looking(lock, wrapped) {
         val (_, body) = parts(lock, wrapped)
         if (lock == Lock.Password && wrapped.size != OLD) {
             val key = keystore().getKey(aliasOf(lock, wrapped), null) ?: throw KiwiException(Problem.KeyLost)
@@ -147,12 +150,12 @@ class KeystoreVault(private val context: Context) : Vault {
         return Cipher.getInstance(RSA).apply { init(Cipher.DECRYPT_MODE, key, OAEP) }
     }
 
-    private fun <T> looking(lock: Lock, open: () -> T): T = try {
+    private fun <T> looking(lock: Lock, wrapped: ByteArray, open: () -> T): T = try {
         open()
     } catch (e: KiwiException) {
         throw e
     } catch (e: Exception) {
-        throw KiwiException(vaultProblem(lock, e), e)
+        throw KiwiException(vaultProblem(lock, e, wrapped.size == OLD), e)
     }
 
     override fun clean(kept: Collection<ByteArray>) {
@@ -218,8 +221,8 @@ class KeystoreVault(private val context: Context) : Vault {
         /** What RSA of 2048 bits makes: all that a Kiwi before this wrapped, without a name. */
         const val OLD = 256
 
-        /** Kiwi opens it right after the owner's yes; long enough for a slow phone, too short to be found open. */
-        const val UNLOCKED_SECONDS = 5
+        /** Kiwi opens it right after the owner's yes, which it asks for every time; long enough for a slow phone and two keys. */
+        const val UNLOCKED_SECONDS = 12
         const val IV = 12
         const val AES = "AES/GCM/NoPadding"
         const val RSA = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"

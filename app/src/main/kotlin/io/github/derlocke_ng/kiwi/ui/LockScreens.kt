@@ -2,6 +2,8 @@ package io.github.derlocke_ng.kiwi.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -114,9 +117,19 @@ fun LockedScreen(
     val title = stringResource(R.string.unlock_title)
     val subtitle = stringResource(R.string.unlock_what)
     val cancel = stringResource(R.string.cancel)
+    // before Android 11 its own question lets a weak face through, which opens no key: there the phone's PIN page asks
+    val byPin = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+        if (answer.resultCode == android.app.Activity.RESULT_OK) onUnlock(Lock.ScreenLock, null, true, null) else onAsked(true)
+    }
     LaunchedEffect(state.ask, state.cipher) {
         val lock = state.ask
-        if (lock != null && activity != null) {
+        @Suppress("DEPRECATION")
+        val pin = if (lock != Lock.ScreenLock || android.os.Build.VERSION.SDK_INT >= 30) null
+        else activity?.getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(title, subtitle)
+        if (pin != null) {
+            onAsked(false)
+            byPin.launch(pin)
+        } else if (lock != null && activity != null) {
             val cipher = state.cipher
             onAsked(false)
             askOwner(activity, lock, title, subtitle, cancel, cipher) { yes, released -> if (yes) onUnlock(lock, null, true, released) else onAsked(true) }
@@ -133,6 +146,7 @@ fun LockedScreen(
     }
     val waits = ((seen.waitUntil - now + 999) / 1000).coerceAtLeast(0)
     var password by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf(false) }
     var forgetting by rememberSaveable { mutableStateOf(false) }
     Page {
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -171,7 +185,7 @@ fun LockedScreen(
                 if (own) {
                     KeepOutOfScreenshots()
                     val may = !state.busy && waits == 0L && password.isNotEmpty()
-                    val unlock = { onUnlock(Lock.Password, password, false, null); password = "" }
+                    val unlock = { onUnlock(Lock.Password, password, false, null); password = ""; shown = false }
                     val said = when {
                         waits > 0 -> stringResource(R.string.lock_waits, shortWait(waits))
                         state.problem == Problem.WrongPassword -> pluralStringResource(R.plurals.lock_wrong, seen.left, seen.left)
@@ -187,7 +201,8 @@ fun LockedScreen(
                         isError = waits == 0L && state.problem == Problem.WrongPassword,
                         enabled = !state.busy && waits == 0L,
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { ShowTyped(shown) { shown = it } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (may) unlock() }),
                     )
@@ -195,6 +210,10 @@ fun LockedScreen(
                         Button(onClick = unlock, enabled = may) { Text(stringResource(R.string.unlock_short)) }
                         if (seen.finger == Phone.Finger.Now) {
                             OutlinedButton(onClick = { onUnlock(Lock.Biometric, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_biometric)) }
+                        }
+                        // set beside the password by an older Kiwi: there until the password was given once
+                        if (Lock.ScreenLock in state.locks) {
+                            OutlinedButton(onClick = { onUnlock(Lock.ScreenLock, null, false, null) }, enabled = !state.busy) { Text(stringResource(R.string.lock_screen)) }
                         }
                     }
                 } else {
@@ -223,6 +242,12 @@ fun LockedScreen(
             dismissButton = { OutlinedButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** What is typed, to be seen or not: a PIN is only right where the keyboard wrote what one means. */
+@Composable
+internal fun ShowTyped(shown: Boolean, onShown: (Boolean) -> Unit) {
+    androidx.compose.material3.TextButton(onClick = { onShown(!shown) }) { Text(stringResource(if (shown) R.string.hide else R.string.show)) }
 }
 
 /** "48 s", "5 min": a wait as it is said, rounded up. */
@@ -317,6 +342,7 @@ internal fun AppLockGroup(
     var timing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (own && Lock.ScreenLock in state.locks) Text(stringResource(R.string.lock_both_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LockChoice(own, can(Lock.ScreenLock), !state.busy, { wants -> if (wants != own) if (wants) typing = true else toAndroid = true }, onSetScreenLock)
         if (own) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {

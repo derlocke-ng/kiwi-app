@@ -238,11 +238,37 @@ class PhoneTest {
                     JsonObject(jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) + ("locks" to JsonObject(boxes.mapValues { JsonPrimitive(it.value) }))).toString(),
                 )
                 val by = if ("password" in locks) Lock.Password else Lock.entries.first { it.name.lowercase() == locks.first() }
-                phone.settle(phone.open(by, "correct horse"))
+                // opened by the screen lock, the password is not proven yet: both stay, and nothing is lost
+                if ("password" in locks) {
+                    phone.settle(phone.open(Lock.ScreenLock), Lock.ScreenLock)
+                    assertTrue(Lock.ScreenLock in phone.locks() && Lock.Password in phone.locks())
+                }
+                phone.settle(phone.open(by, "correct horse"), by)
                 val now = if ("password" in locks) setOf(Lock.Password, Lock.Biometric) else setOf(Lock.ScreenLock)
                 assertEquals(now, phone.locks())
                 assertEquals(key.public, phone.open(if ("password" in locks) Lock.Password else Lock.ScreenLock, "correct horse").public)
             }
+        }
+    }
+
+    /** Its answer got lost and Kiwi was updated: the finger is all there is, and it opens both keys. */
+    @Test
+    fun `an older Kiwi's fingerprint alone opens while a rekey waits`() {
+        FakeControlNode().use { node ->
+            val file = file()
+            val vault = FakeVault()
+            val phone = Phone(file, vault)
+            val (_, key) = phone.join(node.newInvite(), "phone")
+            fun finger(secret: AgeKey) = java.util.Base64.getEncoder().encodeToString(vault.wrap(Lock.Biometric, secret.secret.toByteArray()))
+            val kept = kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as JsonObject
+            file.writeText(JsonObject(kept + ("locks" to JsonObject(mapOf("biometric" to JsonPrimitive(finger(key)))))).toString())
+            assertEquals(Phone.Finger.Now, phone.finger())
+            assertEquals(key.public, phone.open(Lock.Biometric).public)
+            val next = AgeKey.new(true)
+            phone.rekeyBegin(Rekey.newId(), next, null)
+            phone.ready(Lock.Biometric)
+            assertEquals(key.public, phone.open(Lock.Biometric).public)
+            assertEquals(next.public, phone.openRekeyed(Lock.Biometric).public)
         }
     }
 
@@ -332,6 +358,23 @@ class PhoneTest {
 }
 
 class PasswordBoxTest {
+    @Test
+    fun `the same digits and signs from another keyboard open it`() {
+        val secret = byteArrayOf(1, 2, 3)
+        for ((set, typed) in listOf("\u06F4\u06F2\u06F8\u06F9\u06F1\u06F3" to "428913", "428913" to "\uFF14\uFF12\uFF18\uFF19\uFF11\uFF13", "abcde\u2764\uFE0F" to "abcde\u2764")) {
+            assertArrayEquals(secret, PasswordBox.open(typed, PasswordBox.seal(set, secret)))
+        }
+    }
+
+    @Test
+    fun `a box of an older Kiwi opens as it was typed`() {
+        // (for letters and digits of ours both versions make the same key)
+        val old = PasswordBox.seal("correct horse", byteArrayOf(1, 2, 3)).also { it[0] = 1 }
+        assertArrayEquals(byteArrayOf(1, 2, 3), PasswordBox.open("correct horse", old))
+        val digits = PasswordBox.seal("428913", byteArrayOf(1, 2, 3)).also { it[0] = 1 }
+        assertEquals(Problem.WrongPassword, problem { PasswordBox.open("\uFF14\uFF12\uFF18\uFF19\uFF11\uFF13", digits) })
+    }
+
     private fun problem(block: () -> Unit): Problem = assertThrows(KiwiException::class.java) { block() }.problem
 
     @Test

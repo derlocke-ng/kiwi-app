@@ -41,7 +41,10 @@ class LockTries(private val kept: Kept, private val clock: Clock) {
             write(c.copy(since = now, boot = clock.boot()))
             return c.waitMs
         }
-        return (c.since + c.waitMs - now).coerceAtLeast(0)
+        val left = c.since + c.waitMs - now
+        // over is over: a restart begins no wait again that was waited for already
+        if (left <= 0) write(c.copy(waitMs = 0))
+        return left.coerceAtLeast(0)
     }
 
     /** How many more wrong ones before a wait. */
@@ -98,26 +101,35 @@ class TooSoon(val ms: Long) : Exception()
 /**
  * The count in a file of Kiwi's own, on the disk before anything goes on. Not sealed: whoever can write to Kiwi's files can put
  * an old one back as well, and a key that fails must never stand between the owner and the right password. Neither must a phone
- * that is full: the count is kept in memory then, for as long as Kiwi runs.
+ * that is full: the count is written over the one before then, which needs no room, and kept in memory where even that fails.
  */
 class TriesFile(private val file: java.io.File) : LockTries.Kept {
     override fun read(): String? = unwritten[file.path] ?: if (file.isFile) file.readText() else null
 
     override fun write(text: String) {
+        // (always as long as any count: so one can be written over another)
+        val bytes = text.padEnd(LENGTH).toByteArray()
         try {
             val next = java.io.File(file.path + ".new")
             java.io.FileOutputStream(next).use { out ->
-                out.write(text.toByteArray())
+                out.write(bytes)
                 out.fd.sync()
             }
             java.nio.file.Files.move(next.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             unwritten.remove(file.path)
         } catch (e: java.io.IOException) {
-            unwritten[file.path] = text
+            try {
+                if (!file.isFile) throw e
+                java.io.RandomAccessFile(file, "rw").use { it.write(bytes); it.fd.sync() }
+                unwritten.remove(file.path)
+            } catch (e: java.io.IOException) {
+                unwritten[file.path] = text
+            }
         }
     }
 
     private companion object {
+        const val LENGTH = 160
         val unwritten = java.util.concurrent.ConcurrentHashMap<String, String>()
     }
 }
