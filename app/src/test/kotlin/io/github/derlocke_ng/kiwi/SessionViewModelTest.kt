@@ -142,6 +142,38 @@ class SessionViewModelTest {
         }
     }
 
+    /** The first machine has a new certificate: compared by whoever opened the lock, and by nobody who finds the phone later. */
+    @Test
+    fun `a first machine's new certificate is compared only right after an unlock`() {
+        FakeControlNode().use { node ->
+            val vault = FakeVault()
+            val phone = Phone(File(app.filesDir, "controller.json"), vault)
+            val (me, key) = phone.join(node.newInvite(), "pixel")
+            val another = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32))
+            phone.keep(me.copy(pin = another), key)
+            val model = SessionViewModel(app, SavedStateHandle(), vault).also { m -> until("the lock screen") { m.session is Session.Locked } }
+            fun problem() = (model.session as? Session.Locked)?.takeIf { !it.busy }?.problem
+            fun opened() { model.unlock(Lock.ScreenLock, afterAsking = true); until("the certificate") { problem() == Problem.NotTrusted } }
+            // nobody opened it yet: nothing to compare
+            model.repinLook()
+            assertNull(model.repin)
+            opened()
+            model.repinLook()
+            until("its sum") { model.repin != null }
+            model.foreground(false)
+            assertNull(model.repin)
+            assertNull(problem())
+            model.repinSame(true)
+            assertEquals(another, phone.membership()!!.pin)
+            // and right after an unlock it is, and holds
+            opened()
+            model.repinLook()
+            until("its sum") { model.repin != null }
+            model.repinSame(true)
+            until("the new one kept") { phone.membership()!!.pin != another }
+        }
+    }
+
     /** At once is at once: the login that was on its way opens nothing on a phone whose screen went off. */
     @Test
     fun `locked while it is being opened, Kiwi stays locked`() {
