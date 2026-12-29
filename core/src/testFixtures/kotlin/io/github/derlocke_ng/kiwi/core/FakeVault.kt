@@ -13,9 +13,18 @@ class FakeVault(val cannot: Set<Lock> = emptySet()) : Vault {
     /** What a wrap or an opening throws where the phone's Keystore does not answer. */
     var trouble: Problem? = null
 
+    /** Kiwi is killed before this many more steps of the Keystore are done (each key made, each key deleted); -1: never. */
+    var diesIn = -1
+
+    private fun step() {
+        if (diesIn == 0) throw Killed()
+        if (diesIn > 0) diesIn--
+    }
+
     override fun can(lock: Lock) = lock !in cannot
 
     override fun wrap(lock: Lock, plain: ByteArray): ByteArray {
+        step()
         wraps++
         lost -= lock
         keys[wraps.toByte()] = lock
@@ -30,6 +39,13 @@ class FakeVault(val cannot: Set<Lock> = emptySet()) : Vault {
     }
 
     override fun clean(kept: Collection<ByteArray>) {
-        keys.keys.retainAll(kept.map { it[0] }.toSet())
+        val stay = kept.map { it[0] }.toSet()
+        for (key in keys.keys.toList()) if (key !in stay) {
+            step()
+            keys.remove(key)
+        }
     }
 }
+
+/** Android ended Kiwi here: nothing after it is done, and nothing in Kiwi can answer it. */
+class Killed : Error("killed")

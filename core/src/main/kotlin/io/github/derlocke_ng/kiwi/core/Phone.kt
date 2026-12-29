@@ -361,7 +361,11 @@ class Phone(
             val kept = read() ?: return
             if (!kept.finger || kept.rekey != null || fingerIn(kept)) return
             // no finger enrolled any more, say: the password is enough
-            runCatching { keep(kept.with(locks = kept.locks + (Lock.Biometric to wrap(Lock.Biometric, key, null)), since = boot())) }
+            try {
+                keep(kept.with(locks = kept.locks + (Lock.Biometric to wrap(Lock.Biometric, key, null)), since = boot()))
+            } catch (e: Exception) {
+                // (the password opened it: that is what counts)
+            }
         }
     }
 
@@ -380,7 +384,11 @@ class Phone(
             when (lock) {
                 Lock.Password -> {
                     // (the fingerprint, where it was set, gets a new key too: whoever changes the password begins anew)
-                    val finger = if (kept.finger) runCatching { Lock.Biometric to wrap(Lock.Biometric, key, null) }.getOrNull() else null
+                    val finger = if (!kept.finger) null else try {
+                        Lock.Biometric to wrap(Lock.Biometric, key, null)
+                    } catch (e: Exception) {
+                        null
+                    }
                     keep(kept.with(locks = listOfNotNull(wrapped, finger).toMap(), since = boot()))
                 }
                 Lock.ScreenLock -> keep(kept.with(locks = mapOf(wrapped), finger = false, since = null))
