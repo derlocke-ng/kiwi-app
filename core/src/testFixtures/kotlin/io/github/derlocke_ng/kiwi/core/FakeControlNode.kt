@@ -325,6 +325,9 @@ class FakeControlNode(
     val requests = mutableListOf<String>()
     val tokens = mutableMapOf<String, String>()
 
+    /** What hello says in the token's place. */
+    var instead: String? = null
+
     /** How often a page's path led to the login page. */
     @Volatile
     var sentToLogin = 0
@@ -584,7 +587,7 @@ class FakeControlNode(
                         tokens[token] = text("name")
                         val out = ByteArrayOutputStream()
                         val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
-                        Age.encryptStream(listOf(to), ByteArrayInputStream(token.toByteArray()), out, false)
+                        Age.encryptStream(listOf(to), ByteArrayInputStream((instead ?: token).toByteArray()), out, false)
                         val challenge = "challenge" to Base64.getEncoder().encodeToString(out.toByteArray())
                         page?.let { x.send(200, challenge, "page" to it) } ?: x.send(200, challenge)
                     }
