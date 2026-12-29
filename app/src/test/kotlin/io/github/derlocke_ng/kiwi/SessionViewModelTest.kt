@@ -11,6 +11,7 @@ import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -172,6 +173,80 @@ class SessionViewModelTest {
             model.repinSame(true)
             until("the new one kept") { phone.membership()!!.pin != another }
         }
+    }
+
+    /** A phone whose key went ("Join as controller again"): the network is known, its person logs in. */
+    private fun left(node: FakeControlNode): SessionViewModel = open(node).also { model ->
+        model.forget()
+        until("the start") { model.session is Session.Out && model.known != null }
+        model.loginOffer()
+        assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin!!.step)
+    }
+
+    @Test
+    fun `a phone joins again by its person's login, without a code`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            assertTrue(model.loginJoin!!.page.startsWith("${node.url}/join/"))
+            // nothing is kept before the phone is in
+            assertFalse(File(app.filesDir, "controller.json").exists())
+            node.loginJoinStands = """{"state": "yes", "by": ["thinkpad", "recovery"]}"""
+            until("who can say yes") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Waits }
+            assertEquals(listOf("thinkpad"), model.loginJoin!!.by)
+            // the recovery key is typed: a look at the control node takes it from nobody's fingers
+            model.loginRecovery(true)
+            model.loginRecoveryKey("AGE-SECRET-KEY-1NOPE")
+            until("the refusal") { model.loginJoin?.said != null && !model.loginJoin!!.busy }
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery, model.loginJoin!!.step)
+            node.loginJoinIn()
+            until("the login") { model.session is Session.In }
+            assertEquals("pixel-9", (model.session as Session.In).membership.name)
+            assertNull(model.loginJoin)
+            assertNull(model.known)
+        }
+    }
+
+    @Test
+    fun `a control node without logins for phones leads to the invite, as today`() {
+        FakeControlNode().use { node ->
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the invite's screen") { model.loginJoin == null }
+            assertNull(model.known)
+            val out = model.session as Session.Out
+            assertNull(out.problem)
+            // and it joins there as it always did
+            model.join(node.newInvite(), "pixel-9", null)
+            until("the login") { model.session is Session.In }
+        }
+    }
+
+    @Test
+    fun `a login that is given up or refused leaves nothing behind, and says why`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            model.loginCancel()
+            until("the request ended") { node.held.isEmpty() }
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin!!.step)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinStands = """{"state": "refused", "reason": "no-role"}"""
+            until("the refusal") { model.loginJoin?.refused == io.github.derlocke_ng.kiwi.ui.LoginRefused.NoRole }
+            assertFalse(File(app.filesDir, "controller.json").exists())
+        }
+    }
+
+    @Test
+    fun `the login goes over the network's own two names only`() {
+        val ours = io.github.derlocke_ng.kiwi.ui.loginNames("https://control.papaya.home/join/abc")
+        for (host in listOf("control.papaya.home", "id.papaya.home", "ID.papaya.home.")) assertTrue(host, ours(host))
+        for (host in listOf("papaya.home", "cloud.papaya.home", "id.papaya.home.evil.example", "id.evil.example", "")) assertFalse(host, ours(host))
     }
 
     /** At once is at once: the login that was on its way opens nothing on a phone whose screen went off. */

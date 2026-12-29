@@ -330,6 +330,9 @@ class SessionViewModel @JvmOverloads constructor(
         /** The control page starting anew may refuse this phone so often before its word counts. */
         const val RESTORE_REFUSED = 12
         const val JOIN_ASK_EVERY_S = 3
+
+        /** How often a phone that joins by login asks where that stands. */
+        const val LOGIN_ASK_EVERY_MS = 2_000L
         const val APP_LOG = 100
         const val PERSON_ASK_MS = 5_000L
         /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
@@ -5289,9 +5292,196 @@ class SessionViewModel @JvmOverloads constructor(
         forgetWhatWasRead()
     }
 
+    /**
+     * The network this phone just left, or lost its key for: its address and its CA, trusted since it joined. There its person may
+     * log in again without any code. In the screen's saved state only: whoever leaves for good leaves nothing on the disk.
+     */
+    var known: io.github.derlocke_ng.kiwi.core.Fleet? by mutableStateOf(
+        restore.get<ArrayList<String>>("known")?.takeIf { it.size == 3 }?.let { io.github.derlocke_ng.kiwi.core.Fleet(it[0], it[1], it[2]) },
+    )
+        private set
+
+    private fun knows(me: Membership?) {
+        // (a first machine by its own certificate has no CA to go by yet)
+        known = me?.takeIf { it.pin == null }?.let { io.github.derlocke_ng.kiwi.core.Fleet(it.url, it.caPem, it.store) }
+        restore["known"] = known?.let { arrayListOf(it.url, it.caPem, it.store) }
+    }
+
+    /** Joining by the person's login ([LoginJoin]), whichever step it is at; null where it is not begun. */
+    var loginJoin: io.github.derlocke_ng.kiwi.ui.LoginJoinState? by mutableStateOf(null)
+        private set
+    private var loginWaiting: Phone.LoginWaiting? = null
+    private var loginWatch: kotlinx.coroutines.Job? = null
+
+    private fun loginStart(problem: KiwiException? = null) = known?.let {
+        val host = android.net.Uri.parse(it.url).host.orEmpty()
+        io.github.derlocke_ng.kiwi.ui.LoginJoinState(host.substringAfter('.', host), problem = problem?.told(), detail = problem?.detail)
+    }
+
+    /** Shown where the network is known; the invite and its QR code stay a tap away. */
+    fun loginOffer() {
+        if (loginJoin == null) loginJoin = loginStart()
+    }
+
+    /** By the invite, as before: chosen, or the control node knows no other way. */
+    fun loginLeave() {
+        loginCancel()
+        loginJoin = null
+        knows(null)
+    }
+
+    fun loginAsk(name: String, password: String?) {
+        val network = known ?: return
+        val now = loginJoin?.takeIf { !it.busy } ?: return
+        loginJoin = now.copy(busy = true, problem = null, detail = null)
+        loginWatch = viewModelScope.launch {
+            val waiting = try {
+                io { phone.askLogin(network, name, password) }
+            } catch (e: KiwiException) {
+                if (e.problem == Problem.OldControlNode) {
+                    // it takes an invite only: on with that, and nothing went wrong
+                    loginJoin = null
+                    knows(null)
+                } else {
+                    loginJoin = loginStart(e)
+                }
+                return@launch
+            }
+            loginWaiting = waiting
+            loginJoin = loginStart()?.copy(step = io.github.derlocke_ng.kiwi.ui.LoginStep.Page, page = waiting.asked.page, fingerprint = waiting.asked.fingerprint)
+            loginLook(waiting)
+        }
+    }
+
+    /** Asked every few seconds where it stands, until it is in or over. */
+    private suspend fun loginLook(waiting: Phone.LoginWaiting) {
+        while (loginWaiting === waiting) {
+            val stands = try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.look(waiting.asked, lookup) }
+            } catch (e: KiwiException) {
+                // silent for a moment (the login goes on in the page): asked again
+                if (e.problem !in SILENT) {
+                    loginEnded(waiting) { loginStart(e) }
+                    return
+                }
+                null
+            }
+            if (loginWaiting !== waiting) return
+            if (stands?.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.In) {
+                loginIn(waiting)
+                return
+            }
+            if (stands != null) loginShow(waiting, stands)
+            if (loginWaiting !== waiting) return
+            delay(LOGIN_ASK_EVERY_MS)
+        }
+    }
+
+    private suspend fun loginShow(waiting: Phone.LoginWaiting, stands: io.github.derlocke_ng.kiwi.core.LoginJoin.Stands) {
+        val now = loginJoin ?: return
+        val to = when (stands.state) {
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Login -> io.github.derlocke_ng.kiwi.ui.LoginStep.Page
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Elsewhere -> io.github.derlocke_ng.kiwi.ui.LoginStep.Elsewhere
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Yes -> io.github.derlocke_ng.kiwi.ui.LoginStep.Waits
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed -> io.github.derlocke_ng.kiwi.ui.LoginStep.Closed
+            else -> {
+                loginEnded(waiting) {
+                    now.copy(
+                        step = io.github.derlocke_ng.kiwi.ui.LoginStep.Refused, busy = false,
+                        refused = when {
+                            stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Over -> io.github.derlocke_ng.kiwi.ui.LoginRefused.Over
+                            stands.reason == io.github.derlocke_ng.kiwi.core.LoginJoin.Reason.NoRole -> io.github.derlocke_ng.kiwi.ui.LoginRefused.NoRole
+                            stands.reason == io.github.derlocke_ng.kiwi.core.LoginJoin.Reason.Blocked -> io.github.derlocke_ng.kiwi.ui.LoginRefused.Blocked
+                            else -> io.github.derlocke_ng.kiwi.ui.LoginRefused.NotAllowed
+                        },
+                    )
+                }
+                return
+            }
+        }
+        // (the recovery key is being typed: not taken from under the fingers)
+        val step = if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery) now.step else to
+        if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page && step != now.step) io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+        loginUnder = to
+        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed)
+    }
+
+    /** What stands under the recovery key's screen. */
+    private var loginUnder = io.github.derlocke_ng.kiwi.ui.LoginStep.Page
+
+    private fun loginEnded(waiting: Phone.LoginWaiting, shown: () -> io.github.derlocke_ng.kiwi.ui.LoginJoinState?) {
+        if (loginWaiting !== waiting) return
+        loginWaiting = null
+        io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+        loginJoin = shown()
+    }
+
+    private suspend fun loginIn(waiting: Phone.LoginWaiting) {
+        val (me, locks) = try {
+            io { phone.keepLogin(waiting) to phone.locks() }
+        } catch (e: KiwiException) {
+            loginEnded(waiting) { loginStart(e) }
+            return
+        }
+        loginEnded(waiting) { null }
+        knows(null)
+        triedByItself = true
+        session = try {
+            Session.In(me, io { loginHere(me, waiting.key) }, waiting.key, locks)
+        } catch (e: KiwiException) {
+            Session.Locked(me, locks, problem = e.told(), detail = e.detail)
+        }
+        if (session is Session.In) {
+            notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in))
+            refresh()
+        }
+    }
+
+    /** Log in on another device: from now on this phone stands there for whoever is logged in. */
+    fun loginElsewhere() {
+        val waiting = loginWaiting ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.elsewhere(waiting.asked, lookup) }
+            } catch (e: KiwiException) {
+                notice = Notice(Notice.What.Said, id = e.detail.orEmpty())
+            }
+        }
+    }
+
+    fun loginRecovery(open: Boolean) {
+        loginJoin = loginJoin?.copy(step = if (open) io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery else loginUnder, said = null)
+    }
+
+    fun loginRecoveryKey(key: String) {
+        val waiting = loginWaiting ?: return
+        loginJoin = loginJoin?.copy(busy = true, said = null)
+        viewModelScope.launch {
+            val said = try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.recovery(waiting.asked, key, lookup) }
+                null
+            } catch (e: KiwiException) {
+                e.detail.orEmpty()
+            }
+            loginJoin = loginJoin?.copy(busy = false, said = said, step = if (said == null) loginUnder else io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery)
+        }
+    }
+
+    fun loginCancel() {
+        val waiting = loginWaiting
+        loginWaiting = null
+        loginWatch?.cancel()
+        if (loginJoin != null) {
+            io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+            loginJoin = loginStart()
+        }
+        if (waiting != null) viewModelScope.launch { io { io.github.derlocke_ng.kiwi.core.LoginJoin.cancel(waiting.asked, lookup) } }
+    }
+
     /** Leave the fleet on this phone: back to the join screen. */
     fun forget() {
         recoveryOpenIs(false)
+        knows((session as? Session.Locked)?.membership ?: (session as? Session.In)?.membership ?: (session as? Session.Away)?.membership)
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }

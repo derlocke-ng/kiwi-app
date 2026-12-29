@@ -148,6 +148,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             var firstCode by rememberSaveable { mutableStateOf("") }
             // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
             if (model.offeredLink != null && way != "run") way = "run"
+            // "Join as controller again" on the lock: straight to it
+            LaunchedEffect(model.known) { if (model.known != null && way.isEmpty()) way = "run" }
             // a join that still waited when Kiwi was opened again: its screen, not the start
             if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
@@ -156,7 +158,23 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     session, { name -> onLocalNetwork { model.find(name) } }, model.around, { onLocalNetwork { model.lookAround() } },
                     found = model.foundNetwork, onSame = model::foundSame,
                 )
-                "run" -> {
+                // the network is known here: its person logs in, without any code
+                "run" -> if (model.known != null && model.offeredLink == null) {
+                    val here = LocalContext.current
+                    var screenLock by remember { mutableStateOf(model.can(Lock.ScreenLock)) }
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        screenLock = model.can(Lock.ScreenLock)
+                        onPauseOrDispose { }
+                    }
+                    LaunchedEffect(Unit) { model.loginOffer() }
+                    model.loginJoin?.let { login ->
+                        LoginJoinScreen(
+                            login, model.known?.caPem.orEmpty(), model.lookup, Build.MODEL, screenLock, { setScreenLock(here) }, onScan = model::loginLeave,
+                            onLogin = { name, password -> onLocalNetwork { model.loginAsk(name, password) } },
+                            onElsewhere = model::loginElsewhere, onRecovery = model::loginRecovery, onKey = model::loginRecoveryKey, onCancel = model::loginCancel,
+                        )
+                    }
+                } else {
                     // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN. The join
                     // waits in the model, which outlives a new activity (dark mode at night); after Kiwi's process ended, the form is
                     // there again to join from

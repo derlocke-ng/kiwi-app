@@ -710,6 +710,7 @@
     <string name="login_no_role">Your account does not manage this network. Ask an admin for a role.</string>
     <string name="login_not_allowed">Somebody who manages the network said no.</string>
     <string name="login_blocked">You reported a login as not yours. Change your password first, or ask an admin.</string>
+    <string name="login_in">This phone is in.</string>
     <string name="login_over">Time is up</string>
     <string name="login_over_what">Nobody said yes within 15 minutes.</string>
     <string name="join_step_waits">Waiting for a yes</string>

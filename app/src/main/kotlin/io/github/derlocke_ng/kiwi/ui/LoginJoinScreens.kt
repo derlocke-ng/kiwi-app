@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -65,7 +69,52 @@ data class LoginJoinState(
     val busy: Boolean = false,
     /** What the control node said of a recovery key it did not take. */
     val said: String? = null,
+    val step: LoginStep = LoginStep.Start,
+    val refused: LoginRefused? = null,
+    /** The page where the person logs in. */
+    val page: String = "",
+    val problem: io.github.derlocke_ng.kiwi.core.Problem? = null,
+    val detail: String? = null,
 )
+
+enum class LoginStep { Start, Page, Waits, Elsewhere, Closed, Recovery, Refused }
+
+/** The names the login goes over: the control page's own, and the accounts' (id.…) of the same domain. */
+internal fun loginNames(page: String): (host: String) -> Boolean {
+    val control = runCatching { java.net.URI(page).host }.getOrNull().orEmpty().lowercase()
+    val domain = control.substringAfter('.', "")
+    return { host -> host.lowercase().trimEnd('.').let { it == control && it.isNotEmpty() || domain.isNotEmpty() && it.startsWith("id.") && it.endsWith(".$domain") } }
+}
+
+/** Joining by login, whichever step it is at. */
+@Composable
+fun LoginJoinScreen(
+    state: LoginJoinState, caPem: String, lookup: io.github.derlocke_ng.kiwi.core.Lookup, model: String, screenLock: Boolean, onSetScreenLock: () -> Unit, onScan: () -> Unit,
+    onLogin: (name: String, password: String?) -> Unit, onElsewhere: () -> Unit, onRecovery: (open: Boolean) -> Unit, onKey: (String) -> Unit, onCancel: () -> Unit,
+) {
+    androidx.activity.compose.BackHandler(enabled = state.step != LoginStep.Start) { if (state.step == LoginStep.Recovery) onRecovery(false) else onCancel() }
+    when (state.step) {
+        LoginStep.Start -> LoginJoinStart(state, model, screenLock, onSetScreenLock, onScan, onLogin)
+        LoginStep.Page -> {
+            val ours = remember(state.page) { loginNames(state.page) }
+            var at by remember(state.page) { mutableStateOf(state.page) }
+            // back from the accounts: logged in, and another device is no help any more
+            var been by remember(state.page) { mutableStateOf(false) }
+            val host = android.net.Uri.parse(at).host.orEmpty()
+            LoginPageFrame(host, onCancel, onElsewhere.takeUnless { been && !host.startsWith("id.") }) {
+                Web(
+                    state.page, "", caPem, listOf("*." + state.network), ours, lookup, bar = false,
+                    onAt = { at = it; if (android.net.Uri.parse(it).host.orEmpty().startsWith("id.")) been = true }, onClose = onCancel,
+                )
+            }
+        }
+        LoginStep.Waits -> LoginWaitsScreen(state, { onRecovery(true) }, onCancel)
+        LoginStep.Elsewhere -> LoginElsewhereScreen(state, { onRecovery(true) }, onCancel)
+        LoginStep.Closed -> LoginStoreClosedScreen(state, { onRecovery(true) }, onCancel)
+        LoginStep.Recovery -> LoginRecoveryScreen(state, onKey) { onRecovery(false) }
+        LoginStep.Refused -> LoginRefusedScreen(state.refused ?: LoginRefused.NotAllowed, onCancel, onCancel)
+    }
+}
 
 /** Join a network this phone knows: its account logs in, no code and no link. A phone that is new to it scans one. */
 @Composable
@@ -100,6 +149,7 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
         Text(stringResource(R.string.lock_which), style = MaterialTheme.typography.titleMedium)
         LockChoice(own, screenLock, !state.busy, { own = it }, onSetScreenLock)
         if (own == true) PasswordFields(password, { password = it }, again, { again = it }, R.string.password_or_pin, !state.busy)
+        Trouble(state.problem, state.detail)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(
             onClick = { onLogin(name, password.takeIf { own == true }) },
@@ -118,7 +168,8 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
 fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, page: @Composable () -> Unit) {
     KeepOutOfScreenshots()
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding()) {
+        // (not squeezed by the keyboard: the page lifts itself to the field typed in, Web)
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel)) }
                 Column(Modifier.weight(1f)) {

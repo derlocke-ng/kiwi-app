@@ -220,6 +220,35 @@ class Phone(
         return Joining(invite, fleet, name, key, lock, wrap(lock, key, password))
     }
 
+    /** A join by the person's login that waits ([LoginJoin]): its key made and wrapped, and kept only once the phone is in ([keepLogin]). */
+    class LoginWaiting internal constructor(val asked: LoginJoin.Asked, val key: AgeKey, internal val lock: Lock, internal val wrapped: ByteArray) {
+        override fun toString(): String = "LoginWaiting($asked)"
+    }
+
+    /**
+     * Ask to join [known], a network whose CA this phone trusts already, by its person's login. The key is wrapped before anything
+     * is sent: a phone that cannot guard one is not let in for nothing.
+     */
+    fun askLogin(known: Fleet, name: String, password: String? = null): LoginWaiting {
+        if (!isControllerName(name)) throw KiwiException(Problem.BadName)
+        val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
+        check(lock, password)
+        // (over a connection checked against the CA it has: what kind of key the store takes now)
+        val now = ControlApi(known.url, known.caPem, lookup = lookup).call("GET", "/api/ca")
+        val store = now.text("store")
+        if (now.status != 200 || store.isNullOrEmpty()) throw KiwiException(Problem.NotAControlNode)
+        val fleet = known.copy(store = store, combined = (now.json["pq"] as? JsonPrimitive)?.content == "true")
+        val key = AgeKey.new(combined = fleet.combined)
+        val wrapped = wrap(lock, key, password)
+        return LoginWaiting(LoginJoin.ask(fleet, name, key, lookup), key, lock, wrapped)
+    }
+
+    // one change of the kept file at a time (WRITING): each reads it, then writes it whole
+    fun keepLogin(w: LoginWaiting): Membership {
+        synchronized(WRITING) { keep(Kept(w.asked.membership, mapOf(w.lock to w.wrapped))) }
+        return w.asked.membership
+    }
+
     /**
      * Send the join and keep the membership. A try whose answer was lost (no answer, or refused
      * because the code was used: by that very try) is joined all the same where the control node
