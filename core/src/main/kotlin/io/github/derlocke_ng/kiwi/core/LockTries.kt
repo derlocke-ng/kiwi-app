@@ -1,0 +1,96 @@
+package io.github.derlocke_ng.kiwi.core
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.long
+
+/**
+ * The wrong tries at Kiwi's own password or PIN, and the wait after too many. Nothing is ever erased, and nobody is locked
+ * out for good: a wait ends by itself, half an hour at most.
+ *
+ * A try is written down before it is looked at ([begin]), so ending Kiwi in between takes none back. The time is counted by
+ * the phone's own running clock, never by the date, which anybody holding the phone can set. A restart starts that clock
+ * anew: a wait begins again then, so a restart only makes it longer. Whoever can change Kiwi's files (root) can set all this
+ * back: against that only a real password helps, not six digits.
+ */
+class LockTries(private val kept: Kept, private val clock: Clock) {
+    /** Where the count rests, whole or not at all; [read] is null where nothing was kept yet, and throws where it cannot be read. */
+    interface Kept {
+        fun read(): String?
+        fun write(text: String)
+    }
+
+    /** The phone's running clock, asleep too, in milliseconds since its start; and which start that was. */
+    interface Clock {
+        fun running(): Long
+        fun boot(): Int
+    }
+
+    private data class Count(val wrong: Int, val waitMs: Long, val since: Long, val boot: Int)
+
+    /** How long until the next try may be made, in milliseconds; 0: now. */
+    @Synchronized
+    fun waits(): Long {
+        val c = count()
+        if (c.waitMs == 0L) return 0
+        val now = clock.running()
+        // a restart meanwhile, seen by the count of starts, or by a clock that is behind where it does not count them
+        if (c.boot != clock.boot() || now < c.since) {
+            write(c.copy(since = now, boot = clock.boot()))
+            return c.waitMs
+        }
+        return (c.since + c.waitMs - now).coerceAtLeast(0)
+    }
+
+    /** How many more wrong ones before a wait. */
+    @Synchronized
+    fun left(): Int = (FREE - count().wrong).coerceAtLeast(1)
+
+    /**
+     * A try begins, counted as wrong until [right] says otherwise. What it returns puts the count back, for a try that was
+     * never looked at (the phone's Keystore did not answer). [TooSoon] where there is still a wait.
+     */
+    @Synchronized
+    fun begin(): () -> Unit {
+        waits().let { if (it > 0) throw TooSoon(it) }
+        val before = count()
+        val wrong = before.wrong + 1
+        write(Count(wrong, waitAfter(wrong), clock.running(), clock.boot()))
+        return { synchronized(this) { write(before) } }
+    }
+
+    /** It was the right one: the count is over. */
+    @Synchronized
+    fun right() = write(NONE)
+
+    private fun count(): Count = try {
+        kept.read()?.let(::parse) ?: NONE
+    } catch (e: Exception) {
+        // not to be read, though there is one: the shortest wait, once, and never "wrong for ever"
+        Count(FREE, WAITS.first(), clock.running(), clock.boot()).also(::write)
+    }
+
+    private fun write(c: Count) = kept.write(
+        JsonObject(mapOf("wrong" to JsonPrimitive(c.wrong), "wait" to JsonPrimitive(c.waitMs), "since" to JsonPrimitive(c.since), "boot" to JsonPrimitive(c.boot))).toString(),
+    )
+
+    private fun parse(text: String): Count {
+        val j = Json.parseToJsonElement(text).jsonObject
+        fun number(key: String) = (j.getValue(key) as JsonPrimitive).long
+        return Count(number("wrong").toInt().coerceAtLeast(0), number("wait").coerceIn(0, WAITS.last()), number("since"), number("boot").toInt())
+    }
+
+    companion object {
+        /** So many wrong ones without any wait. */
+        const val FREE = 5
+        private val WAITS = longArrayOf(30_000, 60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000)
+        private val NONE = Count(0, 0, 0, 0)
+
+        private fun waitAfter(wrong: Int): Long = if (wrong < FREE) 0 else WAITS[(wrong - FREE).coerceAtMost(WAITS.size - 1)]
+    }
+}
+
+/** A try at Kiwi's password while there is still a wait of [ms]. */
+class TooSoon(val ms: Long) : Exception()

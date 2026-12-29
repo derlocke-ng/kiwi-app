@@ -1,0 +1,90 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+/** Wrong tries at Kiwi's own password: counted before they are looked at, and no way around the wait. */
+class LockTriesTest {
+    private var now = 1_000_000L
+    private var start = 7
+    private var file: String? = null
+    private val clock = object : LockTries.Clock {
+        override fun running() = now
+        override fun boot() = start
+    }
+    private val kept = object : LockTries.Kept {
+        override fun read() = file
+        override fun write(text: String) { file = text }
+    }
+
+    /** Kiwi as it is after each start: nothing but the file is remembered. */
+    private val tries get() = LockTries(kept, clock)
+
+    private fun wrong(times: Int) = repeat(times) { now += tries.waits(); tries.begin() }
+
+    @Test
+    fun `five are free, then the waits grow to half an hour and no further`() {
+        assertEquals(5, tries.left())
+        wrong(3)
+        assertEquals(2, tries.left())
+        assertEquals(0, tries.waits())
+        wrong(2)
+        for (seconds in listOf(30, 60, 300, 900, 1800, 1800)) {
+            assertEquals(seconds * 1000L, tries.waits())
+            assertEquals(seconds * 1000L, assertThrows(TooSoon::class.java) { tries.begin() }.ms)
+            wrong(1)
+        }
+    }
+
+    @Test
+    fun `the right one ends the count`() {
+        wrong(6)
+        now += tries.waits()
+        tries.begin()
+        tries.right()
+        assertEquals(0, tries.waits())
+        assertEquals(5, tries.left())
+    }
+
+    @Test
+    fun `a restart only makes a wait longer`() {
+        wrong(7)
+        now += 299_000
+        assertEquals(1_000, tries.waits())
+        now = 5_000
+        start++
+        assertEquals(300_000, tries.waits())
+        now += 100_000
+        assertEquals(200_000, tries.waits())
+        // a phone that does not count its starts: its clock is behind
+        now = 10
+        assertEquals(300_000, tries.waits())
+    }
+
+    @Test
+    fun `a try nobody looked at does not count`() {
+        wrong(4)
+        val back = tries.begin()
+        assertEquals(30_000, tries.waits())
+        back()
+        assertEquals(0, tries.waits())
+        assertEquals(1, tries.left())
+    }
+
+    @Test
+    fun `a count that cannot be read costs one short wait, not the way in`() {
+        for (broken in listOf("", "{}", "[1]", """{"wrong":"x"}""")) {
+            file = broken
+            assertEquals(30_000, tries.waits())
+            now += 30_000
+            assertEquals(0, tries.waits())
+            tries.begin()
+            tries.right()
+            assertEquals(5, tries.left())
+        }
+        // a wait nobody ever gave: half an hour at most
+        file = """{"wrong":9,"wait":99999999999,"since":$now,"boot":$start}"""
+        assertEquals(1_800_000, tries.waits())
+    }
+}
