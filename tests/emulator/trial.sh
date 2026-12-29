@@ -7,6 +7,7 @@
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
 # With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
 # and unheard, and the phone comes home.
+# With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -312,9 +313,11 @@ new_recovery_key() {
 }
 # with the keyboard open, where a form's Save stands: seen, not judged (which field is first differs with the network's settings)
 keyboard() {
-  menu "Network settings"; sleep 2; U edit -1 9 || return 0; sleep 2; U shot keyboard
+  # (the emulator has a keyboard of its own, and shows none on the screen unless told to)
+  adb shell settings put secure show_ime_with_hard_keyboard 1
+  menu "Network settings"; sleep 2; U edit -1 9 || return 0; sleep 3; U shot keyboard
   say "      keyboard open: $(adb shell dumpsys input_method | grep -o 'mInputShown=[a-z]*' | head -1), Save at $(U ls | grep -E "'Save( and apply)?'" | head -2 | tr '\n' ' ') of $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)"
-  adb shell input keyevent 4; sleep 1
+  adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0
 }
 forgotten_password() {
   net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
@@ -390,6 +393,67 @@ if [[ "$2" = faults? ]]; then
   U has "Open the secret store" && store_after_update
   # ten minutes each: in two halves, so each ends well inside the job's time
   if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
+  ended
+fi
+# ---- Kiwi's own lock ----
+kiwi_opens() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+finger() { adb emu finger touch "$1" >/dev/null; sleep 0.6; adb emu finger remove >/dev/null 2>&1; sleep 0.4; }
+prints() { adb shell dumpsys fingerprint | grep -oE '"count":[0-9]+' | head -1; }
+# finger N taught to the phone, in Android's own settings
+enroll() {
+  local before i b; before=$(prints)
+  adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null; sleep 4; adb shell "input text 1234; input keyevent 66"; sleep 3
+  for i in 1 2 3 4 5; do b=$(U ls | grep -oE "Button '(MORE|I AGREE|AGREE|CONTINUE|NEXT|START|More|I agree|Agree|Continue|Next|Start)'" | head -1 | cut -d"'" -f2); [ -z "$b" ] && break; U tap "$b"; sleep 2; done
+  for i in $(seq 20); do finger "$1"; done
+  [ "$(prints)" != "$before" ] || { say "HARNESS the phone did not learn finger $1"; return 1; }
+  adb shell input keyevent 3; sleep 1
+}
+with_password() { until_seen "Password or PIN" 30 && typed 0 "$LOCK" && adb shell input keyevent 4 && sleep 1 && U tap Unlock && until_seen Overview 60; }
+app_lock() { menu "App lock and notifications"; sleep 1; }
+locked_now() { app_lock; reach "Lock now"; until_seen "Logged in as" 20; }
+wrong_tries() {
+  locked_now || return 1; U shot lock-locked
+  local i; for i in 4 3 2 1; do typed 0 000000 || return 1; adb shell input keyevent 4; sleep 1; U tap Unlock; until_seen "Wrong. $i more" 20 || return 1; done
+  typed 0 000000 || return 1; adb shell input keyevent 4; sleep 1; U tap Unlock; until_seen "Try again in" 20 && U shot lock-waits || return 1
+  # Kiwi ended and opened again: the wait is still there
+  adb shell am force-stop $PKG; kiwi_opens; until_seen "Try again in" 20 || return 1
+  say "      a closed Kiwi does not end the wait"
+  gone_from "Try again in" 45 && with_password
+}
+with_finger() {
+  adb shell locksettings set-pin 1234 >/dev/null; enroll 1 || return 1; kiwi_opens; sleep 2; U has "Password or PIN" && U has "Logged in as" && { with_password || return 1; }
+  app_lock; reach "Fingerprint or face"; sleep 3; U shot lock-settings; reach "Lock now"; until_seen "Logged in as" 20 || return 1
+  U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
+}
+phone_restarts() {
+  adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+  adb shell "input keyevent 82; sleep 2; input text 1234; input keyevent 66"; sleep 6; kiwi_opens
+  until_seen "The phone was restarted" 40 && U shot lock-restarted && ! U has "Fingerprint or face" || return 1
+  with_password && locked_now || return 1
+  U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
+}
+finger_added() {
+  enroll 2 || return 1; adb shell am force-stop $PKG; kiwi_opens; sleep 5; U has "Fingerprints changed" || { U has "Fingerprint or face" && U tap "Fingerprint or face"; sleep 2; finger 2; }
+  until_seen "Fingerprints changed" 20 && U shot lock-fingers || return 1
+  with_password && locked_now || return 1
+  U tap "Fingerprint or face"; sleep 2; finger 2; until_seen Overview 40
+}
+screen_lock() {
+  app_lock; reach "Android's protection"; until_seen "Use Android's protection?" 10 && U tap Change; sleep 3; reach "Lock now"; until_seen "Logged in as" 20 || return 1
+  U has "Password or PIN" && return 1; U shot lock-android
+  # (locked a moment ago, and the phone opened a moment before: asked all the same)
+  U tap Unlock; sleep 3; U has Overview && { say "      opened without asking"; return 1; }
+  finger 1; until_seen Overview 40
+}
+if [ "$2" = lock ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  check "wrong tries wait, and the right one opens" wrong_tries
+  check "a fingerprint opens Kiwi" with_finger
+  check "after a restart the password first, then the finger" phone_restarts
+  check "a finger added: the password once" finger_added
+  check "the phone's screen lock in its place" screen_lock
   ended
 fi
 if [ "$2" = rotate ]; then
