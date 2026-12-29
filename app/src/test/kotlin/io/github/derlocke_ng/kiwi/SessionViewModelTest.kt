@@ -129,7 +129,9 @@ class SessionViewModelTest {
             model.setLock(Lock.Biometric, true)
             until("the fingerprint") { locks() == setOf(Lock.Password, Lock.Biometric) }
             model.lock()
-            until("the lock screen says so") { model.lockSeen.finger == Phone.Finger.Now || model.session is Session.Locked }
+            // (what the lock screen does as it comes up)
+            kotlinx.coroutines.runBlocking { model.lookAtLock() }
+            assertEquals(Phone.Finger.Now, model.lockSeen.finger)
             model.unlock(Lock.Biometric)
             until("the finger") { (model.session as? Session.Locked)?.ask == Lock.Biometric }
             model.unlock(Lock.Biometric, afterAsking = true)

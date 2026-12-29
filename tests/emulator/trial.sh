@@ -424,7 +424,8 @@ wrong_tries() {
 with_finger() {
   adb shell locksettings set-pin 1234 >/dev/null; enroll 1 || return 1; kiwi_opens; sleep 2; U has "Password or PIN" && U has "Logged in as" && { with_password || return 1; }
   app_lock; reach "Fingerprint or face"; sleep 3; U shot lock-settings; reach "Lock now"; until_seen "Logged in as" 20 || return 1
-  U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
+  # (turned on and locked at once: offered right away)
+  until_seen "Fingerprint or face" 10 && U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
 }
 phone_restarts() {
   adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'

@@ -276,6 +276,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             }
         }
         is Session.Locked -> {
+            // each time it is locked: a fingerprint may have been turned on, or the phone started, since the last look
+            LaunchedEffect(Unit) { model.lookAtLock() }
             LaunchedEffect(Unit) { onLocalNetwork { model.unlockByItself() } }
             LockedScreen(
                 session,
