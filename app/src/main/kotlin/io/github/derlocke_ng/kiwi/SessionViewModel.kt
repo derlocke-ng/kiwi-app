@@ -4724,7 +4724,11 @@ class SessionViewModel @JvmOverloads constructor(
                     }
                 }
                 val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
-                val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
+                val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also {
+                    // the old places first: a Kiwi that ends between the two never looks at addresses of the kit before
+                    bootPlaces.drop()
+                    kits.write(it, state.ready + state.waits)
+                }
                 // where the boot systems answer, without a password: for the look while Kiwi is locked
                 if (kept == null || bootPlaces.read().isEmpty()) io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).let { bootPlaces.write(it.machines, it.allow) }
             }
@@ -4896,8 +4900,13 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {
-        // the kit opened in memory, its passwords dropped with it at the end of this
-        val machines = io { kits.read()?.first?.takeIf { it.forKey == key.public }?.let { io.github.derlocke_ng.kiwi.core.UnlockKit.open(it, key).machines }.orEmpty() }
+        // asked every few seconds: where they answer is kept beside the kit without a password (BootPlaces), so the kit stays shut.
+        // Where that is not there, the kit opened in memory, its passwords dropped with it at the end of this
+        val machines = io {
+            kits.read()?.first?.takeIf { it.forKey == key.public }?.let { kit ->
+                bootPlaces.read().ifEmpty { io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, key).machines }
+            }.orEmpty()
+        }
         val lan = boot.lan()
         // one just opened boots on: its boot system is gone, and knocking at it opens connections for nothing (20 Dec 2026)
         return coroutineScope {
