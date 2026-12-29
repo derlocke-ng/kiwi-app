@@ -154,8 +154,10 @@ object Watcher {
     internal fun look(context: Context) {
         val store = WatchStore(context)
         val (url, token) = store.read() ?: return
-        val phone = Phone(File(context.filesDir, "controller.json"), KeystoreVault(context))
+        val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(context)
         val membership = phone.membership()
+        // (what cannot be read at this moment is no phone that left its network)
+        if (membership == null && phone.unread()) return
         if (membership == null || membership.url != url) {
             forget(context)
             return

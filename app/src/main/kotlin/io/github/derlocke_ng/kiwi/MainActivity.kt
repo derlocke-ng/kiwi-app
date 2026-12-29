@@ -96,7 +96,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         // out of sight for a while: locked again
-        if (model.leftAt != 0L && SystemClock.elapsedRealtime() - model.leftAt > LockTimer.AFTER_MS) model.lock(Session.Why.Idle)
+        if (model.leftAt != 0L && model.goneTooLong(SystemClock.elapsedRealtime() - model.leftAt)) model.lock(Session.Why.Idle)
         model.leftAt = 0L
         model.foreground(true)
     }

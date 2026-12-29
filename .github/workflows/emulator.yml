@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [network, restore, restore-offsite, faults1, faults2, rotate, rekey, rekey-missed, linked]
+        part: [network, restore, restore-offsite, lock, lock-update, faults1, faults2, rotate, rekey, rekey-missed, linked]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,6 +30,12 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew assembleDebug
+      # the Kiwi before the lock was rebuilt, signed with this runner's own test key as the other is, so one updates the other
+      - if: matrix.part == 'lock-update'
+        run: |
+          git fetch -q --depth 1 origin tag v0.1.706 && git worktree add ../kiwi-706 v0.1.706
+          cd ../kiwi-706 && ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk /tmp/kiwi-706.apk
+          echo "OLD_APK=/tmp/kiwi-706.apk" >> "$GITHUB_ENV"
       # red where Kiwi did something wrong or the trial tripped over itself: the summary says first which of the two
       - name: Kiwi is tried
         run: |

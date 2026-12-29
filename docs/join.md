@@ -30,8 +30,8 @@ On the new phone:
 1. Press *Scan a QR code*. With a link instead: *Join as controller*, and paste it into
    *Controller invite*.
 2. Check *Name of this phone*.
-3. Type a password if Kiwi should have one of its own. Without one, the phone's
-   screen lock opens Kiwi. You can change this later: [Kiwi's lock](lock.md).
+3. Choose what opens Kiwi: a password or PIN of its own, or the phone's screen lock. You
+   can change this later: [Kiwi's lock](lock.md).
 4. Press *Join as controller*.
 
 ### A device that is in says yes

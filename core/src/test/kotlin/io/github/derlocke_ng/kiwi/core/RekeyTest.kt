@@ -98,26 +98,40 @@ class RekeyTest {
     }
 
     @Test
-    fun `the new key is wrapped beside the old one under every lock, the password's only with the password`() {
+    fun `the new key is wrapped beside the old one, under the password only with the password`() {
         FakeControlNode().use { node ->
             val phone = Phone(File(folder.root, "phone.json"), FakeVault())
             val (me, old) = joined(node, phone)
-            phone.set(Lock.ScreenLock, old)
+            phone.set(Lock.Biometric, old)
             val key = AgeKey.new(combined = true)
-            // opened by the screen lock, Kiwi's password not typed: refused, nothing noted
+            // opened by the fingerprint, Kiwi's password not typed: refused, nothing noted
             assertEquals(Problem.WrongPassword, assertThrows(KiwiException::class.java) { phone.rekeyBegin(Rekey.newId(), key, null) }.problem)
             assertEquals(Problem.WrongPassword, assertThrows(KiwiException::class.java) { phone.rekeyBegin(Rekey.newId(), key, "not it at all") }.problem)
             assertNull(phone.pendingRekey())
-            assertEquals(setOf(Lock.Password, Lock.ScreenLock), phone.rekeyBegin(Rekey.newId(), key, "a long password"))
-            // both keys open by both locks until the control node says
+            phone.rekeyBegin(Rekey.newId(), key, "a long password")
+            // both keys open by the password until the control node says; a finger releases one key, so it waits
+            assertEquals(old.public, phone.open(Lock.Password, "a long password").public)
+            assertEquals(key.public, phone.openRekeyed(Lock.Password, "a long password").public)
+            assertEquals(Problem.PasswordFirst, assertThrows(KiwiException::class.java) { phone.open(Lock.Biometric) }.problem)
+            phone.rekeyEnded(true)
+            assertEquals(setOf(Lock.Password, Lock.Biometric), phone.locks())
+            assertEquals(key.public, phone.open(Lock.Password, "a long password").public)
+            assertEquals(key.public, phone.open(Lock.Biometric).public)
+            assertEquals(me, phone.membership())
+        }
+    }
+
+    @Test
+    fun `under the screen lock the new key rests beside the old one too`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(File(folder.root, "phone.json"), FakeVault())
+            val (_, old) = phone.join(node.newInvite(), "phone")
+            val key = AgeKey.new(combined = true)
+            phone.rekeyBegin(Rekey.newId(), key, null)
             assertEquals(old.public, phone.open(Lock.ScreenLock).public)
             assertEquals(key.public, phone.openRekeyed(Lock.ScreenLock).public)
-            assertEquals(key.public, phone.openRekeyed(Lock.Password, "a long password").public)
             phone.rekeyEnded(true)
-            assertEquals(setOf(Lock.Password, Lock.ScreenLock), phone.locks())
             assertEquals(key.public, phone.open(Lock.ScreenLock).public)
-            assertEquals(key.public, phone.open(Lock.Password, "a long password").public)
-            assertEquals(me, phone.membership())
         }
     }
 
@@ -126,12 +140,12 @@ class RekeyTest {
         FakeControlNode().use { node ->
             val phone = Phone(File(folder.root, "phone.json"), FakeVault())
             val (_, old) = joined(node, phone)
-            phone.set(Lock.ScreenLock, old)
+            phone.set(Lock.Biometric, old)
             phone.rekeyBegin(Rekey.newId(), AgeKey.new(combined = true), "a long password")
             assertEquals(Problem.RekeyPending, assertThrows(KiwiException::class.java) { phone.set(Lock.Password, old, "another long password") }.problem)
-            assertEquals(Problem.RekeyPending, assertThrows(KiwiException::class.java) { phone.remove(Lock.ScreenLock) }.problem)
+            assertEquals(Problem.RekeyPending, assertThrows(KiwiException::class.java) { phone.remove(Lock.Biometric) }.problem)
             phone.rekeyEnded(false)
-            phone.remove(Lock.ScreenLock)
+            phone.remove(Lock.Biometric)
             assertEquals(setOf(Lock.Password), phone.locks())
         }
     }

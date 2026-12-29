@@ -164,7 +164,17 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         model.askedJoin?.let { (link, name, password) -> if (answer.resultCode == Activity.RESULT_OK) model.join(link, name, password) else model.vpnDeclined() }
                         model.askedJoin = null
                     }
-                    JoinScreen(session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken, onCancel = model::cancelJoin) { link, name, password ->
+                    // looked at again when the owner comes back from the phone's settings
+                    val here = LocalContext.current
+                    var screenLock by remember { mutableStateOf(model.can(Lock.ScreenLock)) }
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        screenLock = model.can(Lock.ScreenLock)
+                        onPauseOrDispose { }
+                    }
+                    JoinScreen(
+                        session, Build.MODEL, offered = model.offeredLink, onOffered = model::linkTaken, onCancel = model::cancelJoin,
+                        screenLock = screenLock, onSetScreenLock = { setScreenLock(here) },
+                    ) { link, name, password ->
                         onLocalNetwork {
                             val question = vpn?.takeIf { runCatching { Invite.parse(link) }.getOrNull()?.vpn != null }?.consent()
                             if (question == null) {
@@ -187,11 +197,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         noLock = !model.can(Lock.ScreenLock)
                         onPauseOrDispose { }
                     }
-                    val setLock = {
-                        runCatching { context.startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                        Unit
-                    }
+                    val setLock = { setScreenLock(context) }
                     // a first machine's code scanned on the start: read once a screen lock can guard the phone's key
                     LaunchedEffect(firstCode, noLock) {
                         if (firstCode.isNotEmpty()) {
@@ -270,15 +276,20 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             }
         }
         is Session.Locked -> {
+            // each time it is locked: a fingerprint may have been turned on, or the phone started, since the last look
+            LaunchedEffect(Unit) { model.lookAtLock() }
             LaunchedEffect(Unit) { onLocalNetwork { model.unlockByItself() } }
             LockedScreen(
                 session,
-                { lock, password, afterAsking -> onLocalNetwork { model.unlock(lock, password, afterAsking) } },
+                model.lockSeen,
+                // never without a name: the person's, else what the network calls this phone
+                model.whose.ifEmpty { session.membership.name },
+                { lock, password, afterAsking, released -> onLocalNetwork { model.unlock(lock, password, afterAsking, released) } },
                 model::asked,
                 model::forget,
-                { vpnOpen = true },
-                vpnOn = vpn?.seen?.on == true,
-                vpnSilent = vpn?.seen?.quiet == true,
+                // (Android asks once whether Kiwi may be the VPN: that is on the VPN's page)
+                vpn = vpn?.let { v -> LockedVpn(v.seen, { on -> if (!on || v.consent() == null) v.switch(on) else vpnOpen = true }) { vpnOpen = true } },
+                onWaited = model::lookAtLockAgain,
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
                 onRepinSame = model::repinSame,
@@ -1235,6 +1246,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         can = model::can,
                         onSetLock = model::setLock,
                         onLock = { model.lock() },
+                        autoLock = model.autoLock,
+                        onAutoLock = model::autoLockAfter,
+                        onSetScreenLock = { setScreenLock(browser) },
                         onPeople = { navController.navigate("${Destination.More.route}/people") },
                         vpn = vpn?.seen ?: VpnSeen(),
                         onVpn = { navController.navigate("${Destination.More.route}/vpn") },
@@ -1624,4 +1638,10 @@ internal fun machineKind(entry: String): String = when (entry) {
     "node" -> "home"
     "master" -> "rented"
     else -> entry
+}
+
+/** The phone's own page for a screen lock, or where its security settings are. */
+private fun setScreenLock(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }

@@ -571,7 +571,6 @@
     <string name="scan_how">Point the camera at the controller invite\'s QR code.</string>
     <string name="join_link">Controller invite</string>
     <string name="join_name">Name of this phone</string>
-    <string name="join_password">Password (without one: the screen lock)</string>
     <string name="join">Join as controller</string>
 
     <string name="this_phone">This phone</string>
@@ -581,6 +580,52 @@
     <string name="unlock">Unlock Kiwi</string>
     <string name="unlock_title">Unlock Kiwi</string>
     <string name="unlock_what">This phone\'s controller key</string>
+    <string name="locked">Locked</string>
+    <string name="logged_in_as">Logged in as</string>
+    <string name="unlock_short">Unlock</string>
+    <string name="password_or_pin">Password or PIN</string>
+    <string name="problem_too_many_tries">Too many wrong tries. Wait a little.</string>
+    <plurals name="lock_wrong">
+        <item quantity="one">Wrong. 1 more try, then a short wait.</item>
+        <item quantity="other">Wrong. %1$d more tries, then a short wait.</item>
+    </plurals>
+    <string name="lock_waits">Try again in %1$s. Nothing is erased.</string>
+    <string name="wait_seconds">%1$d seconds</string>
+    <string name="wait_minutes">%1$d minutes</string>
+    <string name="finger_restarted">The phone was restarted: your password or PIN first.</string>
+    <string name="finger_changed">Fingerprints changed. Type your password or PIN once.</string>
+    <string name="lock_screen">Screen lock</string>
+    <string name="lock_both_yet">The phone\'s screen lock opens Kiwi too, until you type the password once.</string>
+    <string name="pin_needed">Android took no PIN for this. Unlock with your PIN or pattern.</string>
+    <string name="lock_which">What opens Kiwi?</string>
+    <string name="lock_own">Kiwi\'s password</string>
+    <string name="lock_own_what">Encrypts this phone\'s controller key</string>
+    <string name="lock_own_ask">Use Kiwi\'s password?</string>
+    <string name="lock_own_ask_data">Everything Kiwi keeps stays. Its key is encrypted with your password too.</string>
+    <string name="lock_own_forgotten">Forgotten, this phone has to join again. Your network stays.</string>
+    <string name="lock_android">Android\'s protection</string>
+    <string name="lock_android_what">Opens with the phone\'s screen lock</string>
+    <string name="lock_android_none">This phone has no screen lock yet.</string>
+    <string name="lock_android_set">Set screen lock</string>
+    <string name="lock_android_ask">Use Android\'s protection?</string>
+    <string name="lock_android_ask_data">Everything Kiwi keeps stays, encrypted with a key of the phone.</string>
+    <string name="lock_android_ask_who">Whoever unlocks the phone opens Kiwi. Without a screen lock, you join again.</string>
+    <string name="lock_biometric_after">After a restart: password or PIN</string>
+    <string name="auto_lock">Auto-lock</string>
+    <string name="auto_lock_after">%1$s after leaving Kiwi</string>
+    <string name="auto_lock_once">When the screen locks or Kiwi is closed</string>
+    <string name="auto_lock_never">Never, until Kiwi is closed</string>
+    <string name="auto_lock_at_once">At once</string>
+    <string name="auto_lock_at_once_what">The screen locks or Kiwi is closed</string>
+    <string name="auto_lock_custom">Custom</string>
+    <string name="auto_lock_minutes">Minutes</string>
+    <string name="auto_lock_never_what">Until Kiwi is closed or the phone restarts</string>
+    <string name="auto_lock_counted">Counted from when you leave Kiwi</string>
+    <string name="never">Never</string>
+    <string name="vpn_lock_on">On. Unlock for VPN settings.</string>
+    <string name="vpn_lock_off">Off. Unlock for VPN settings.</string>
+    <string name="vpn_lock_look">Details</string>
+    <string name="vpn_locked">Unlock Kiwi to replace this VPN or take it off this phone.</string>
     <string name="lock_now">Lock now</string>
     <string name="about">About Kiwi</string>
     <string name="licence">Licence</string>
@@ -596,12 +641,7 @@
     <string name="forget">Forget</string>
     <string name="cancel">Cancel</string>
 
-    <string name="lock_password">Password</string>
-    <string name="lock_password_what">Asked for by Kiwi. The phone\'s PIN does not open it.</string>
     <string name="lock_biometric">Fingerprint or face</string>
-    <string name="lock_biometric_what">Alone: the phone\'s PIN does not open it. A new fingerprint turns it off.</string>
-    <string name="lock_screen_lock">Screen lock</string>
-    <string name="lock_screen_lock_what">Whatever unlocks the phone: PIN, pattern, password, fingerprint or face.</string>
     <string name="new_password">New password</string>
     <string name="password_again">Again</string>
     <string name="set">Set</string>
@@ -642,10 +682,6 @@
     <string name="vpn_is_on">The VPN is on.</string>
     <string name="vpn_is_off">The VPN is off.</string>
     <!-- why Kiwi asks to be unlocked -->
-    <string name="kiwi_password">Kiwi\'s password</string>
-    <string name="kiwi_password_what">Set in Kiwi. Not the network password.</string>
-    <string name="why_started">Kiwi was closed. Its controller key is never kept open.</string>
-    <string name="why_idle">Locked: Kiwi was out of sight for over 5 minutes.</string>
     <!-- how what the owner did ended, once, at the foot of the screen -->
     <string name="notice_saved">Saved.</string>
     <string name="notice_saved_applying">Saved. Applying it now.</string>
@@ -726,7 +762,7 @@
     <string name="problem_bad_answer">The control node gave an answer Kiwi does not understand.</string>
     <string name="problem_no_screen_lock">Set a screen lock on the phone first, or a password here.</string>
     <string name="problem_no_biometric">Needs Android 11 and a fingerprint or face set up on the phone.</string>
-    <string name="problem_weak_password">At least 8 characters.</string>
+    <string name="problem_weak_password">At least 6 characters or digits.</string>
     <string name="problem_store_stays_closed">That did not open it. After five wrong ones, wait ten minutes.</string>
     <string name="problem_wrong_password">That is not the password.</string>
     <string name="problem_locked">Unlock Kiwi to go on.</string>

@@ -37,13 +37,19 @@ class VaultProblemTest {
         }
     }
 
-    /** One was added since: the Keystore says "not authenticated" for ever, and Kiwi that this way is gone. */
+    /** A key that cannot be got at all: asked again and again, the owner's yes would change nothing. */
     @Test
-    fun aFingerprintThatWasTakenAndOpensNothingIsGone() {
-        assertEquals(Problem.KeyLost, afterAsking(Lock.Biometric, Problem.Locked, asked = true))
-        assertEquals(Problem.Locked, afterAsking(Lock.Biometric, Problem.Locked, asked = false))
-        assertEquals(Problem.Locked, afterAsking(Lock.ScreenLock, Problem.Locked, asked = true))
-        assertEquals(Problem.NoAnswer, afterAsking(Lock.Biometric, Problem.NoAnswer, asked = true))
+    fun aKeyThatCannotBeGotIsNotAskedForForEver() {
+        for (lock in listOf(Lock.Password, Lock.ScreenLock)) assertEquals(Problem.KeptUnread, vaultProblem(lock, UnrecoverableKeyException()))
+        // the fingerprint has the password beside it, which makes it a new key; an older Kiwi's stands alone
+        assertEquals(Problem.KeyLost, vaultProblem(Lock.Biometric, UnrecoverableKeyException()))
+        assertEquals(Problem.KeptUnread, vaultProblem(Lock.Biometric, UnrecoverableKeyException(), old = true))
+    }
+
+    /** Some Keystores wrap what they mean. */
+    @Test
+    fun whatIsWrappedIsReadToo() {
+        assertEquals(Problem.KeyLost, vaultProblem(Lock.Password, ProviderException(BadPaddingException())))
     }
 
     @Test
