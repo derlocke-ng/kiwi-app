@@ -251,25 +251,32 @@ class SessionViewModelTest {
         }
     }
 
-    @Test
-    fun `the phone from before goes, or it is said why not`() {
-        for ((answer, shown) in listOf(
-            null to "pixel-9",
-            """{"error": "role", "needs": "admin"}""" to "pixel-9 was not removed. An admin can do it.",
-            """{"error": "pixel-9 joined with an invite."}""" to "pixel-9 joined with an invite.",
-        )) FakeControlNode().use { node ->
-            node.loginJoins = true
-            val model = left(node)
-            model.loginAsk("pixel-9", null)
-            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
-            node.loginJoinInAs("pixel-9-2", "pixel-9")
-            until("the question") { model.oldPhone != null }
-            node.removeRefused = answer
-            model.oldPhoneAnswered(true)
-            until("its end: $shown") { model.notice?.id == shown }
-            assertTrue(model.session is Session.In)
-        }
+    /** Logged in beside the same person's older phone, its removal said yes to and [answer]ed (null: it goes): what is said then. */
+    private fun oldPhoneSays(answer: String?, shown: String) = FakeControlNode().use { node ->
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9-2", "pixel-9")
+        until("the question") { model.oldPhone != null }
+        node.controllers["pixel-9"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        node.removeRefused = answer
+        model.oldPhoneAnswered(true)
+        until("its end") { model.notice?.id == shown }
+        assertEquals(answer != null, "pixel-9" in node.controllers)
+        assertTrue(model.session is Session.In)
     }
+
+    @Test
+    fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
+
+    @Test
+    fun `where only an admin may remove the phone from before, that is said`() =
+        oldPhoneSays("""{"error": "role", "needs": "admin"}""", "pixel-9 was not removed. An admin can do it.")
+
+    @Test
+    fun `the control node's own reason for keeping the phone from before is said`() =
+        oldPhoneSays("""{"error": "pixel-9 joined with an invite."}""", "pixel-9 joined with an invite.")
 
     @Test
     fun `a control node without logins for phones leads to the invite, as today`() {
