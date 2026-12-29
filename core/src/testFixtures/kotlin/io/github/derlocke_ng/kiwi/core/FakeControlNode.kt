@@ -204,6 +204,11 @@ class FakeControlNode(
 
     /** A control node that has the page's form for it only; and why it takes no key at this moment, the right one neither. */
     var recoverByForm = false
+
+    /** The public key of the phone that may open the store with its own key, what it is handed, and what came back. */
+    var tapFor: String? = null
+    var tapText: (gen: String) -> String = { "kiwi-store-open\nstore\n$it\n${"a".repeat(64)}\n" }
+    val tapSent = mutableListOf<String>()
     var recoverRefused: String? = null
     var recoveryAnswer = 200 to """{"changed": true}"""
     var recoveryAsked = ""
@@ -513,6 +518,19 @@ class FakeControlNode(
                     pagePassword = text("new").orEmpty()
                     storeLocked = false
                     x.sendText(200, """{"changed": true}""")
+                }
+                return@createContext
+            }
+            if (tapFor != null && x.requestURI.path == "/api/store/open") {
+                val gen = "0123456789abcdef0123456789abcdef"
+                if (x.requestMethod == "GET") {
+                    val out = ByteArrayOutputStream()
+                    val to = tapFor!!
+                    Age.encryptStream(listOf(if (to.startsWith("age1pq1")) MlKem768X25519Recipient.decode(to) else X25519Recipient.decode(to)), ByteArrayInputStream(tapText(gen).toByteArray()), out, false)
+                    x.send(200, "gen" to gen, "blob" to Base64.getEncoder().encodeToString(out.toByteArray()))
+                } else {
+                    tapSent += raw
+                    if ("a".repeat(64) in raw && gen in raw) { storeLocked = false; x.sendText(200, """{"open": true}""") } else x.send(403, "error" to "The store did not open.")
                 }
                 return@createContext
             }

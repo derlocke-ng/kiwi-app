@@ -752,11 +752,24 @@ private fun StoreClosedCard(onOpen: () -> Unit, modifier: Modifier = Modifier.pa
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.store_closed_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.store_closed_text), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onOpen) { Text(stringResource(R.string.store_closed_open)) }
+            val way = LocalStoreWay.current
+            Text(
+                stringResource(
+                    when (way) {
+                        io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key -> R.string.store_closed_key
+                        io.github.derlocke_ng.kiwi.core.StoreTap.Way.Password -> R.string.store_closed_text
+                        io.github.derlocke_ng.kiwi.core.StoreTap.Way.Others -> R.string.store_closed_others
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (way != io.github.derlocke_ng.kiwi.core.StoreTap.Way.Others) Button(onClick = onOpen) { Text(stringResource(R.string.store_closed_open)) }
         }
     }
 }
+
+/** What opens the closed store from this phone, for every screen that says that it is closed. */
+internal val LocalStoreWay = androidx.compose.runtime.compositionLocalOf { io.github.derlocke_ng.kiwi.core.StoreTap.Way.Password }
 
 /**
  * The network password, to open the closed secret store. Typed only, never kept, and the
