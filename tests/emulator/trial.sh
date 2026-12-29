@@ -320,6 +320,17 @@ keyboard() {
   say "      keyboard open: $(adb shell dumpsys input_method | grep -o 'mInputShown=[a-z]*' | head -1), Save at $(U ls | grep -E "'Save( and apply)?'" | head -2 | tr '\n' ' ') of $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)"
   adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0
 }
+# the control node says the same for another key, for too many tries and for an age that did not answer: which one it was
+why_not_recovery() {
+  local listed typed; listed=$($P exec kiwi-node sh -c "grep -A1 '^# recovery' /fleet/secrets.recipients | grep ^age1 | tail -1")
+  typed=$(echo "$RECOVERY" | $P exec -i kiwi-node age-keygen -y 2>&1 | tail -1)
+  case $typed in "$listed") say "      the key typed is the one on the control node's list";; age1*) say "      the control node's list has another recovery key";; *) say "      age-keygen: ${typed:0:120}";; esac
+  $P exec kiwi-node tail -n 12 /fleet/control/audit.jsonl | python3 -c 'import json, sys
+for x in sys.stdin:
+    try: d = json.loads(x)
+    except ValueError: continue
+    print("      audit:", *[str(v)[:70] for k, v in d.items() if k in ("at", "time", "when", "user", "action", "what", "address")])' | tee -a "$W/report.txt"
+}
 forgotten_password() {
   net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
   until_seen "Open the secret store" 60 || return 1
@@ -327,7 +338,7 @@ forgotten_password() {
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
   typed 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
-  gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || return 1
+  gone_from "New network password" 40 && gone_from "The secret store is closed" 40 || { why_not_recovery; return 1; }
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 
