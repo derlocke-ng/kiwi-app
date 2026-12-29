@@ -56,7 +56,7 @@ class ProvisionTest {
         FakeControlNode().use { node ->
             val api = ControlApi(node.url, node.ca.pem)
             for ((answer, problem) in listOf(
-                """{"error": "role", "needs": "admin", "closed": true}""" to Problem.StoreClosed, """{"error": "role", "needs": "admin", "closed": false}""" to Problem.AdminOnly,
+                """{"error": "role", "needs": "admin", "closed": true}""" to Problem.StoreClosed, """{"error": "the secret store is closed", "closed": true}""" to Problem.StoreClosed, """{"error": "role", "needs": "admin", "closed": false}""" to Problem.AdminOnly,
                 """{"error": "role", "needs": "operator"}""" to Problem.OperatorOnly,
             )) {
                 node.tapRefused = answer
