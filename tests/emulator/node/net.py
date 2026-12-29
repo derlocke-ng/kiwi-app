@@ -123,6 +123,12 @@ def backup():
         open("/io/network.tar", "wb").write(a.read())
 
 
+def offsite():
+    """That network backup as its offsite storage gets it, encrypted once more for the recovery key: kiwi-server's own function."""
+    from kiwiserver import backup as mod
+    open("/io/offsite.age", "wb").write(mod.for_offsite("/fleet", open("/io/network.tar", "rb").read()))
+
+
 def spare():
     """The spare's copy of the network, laid where kiwi-server puts it: its own functions, only SSH is left out."""
     from kiwiserver import charge, spare as mod
@@ -188,4 +194,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)

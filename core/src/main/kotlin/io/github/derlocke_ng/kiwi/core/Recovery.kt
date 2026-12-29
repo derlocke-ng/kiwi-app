@@ -10,6 +10,22 @@ object Recovery {
 
     fun looksRight(recovery: String): Boolean = tidy(recovery).startsWith("AGE-SECRET-KEY-")
 
+    /** Whether every character is there and right: such a key ends with a checksum of its own. */
+    fun whole(recovery: String): Boolean = looksRight(recovery) && runCatching { AgeKey.of(tidy(recovery)) }.isSuccess
+
+    /** As long as a whole key and still none: a character is wrong. */
+    fun mistyped(recovery: String): Boolean = tidy(recovery).let { it.length >= (if (it.startsWith("AGE-SECRET-KEY-PQ-")) 77 else 74) && looksRight(it) && !whole(it) }
+
+    /** The recovery key in a scanned code, as Kiwi prints it (the key itself, nothing beside it); null where it is none. */
+    fun scanned(text: String): String? = tidy(text).takeIf { it.length <= 200 && whole(it) }
+
+    /** The key in groups of four, to read and to type: its start is one word, as age writes it. */
+    fun grouped(recovery: String): String {
+        val key = tidy(recovery)
+        val start = key.lastIndexOf("-1") + 2
+        return if (start < 2) key else (listOf(key.take(start)) + key.drop(start).chunked(4)).joinToString(" ")
+    }
+
     /**
      * A new network password with the [recovery] key in place of the forgotten one: the page's own form (`POST /recover`), which
      * opens the secret store too. Sent on: done. The form once more: the key is not this network's ([Problem.WrongRecoveryKey]).

@@ -215,6 +215,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             restore = restoring,
                             onBackup = model::firstRunBackup,
                             onRestore = model::firstRunRestore,
+                            onRestoreFrom = model::firstRunRestoreFrom,
+                            onStopAsking = model::firstRunStopAsking,
                             onOpenPage = { model.firstRun.starter?.let { browse(it.url) } },
                         )
                     } else {

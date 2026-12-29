@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -1151,10 +1152,59 @@ class PicturesTest {
         ),
     )
 
+    private fun fetching(way: RestoreWay, page: Int = 0, change: (io.github.derlocke_ng.kiwi.FirstRunState) -> io.github.derlocke_ng.kiwi.FirstRunState = { it }): @Composable () -> Unit = {
+        RestoreNetwork(
+            change(io.github.derlocke_ng.kiwi.FirstRunState(starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)))),
+            "Pixel 9", {}, { _, _ -> }, { _, _, _, _, _ -> }, {}, {}, {}, startWay = way, startAt = page,
+        )
+    }
+
+    @Test
+    fun restoreWhere() = picture("restore-1-where", content = fetching(RestoreWay.Where))
+
+    @Test
+    fun restoreMachine() = picture("restore-2-machine", content = fetching(RestoreWay.Machine) { it.copy(wrong = mapOf("copy-unreachable" to "203.0.113.40 does not answer on port 22.")) })
+
+    @Test
+    fun restoreMachinePhone() = picture("restore-3-machine-phone", content = fetching(RestoreWay.Machine, 1) { it.copy(busy = true) })
+
+    @Test
+    fun restoreOffsite() = picture("restore-4-offsite", content = fetching(RestoreWay.Offsite))
+
+    @Test
+    fun restoreSameServer() = picture(
+        "restore-5-same-server",
+        content = fetching(RestoreWay.Offsite) { it.copy(hostKeys = listOf("SHA256:q3Zb9mXeT1vL0aRkYc7NuW5dHs2Pf8GjK4tQ6yEoB1c (ED25519)", "SHA256:Lw7Hn2VxR9pTz5KmD0sJf3YbUc8GeA6iXo1NqP4rWtE (RSA)")) },
+    )
+
+    @Test
+    fun restoreOffsitePhone() = picture("restore-6-offsite-phone", content = fetching(RestoreWay.Offsite, 1))
+
+    @Test
+    fun restoreUnsigned() = picture("restore-7-unsigned", content = fetching(RestoreWay.Offsite) { it.copy(wrong = mapOf("unsigned-copy" to "x")) })
+
+    @Test
+    fun restoreAsking() = picture("restore-8-asking", content = fetching(RestoreWay.Machine, 1) { it.copy(busy = true, asking = true) })
+
+    /** The paper a recovery key is printed on: a sheet of A4 at two pixels a point. */
+    @Test
+    fun recoveryPaper() = picture("recovery-paper") {
+        val sheet = androidx.compose.runtime.remember {
+            androidx.core.graphics.createBitmap(1190, 1684).also { b ->
+                val canvas = android.graphics.Canvas(b).apply { scale(2f, 2f) }
+                drawRecoveryPaper(
+                    canvas, 595f, 842f, "AGE-SECRET-KEY-PQ-1QQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSN7ZUY2YQSZZQQQSYQCYQ5RQWZQ",
+                    PaperWords("Kiwi recovery key", "It opens this network's backups and its secret store.", "Keep it like a passport, apart from the phone.", "Whoever has this code or paper can open your network's secrets.", "Printed on 29 December 2026", "Network:", "An older recovery key opens only older network backups."),
+                )
+            }.asImageBitmap()
+        }
+        androidx.compose.foundation.Image(sheet, null, Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+    }
+
     private fun restoring(page: Int, change: (io.github.derlocke_ng.kiwi.FirstRunState) -> io.github.derlocke_ng.kiwi.FirstRunState): @Composable () -> Unit = {
         RestoreNetwork(
             change(io.github.derlocke_ng.kiwi.FirstRunState(starter = io.github.derlocke_ng.kiwi.core.Starter("https://192.168.1.30", ByteArray(32)))),
-            "Pixel 9", {}, { _, _ -> }, { _, _, _, _, _ -> }, {}, {}, {}, startAt = page,
+            "Pixel 9", {}, { _, _ -> }, { _, _, _, _, _ -> }, {}, {}, {}, startWay = RestoreWay.File, startAt = page,
         )
     }
 

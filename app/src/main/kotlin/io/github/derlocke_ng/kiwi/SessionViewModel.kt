@@ -42,7 +42,9 @@ import io.github.derlocke_ng.kiwi.core.MachineTable
 import io.github.derlocke_ng.kiwi.core.Membership
 import io.github.derlocke_ng.kiwi.core.Network
 import io.github.derlocke_ng.kiwi.core.Phone
+import io.github.derlocke_ng.kiwi.core.PhoneKeys
 import io.github.derlocke_ng.kiwi.core.Problem
+import io.github.derlocke_ng.kiwi.core.BackupAt
 import io.github.derlocke_ng.kiwi.core.Backups
 import io.github.derlocke_ng.kiwi.core.Change
 import io.github.derlocke_ng.kiwi.core.Snapshots
@@ -212,6 +214,10 @@ data class FirstRunState(
     /** The network backup chosen to restore a network from; [unread]: the file chosen could not be read. */
     val backup: io.github.derlocke_ng.kiwi.core.NetworkBackup? = null,
     val unread: Boolean = false,
+    /** The host keys an SFTP server shows, while a person has yet to compare them with its provider's. */
+    val hostKeys: List<String> = emptyList(),
+    /** The connection broke while the machine restored: Kiwi asks it how that ended. */
+    val asking: Boolean = false,
 )
 
 /** A download of install media to the phone: how far, and how it ended. */
@@ -315,6 +321,12 @@ class SessionViewModel @JvmOverloads constructor(
 
         /** A join waits for a yes this long at most: the invite's fifteen minutes, and a little. */
         const val JOIN_WAITS_MS = 16 * 60 * 1000L
+
+        /** After a cut connection a restoring machine is asked so often, five seconds apart: as long as a restore may take. */
+        const val RESTORE_LOOKS = 180
+
+        /** The control page starting anew may refuse this phone so often before its word counts. */
+        const val RESTORE_REFUSED = 12
         const val JOIN_ASK_EVERY_S = 3
         const val APP_LOG = 100
         const val PERSON_ASK_MS = 5_000L
@@ -2716,8 +2728,10 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             firstRun = try {
                 io { FirstRun.codeOk(api, code) }
+                // what comes next may ask the machine again
+                firstRun = firstRun.copy(busy = false)
                 then()
-                firstRun.copy(busy = false)
+                firstRun
             } catch (e: SetupRefused) {
                 firstRun.copy(busy = false, wrong = e.wrong)
             } catch (e: KiwiException) {
@@ -2870,32 +2884,93 @@ class SessionViewModel @JvmOverloads constructor(
         }
         firstRun = firstRun.copy(busy = true, problem = null, detail = null, wrong = emptyMap())
         viewModelScope.launch {
-            var key = AgeKey.new()
-            fun once() = FirstRun.restore(api, code, backup, opens, password, name, key, unsigned)
-            firstRun = try {
-                val made = io {
+            broughtBack(starter, name) {
+                io {
+                    val keys = PhoneKeys()
                     try {
-                        once()
+                        FirstRun.restore(api, code, backup, opens, password, name, keys.classic, unsigned, other = keys.combined)
                     } catch (e: RestoreRefused) {
-                        // the network's keys are of the other kind, which only its backup knows: this phone's key made so
+                        // the network's keys are of the other kind, which only its backup knows, and an older kiwi-server takes one key
                         if (e.reason != "controller-key") throw e
-                        key = AgeKey.new(true)
-                        once()
+                        FirstRun.restore(api, code, backup, opens, password, name, keys.combined, unsigned)
                     }
                 }
-                madeKey = key
-                madePassword = null
-                madeName = made.controller ?: name
-                val kept = runCatching { io { phone.keep(membershipOf(starter, made, madeName), key, null) } }.isSuccess
-                firstRun.copy(busy = false, made = made, kept = kept, backup = null).also { firstRunForget() }
-            } catch (e: RestoreRefused) {
-                firstRun.copy(busy = false, wrong = mapOf(e.reason to e.said))
-            } catch (e: KiwiException) {
-                firstRun.copy(busy = false, problem = e.told(), detail = e.detail)
             }
-            // it keeps the recovery key it had: nothing to write down
-            if (firstRun.made?.recoveryKey?.isEmpty() == true) firstRunDone()
         }
+    }
+
+    private var bringingBack: kotlinx.coroutines.Job? = null
+
+    /**
+     * The network back from where its backup is ([from]): the first machine fetches it, which takes minutes. An SFTP
+     * server nobody confirmed yet: its host keys come first ([FirstRunState.hostKeys]). A connection that breaks is no
+     * failure: the machine goes on, and Kiwi asks it how that ended.
+     */
+    fun firstRunRestoreFrom(code: String, from: BackupAt, opens: String, name: String) {
+        val api = starterApi() ?: return
+        val starter = firstRun.starter ?: return
+        if (firstRun.busy) return
+        if (!vault.can(Lock.ScreenLock)) {
+            firstRun = firstRun.copy(problem = Problem.NoScreenLock, detail = null)
+            return
+        }
+        firstRun = firstRun.copy(busy = true, asking = false, hostKeys = emptyList(), problem = null, detail = null, wrong = emptyMap())
+        bringingBack = viewModelScope.launch {
+            broughtBack(starter, name) {
+                val keys = io { PhoneKeys() }
+                val made = try {
+                    io { FirstRun.restoreFrom(api, code, from, opens, name, keys) }
+                } catch (e: KiwiException) {
+                    if (e.problem != Problem.NoAnswer) throw e
+                    firstRun = firstRun.copy(asking = true)
+                    howItEnded(api, starter, name, keys) ?: throw e
+                }
+                // the network is back, and only its answer for this phone went wrong: asked for once more
+                if (made.token == null) runCatching { io { FirstRun.cameBack(api, starter, name, keys) } }.getOrNull() ?: made else made
+            }
+        }
+    }
+
+    /** Asks the machine every few seconds, as long as a restore may take; null: it never said. */
+    private suspend fun howItEnded(api: ControlApi, starter: Starter, name: String, keys: PhoneKeys): Made? {
+        var refused = 0
+        repeat(RESTORE_LOOKS) {
+            try {
+                io { FirstRun.cameBack(api, starter, name, keys) }?.let { return it }
+                refused = 0
+            } catch (e: KiwiException) {
+                // the control page starts anew as the network comes back: what it says in that moment is no last word
+                if (e.problem != Problem.NoAnswer && ++refused > RESTORE_REFUSED) throw e
+            }
+            delay(5_000)
+        }
+        return null
+    }
+
+    /** The owner waits no longer: the machine may still bring the network back, and says so on its page. */
+    fun firstRunStopAsking() {
+        if (!firstRun.asking) return
+        bringingBack?.cancel()
+        firstRun = firstRun.copy(busy = false, asking = false, problem = Problem.NoAnswer, detail = null)
+    }
+
+    /** What a restore ends with, whichever way it went: this phone a controller of the network, or why not. */
+    private suspend fun broughtBack(starter: Starter, name: String, restore: suspend () -> Made) {
+        firstRun = try {
+            val made = restore()
+            val key = made.key ?: throw KiwiException(Problem.BadAnswer)
+            madeKey = key
+            madePassword = null
+            madeName = made.controller ?: name
+            val kept = runCatching { io { phone.keep(membershipOf(starter, made, madeName), key, null) } }.isSuccess
+            firstRun.copy(busy = false, asking = false, made = made, kept = kept, backup = null).also { firstRunForget() }
+        } catch (e: RestoreRefused) {
+            firstRun.copy(busy = false, asking = false, hostKeys = e.fingerprints, wrong = if (e.reason == "offsite-confirm") emptyMap() else mapOf(e.reason to e.said))
+        } catch (e: KiwiException) {
+            firstRun.copy(busy = false, asking = false, problem = e.told(), detail = e.detail)
+        }
+        // it keeps the recovery key it had: nothing to write down. What went wrong with this phone's part is read first
+        if (firstRun.made?.let { it.recoveryKey.isEmpty() && it.error.isEmpty() } == true) firstRunDone()
     }
 
     /**

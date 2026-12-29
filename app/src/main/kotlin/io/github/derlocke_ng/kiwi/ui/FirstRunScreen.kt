@@ -83,13 +83,15 @@ fun FirstRunScreen(
     onBackup: (android.net.Uri) -> Unit = {},
     onRestore: (code: String, opens: String, password: String, name: String, unsigned: Boolean) -> Unit = { _, _, _, _, _ -> },
     onOpenPage: () -> Unit = {},
+    onRestoreFrom: (code: String, from: io.github.derlocke_ng.kiwi.core.BackupAt, opens: String, name: String) -> Unit = { _, _, _, _ -> },
+    onStopAsking: () -> Unit = {},
 ) {
     var restoring by rememberSaveable { mutableStateOf(restore) }
     when {
         state.made != null -> Recovery(state, onDone)
         state.compare != null -> Compare(state.compare, onSame)
         state.form == null -> Find(state, onAt, noLock, onSetLock)
-        restoring -> RestoreNetwork(state, model, onBackup, onCode, onRestore, { restoring = false }, onOpenPage, onSetLock)
+        restoring -> RestoreNetwork(state, model, onBackup, onCode, onRestore, { restoring = false }, onOpenPage, onSetLock, onFrom = onRestoreFrom, onStopAsking = onStopAsking)
         else -> Questions(state, model, onMake, onHoster, onAgain, onCode, onSetLock) { restoring = true }
     }
 }
@@ -108,14 +110,14 @@ internal fun LockFirst(onSetLock: () -> Unit) {
 
 /** The setup code from the machine's screen: typed first, and again where it was wrong. */
 @Composable
-internal fun CodeField(code: String, wrong: String?, enabled: Boolean, onCode: (String) -> Unit) {
+internal fun CodeField(code: String, wrong: String?, enabled: Boolean, what: Int = R.string.first_code_what, onCode: (String) -> Unit) {
     KeepOutOfScreenshots()
     OutlinedTextField(
         value = code,
         onValueChange = { onCode(it.trim()) },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.first_code)) },
-        supportingText = { Text(wrong ?: stringResource(R.string.first_code_what)) },
+        supportingText = { Text(wrong ?: stringResource(what)) },
         isError = wrong != null,
         enabled = enabled,
         singleLine = true,
@@ -280,6 +282,19 @@ private fun Questions(
     }
 }
 
+/** This phone's name as a controller. */
+@Composable
+internal fun PhoneName(name: String, wrong: String?, enabled: Boolean, onName: (String) -> Unit) = OutlinedTextField(
+    value = name,
+    onValueChange = onName,
+    modifier = Modifier.fillMaxWidth(),
+    label = { Text(stringResource(R.string.join_name)) },
+    supportingText = wrong?.let { { Text(it) } },
+    isError = wrong != null || !isControllerName(name),
+    enabled = enabled,
+    singleLine = true,
+)
+
 /** This phone's name as a controller, and the network password twice: the last page of a first run and of a restore. */
 @Composable
 internal fun PhoneAndPassword(
@@ -295,16 +310,7 @@ internal fun PhoneAndPassword(
     label: Int = R.string.first_password,
 ) {
     KeepOutOfScreenshots()
-    OutlinedTextField(
-        value = name,
-        onValueChange = onName,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.join_name)) },
-        supportingText = nameWrong?.let { { Text(it) } },
-        isError = nameWrong != null || !isControllerName(name),
-        enabled = enabled,
-        singleLine = true,
-    )
+    PhoneName(name, nameWrong, enabled, onName)
     OutlinedTextField(
         value = password,
         onValueChange = onPassword,

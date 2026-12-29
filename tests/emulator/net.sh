@@ -1,9 +1,9 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.447.0}
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.449.0}
 IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
-N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14
+N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 net() { $P exec -e PW="$PW" kiwi-node python3 /io/net.py "$@"; }
@@ -66,7 +66,11 @@ real_master() {
 has_new() { local n; n=$($P exec kiwi-node python3 -c 'import json;print(json.load(open("/fleet/secrets/rotation.json"))["wireguard"]["cobbler"]["new"])'); [ "$($P exec kiwi-a wg show wg0 public-key)" = "$n" ]; }
 new_configs() { $P exec kiwi-a wg show wg0 public-key > "$W/io/a.pub"; config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"; }
 # (the control node's container is made anew with each version: it is told anew where the master is)
-master_named() { $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts || echo '$A cobbler.papaya.home cobbler' >> /etc/hosts"; }
+# and its SSH host key is the one on record: this master was never installed by it
+master_named() {
+  $P exec kiwi-node sh -c "grep -q cobbler.papaya.home /etc/hosts || echo '$A cobbler.papaya.home cobbler' >> /etc/hosts
+    k=/fleet/secrets/known_hosts; [ ! -f \$k ] || ssh-keygen -R cobbler.papaya.home -f \$k >/dev/null 2>&1; ssh-keyscan cobbler.papaya.home 2>/dev/null >> \$k; chmod 600 \$k"
+}
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
@@ -99,5 +103,14 @@ spare() {
 }
 # the network lost but for its backup and its recovery key ($W/io), and a new first machine at the same address
 lost() { net backup && $P rm -f kiwi-node >/dev/null && mv "$W/fleet" "$W/fleet-lost" && mkdir "$W/fleet" && node $NEW first; }
+# the offsite storage of the network, lost with every machine: an SFTP account with its newest network backup, which answers
+# slowly (six seconds before each session), so that there is a restore to cut off
+offsite() {
+  net offsite && $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -v "$W/io:/io:ro" kiwi-trial-master sleep 36000 >/dev/null &&
+    $P exec -e STORAGE="$1" kiwi-store sh -c 'adduser -D u1 && echo "u1:$STORAGE" | chpasswd && install -d -o u1 /home/u1/kiwi/network && install -o u1 /io/offsite.age /home/u1/kiwi/network/20261229T000000Z.age &&
+      printf "#!/bin/sh\nsleep 6\nexec /usr/lib/ssh/sftp-server\n" > /slow && chmod 755 /slow &&
+      printf "Port 22\nPasswordAuthentication yes\nSubsystem sftp /slow\n" > /sshd.conf && /usr/sbin/sshd -f /sshd.conf'
+}
+host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
-down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }

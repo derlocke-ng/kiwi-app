@@ -117,7 +117,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   opened again it gets a new one (until 23 Dec 2026 Kiwi locked itself there after ten minutes on the screen). Unlocking, 3 seconds of silence show
   the unlock kit's machines while the login goes on (`awayMeanwhile`). The lock screen says why it asks (`Session.Why`).
 - **A recovery key nobody wrote down** (`recoveryOpen`): Kiwi ended while it showed a new network's; it is kept nowhere, so Home
-  leads to a new one.
+  leads to a new one. Where one is shown it has its QR code and Print… (`RecoveryPaper`, the key itself and nothing beside it), where one is
+  asked for it is scanned or typed (`RecoveryKeyField`; its own checksum says when a character is wrong).
 - **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
   seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
   one at a time, given up after ten seconds; a linked network's CA counts for no domain of the Internet
@@ -288,6 +289,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A lost network comes back from the phone** (`RestoreNetwork`, `FirstRun.restore`; `POST /api/setup/restore`, after kiwi-server
   2.421.0): on a first machine, from its network backup and recovery key. What is refused is known by `reason` (`RestoreRefused`); the
   phone's key is made anew where the network's keys are of the other kind. No role after it: the network password says whose phone it is.
+  Or the first machine fetches the backup itself (kiwi-server 2.449, `RestoreFetched`, `FirstRun.restoreFrom`): from another machine of
+  the network (`/api/setup/fetch`, its password stays) or the offsite storage (`/api/setup/offsite`, a new password). An SFTP server's host
+  key is compared by a person before anything secret is sent. Both kinds of the phone's key go along (`PhoneKeys`), so it is fetched once.
+  It takes minutes: a connection that breaks is no failure, Kiwi asks how it ended (`cameBack`). A backup without a signature opens from a file only.
 - **Every area is the control page's place** (kiwi-server 632): a place path asked with
   `Accept: application/json` answers ui.py's place ({key, title, sub, back, hero, tabs, menu, parts}) with
   `acts` (what each `do` and `go` is on the page: {href}, {post, fields, confirm}, {copy}, {get}, or null:
@@ -519,7 +524,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
 - **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
-  beside it a lost network restored from the phone (`trial.sh APK restore`);
+  beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); the CA rotated while Kiwi is closed (`rotate`), a
   master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS

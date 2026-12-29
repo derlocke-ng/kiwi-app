@@ -1,7 +1,8 @@
 #!/bin/bash
 # trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
-# With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine.
+# With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine; with
+# "restore-offsite" from its offsite storage, which that machine asks itself, and the phone's connection breaks meanwhile.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
 # With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
@@ -244,7 +245,7 @@ through() { adb shell "ping -c 1 -W 2 10.162.0.9" | grep -q " 0% packet loss"; }
 until_new() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && { sleep 3; ! through && return 0; }; sleep 2; done; say "HARNESS the master did not take the new key"; return 1; }
 # the master takes the new key, and the phone has to follow by itself within MOST seconds
 switched() {
-  net wireguard switch && until_new || return 1
+  net wireguard switch || { say "HARNESS the control node did not switch the master's key"; return 1; }; until_new || return 1
   local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after the switch"
 }
@@ -256,7 +257,7 @@ away() { sudo iptables -I OUTPUT -d $N -j DROP; }
 home() { while sudo iptables -D OUTPUT -d $N -j DROP 2>/dev/null; do :; done; }
 cut_off() {
   $P exec kiwi-b ip link set wg0 down; adb shell input keyevent 3; away; sleep 2; through || { say "HARNESS away, the VPN does not carry"; home; return 1; }
-  net wireguard && net wireguard switch || { home; return 1; }
+  net wireguard && net wireguard switch || { say "HARNESS the control node did not switch the master's key"; home; return 1; }
   local i; for i in 1 2 3 4 5 6 7 8 9 10; do has_new && break; sleep 2; done; has_new || { say "HARNESS the master did not take the new key"; home; return 1; }
   sleep 90; ! through || { home; return 1; }
 }
@@ -300,7 +301,7 @@ machine_menu() {
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
 new_recovery_key() {
   menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
-  RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9-]+" | head -1); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
   U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
 }
@@ -315,10 +316,8 @@ forgotten_password() {
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 
-# a phone with a screen lock, just opened with it, and Kiwi's way to the lost network: a wrong recovery key first
-restore() {
-  local key wrong new code; key=$(cat "$W/io/recovery.key"); new=$(openssl rand -hex 7); code=$(setup_code)
-  wrong=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(False)[0])"); echo "::add-mask::$key"; echo "::add-mask::$new"
+# a phone with a screen lock, just opened with it, and Kiwi at the new first machine, asking where the lost network's backup is
+at_first_machine() {
   adb install "$1" >/dev/null && adb push -q "$W/io/network.tar" /sdcard/Download/fleet-papaya.tar || return 1
   quiet_notes
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
@@ -327,18 +326,47 @@ restore() {
   reach "Start a new network"; sleep 2; U shot restore-start; reach "Restore a network"; sleep 2
   U edit 0 ""; adb shell "input keyevent 123; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do input keyevent 67; done"; adb shell input text "$N:8743"; adb shell input keyevent 4; sleep 1
   U tap Connect; until_seen "Is it this machine?" 30 || return 1
-  U tap Same; until_seen "Network backup" 30 || return 1
+  U tap Same; until_seen "Where is its network backup?" 30 && U shot restore-where
+}
+# from a file, a wrong recovery key first
+restore() {
+  local key wrong new code; key=$(cat "$W/io/recovery.key"); new=$(openssl rand -hex 7); code=$(setup_code)
+  wrong=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(False)[0])"); echo "::add-mask::$key"; echo "::add-mask::$new"
+  at_first_machine "$1" || return 1
+  U tap "A file"; until_seen "Choose…" 30 || return 1
   U tap "Choose…"; sleep 4; U tap "[Show roots]"; sleep 2; U tap Downloads; sleep 3; U shot restore-choose; U tap fleet-papaya.tar; until_seen "Setup code" 20 && U has fleet-papaya.tar || return 1
-  U edit 0 "$code"; adb shell input keyevent 4; sleep 1; U edit 1 "$wrong"; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  U edit 0 "$code"; adb shell input keyevent 4; sleep 1; U tap Type; sleep 1; U edit 1 "$wrong"; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
   U edit 1 "$new"; adb shell input keyevent 4; sleep 1; U edit 2 "$new"; adb shell input keyevent 4; sleep 1; reach "Restore network"
   until_seen "does not open this network backup" 40 || return 1
   say "      a wrong recovery key: said beside its field"
-  typed 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
-  reach "Restore network"; until_seen "You are in" 90 || return 1
+  U tap Change -1; sleep 1; typed 1 "$key" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 3
+  reach "Restore network"; back_again "$new"
+}
+# the network is back, and this phone waits for its person
+back_again() {
+  local new=$1; until_seen "You are in" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
   until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
+}
+# from the offsite storage: its host key compared with the storage's own, and the phone without any network for a while in the middle
+restore_offsite() {
+  local new code storage; new=$(openssl rand -hex 7); code=$(setup_code); storage=$2; echo "::add-mask::$new"; echo "::add-mask::$(cat "$W/io/recovery.key")"
+  at_first_machine "$1" || return 1
+  U tap "Offsite storage"; until_seen "Offsite URL" 30 || return 1
+  local i=0 what; for what in "$code" "sftp://$STORE/kiwi" u1 "$storage"; do typed $i "$what" || return 1; adb shell input keyevent 4; sleep 1; i=$((i + 1)); done
+  adb shell input swipe 540 1450 540 450 300; sleep 1; U tap Type; sleep 1
+  # (the fields further up may be off the screen now: the key's is the last one)
+  typed -1 "$(cat "$W/io/recovery.key")" || return 1; adb shell input keyevent 4; sleep 1; reach Next
+  until_seen "Same server?" 40 && U shot restore-host-key && U has "$(host_key)" || return 1
+  say "      the storage's own host key is the one Kiwi shows"
+  U tap Same; sleep 2; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Restore network"; sleep 4; adb shell "svc wifi disable; svc data disable"
+  until_seen "Connection lost" 40 || { adb shell "svc wifi enable; svc data enable"; return 1; }
+  U shot restore-cut; sleep 5; adb shell "svc wifi enable; svc data enable"
+  say "      the phone lost its network while the machine restored, and has it again"
+  back_again "$new"
 }
 # the controller laptop-2 is in the backup, and is left out as one that was removed since
 restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U tap laptop-2; sleep 1; U shot restore-publish; U tap Publish; gone_from "Restored from a network backup" 40 && U shot restore-published && ! net ask GET /api/me >/dev/null 2>&1; }
@@ -392,6 +420,13 @@ if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
   [ $bad = 0 ] && check "the restored network is published" restored_publish
+  ended
+fi
+if [ "$2" = restore-offsite ]; then
+  storage=$(openssl rand -hex 7); echo "::add-mask::$storage"
+  # (the storage's copy is made while the network still stands)
+  lan_names && net backup && offsite "$storage" && lost || exit 1
+  check "a lost network comes back from its offsite storage" restore_offsite "$1" "$storage"
   ended
 fi
 lan_names || exit 1

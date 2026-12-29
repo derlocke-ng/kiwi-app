@@ -2,6 +2,9 @@ package io.github.derlocke_ng.kiwi
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import io.github.derlocke_ng.kiwi.core.Starter
+import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.BackupAt
 import io.github.derlocke_ng.kiwi.core.FakeControlNode
 import io.github.derlocke_ng.kiwi.core.FakeVault
 import io.github.derlocke_ng.kiwi.core.Lock
@@ -60,6 +63,44 @@ class SessionViewModelTest {
             until("the login") { model.session is Session.In }
             model.lock()
             assertTrue(model.session is Session.Locked)
+        }
+    }
+
+    /** Kiwi before any network, at the first machine [node] whose QR code it scanned. */
+    private fun atFirstMachine(node: FakeControlNode): SessionViewModel {
+        node.setupForm = javaClass.getResource("/setup/steps.json")!!.readText()
+        val model = SessionViewModel(app, SavedStateHandle(), FakeVault())
+        model.firstRunAt(Starter(node.url, ControlApi(node.url, null).certificateSha256()).code())
+        until("the first machine") { model.firstRun.form != null && !model.firstRun.busy }
+        return model
+    }
+
+    @Test
+    fun `a network fetched from its offsite storage asks for the host key first, and the phone is in`() {
+        FakeControlNode().use { node ->
+            val model = atFirstMachine(node)
+            fun restore(hostKey: String) =
+                model.firstRunRestoreFrom("abcd-1234", BackupAt.Offsite("sftp://u1.storage.example/kiwi", "u1", "storage", "a new password", hostKey), "AGE-SECRET-KEY-1RIGHT", "pixel")
+            restore("")
+            until("the host key") { model.firstRun.hostKeys.isNotEmpty() && !model.firstRun.busy }
+            assertTrue(model.firstRun.wrong.isEmpty())
+            restore("SHA256:another")
+            until("the refusal") { "offsite-host-key" in model.firstRun.wrong }
+            assertTrue(model.firstRun.hostKeys.isEmpty())
+            restore("SHA256:right (ED25519)")
+            until("the login") { model.session is Session.In }
+        }
+    }
+
+    @Test
+    fun `a restore whose connection breaks is asked for until the network is back`() {
+        FakeControlNode().use { node ->
+            node.restoreCut = 2
+            val model = atFirstMachine(node)
+            model.firstRunRestoreFrom("abcd-1234", BackupAt.Machine("203.0.113.40", "a long password"), "AGE-SECRET-KEY-1RIGHT", "pixel")
+            until("the question") { model.firstRun.asking }
+            until("the login") { model.session is Session.In }
+            assertEquals(1, node.fetches.size)
         }
     }
 

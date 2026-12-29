@@ -4,22 +4,22 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,13 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.FirstRunState
 import io.github.derlocke_ng.kiwi.R
+import io.github.derlocke_ng.kiwi.core.BackupAt
 import io.github.derlocke_ng.kiwi.core.NetworkBackup
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Recovery
@@ -62,9 +60,13 @@ internal fun RestoreCard(onRestore: () -> Unit) {
     }
 }
 
+/** Where a lost network's backup is. */
+internal enum class RestoreWay { Where, Machine, Offsite, File }
+
 /**
- * A network back from its network backup, on a first machine (kiwi-server's `/api/setup/restore`): the backup and what
- * opens it, then this phone and a new network password. [onOpenPage]: the machine's own page, where Kiwi cannot do it.
+ * A lost network back on a first machine: where its backup is first (another machine of it, its offsite storage, a file),
+ * then that way's own pages. [onOpenPage]: the machine's own page, where Kiwi cannot do it. [startWay] and [startAt]: for
+ * the pictures.
  */
 @Composable
 internal fun RestoreNetwork(
@@ -76,8 +78,63 @@ internal fun RestoreNetwork(
     onBack: () -> Unit,
     onOpenPage: () -> Unit,
     onSetLock: () -> Unit,
-    /** For the pictures: the page it opens at. */
+    onFrom: (code: String, from: BackupAt, opens: String, name: String) -> Unit = { _, _, _, _ -> },
+    onStopAsking: () -> Unit = {},
+    startWay: RestoreWay = RestoreWay.Where,
     startAt: Int = 0,
+) {
+    var way by rememberSaveable { mutableStateOf(startWay) }
+    // over SFTP it takes more than ten minutes, and the answer is this phone's way in
+    KeepAwake(state.busy, 16 * 60_000L)
+    when (way) {
+        RestoreWay.Where -> Where(onBack) { way = it }
+        RestoreWay.File -> RestoreFile(state, model, onBackup, onCode, onRestore, { way = RestoreWay.Where }, onOpenPage, onSetLock, startAt)
+        else -> RestoreFetched(state, model, way == RestoreWay.Offsite, onCode, onFrom, { way = RestoreWay.Where }, { way = RestoreWay.File }, onOpenPage, onSetLock, onStopAsking, startAt)
+    }
+}
+
+@Composable
+private fun Where(onBack: () -> Unit, onWay: (RestoreWay) -> Unit) {
+    BackHandler { onBack() }
+    Page {
+        Text(stringResource(R.string.restore_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.restore_where), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            listOf(
+                Triple(RestoreWay.Machine, R.string.restore_machine, R.string.restore_machine_what),
+                Triple(RestoreWay.Offsite, R.string.restore_offsite, R.string.restore_offsite_what),
+                Triple(RestoreWay.File, R.string.restore_file, R.string.restore_file_what),
+            ).forEachIndexed { i, (way, title, what) ->
+                if (i > 0) HorizontalDivider()
+                Row(Modifier.fillMaxWidth().clickable { onWay(way) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+        }
+        Text(stringResource(R.string.restore_needs_key), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+    }
+}
+
+/**
+ * A network back from its network backup, on a first machine (kiwi-server's `/api/setup/restore`): the backup and what
+ * opens it, then this phone and a new network password.
+ */
+@Composable
+private fun RestoreFile(
+    state: FirstRunState,
+    model: String,
+    onBackup: (Uri) -> Unit,
+    onCode: (code: String, then: () -> Unit) -> Unit,
+    onRestore: (code: String, opens: String, password: String, name: String, unsigned: Boolean) -> Unit,
+    onBack: () -> Unit,
+    onOpenPage: () -> Unit,
+    onSetLock: () -> Unit,
+    startAt: Int,
 ) {
     var page by rememberSaveable { mutableStateOf(startAt) }
     // nothing of these is kept in the saved state: they open the machine, the network and its control page
@@ -110,7 +167,8 @@ internal fun RestoreNetwork(
             Text(stringResource(R.string.restore_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
             CodeField(code, state.wrong["code"], !state.busy) { code = it }
             ChosenBackup(backup, state.wrong["copy"] ?: state.wrong["large"] ?: if (state.unread) stringResource(R.string.restore_unread) else null, !state.busy) { pick.launch(arrayOf("*/*")) }
-            BackupKey(opens, backup?.older == true, state.wrong.entries.firstOrNull { it.key in OF_ITS_KEY }?.value, !state.busy) { opens = it }
+            val wrongKey = state.wrong.entries.firstOrNull { it.key in OF_ITS_KEY }?.value
+            if (backup?.older == true) BackupPassphrase(opens, wrongKey, !state.busy) { opens = it } else RecoveryKeyField(opens, wrongKey, !state.busy) { opens = it }
         } else {
             Text(stringResource(R.string.first_last), style = MaterialTheme.typography.headlineMedium)
             PhoneAndPassword(
@@ -169,28 +227,13 @@ private fun ChosenBackup(backup: NetworkBackup?, wrong: String?, enabled: Boolea
     }
 }
 
-/** What opens the backup: the recovery key, or an [older] one's backup passphrase. */
+/** What opens an older backup: its own passphrase. */
 @Composable
-private fun BackupKey(opens: String, older: Boolean, wrong: String?, enabled: Boolean, onOpens: (String) -> Unit) {
-    if (older) {
-        PasswordField(opens, stringResource(R.string.restore_passphrase), enabled, onOpens)
-        Text(
-            wrong ?: stringResource(R.string.restore_passphrase_what),
-            color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        return
-    }
-    OutlinedTextField(
-        value = opens,
-        onValueChange = onOpens,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.recovery_key)) },
-        supportingText = { Text(wrong ?: stringResource(R.string.recovery_key_starts)) },
-        isError = wrong != null || opens.length >= 15 && !Recovery.looksRight(opens),
-        enabled = enabled,
-        maxLines = 4,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+private fun BackupPassphrase(opens: String, wrong: String?, enabled: Boolean, onOpens: (String) -> Unit) {
+    PasswordField(opens, stringResource(R.string.restore_passphrase), enabled, onOpens)
+    Text(
+        wrong ?: stringResource(R.string.restore_passphrase_what),
+        color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
     )
 }
