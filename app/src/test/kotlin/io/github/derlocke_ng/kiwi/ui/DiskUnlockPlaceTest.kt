@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -82,6 +84,33 @@ class DiskUnlockPlaceTest {
         compose.waitForIdle()
         compose.onNodeWithText("dev-book").assertExists()
         compose.onNodeWithText("LUKS password").assertExists()
+    }
+
+    /** Choose data… after an apply that stopped with a question (kiwi-server's backlog 724): its words hold colons and commas, and go as they came. */
+    @Test
+    fun aStoppedApplysQuestionIsAnsweredAsThePageSaysIt() {
+        var place = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/which_data.json")!!.readText()) as JsonObject)!!
+        val ways = PlaceWays({ _, doing, then -> then(place.acts?.get(doing)) }, { _, act, typed, _ -> sent += act to typed }, {}, {}, {}, {})
+        var shown by androidx.compose.runtime.mutableStateOf(place)
+        compose.setContent { PlaceScreen("/hosts/quince/data", Shown(value = shown), {}, ways) }
+        val asked = place.acts!!.filterKeys { it.startsWith("answer:") }.values.map { (it as Act.Send).fields }
+        assertEquals(2, asked.size)
+        compose.onAllNodesWithText("Use this data")[0].performScrollTo().performClick()
+        assertEquals(0, sent.size)
+        compose.onNodeWithText("Apply").performClick()
+        compose.waitForIdle()
+        assertEquals("/hosts/quince/answer", sent.single().first.path)
+        org.junit.Assert.assertTrue("${sent.single().first.fields}", sent.single().first.fields in asked)
+        // several apps: one form, a choice for each
+        sent.clear()
+        place = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/which_data_two.json")!!.readText()) as JsonObject)!!
+        shown = place
+        compose.waitForIdle()
+        compose.onNodeWithText("Apply").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("/hosts/quince/answer", sent.single().first.path)
+        assertEquals(setOf("data-from:docs"), sent.single().second.map { it.first }.filter { it == "data-from:docs" }.toSet())
+        assertEquals(2, sent.single().second.count { it.first.startsWith("data-from:") && it.second in setOf("docker", "podman") })
     }
 
     @Test

@@ -396,6 +396,13 @@ class PicturesTest {
         PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock_groups")), {}, noWays)
     }
 
+    /** Choose data… where an apply stopped with a question: one app with a button for each side, and several in one form. */
+    @Test
+    fun placeWhichData() = picture("place-which-data", dark = true) { PlaceScreen("/hosts/quince/data", io.github.derlocke_ng.kiwi.Shown(value = place("which_data")), {}, noWays) }
+
+    @Test
+    fun placeWhichDataTwo() = picture("place-which-data-two", dark = true) { PlaceScreen("/hosts/quince/data", io.github.derlocke_ng.kiwi.Shown(value = place("which_data_two")), {}, noWays) }
+
     /** A machine's Disks (kiwi-server 1271), with tests/test_datadisk.py's drives: Use for data… and Add data disk. */
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
