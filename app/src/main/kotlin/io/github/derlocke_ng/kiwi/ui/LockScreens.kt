@@ -253,8 +253,22 @@ fun LockedScreen(
 /** What is typed, to be seen or not: a PIN is only right where the keyboard wrote what one means. */
 @Composable
 internal fun ShowTyped(shown: Boolean, onShown: (Boolean) -> Unit) {
-    androidx.compose.material3.TextButton(onClick = { onShown(!shown) }) { Text(stringResource(if (shown) R.string.hide else R.string.show)) }
+    androidx.compose.material3.IconButton(onClick = { onShown(!shown) }) {
+        Icon(if (shown) EyeShut else Eye, contentDescription = stringResource(if (shown) R.string.hide else R.string.show))
+    }
 }
+
+/** An eye drawn as the areas' icons are: lines of one width. With a stroke through it where a tap hides what is seen. */
+private fun eye(through: Boolean) = androidx.compose.ui.graphics.vector.ImageVector.Builder("eye", 24.dp, 24.dp, 24f, 24f).apply {
+    val lines = listOf("M2 12C4.5 7.5 8 5.2 12 5.2S19.5 7.5 22 12C19.5 16.5 16 18.8 12 18.8S4.5 16.5 2 12Z", "M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12Z") + if (through) listOf("M4 20L20 4") else emptyList()
+    for (line in lines) addPath(
+        androidx.compose.ui.graphics.vector.addPathNodes(line), stroke = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black), strokeLineWidth = 1.8f,
+        strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+    )
+}.build()
+
+private val Eye by lazy { eye(false) }
+private val EyeShut by lazy { eye(true) }
 
 /** "48 s", "5 min": a wait as it is said, rounded up. */
 @Composable

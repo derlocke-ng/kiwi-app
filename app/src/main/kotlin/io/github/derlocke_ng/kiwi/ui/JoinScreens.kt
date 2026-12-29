@@ -335,11 +335,12 @@ fun PasswordFields(
     onAgain: (String) -> Unit,
     @StringRes label: Int,
     enabled: Boolean,
+    shownAtFirst: Boolean = false,
 ) {
     val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
     // (an empty one is no secret: the join screen offers it to everybody)
     if (password.isNotEmpty()) KeepOutOfScreenshots()
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(shownAtFirst) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { shown = false }
     val seen = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     OutlinedTextField(

@@ -1712,6 +1712,18 @@ class PicturesTest {
     @Test
     fun lockedWrong() = picture("locked-wrong", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, left = 2), Problem.WrongPassword))
 
+    /** A new password, looked at while it is typed. */
+    @Test
+    fun passwordShown() = picture("password-shown") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            PasswordFields("428913", {}, "428", {}, io.github.derlocke_ng.kiwi.R.string.password_or_pin, true, shownAtFirst = true)
+        }
+    }
+
+    /** Kept by an older Kiwi: the screen lock beside the password, until the password was typed once. */
+    @Test
+    fun lockedBoth() = picture("locked-both", content = lockScreen(setOf(Lock.Password, Lock.ScreenLock), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off)))
+
     @Test
     fun lockedWaits() = picture("locked-waits", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, waits = 30_000), Problem.TooManyTries))
 
