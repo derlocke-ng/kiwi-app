@@ -3798,7 +3798,7 @@ class SessionViewModel @JvmOverloads constructor(
                 notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.store_opened))
                 refresh()
             } catch (e: KiwiException) {
-                if (stillIn(now)) notice = Notice(Notice.What.Said, id = e.detail ?: getApplication<Application>().getString(R.string.store_not_opened))
+                if (stillIn(now)) notice = Notice(Notice.What.Said, id = e.words ?: getApplication<Application>().getString(R.string.store_not_opened))
             } finally {
                 storeOpening = false
             }
