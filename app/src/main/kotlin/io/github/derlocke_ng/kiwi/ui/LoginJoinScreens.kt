@@ -84,10 +84,7 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Letter(state.network, State.Ok.tone(), 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(state.network, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.login_join_known), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text(state.network, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             }
         }
         OutlinedTextField(

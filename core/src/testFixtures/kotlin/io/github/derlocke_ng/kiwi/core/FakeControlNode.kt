@@ -528,6 +528,10 @@ class FakeControlNode(
                 if (recoveryKey in raw) { loginJoinStands = """{"state": "login"}"""; x.sendText(200, "{}") } else x.send(400, "error" to "that is not this network's recovery key")
                 return@createContext
             }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/elsewhere") {
+                loginJoinStands = """{"state": "elsewhere"}"""; x.sendText(200, loginJoinStands)
+                return@createContext
+            }
             if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/cancel") {
                 held.clear(); loginJoinId = ""; x.sendText(200, "{}")
                 return@createContext

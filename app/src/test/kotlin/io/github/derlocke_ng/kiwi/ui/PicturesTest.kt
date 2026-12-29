@@ -986,27 +986,17 @@ class PicturesTest {
         JoinScreen(Session.Out(busy = true, step = JoinStep.Waits, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
-    // joining by the person's login (kiwi-server 665): the page inside Kiwi is drawn by hand here, the real one is the network's
+    // joining by the person's login (kiwi-server 665): the frame only, its page is the network's own
     private val loginJoin = LoginJoinState("papaya.home", "Z57F-NARR-GFIG-QW7R", listOf("pixel-8", "thinkpad"), admin = true, recovery = true)
-
-    @androidx.compose.runtime.Composable
-    private fun PageDrawn(title: String, lines: List<String>, button: String, second: String? = null) = androidx.compose.foundation.layout.Column(
-        Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        androidx.compose.material3.Text(title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
-        for (line in lines) androidx.compose.material3.OutlinedTextField(line, {}, Modifier.fillMaxWidth().padding(top = 12.dp), readOnly = true)
-        androidx.compose.material3.Button({}, Modifier.fillMaxWidth().padding(top = 16.dp)) { androidx.compose.material3.Text(button) }
-        if (second != null) androidx.compose.material3.OutlinedButton({}, Modifier.fillMaxWidth().padding(top = 8.dp)) { androidx.compose.material3.Text(second) }
-    }
 
     @Test
     fun loginStart() = picture("login-1-start") { LoginJoinStart(loginJoin, "Pixel 9", true, {}, {}) { _, _ -> } }
 
     @Test
-    fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) { PageDrawn("Log in to papaya.home", listOf("mira", "••••••••••••"), "Continue") } }
+    fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) {} }
 
     @Test
-    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, null) { PageDrawn("Add this phone?", listOf("pixel-9"), "Add this phone", "Not now") } }
+    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, null) {} }
 
     @Test
     fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }

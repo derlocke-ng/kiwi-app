@@ -25,6 +25,9 @@ object LoginJoin {
         /** Nobody has logged in yet. */
         Login,
 
+        /** The person logs in on another device, and lets this phone in there ([elsewhere]). */
+        Elsewhere,
+
         /** Logged in, and somebody has to say yes: [Stands.by]. */
         Yes,
 
@@ -85,6 +88,7 @@ object LoginJoin {
                 Stands(
                     when (join?.text("state")) {
                         "yes" -> State.Yes
+                        "elsewhere" -> State.Elsewhere
                         "closed" -> State.Closed
                         "refused" -> State.Refused
                         "over" -> State.Over
@@ -107,6 +111,15 @@ object LoginJoin {
     /** The recovery key is the yes; the login still says who it is. Refused: the control node's own words. */
     fun recovery(asked: Asked, key: String, lookup: Lookup = Lookup()) {
         val answer = api(asked, lookup).call("POST", "/api/join/${asked.id}/recovery", jsonOf("recovery" to Recovery.tidy(key)), readSeconds = 60, once = true)
+        if (answer.status !in 200..299) throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+
+    /**
+     * The login does not work in here (a passkey, say): from now on this phone stands under Controllers for whoever is logged in
+     * there. Not before: nobody is shown a phone that did not ask for it.
+     */
+    fun elsewhere(asked: Asked, lookup: Lookup = Lookup()) {
+        val answer = api(asked, lookup).call("POST", "/api/join/${asked.id}/elsewhere", JsonObject(emptyMap()), readSeconds = 10)
         if (answer.status !in 200..299) throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 

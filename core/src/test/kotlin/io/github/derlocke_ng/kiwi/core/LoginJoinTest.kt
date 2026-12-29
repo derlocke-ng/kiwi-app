@@ -77,6 +77,21 @@ class LoginJoinTest {
     }
 
     @Test
+    fun `logging in on another device is asked for, and ends as the others do`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            LoginJoin.elsewhere(asked)
+            assertEquals(LoginJoin.State.Elsewhere, LoginJoin.look(asked)!!.state)
+            node.loginJoinIn()
+            assertEquals(LoginJoin.State.In, LoginJoin.look(asked)!!.state)
+            // ended meanwhile: said, not waited for in vain
+            node.loginJoinId = ""
+            assertThrows(KiwiException::class.java) { LoginJoin.elsewhere(asked) }
+        }
+    }
+
+    @Test
     fun `an older control node is no refusal, and another key is not taken`() {
         FakeControlNode().use { node ->
             assertEquals(Problem.OldControlNode, problem { LoginJoin.ask(fleet(node), "pixel", AgeKey.new()) }.problem)

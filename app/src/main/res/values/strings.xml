@@ -689,7 +689,6 @@
     <string name="notice_back">%1$s is running again.</string>
     <string name="join_change">Change</string>
     <string name="join_key">This phone\'s controller key</string>
-    <string name="login_join_known">This phone knows this network.</string>
     <string name="login_join_do">Log in with account</string>
     <string name="login_join_scan">Scan a QR code instead</string>
     <string name="login_join_page">Log in</string>
@@ -697,7 +696,7 @@
     <string name="login_waits_own">Say yes on one of your devices:</string>
     <string name="login_waits_or_admin">Or another admin says yes.</string>
     <string name="login_waits_admin">Another admin has to say yes.</string>
-    <string name="login_waits_same">It shows the same key as this phone:</string>
+    <string name="login_waits_same">Compare the key:</string>
     <string name="login_other_1">1. On a computer, open %1$s and log in.</string>
     <string name="login_other_2">2. Go to Controllers. This phone waits there.</string>
     <string name="login_other_3">3. Compare the key, then press Allow.</string>
