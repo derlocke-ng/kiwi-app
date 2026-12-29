@@ -274,8 +274,8 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     }
     Row(
         Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier)
-            // a button that has a colour of its own ends where the list under it ends; one that is only text has its own air
-            .padding(start = Side, end = if (buttons.isEmpty() || buttons.last().s("style") == "flat") 8.dp else Side, top = 20.dp, bottom = 8.dp),
+            // a button ends where the list under it ends; an ⓘ alone has its own air
+            .padding(start = Side, end = if (buttons.isEmpty()) 8.dp else Side, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -283,7 +283,10 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
             if (desc.isNotEmpty()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         InfoMark(p.s("info"))
-        buttons.forEach { AdwButton(it, hands, small = true) }
+        buttons.forEachIndexed { i, b ->
+            if (i > 0) Spacer(Modifier.width(8.dp))
+            AdwButton(b, hands, small = true)
+        }
         if (folded != null) Icon(if (folded) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, contentDescription = null)
     }
 }
