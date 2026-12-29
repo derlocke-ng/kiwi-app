@@ -624,7 +624,7 @@ class FakeControlNode(
                         x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
                     }
                 "POST /api/join" -> {
-                    if (loginJoins && loginJoinId.isNotEmpty() && loginJoinOne) {
+                    if (loginJoins && loginJoinId.isNotEmpty() && loginJoinOne && Regex("\"login\": *true") in raw) {
                         x.send(429, "error" to "Three requests from here wait already. Cancel one, or try again in 15 minutes.")
                         return@createContext
                     }
