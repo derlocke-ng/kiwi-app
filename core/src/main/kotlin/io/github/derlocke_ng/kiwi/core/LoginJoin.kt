@@ -15,7 +15,7 @@ object LoginJoin {
      * A request that waits. [id]: long and random, known to this phone only: who may say yes is told to nobody without it. [page]:
      * where the person logs in, in Kiwi's own web view.
      */
-    class Asked internal constructor(val membership: Membership, internal val id: String, val fingerprint: String) {
+    class Asked internal constructor(val membership: Membership, val id: String, val fingerprint: String) {
         val page: String get() = membership.url.trimEnd('/') + "/join/" + id
 
         override fun toString(): String = "Asked(${membership.name})"
