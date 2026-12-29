@@ -7,7 +7,7 @@ import io.github.derlocke_ng.kiwi.core.KeptKit
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.SshKey
-import io.github.derlocke_ng.kiwi.replaceWith
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

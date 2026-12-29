@@ -61,6 +61,8 @@ class MainActivity : FragmentActivity() {
      */
     private fun takeLink(intent: Intent?) {
         intent ?: return
+        // taken once: an invite or a one-time VPN key does not stay with the activity
+        setIntent(Intent(this, MainActivity::class.java))
         if (intent.getStringExtra(OPEN) == OPEN_VPN) {
             model.openVpn()
             return

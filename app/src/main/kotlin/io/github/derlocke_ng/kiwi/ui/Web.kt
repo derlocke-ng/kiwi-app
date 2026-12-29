@@ -119,6 +119,7 @@ fun Web(
     var untrusted by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var tunnel by remember { mutableStateOf<Tunnel?>(null) }
+    if (asksForLogin(at)) KeepOutOfScreenshots()
 
     // a file the page offers to keep, on its way into Downloads; the page closed, it is given up
     var keeping by remember { mutableStateOf<Keeping?>(null) }

@@ -7,8 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * A machine this phone sent its password itself, while the control node was away and could write nothing down: [how] it
@@ -52,9 +50,7 @@ class UnlockLog(private val file: File) {
             file.delete()
             return
         }
-        val next = File(file.parentFile, file.name + ".new")
-        next.writeText(JsonObject(mapOf("unlocks" to JsonArray(list.map(::json)))).toString())
-        Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        file.replaceWith(JsonObject(mapOf("unlocks" to JsonArray(list.map(::json)))).toString().toByteArray())
     }
 
     private fun json(d: UnlockDone) = JsonObject(

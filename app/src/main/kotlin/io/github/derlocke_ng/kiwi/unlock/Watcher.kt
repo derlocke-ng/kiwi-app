@@ -28,8 +28,8 @@ import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Restart
 import io.github.derlocke_ng.kiwi.core.Watch
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
-import io.github.derlocke_ng.kiwi.replaceWith
 import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -155,9 +155,8 @@ object Watcher {
         val store = WatchStore(context)
         val (url, token) = store.read() ?: return
         val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(context)
-        val membership = phone.membership()
-        // (what cannot be read at this moment is no phone that left its network)
-        if (membership == null && phone.unread()) return
+        // (what cannot be read at this moment is no phone that left its network, nor one that could be read again a moment later)
+        val membership = phone.membership() ?: if (phone.unread()) return else phone.membership()
         if (membership == null || membership.url != url) {
             forget(context)
             return
