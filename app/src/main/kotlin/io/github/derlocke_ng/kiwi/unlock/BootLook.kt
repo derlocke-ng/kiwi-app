@@ -14,7 +14,7 @@ import io.github.derlocke_ng.kiwi.core.KitAllow
 import io.github.derlocke_ng.kiwi.core.KitMachine
 import io.github.derlocke_ng.kiwi.core.SshKey
 import io.github.derlocke_ng.kiwi.core.UnlockKit
-import io.github.derlocke_ng.kiwi.replaceWith
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import java.io.File
 import java.net.InetAddress
 
