@@ -35,8 +35,10 @@ do, from a phone. It is a front end for the network's control node, not a second
   A join waits for a yes from a device that is in (kiwi-server 953, `docs/design/controllers.md`: `waits` in
   `/api/join`, hello's 403 `waits` asked every 3 seconds, also when Kiwi was closed meanwhile (`joinHeldBefore`), `Fingerprint` in core): the phone shows its key's fingerprint,
   the device that is in Allow or Refuse, its answer with the fingerprint it showed (`Joins`, `JoinAskDialog`, a line at the top, `joining` in `/api/watch`).
-  The owner chooses Kiwi's lock: a password, fingerprint or
-  face alone, the screen lock. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
+  Kiwi's lock is one choice (the owner, 28 and 29 Dec 2026; Molly was the model): a password or PIN of its own, or the phone's screen
+  lock; a fingerprint beside the password until the phone starts again (`Phone.finger`, bound to `BOOT_COUNT`: Android has no such key). Wrong
+  tries are written down before they are looked at (`LockTries`), and nothing is ever erased. Every wrapped key has a Keystore key of its own,
+  named in it; the old one goes only once the file is on the disk (`Vault.clean`). While locked the VPN goes on and off, no more. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
