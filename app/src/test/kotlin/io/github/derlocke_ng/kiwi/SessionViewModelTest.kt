@@ -51,6 +51,22 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `the machines took a change is said at the end of one that was shown, and never else`() {
+        FakeControlNode().use { node ->
+            node.applyingBar = "null"
+            val model = open(node)
+            until("the look at it") { "GET /api/applying" in node.requests }
+            repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(5) }
+            assertTrue("${model.notice}", model.notice?.id != "The machines took the change")
+            node.applyingBar = """{"level": "run", "title": "2 machines fetch it", "job": ""}"""
+            model.refresh()
+            until("the bar") { model.applying != null }
+            node.applyingBar = "null"
+            until("its end") { model.notice?.id == "The machines took the change" }
+        }
+    }
+
+    @Test
     fun `the lock is asked first, and opens into the network`() {
         FakeControlNode().use { node ->
             val vault = FakeVault()

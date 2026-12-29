@@ -204,6 +204,10 @@ class FakeControlNode(
 
     /** A control node that has the page's form for it only; and why it takes no key at this moment, the right one neither. */
     var recoverByForm = false
+
+    /** The bar of `GET /api/applying`, as JSON, "null" for none; null: an older control node. With none and no job asked about it says its sentence, always. */
+    @Volatile
+    var applyingBar: String? = null
     var recoverRefused: String? = null
     var recoveryAnswer = 200 to """{"changed": true}"""
     var recoveryAsked = ""
@@ -515,6 +519,10 @@ class FakeControlNode(
                     x.sendText(200, """{"changed": true}""")
                 }
                 return@createContext
+            }
+            applyingBar?.takeIf { x.requestURI.path == "/api/applying" }?.let {
+                val over = it == "null" && x.requestURI.query == null
+                x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
             }
             if (x.requestMethod == "POST" && x.requestURI.path == "/recover") {
                 // the page's form, before any login: the recovery key sets a new password and opens the store
