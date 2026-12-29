@@ -10,12 +10,15 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Base64
 
-/** A way to open this phone's key. The owner chooses which are set; any one of them opens it. */
+/**
+ * What opens this phone's key. The owner chooses one of two: Kiwi's own [Password], or [ScreenLock]. Beside the password a
+ * [Biometric] is the quick way, until the phone starts again.
+ */
 enum class Lock {
-    /** A password of the owner's, asked for by the app. */
+    /** Kiwi's own password or PIN, asked for by the app: what is kept is encrypted with it. */
     Password,
 
-    /** Fingerprint or face alone: the phone's PIN does not open it. */
+    /** Fingerprint or face, beside the password only. */
     Biometric,
 
     /** The phone's screen lock: PIN, pattern or password, or fingerprint or face. */
@@ -23,12 +26,13 @@ enum class Lock {
 }
 
 /**
- * What guards the key on the phone, one key of its own per [Lock]. On Android these are
- * Keystore keys that never leave the phone:
- * - [Lock.Password]: works at any time. It only ties the password's box to this phone, so the
- *   password cannot be guessed at on a copy of the file.
- * - [Lock.Biometric], [Lock.ScreenLock]: work only shortly after the owner was asked;
- *   [open] throws [Problem.Locked] until then.
+ * What guards the key on the phone: Keystore keys that never leave it, one of its own for everything that is wrapped, named
+ * in what comes back. So what was wrapped before stays openable until [clean] says what is kept: a phone that is full, or
+ * goes off in between, never loses the only way in.
+ * - [Lock.Password]: works at any time. It ties the password's box to this phone, so nobody guesses at a copy of the file.
+ * - [Lock.Biometric]: each opening is released by a fingerprint or face of its own ([ready]), and never again once
+ *   another one is added to the phone.
+ * - [Lock.ScreenLock]: only shortly after the owner was asked; [open] throws [Problem.Locked] until then.
  */
 interface Vault {
     /** Whether the phone can guard a key this way now. */
@@ -36,15 +40,13 @@ interface Vault {
 
     fun wrap(lock: Lock, plain: ByteArray): ByteArray
 
-    fun open(lock: Lock, wrapped: ByteArray): ByteArray
+    /** What the owner's fingerprint or face has to release before [wrapped] opens; null where nothing is. */
+    fun ready(lock: Lock, wrapped: ByteArray): javax.crypto.Cipher? = null
 
-    fun forget(lock: Lock)
+    fun open(lock: Lock, wrapped: ByteArray, released: javax.crypto.Cipher? = null): ByteArray
 
-    /**
-     * Wrap beside what is wrapped already, by the same Keystore key: both stay openable (a rekey
-     * keeps the key of before and the new one until the control node says which holds).
-     */
-    fun wrapBeside(lock: Lock, plain: ByteArray): ByteArray = wrap(lock, plain)
+    /** Deletes every key that guards none of [kept]. */
+    fun clean(kept: Collection<ByteArray>)
 }
 
 /** A rekey asked of the control node whose end is not known here yet: its [id] and this phone's new key's public half. */
@@ -57,8 +59,23 @@ data class PendingRekey(val id: String, val public: String)
 /** One change of the kept file at a time in the whole app: the session and the background look each have a Phone. */
 private val WRITING = Any()
 
-class Phone(private val file: File, private val vault: Vault, private val lookup: Lookup = Lookup()) {
-    private class Kept(val membership: Membership, val locks: Map<Lock, ByteArray>, val rekey: Rekeying? = null)
+class Phone(
+    private val file: File,
+    private val vault: Vault,
+    private val lookup: Lookup = Lookup(),
+    /** Wrong tries at Kiwi's password; null where nobody types one (the background look). */
+    private val tries: LockTries? = null,
+    /** Which start of the phone this is. */
+    private val boot: () -> Int = { 0 },
+) {
+    /**
+     * [finger]: the owner wants the fingerprint beside the password. Its box is among the [locks] only while it may open:
+     * made when the password was given, in the phone's start [since], and dropped after the next one ([restarted]).
+     */
+    private class Kept(val membership: Membership, val locks: Map<Lock, ByteArray>, val rekey: Rekeying? = null, val finger: Boolean = false, val since: Int? = null) {
+        fun with(locks: Map<Lock, ByteArray> = this.locks, rekey: Rekeying? = this.rekey, membership: Membership = this.membership, finger: Boolean = this.finger, since: Int? = this.since) =
+            Kept(membership, locks, rekey, finger, since)
+    }
 
     /** The new key while a rekey is asked: wrapped beside the old one, under each lock it could be wrapped under. */
     private class Rekeying(val id: String, val public: String, val locks: Map<Lock, ByteArray>)
@@ -82,17 +99,10 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         return synchronized(WRITING) {
             val kept = read() ?: throw KiwiException(Problem.KeyLost)
             if (kept.rekey != null) throw KiwiException(Problem.Refused)
-            val secret = key.secret.toByteArray()
             // under every lock that is set: the password's needs the password (checked: it opens the key of now)
-            val locks = kept.locks.keys.associateWith { lock ->
-                if (lock != Lock.Password) {
-                    vault.wrapBeside(lock, secret)
-                } else {
-                    if (password == null || runCatching { open(Lock.Password, password) }.isFailure) throw KiwiException(Problem.WrongPassword)
-                    vault.wrapBeside(lock, PasswordBox.seal(password, secret))
-                }
-            }
-            write(Kept(kept.membership, kept.locks, Rekeying(id, key.public, locks)))
+            if (Lock.Password in kept.locks) open(Lock.Password, password ?: throw KiwiException(Problem.WrongPassword))
+            val locks = kept.locks.keys.associateWith { lock -> wrap(lock, key, password) }
+            keep(kept.with(rekey = Rekeying(id, key.public, locks)))
             return locks.keys
         }
     }
@@ -101,9 +111,9 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun rekeyLocks(): Set<Lock> = read()?.rekey?.locks?.keys.orEmpty()
 
     /** The new key of a rekey asked, opened by [lock]: to log in with when the control node knows only that one. */
-    fun openRekeyed(lock: Lock, password: String? = null): AgeKey {
+    fun openRekeyed(lock: Lock, password: String? = null, released: javax.crypto.Cipher? = null): AgeKey {
         val wrapped = read()?.rekey?.locks?.get(lock) ?: throw KiwiException(Problem.KeyLost)
-        val plain = vault.open(lock, wrapped)
+        val plain = vault.open(lock, wrapped, released)
         return AgeKey.of((if (lock == Lock.Password) PasswordBox.open(password.orEmpty(), plain) else plain).decodeToString())
     }
 
@@ -114,12 +124,33 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
             val kept = read() ?: return
             val r = kept.rekey ?: return
             // the new key's locks are every one set (rekeyBegin, and none changes while it waits): never none
-            write(Kept(kept.membership, if (done && r.locks.isNotEmpty()) r.locks else kept.locks))
+            keep(Kept(kept.membership, if (done && r.locks.isNotEmpty()) r.locks else kept.locks, null, kept.finger, kept.since))
         }
     }
 
     /** The ways to unlock that are set. */
-    fun locks(): Set<Lock> = read()?.locks?.keys.orEmpty()
+    fun locks(): Set<Lock> = read()?.let { k -> k.locks.keys + (if (k.finger) setOf(Lock.Biometric) else emptySet()) }.orEmpty()
+
+    /** Whether a fingerprint or face may open it now: not after a start of the phone, until the password was given once. */
+    fun fingerNow(): Boolean = read()?.let(::fingerIn) == true
+
+    private fun fingerIn(kept: Kept): Boolean =
+        // (not while a rekey waits: which of two keys holds is tried then, and a finger releases one)
+        Lock.Biometric in kept.locks && kept.rekey == null && (Lock.Password !in kept.locks || kept.finger && kept.since == boot())
+
+    /** The phone started: no fingerprint opens Kiwi before the password did. */
+    fun restarted() {
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            if (Lock.Password !in kept.locks || Lock.Biometric !in kept.locks || fingerIn(kept)) return
+            keep(kept.with(locks = kept.locks - Lock.Biometric))
+        }
+    }
+
+    /** How long until the password may be tried again, in milliseconds; 0: now. And how many wrong ones before a wait. */
+    fun waits(): Long = tries?.waits() ?: 0
+
+    fun triesLeft(): Int = tries?.left() ?: LockTries.FREE
 
     /**
      * Join with an invite link. With a [password] the key rests under it, without one under the
@@ -181,7 +212,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
                 if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
                 pickUp(j, mine) ?: throw e
             }
-            write(Kept(joined.membership, mapOf(j.lock to j.wrapped)))
+            keep(Kept(joined.membership, mapOf(j.lock to j.wrapped)))
             return joined
         }
     }
@@ -231,7 +262,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         synchronized(WRITING) {
             val lock = if (password.isNullOrEmpty()) Lock.ScreenLock else Lock.Password
             check(lock, password)
-            write(Kept(me, mapOf(lock to wrap(lock, key, password))))
+            keep(Kept(me, mapOf(lock to wrap(lock, key, password))))
         }
     }
 
@@ -240,7 +271,7 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun moved(me: Membership) {
         synchronized(WRITING) {
             val kept = read() ?: throw KiwiException(Problem.KeyLost)
-            write(Kept(me, kept.locks, kept.rekey))
+            write(kept.with(membership = me))
         }
     }
 
@@ -252,22 +283,67 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         synchronized(WRITING) {
             val kept = read() ?: return
             if (kept.membership.url != url || kept.membership.caPem == caPem) return
-            write(Kept(kept.membership.copy(caPem = caPem), kept.locks, kept.rekey))
+            write(kept.with(membership = kept.membership.copy(caPem = caPem)))
+        }
+    }
+
+    /** What the owner's fingerprint or face has to release for [open]; null where nothing is. */
+    fun ready(lock: Lock): javax.crypto.Cipher? {
+        val kept = read() ?: throw KiwiException(Problem.KeyLost)
+        if (lock == Lock.Biometric && !fingerIn(kept)) throw KiwiException(Problem.PasswordFirst)
+        return finger(lock) { vault.ready(lock, kept.locks[lock] ?: throw KiwiException(Problem.KeyLost)) }
+    }
+
+    /**
+     * Open the key by one of its locks. [Problem.Locked] until the owner was asked, for the lock that asks;
+     * [Problem.WrongPassword] for the one that does not, and [Problem.TooManyTries] while there is a wait ([waits]).
+     */
+    fun open(lock: Lock, password: String? = null, released: javax.crypto.Cipher? = null): AgeKey {
+        val kept = read() ?: throw KiwiException(Problem.KeyLost)
+        if (lock == Lock.Biometric && Lock.Password in kept.locks && !fingerIn(kept)) throw KiwiException(Problem.PasswordFirst)
+        val wrapped = kept.locks[lock] ?: throw KiwiException(Problem.KeyLost)
+        if (lock != Lock.Password) return AgeKey.of(finger(lock) { vault.open(lock, wrapped, released) }.decodeToString())
+        // counted before it is looked at; one the phone never looked at is given back
+        val back = try {
+            tries?.begin()
+        } catch (e: TooSoon) {
+            throw KiwiException(Problem.TooManyTries, e)
+        }
+        val box = try {
+            vault.open(lock, wrapped)
+        } catch (e: KiwiException) {
+            back?.invoke()
+            throw e
+        }
+        val key = AgeKey.of(PasswordBox.open(password.orEmpty(), box).decodeToString())
+        tries?.right()
+        fingerAgain(key)
+        return key
+    }
+
+    /** A finger or face added to the phone ends the fingerprint's key for good: only that one, the password opens as before. */
+    private fun <T> finger(lock: Lock, open: () -> T): T = try {
+        open()
+    } catch (e: KiwiException) {
+        if (lock != Lock.Biometric || e.problem != Problem.KeyLost) throw e
+        synchronized(WRITING) { read()?.let { if (Lock.Password in it.locks) keep(it.with(locks = it.locks - Lock.Biometric)) } }
+        throw KiwiException(Problem.FingersChanged, e)
+    }
+
+    /** The password was given: the fingerprint works from here until the phone's next start, by a key of its own. */
+    private fun fingerAgain(key: AgeKey) {
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            if (!kept.finger || kept.rekey != null || fingerIn(kept)) return
+            // no finger enrolled any more, say: the password is enough
+            runCatching { keep(kept.with(locks = kept.locks + (Lock.Biometric to wrap(Lock.Biometric, key, null)), since = boot())) }
         }
     }
 
     /**
-     * Open the key by one of its locks. [Problem.Locked] until the owner was asked, for the
-     * locks that ask; [Problem.WrongPassword] for the one that does not.
+     * Set what opens Kiwi, or set it anew (another password). [key] is the opened key. The password and the screen lock take
+     * each other's place; a fingerprint is set beside the password only.
      */
-    fun open(lock: Lock, password: String? = null): AgeKey {
-        val wrapped = read()?.locks?.get(lock) ?: throw KiwiException(Problem.KeyLost)
-        val plain = vault.open(lock, wrapped)
-        val secret = if (lock == Lock.Password) PasswordBox.open(password.orEmpty(), plain) else plain
-        return AgeKey.of(secret.decodeToString())
-    }
-
-    /** Set a lock, or set it anew (another password). [key] is the opened key. */
     // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun set(lock: Lock, key: AgeKey, password: String? = null) {
         synchronized(WRITING) {
@@ -275,21 +351,44 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
             // which key a lock opens is open while a rekey waits: no lock changes until it is settled
             if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
             check(lock, password)
-            // a lock set anew while a rekey is asked: the new key is not under it, the old one is
-            write(Kept(kept.membership, kept.locks + (lock to wrap(lock, key, password)), kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
+            val wrapped = lock to wrap(lock, key, password)
+            when (lock) {
+                Lock.Password -> {
+                    // (the fingerprint, where it was set, gets a new key too: whoever changes the password begins anew)
+                    val finger = if (kept.finger) runCatching { Lock.Biometric to wrap(Lock.Biometric, key, null) }.getOrNull() else null
+                    keep(kept.with(locks = listOfNotNull(wrapped, finger).toMap(), since = boot()))
+                }
+                Lock.ScreenLock -> keep(kept.with(locks = mapOf(wrapped), finger = false, since = null))
+                Lock.Biometric -> {
+                    if (Lock.Password !in kept.locks) throw KiwiException(Problem.PasswordFirst)
+                    keep(kept.with(locks = kept.locks + wrapped, finger = true, since = boot()))
+                }
+            }
         }
     }
 
-    /** Take a lock away. The last one stays. */
+    /** Take the fingerprint away. What opens Kiwi itself stays: it is only changed ([set]). */
     // one change of the kept file at a time (WRITING): each reads it, then writes it whole
     fun remove(lock: Lock) {
         synchronized(WRITING) {
             val kept = read() ?: return
-            if (lock !in kept.locks) return
             if (kept.rekey != null) throw KiwiException(Problem.RekeyPending)
-            if (kept.locks.size == 1) throw KiwiException(Problem.LastLock)
-            write(Kept(kept.membership, kept.locks - lock, kept.rekey?.let { Rekeying(it.id, it.public, it.locks - lock) }))
-            vault.forget(lock)
+            if (lock != Lock.Biometric || kept.locks.keys == setOf(Lock.Biometric)) throw KiwiException(Problem.LastLock)
+            keep(kept.with(locks = kept.locks - lock, finger = false, since = null))
+        }
+    }
+
+    /**
+     * What a Kiwi before this kept: any of three locks opened it. With the opened [key], once: the password stays where there
+     * was one, and the screen lock beside it goes; a fingerprint alone becomes the screen lock.
+     */
+    fun settle(key: AgeKey) {
+        val kept = read() ?: return
+        if (kept.rekey != null) return
+        if (Lock.Password in kept.locks && Lock.ScreenLock in kept.locks) {
+            synchronized(WRITING) { read()?.let { keep(it.with(locks = it.locks - Lock.ScreenLock)) } }
+        } else if (Lock.Password !in kept.locks && Lock.Biometric in kept.locks && vault.can(Lock.ScreenLock)) {
+            set(Lock.ScreenLock, key)
         }
     }
 
@@ -301,7 +400,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
     fun forget() {
         synchronized(WRITING) {
             file.delete()
-            Lock.entries.forEach(vault::forget)
+            tries?.right()
+            vault.clean(emptyList())
         }
     }
 
@@ -333,9 +433,19 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
                 },
             )
         }
-        Kept(Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin"), Answer(0, json).text("next")), locks, rekey)
+        Kept(
+            Membership(text("url"), text("name"), text("store"), text("ca"), Answer(0, json).text("pin"), Answer(0, json).text("next")), locks, rekey,
+            finger = (json["finger"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: (Lock.Password in locks && Lock.Biometric in locks),
+            since = (json["since"] as? JsonPrimitive)?.content?.toIntOrNull(),
+        )
     } catch (e: Exception) {
         null
+    }
+
+    /** On the disk first, then the Keystore keys that guard nothing of it any more go. */
+    private fun keep(kept: Kept) {
+        write(kept)
+        vault.clean(kept.locks.values + kept.rekey?.locks?.values.orEmpty())
     }
 
     private fun write(kept: Kept) {
@@ -346,7 +456,8 @@ class Phone(private val file: File, private val vault: Vault, private val lookup
         val json = JsonObject(
             jsonOf("url" to me.url, "name" to me.name, "store" to me.store, "ca" to me.caPem) +
                 (me.pin?.let { mapOf("pin" to JsonPrimitive(it)) } ?: emptyMap()) +
-                (me.next?.let { mapOf("next" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)) +
+                (me.next?.let { mapOf("next" to JsonPrimitive(it)) } ?: emptyMap()) + ("locks" to JsonObject(locks)) + ("finger" to JsonPrimitive(kept.finger)) +
+                (kept.since?.let { mapOf("since" to JsonPrimitive(it)) } ?: emptyMap()) +
                 (kept.rekey?.let { r ->
                     mapOf(
                         "rekey" to JsonObject(

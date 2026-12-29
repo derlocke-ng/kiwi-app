@@ -154,6 +154,15 @@ enum class Problem {
     /** The phone cannot guard a key by fingerprint or face alone: none is set up, or it is older than Android 11. */
     NoBiometric,
 
+    /** Too many wrong passwords or PINs of Kiwi's own: there is a wait before the next one. Nothing is erased. */
+    TooManyTries,
+
+    /** A fingerprint or face opens Kiwi only once its password was given since the phone started. */
+    PasswordFirst,
+
+    /** A fingerprint or face was added to the phone: Kiwi's password once, then they work again. */
+    FingersChanged,
+
     /** The password is shorter than [MIN_PASSWORD] characters. Nothing was sent. */
     WeakPassword,
 

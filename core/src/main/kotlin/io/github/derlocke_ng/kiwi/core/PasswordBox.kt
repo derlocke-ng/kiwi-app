@@ -9,8 +9,8 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** The shortest password taken. */
-const val MIN_PASSWORD = 8
+/** The shortest password or PIN of Kiwi's own. */
+const val MIN_PASSWORD = 6
 
 /**
  * A secret under a password: Argon2id makes the key, AES-256-GCM seals. The box is
