@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -29,6 +31,23 @@ import org.robolectric.annotation.Config
 class PlaceTilesTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** The search called a machine Unreachable that every other screen said waits for unlock (a real network, 29 Dec 2026). */
+    @Test
+    fun theSearchSaysThatAMachineWaitsForUnlock() {
+        val lab = io.github.derlocke_ng.kiwi.core.Machine("lab1", "lab1.home", "node", "ucore", "applied", "", emptyList(), emptyList(), emptySet(), emptyList(), emptyList())
+        val seen = io.github.derlocke_ng.kiwi.Seen(
+            network = io.github.derlocke_ng.kiwi.core.Network("home", listOf(lab)),
+            look = io.github.derlocke_ng.kiwi.core.Look(1795000000L, mapOf("lab1" to io.github.derlocke_ng.kiwi.core.Health("lab1", io.github.derlocke_ng.kiwi.core.State.Down, emptyList(), emptyList())), null),
+        )
+        var waits by androidx.compose.runtime.mutableStateOf(listOf("lab1"))
+        compose.setContent { SearchScreen(seen, emptyList(), {}, {}, {}, {}, {}, {}, startText = "lab", waits = waits) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Waiting for unlock", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Unreachable", substring = true).assertDoesNotExist()
+        waits = emptyList()
+        compose.waitForIdle()
+        compose.onNodeWithText("Unreachable", substring = true).assertExists()
+    }
 
     /** On a real network "Add controller…" stood out over its list's edge, and "Invite code…" touched "New account…" (29 Dec 2026). */
     @Test
