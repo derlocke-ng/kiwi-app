@@ -115,6 +115,8 @@ fun SearchScreen(
     pageFound: Pair<String, List<PageFound>> = "" to emptyList(),
     onFindOnPage: (String) -> Unit = {},
     onFound: (PageFound) -> Unit = {},
+    /** The machines that wait for unlock: their boot system answers, so they are not simply unreachable. */
+    waits: List<String> = emptyList(),
 ) {
     var text by rememberSaveable { mutableStateOf(startText) }
     // what is searched: the text a moment after the last key, or at once on the keyboard's search key
@@ -193,12 +195,13 @@ fun SearchScreen(
                 if (found.machines.isNotEmpty()) {
                     item { Label(R.string.nav_machines) }
                     itemsIndexed(found.machines, key = { i, m -> "m $i ${m.name}" }) { _, m ->
-                        val state = seen.look?.stateOf(m.name) ?: State.Unknown
+                        val waiting = m.name in waits
+                        val state = if (waiting) State.Warn else seen.look?.stateOf(m.name) ?: State.Unknown
                         ListItem(
                             headlineContent = { Text(m.name) },
                             supportingContent = {
                                 Text(
-                                    listOf(stringResource(state.label()), m.role, sitesOf(m)).filter { it.isNotEmpty() }.joinToString(" · "),
+                                    listOf(stringResource(if (waiting) R.string.waiting_for_unlock else state.label()), m.role, sitesOf(m)).filter { it.isNotEmpty() }.joinToString(" · "),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
