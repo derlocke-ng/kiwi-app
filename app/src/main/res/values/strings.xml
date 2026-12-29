@@ -719,6 +719,7 @@
     <string name="login_not_sent">The control node did not take it. Try again.</string>
     <string name="old_phone_keep">Keep both</string>
     <string name="manage_network">Manage this network</string>
+    <string name="manage_network_what">With your account.</string>
     <string name="login_needs_invite">This network takes an invite only. Ask an admin for one.</string>
     <string name="login_over">Time is up</string>
     <string name="login_over_what">Nobody said yes within 15 minutes.</string>

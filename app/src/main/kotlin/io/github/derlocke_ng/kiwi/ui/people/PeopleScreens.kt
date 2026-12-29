@@ -340,6 +340,7 @@ fun NetworkScreen(
     letIn: UseCode? = null,
     /** To manage the network from this phone, by its person's login; asked only where the registry names the control page. */
     onManage: (() -> Unit)? = null,
+    vpnOn: Boolean = false,
 ) {
     val registry = offered.value
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -407,15 +408,20 @@ fun NetworkScreen(
                 if (letIn != null) item { LetIn(letIn, Modifier.padding(horizontal = Gutter).padding(top = 24.dp)) }
                 if (caMark != null && onLeave != null) {
                     item {
-                        Column(Modifier.padding(horizontal = Gutter).padding(top = 24.dp)) {
+                        Column(Modifier.padding(horizontal = Gutter).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            val manage = onManage?.takeIf { registry?.controlPage?.isNotEmpty() == true }
+                            if (onVpn != null || manage != null) Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                                if (onVpn != null) Way(Icons.Filled.Lock, R.string.vpn, if (vpnOn) R.string.vpn_on else R.string.start_vpn_what, onVpn)
+                                if (onVpn != null && manage != null) androidx.compose.material3.HorizontalDivider()
+                                if (manage != null) Way(Icons.Filled.Build, R.string.manage_network, R.string.manage_network_what, manage)
+                            }
+                            OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.leave)) }
+                            // to compare with the control page's, in groups as it stands there
                             Text(
-                                text = at.removePrefix("https://") + " · " + stringResource(R.string.network_ca, caMark),
+                                text = at.removePrefix("https://") + "\n" + stringResource(R.string.network_ca, caMark.uppercase().chunked(4).joinToString(" ")),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            if (onVpn != null) OutlinedButton(onClick = onVpn) { Text(stringResource(R.string.vpn)) }
-                            if (onManage != null && registry?.controlPage?.isNotEmpty() == true) OutlinedButton(onClick = onManage) { Text(stringResource(R.string.manage_network)) }
-                            OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.leave)) }
                         }
                     }
                 }

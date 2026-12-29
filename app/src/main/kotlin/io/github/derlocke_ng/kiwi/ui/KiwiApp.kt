@@ -276,6 +276,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     },
                     onVpn = { vpnOpen = true },
                     onManage = model::loginFromVisit,
+                    vpnOn = vpn?.seen?.on == true,
                 )
                 open?.let { (url, title) ->
                     val linked = model.offered.value?.linkedCas.orEmpty()
