@@ -45,7 +45,7 @@ class StoreTapTest {
 
     @Test
     fun `whoever may not open it is led to an admin, or to the password where there is one`() {
-        for (answer in listOf("""{"error": "role", "needs": "admin"}""", """{"error": "This device cannot open the store."}""")) FakeControlNode().use { node ->
+        for (answer in listOf("""{"error": "role", "needs": "admin"}""", """{"error": "role", "needs": "admin", "closed": true}""", """{"error": "This device cannot open the store."}""")) FakeControlNode().use { node ->
             val api = ControlApi(node.url, node.ca.pem)
             node.tapRefused = answer
             node.me = """{"role": "operator", "password": {"taken": false, "why": ""}}"""

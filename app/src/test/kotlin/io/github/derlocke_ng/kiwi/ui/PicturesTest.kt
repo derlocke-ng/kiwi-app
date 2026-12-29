@@ -808,7 +808,7 @@ class PicturesTest {
 
     @Test
     fun addMachine() = picture("add-machine") {
-        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, {}, { _, _ -> }, {}, {})
+        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {})
     }
 
     @Test
@@ -1197,7 +1197,7 @@ class PicturesTest {
     }
 
     private fun firstRun(state: io.github.derlocke_ng.kiwi.FirstRunState, noLock: Boolean = false): @Composable () -> Unit = {
-        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _ -> }, {}, {}, noLock = noLock)
+        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _, _ -> }, {}, {}, noLock = noLock)
     }
 
     @Test

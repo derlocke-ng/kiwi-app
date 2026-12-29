@@ -70,7 +70,7 @@ fun FirstRunScreen(
     onAt: (text: String) -> Unit,
     onSame: (Boolean) -> Unit,
     onMake: (code: String, answers: Map<String, String>, password: String, name: String, apps: Map<String, List<String>>) -> Unit,
-    onHoster: (code: String, hoster: String) -> Unit,
+    onHoster: (code: String, hoster: String, keys: Map<String, String>) -> Unit,
     onDone: () -> Unit,
     onAgain: () -> Unit,
     /** The setup code asked by itself, before the questions; then on to them. */
@@ -189,7 +189,7 @@ private fun Questions(
     state: FirstRunState,
     model: String,
     onMake: (code: String, answers: Map<String, String>, password: String, name: String, apps: Map<String, List<String>>) -> Unit,
-    onHoster: (code: String, hoster: String) -> Unit,
+    onHoster: (code: String, hoster: String, keys: Map<String, String>) -> Unit,
     onAgain: () -> Unit,
     onCode: (code: String, then: () -> Unit) -> Unit,
     onSetLock: () -> Unit,
@@ -338,7 +338,7 @@ internal fun PhoneAndPassword(
 
 /** One question, by its kind. */
 @Composable
-private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRunState, code: String, thisMachine: String?, onHoster: (String, String) -> Unit, apps: List<String> = emptyList()) {
+private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRunState, code: String, thisMachine: String?, onHoster: (String, String, Map<String, String>) -> Unit, apps: List<String> = emptyList()) {
     val wrong = state.wrong[q.id]
     if (q.secret) KeepOutOfScreenshots()
     when (q.type) {
@@ -363,9 +363,8 @@ private fun Ask(q: Question, answers: MutableMap<String, String>, state: FirstRu
             Text(q.label, fontWeight = FontWeight.SemiBold)
             val signIn = state.hoster
             if (signIn?.servers.isNullOrEmpty()) {
-                OutlinedButton(onClick = { onHoster(code, answers[q.lookup].orEmpty()) }, enabled = code.isNotBlank() && !state.busy) {
-                    Text(stringResource(R.string.first_hoster))
-                }
+                val hoster = answers[q.lookup].orEmpty()
+                HosterAsk(q.keys[hoster].orEmpty(), enabled = code.isNotBlank() && !state.busy) { onHoster(code, hoster, it) }
                 if (signIn != null && signIn.userCode.isNotEmpty()) Text(stringResource(R.string.first_hoster_code, signIn.userCode), fontFamily = FontFamily.Monospace)
                 if (signIn?.error?.isNotEmpty() == true) Text(signIn.error, color = MaterialTheme.colorScheme.error)
             } else {

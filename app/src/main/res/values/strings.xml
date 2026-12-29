@@ -740,6 +740,8 @@
     <string name="app_log_what">What went by at the foot since Kiwi was opened.</string>
     <string name="app_log_empty">Nothing yet since Kiwi was opened.</string>
     <string name="app_log_clear">Clear</string>
+    <string name="problem_store_closed">The secret store is closed. Open it first.</string>
+    <string name="hoster_go">List its servers</string>
     <string name="problem_admin_only">Only an admin may do this.</string>
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
     <string name="person_wait">You are in</string>

@@ -130,6 +130,9 @@ enum class Problem {
     /** The same, where an operator may as well. */
     OperatorOnly,
 
+    /** Nobody's role can be read while the secret store is closed (kiwi-server after 2.450.0: `closed` beside `role`): it is opened first. */
+    StoreClosed,
+
     /** No admin has said yet whose phone this is: until then it may do nothing. */
     NoPerson,
 
@@ -235,3 +238,6 @@ enum class Problem {
     /** The wrapped key cannot be opened any more (the screen lock was removed, a new fingerprint added), or was never kept. */
     KeyLost,
 }
+
+/** A refusal for this phone's role, or for what is not known of it: its login goes on. */
+val Problem.ofRole: Boolean get() = this == Problem.AdminOnly || this == Problem.OperatorOnly || this == Problem.StoreClosed

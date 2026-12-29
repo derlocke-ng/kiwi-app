@@ -212,6 +212,9 @@ class FakeControlNode(
     var tapRefused: String? = null
     var tapText: (gen: String) -> String = { "kiwi-store-open\nstore\n$it\n${"a".repeat(64)}\n" }
     val tapSent = mutableListOf<String>()
+
+    /** The bodies of the sign-ins at a hosting provider. */
+    val hosterAsked = mutableListOf<String>()
     var recoverRefused: String? = null
     var recoveryAnswer = 200 to """{"changed": true}"""
     var recoveryAsked = ""
@@ -1054,7 +1057,7 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
-                        x.requestURI.path.startsWith("/api/hosters/") -> x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""")
+                        x.requestURI.path.startsWith("/api/hosters/") -> { hosterAsked += raw; x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""") }
                         x.requestMethod == "GET" -> x.sendText(200, addForm)
                         text("name").isEmpty() -> x.sendText(400, """{"error": "Some fields need a look.", "wrong": {"name": "A name, please."}}""")
                         text("name") in addedMachines -> x.send(409, "error" to "a machine called ${text("name")} exists already")

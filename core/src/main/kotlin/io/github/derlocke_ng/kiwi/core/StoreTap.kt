@@ -27,7 +27,7 @@ object StoreTap {
             api.call("GET", "/api/store/open")
         } catch (e: KiwiException) {
             // (somebody whose role does not open it: the password does all the same where the network has one)
-            if (e.problem != Problem.AdminOnly && e.problem != Problem.OperatorOnly) throw e
+            if (!e.problem.ofRole) throw e
             null
         }
         if (answer != null && answer.status == 200 && !answer.text("blob").isNullOrEmpty()) return Way.Key

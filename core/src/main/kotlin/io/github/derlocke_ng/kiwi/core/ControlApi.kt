@@ -147,7 +147,13 @@ class ControlApi(
         val page = response.peekBody(DOOR_PAGE).string()
         // what this phone's role may not do is no ended login: told apart here, once, for every question Kiwi asks
         val said = runCatching { Json.parseToJsonElement(page).jsonObject }.getOrNull()
-        if (said?.text("error") == "role") throw KiwiException(if (said.text("needs") == "operator") Problem.OperatorOnly else Problem.AdminOnly)
+        if (said?.text("error") == "role") throw KiwiException(
+            when {
+                (said["closed"] as? JsonPrimitive)?.booleanOrNull == true -> Problem.StoreClosed
+                said.text("needs") == "operator" -> Problem.OperatorOnly
+                else -> Problem.AdminOnly
+            },
+        )
         // (kiwi-modules 0.181.0 alone has the page without its mark: known by its title)
         if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)
     }

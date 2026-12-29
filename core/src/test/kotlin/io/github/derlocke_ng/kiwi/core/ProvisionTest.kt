@@ -34,6 +34,40 @@ class ProvisionTest {
     """
 
     @Test
+    fun `a provider without a page of its own is given what was typed, once, and one with a page nothing`() {
+        val keys = HosterKey.of(
+            listOf("""{"key": "id", "title": "Client ID", "secret": false, "help": "Under API"}""", """{"key": "secret", "title": "Client secret", "secret": true}""", """{"key": "odd"}""", """{"title": "no key"}""")
+                .map { kotlinx.serialization.json.Json.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject },
+        )
+        // what does not say that it is no secret is one
+        assertEquals(listOf("id" to false, "secret" to true, "odd" to true), keys.map { it.key to it.secret })
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.tokens["t"] = "pixel"
+            val api = ControlApi(node.url, node.ca.pem, token = "t")
+            Provision.hosterLogin(api, "netcup")
+            Provision.hosterLogin(api, "netcup", mapOf("id" to " 12 ", "secret" to "S3CRET"))
+            assertEquals(listOf("{}", """{"keys":{"id":"12","secret":"S3CRET"}}"""), node.hosterAsked)
+        }
+    }
+
+    @Test
+    fun `a role nobody can read while the store is closed is told apart`() {
+        FakeControlNode().use { node ->
+            val api = ControlApi(node.url, node.ca.pem)
+            for ((answer, problem) in listOf(
+                """{"error": "role", "needs": "admin", "closed": true}""" to Problem.StoreClosed, """{"error": "role", "needs": "admin", "closed": false}""" to Problem.AdminOnly,
+                """{"error": "role", "needs": "operator"}""" to Problem.OperatorOnly,
+            )) {
+                node.tapRefused = answer
+                val said = org.junit.Assert.assertThrows(KiwiException::class.java) { api.call("GET", "/api/store/open") }.problem
+                assertEquals(problem, said)
+                org.junit.Assert.assertTrue(said.ofRole)
+            }
+        }
+    }
+
+    @Test
     fun `the Add a machine form is read as the page has it, and a machine added`() {
         FakeControlNode().use { node ->
             node.addForm = form

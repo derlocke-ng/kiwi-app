@@ -84,6 +84,7 @@ import io.github.derlocke_ng.kiwi.core.SwitchWaits
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
 import io.github.derlocke_ng.kiwi.core.HosterSignIn
+import io.github.derlocke_ng.kiwi.core.ofRole
 import io.github.derlocke_ng.kiwi.core.Made
 import io.github.derlocke_ng.kiwi.core.SetupForm
 import io.github.derlocke_ng.kiwi.core.Starter
@@ -843,12 +844,12 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     /** Sign in at the hoster; its page opens in the browser; its servers are listed when it is done. */
-    fun machineHosterLogin(provider: String, open: (String) -> Unit) {
+    fun machineHosterLogin(provider: String, keys: Map<String, String> = emptyMap(), open: (String) -> Unit) {
         val now = session as? Session.In ?: return
         if (machineHosterFollow?.isActive == true) return
         machineHosterFollow = viewModelScope.launch {
             try {
-                var signIn = io { Provision.hosterLogin(now.api, provider) }
+                var signIn = io { Provision.hosterLogin(now.api, provider, keys) }
                 machineHoster = signIn
                 if (signIn.url.isNotEmpty()) open(signIn.url)
                 repeat(300) {
@@ -2791,13 +2792,13 @@ class SessionViewModel @JvmOverloads constructor(
     /** Sign in at the hoster for the master; the page there is opened in the browser, and its account's servers listed. */
     private var hosterFollow: kotlinx.coroutines.Job? = null
 
-    fun firstRunHoster(code: String, hoster: String, open: (url: String) -> Unit) {
+    fun firstRunHoster(code: String, hoster: String, keys: Map<String, String> = emptyMap(), open: (url: String) -> Unit) {
         val api = starterApi() ?: return
         if (firstRun.busy || hosterFollow?.isActive == true) return
         firstRun = firstRun.copy(busy = true, problem = null)
         hosterFollow = viewModelScope.launch {
             try {
-                val signIn = io { FirstRun.hoster(api, code, hoster) }
+                val signIn = io { FirstRun.hoster(api, code, hoster, keys) }
                 firstRun = firstRun.copy(busy = false, hoster = signIn)
                 restore[SAVED_HOSTER] = signIn.handle
                 if (signIn.url.isNotEmpty()) open(signIn.url)
@@ -3493,7 +3494,7 @@ class SessionViewModel @JvmOverloads constructor(
                     return@launch
                 }
                 if (e.problem in SILENT) silent(now)
-                if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) forWhom(now)
+                if (e.problem.ofRole) forWhom(now)
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
@@ -5493,7 +5494,7 @@ class SessionViewModel @JvmOverloads constructor(
                 if (gone.warning == null) Notice(Notice.What.Removed, id = old.name) else Notice(Notice.What.Said, id = app.getString(R.string.notice_removed, old.name) + " " + gone.warning)
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
-                Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
+                Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem.ofRole) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
             }
             if (stillIn(now)) notice = said
         }
