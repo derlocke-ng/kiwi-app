@@ -117,7 +117,8 @@ class KeystoreVault(private val context: Context) : Vault {
 
     private fun chip(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
 
-    override fun ready(lock: Lock, wrapped: ByteArray): Cipher? = if (lock != Lock.Biometric) null else looking(lock) { rsa(lock, wrapped) }
+    // (a key that a Kiwi before this made opens for a while after the finger, and cannot even be made ready before it)
+    override fun ready(lock: Lock, wrapped: ByteArray): Cipher? = if (lock != Lock.Biometric || wrapped.size == OLD) null else looking(lock) { rsa(lock, wrapped) }
 
     override fun open(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = try {
         opened(lock, wrapped, released)

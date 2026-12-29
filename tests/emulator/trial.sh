@@ -8,6 +8,7 @@
 # With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
 # and unheard, and the phone comes home.
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
+# With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -445,6 +446,35 @@ screen_lock() {
   U tap Unlock; sleep 3; U has Overview && { say "      opened without asking"; return 1; }
   finger 1; until_seen Overview 40
 }
+# Kiwi v0.1.706 (OLD_APK) with one of the locks it had, updated to this one: it opens, and has the one lock it should
+kept_locks() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(",".join(sorted(json.load(sys.stdin)["locks"])))'; }
+flip() { local i y; for i in 1 2 3 4 5; do y=$(U ls | grep -m1 "'$1'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/'); [ -n "$y" ] && break; adb shell input swipe 540 1450 540 750 300; sleep 1; done; adb shell input tap 980 "$y"; sleep 3; }
+updated_lock() {        # KIND, the locks before, the locks after
+  adb uninstall $PKG >/dev/null 2>&1; adb install "$OLD_APK" >/dev/null || return 1; quiet_notes
+  local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
+  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' $PKG" >/dev/null; until_seen "Name of this phone" 40 || return 1
+  case $1 in password|all) U edit 1 "$LOCK"; adb shell input keyevent 4; sleep 1; U edit 2 "$LOCK"; adb shell input keyevent 4; sleep 1;; esac
+  U tap "Join as controller" 1; until_seen "Setup steps" 60 || return 1
+  case $1 in finger|all) menu "App lock and notifications"; sleep 1; flip "Fingerprint or face";; esac
+  case $1 in finger|all) flip "Screen lock";; esac
+  [ "$(kept_locks)" = "$2" ] || { say "HARNESS the older Kiwi has $(kept_locks), not $2"; return 1; }
+  adb shell input keyevent 3; sleep 1; adb install -r -d "$APK" >/dev/null || return 1; kiwi_opens
+  until_seen "Logged in as" 40; U shot "lock-updated-$1"
+  # (what asks nothing typed asks by itself as Kiwi opens)
+  case $1 in password|all) with_password || return 1;; *) sleep 3; finger 1; until_seen Overview 40 || { U tap Unlock; sleep 3; finger 1; until_seen Overview 30; } || return 1;; esac
+  sleep 2; say "      $1: $2 before, $(kept_locks) now"; [ "$(kept_locks)" = "$3" ] || return 1
+  # and once more, by what it keeps now
+  locked_now || return 1
+  case $1 in password|all) with_password;; *) U tap Unlock; sleep 3; finger 1; until_seen Overview 40;; esac
+}
+if [ "$2" = lock-update ]; then
+  APK=$1; lan_names || exit 1; adb shell locksettings set-pin 1234 >/dev/null; enroll 1 || exit 1
+  check "an older Kiwi with a password" updated_lock password password password
+  check "an older Kiwi with the screen lock" updated_lock screen screenlock screenlock
+  check "an older Kiwi with a fingerprint alone" updated_lock finger biometric screenlock
+  check "an older Kiwi with all three" updated_lock all biometric,password,screenlock biometric,password
+  ended
+fi
 if [ "$2" = lock ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
