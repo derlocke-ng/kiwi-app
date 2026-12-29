@@ -407,6 +407,8 @@ kiwi_after_start() {
   done; say "HARNESS the phone did not get past its PIN after the start"; return 1
 }
 finger() { adb emu finger touch "$1" >/dev/null; sleep 0.6; adb emu finger remove >/dev/null 2>&1; sleep 0.4; }
+# finger N on the sensor until Kiwi is open: one touch before Android listens is lost, and its question then waits for the next
+finger_opens() { local i; for i in 1 2 3 4 5 6; do finger "$1"; until_seen Overview 6 && return 0; done; return 1; }
 prints() { adb shell dumpsys fingerprint | grep -oE '"count":[0-9]+' | head -1; }
 # finger N taught to the phone, in Android's own settings
 enroll() {
@@ -433,20 +435,20 @@ with_finger() {
   adb shell locksettings set-pin 1234 >/dev/null; enroll 1 || return 1; kiwi_opens; sleep 2; U has "Password or PIN" && U has "Logged in as" && { with_password || return 1; }
   app_lock; reach "Fingerprint or face"; sleep 3; U shot lock-settings; reach "Lock now"; until_seen "Logged in as" 20 || return 1
   # (turned on and locked at once: offered right away)
-  until_seen "Fingerprint or face" 10 && U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
+  until_seen "Fingerprint or face" 10 && U tap "Fingerprint or face"; sleep 2; finger_opens 1
 }
 phone_restarts() {
   adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
   kiwi_after_start || return 1
   until_seen "The phone was restarted" 40 && U shot lock-restarted && ! U has "Fingerprint or face" || return 1
   with_password && locked_now || return 1
-  U tap "Fingerprint or face"; sleep 2; finger 1; until_seen Overview 40
+  U tap "Fingerprint or face"; sleep 2; finger_opens 1
 }
 finger_added() {
   enroll 2 || return 1; adb shell am force-stop $PKG; kiwi_opens; sleep 5; U has "Fingerprints changed" || { U has "Fingerprint or face" && U tap "Fingerprint or face"; sleep 2; finger 2; }
   until_seen "Fingerprints changed" 20 && U shot lock-fingers || return 1
   with_password && locked_now || return 1
-  U tap "Fingerprint or face"; sleep 2; finger 2; until_seen Overview 40
+  U tap "Fingerprint or face"; sleep 2; finger_opens 2
 }
 screen_lock() {
   # (whatever became of the part before)
@@ -455,7 +457,7 @@ screen_lock() {
   U has "Password or PIN" && return 1; U shot lock-android
   # (locked a moment ago, and the phone opened a moment before: asked all the same)
   U tap Unlock; sleep 3; U has Overview && { say "      opened without asking"; return 1; }
-  finger 1; until_seen Overview 40
+  finger_opens 1
 }
 # Kiwi v0.1.706 (OLD_APK) with one of the locks it had, updated to this one: it opens, and has the one lock it should
 kept_locks() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(",".join(sorted(json.load(sys.stdin)["locks"])))'; }
@@ -472,11 +474,11 @@ updated_lock() {        # KIND, the locks before, the locks after
   adb shell input keyevent 3; sleep 1; adb install -r -d "$APK" >/dev/null || return 1; kiwi_opens
   until_seen "Logged in as" 40; U shot "lock-updated-$1"
   # (what asks nothing typed asks by itself as Kiwi opens)
-  case $1 in password|all) with_password || return 1;; *) sleep 3; finger 1; until_seen Overview 40 || { U tap Unlock; sleep 3; finger 1; until_seen Overview 30; } || return 1;; esac
+  case $1 in password|all) with_password || return 1;; *) sleep 3; finger_opens 1 || { U tap Unlock; sleep 3; finger_opens 1; } || return 1;; esac
   sleep 2; say "      $1: $2 before, $(kept_locks) now"; [ "$(kept_locks)" = "$3" ] || return 1
   # and once more, by what it keeps now
   locked_now || return 1
-  case $1 in password|all) with_password;; *) U tap Unlock; sleep 3; finger 1; until_seen Overview 40;; esac
+  case $1 in password|all) with_password;; *) U tap Unlock; sleep 3; finger_opens 1;; esac
 }
 if [ "$2" = lock-update ]; then
   APK=$1; lan_names || exit 1; adb shell locksettings set-pin 1234 >/dev/null; enroll 1 || exit 1
