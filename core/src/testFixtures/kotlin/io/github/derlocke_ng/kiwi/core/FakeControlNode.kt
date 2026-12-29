@@ -313,6 +313,13 @@ class FakeControlNode(
     var holdJoins = false
     /** Phones may join by their person's login (kiwi-server 665); the request that waits, and what hello says of it. */
     var loginJoins = false
+
+    /** One request at a time (the control node: three of an address). */
+    var loginJoinOne = false
+
+    /** The bar of `GET /api/applying`, as JSON, "null" for none; null: an older control node. With none and no job asked about it says its sentence, always. */
+    @Volatile
+    var applyingBar: String? = null
     var loginJoinId = ""
     var loginJoinStands = """{"state": "login", "until": 1798506327}"""
 
@@ -561,6 +568,10 @@ class FakeControlNode(
                 held.clear(); loginJoinId = ""; x.sendText(200, "{}")
                 return@createContext
             }
+            applyingBar?.takeIf { x.requestURI.path == "/api/applying" }?.let {
+                val over = it == "null" && x.requestURI.query == null
+                x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
+            }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"
@@ -613,6 +624,10 @@ class FakeControlNode(
                         x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
                     }
                 "POST /api/join" -> {
+                    if (loginJoins && loginJoinId.isNotEmpty() && loginJoinOne) {
+                        x.send(429, "error" to "Three requests from here wait already. Cancel one, or try again in 15 minutes.")
+                        return@createContext
+                    }
                     if (loginJoins && Regex("\"login\": *true") in raw) {
                         val name = text("name")
                         held[name] = text("key")

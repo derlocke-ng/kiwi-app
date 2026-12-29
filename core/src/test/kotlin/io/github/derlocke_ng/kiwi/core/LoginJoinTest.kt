@@ -78,6 +78,21 @@ class LoginJoinTest {
     }
 
     @Test
+    fun `one request too many is said in the control node's words, and one of before can be ended`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            node.loginJoinOne = true
+            val before = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            val refused = problem { LoginJoin.ask(fleet(node), "pixel", AgeKey.new()) }
+            assertEquals(Problem.Refused to "Three requests from here wait already. Cancel one, or try again in 15 minutes.", refused.problem to refused.words)
+            LoginJoin.giveUp(fleet(node), before.id)
+            LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            LoginJoin.giveUp(fleet(node), "../../store/close?")
+            assertFalse(node.requests.any { "close" in it })
+        }
+    }
+
+    @Test
     fun `a cancel after the phone was let in does not undo it, and is known`() {
         FakeControlNode().use { node ->
             node.loginJoins = true

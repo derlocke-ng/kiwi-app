@@ -327,6 +327,38 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `Kiwi closed in the middle of a login does not stand in its own way`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            node.loginJoinOne = true
+            left(node).let { model ->
+                model.loginAsk("pixel-9", null)
+                until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            }
+            // another Kiwi: it knows nothing of the first one's request but its ID
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page again") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        }
+    }
+
+    @Test
+    fun `the machines took a change is said at the end of one that was shown, and never else`() {
+        FakeControlNode().use { node ->
+            node.applyingBar = "null"
+            val model = open(node)
+            until("the look at it") { "GET /api/applying" in node.requests }
+            repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(5) }
+            assertTrue("${model.notice}", model.notice?.id != "The machines took the change")
+            node.applyingBar = """{"level": "run", "title": "2 machines fetch it", "job": ""}"""
+            model.refresh()
+            until("the bar") { model.applying != null }
+            node.applyingBar = "null"
+            until("its end") { model.notice?.id == "The machines took the change" }
+        }
+    }
+
+    @Test
     fun `the login goes over the network's own two names only`() {
         val ours = io.github.derlocke_ng.kiwi.ui.loginNames("https://control.papaya.home/join/abc")
         for (host in listOf("control.papaya.home", "id.papaya.home", "ID.papaya.home.")) assertTrue(host, ours(host))

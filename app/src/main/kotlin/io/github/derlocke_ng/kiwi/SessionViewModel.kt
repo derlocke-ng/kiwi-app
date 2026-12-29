@@ -3935,6 +3935,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     private suspend fun readApplying(now: Session.In) {
         if (noApplying) return
+        val stood = applying != null
         val shown = applying?.job.orEmpty()
         val answer = try {
             io { io.github.derlocke_ng.kiwi.core.Applyings.ask(now.api, shown) }
@@ -3949,8 +3950,9 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         applying = answer.bar?.takeUnless { it.level == "bad" && it.job in jobsOpened }
-        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself
-        if (answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
+        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself. Asked with nothing shown before, the
+        // control node says "The machines took the change" all the same (it takes it for the end of a bar): no word then
+        if (stood && answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
         if (shown.isNotEmpty()) jobsTold += shown
         // asked again every 3 seconds while it runs, as the page does
         if (applying?.level == "run" && applyingLoop?.isActive != true) {
@@ -5351,6 +5353,9 @@ class SessionViewModel @JvmOverloads constructor(
     var loginJoin: io.github.derlocke_ng.kiwi.ui.LoginJoinState? by mutableStateOf(null)
         private set
     private var loginWaiting: Phone.LoginWaiting? = null
+
+    /** The request that is out, by the network's address: its ID ends it, and nothing else can be done with it from here. */
+    private val loginAsked by lazy { getApplication<Application>().getSharedPreferences("login-asked", android.content.Context.MODE_PRIVATE) }
     private var loginWatch: kotlinx.coroutines.Job? = null
 
     private fun loginStart(problem: KiwiException? = null) = known?.let {
@@ -5384,7 +5389,11 @@ class SessionViewModel @JvmOverloads constructor(
         loginJoin = now.copy(busy = true, problem = null, detail = null)
         loginWatch = viewModelScope.launch {
             val waiting = try {
-                io { phone.askLogin(network, name, password) }
+                io {
+                    // Kiwi ended in the middle of one before (closed, or its web view failed): that one goes first
+                    loginAsked.getString(network.url, null)?.let { io.github.derlocke_ng.kiwi.core.LoginJoin.giveUp(network, it, lookup) }
+                    phone.askLogin(network, name, password).also { loginAsked.edit().putString(network.url, it.asked.id).apply() }
+                }
             } catch (e: KiwiException) {
                 if (e.problem == Problem.OldControlNode && session is Session.Visiting) {
                     loginJoin = loginStart()?.copy(said = getApplication<Application>().getString(R.string.login_needs_invite))
@@ -5462,6 +5471,7 @@ class SessionViewModel @JvmOverloads constructor(
     private fun loginEnded(waiting: Phone.LoginWaiting, shown: () -> io.github.derlocke_ng.kiwi.ui.LoginJoinState?) {
         if (loginWaiting !== waiting) return
         loginWaiting = null
+        loginAsked.edit().clear().apply()
         io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
         loginJoin = shown()
     }
@@ -5563,6 +5573,7 @@ class SessionViewModel @JvmOverloads constructor(
                 if (session is Session.In) notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in_already))
             } else {
                 loginWaiting = null
+                loginAsked.edit().clear().apply()
                 loginJoin = loginJoin?.copy(busy = false)
             }
         }

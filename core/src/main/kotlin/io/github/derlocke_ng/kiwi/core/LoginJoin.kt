@@ -69,7 +69,7 @@ object LoginJoin {
         val said = answer.text("error")
         // (one from before looks for a code and says no more than that it has none)
         if (answer.status == 403 && (said == null || said == "refused")) throw KiwiException(Problem.OldControlNode)
-        if (answer.status != 200) throw KiwiException(Problem.InviteRefused, said = said)
+        if (answer.status != 200) throw KiwiException(Problem.Refused, said = said)
         val got = answer.text("name")
         val id = answer.text("login")?.let { PAGE.matchEntire(it) }?.groupValues?.get(1)
         if (got.isNullOrEmpty() || id == null) throw KiwiException(Problem.OldControlNode)
@@ -133,6 +133,12 @@ object LoginJoin {
     fun elsewhere(asked: Asked, lookup: Lookup = Lookup()) {
         val answer = api(asked, lookup).call("POST", "/api/join/${asked.id}/elsewhere", JsonObject(emptyMap()), readSeconds = 10)
         if (answer.status !in 200..299) throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+
+    /** A request of before, by its [id] alone: Kiwi ended in the middle of it, and three of them keep everybody here out for 15 minutes. */
+    fun giveUp(network: Fleet, id: String, lookup: Lookup = Lookup()) {
+        if (!Regex("[A-Za-z0-9_-]{16,200}").matches(id)) return
+        runCatching { ControlApi(network.url, network.caPem, lookup = lookup).call("POST", "/api/join/$id/cancel", JsonObject(emptyMap()), readSeconds = 10, once = true) }
     }
 
     /**
