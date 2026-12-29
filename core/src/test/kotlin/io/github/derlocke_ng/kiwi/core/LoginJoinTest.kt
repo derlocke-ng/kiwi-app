@@ -1,0 +1,91 @@
+package io.github.derlocke_ng.kiwi.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A phone that joins by its person's login: what is asked, and what each answer means. */
+class LoginJoinTest {
+    private fun fleet(node: FakeControlNode) = Fleet(node.url, node.ca.pem, "store")
+
+    private fun problem(what: () -> Unit): KiwiException = assertThrows(KiwiException::class.java) { what() }
+
+    @Test
+    fun `the login alone brings the phone in`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val key = AgeKey.new()
+            val asked = LoginJoin.ask(fleet(node), "pixel", key)
+            assertEquals("${node.url}/join/0123456789abcdef-pixel", asked.page)
+            assertEquals(Fingerprint.of(key.public), asked.fingerprint)
+            assertEquals(LoginJoin.Stands(LoginJoin.State.Login, until = 1798506327), LoginJoin.look(asked))
+            node.loginJoinIn()
+            assertEquals(LoginJoin.State.In, LoginJoin.look(asked)!!.state)
+            Controller.login(asked.membership, key)
+        }
+    }
+
+    @Test
+    fun `who can say yes is told apart from another admin and the recovery key`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            node.loginJoinStands = """{"state": "yes", "by": ["pixel-8", "thinkpad", "admin", "recovery"], "until": 5}"""
+            assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, listOf("pixel-8", "thinkpad"), admin = true, recovery = true, until = 5), LoginJoin.look(asked))
+            node.loginJoinStands = """{"state": "yes", "by": ["admin"]}"""
+            assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, admin = true), LoginJoin.look(asked))
+        }
+    }
+
+    @Test
+    fun `each end is known by its word`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            for ((said, stands) in listOf(
+                """{"state": "closed"}""" to LoginJoin.Stands(LoginJoin.State.Closed),
+                """{"state": "refused", "reason": "no-role"}""" to LoginJoin.Stands(LoginJoin.State.Refused, reason = LoginJoin.Reason.NoRole),
+                """{"state": "refused", "reason": "account-blocked"}""" to LoginJoin.Stands(LoginJoin.State.Refused, reason = LoginJoin.Reason.Blocked),
+                """{"state": "over"}""" to LoginJoin.Stands(LoginJoin.State.Over),
+                // a word of a newer one: it waits, and nothing is made up
+                """{"state": "something-new"}""" to LoginJoin.Stands(LoginJoin.State.Login),
+            )) {
+                node.loginJoinStands = said
+                assertEquals(said, stands, LoginJoin.look(asked))
+            }
+            node.hellosTurnedAway = 1
+            assertEquals(null, LoginJoin.look(asked))
+            node.held.clear()
+            assertEquals(LoginJoin.State.Over, LoginJoin.look(asked)!!.state)
+        }
+    }
+
+    @Test
+    fun `the recovery key is a yes, and a wrong one is said in the control node's words`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            node.loginJoinStands = """{"state": "closed"}"""
+            assertEquals("that is not this network's recovery key", problem { LoginJoin.recovery(asked, "AGE-SECRET-KEY-1NOPE") }.detail)
+            LoginJoin.recovery(asked, " age-secret-key-1test key ")
+            assertEquals(LoginJoin.State.Login, LoginJoin.look(asked)!!.state)
+            LoginJoin.cancel(asked)
+            assertTrue(node.held.isEmpty())
+        }
+    }
+
+    @Test
+    fun `an older control node is no refusal, and another key is not taken`() {
+        FakeControlNode().use { node ->
+            assertEquals(Problem.OldControlNode, problem { LoginJoin.ask(fleet(node), "pixel", AgeKey.new()) }.problem)
+            node.loginJoins = true
+            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            // somebody else's request under the same name by now
+            node.held["pixel"] = AgeKey.new().public
+            assertEquals(Problem.OtherKey, problem { LoginJoin.look(asked) }.problem)
+            assertFalse(asked.id in asked.toString())
+        }
+    }
+}

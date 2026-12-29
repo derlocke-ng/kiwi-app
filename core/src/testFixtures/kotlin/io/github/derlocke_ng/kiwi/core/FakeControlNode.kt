@@ -303,6 +303,14 @@ class FakeControlNode(
     /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
     @Volatile
     var holdJoins = false
+    /** Phones may join by their person's login (kiwi-server 665); the request that waits, and what hello says of it. */
+    var loginJoins = false
+    var loginJoinId = ""
+    var loginJoinStands = """{"state": "login", "until": 1798506327}"""
+
+    /** The login was enough, or somebody said yes. */
+    fun loginJoinIn() { held.forEach { (n, k) -> controllers[n] = k }; held.clear() }
+
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
     val refusedJoins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -516,6 +524,14 @@ class FakeControlNode(
                 }
                 return@createContext
             }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/recovery") {
+                if (recoveryKey in raw) { loginJoinStands = """{"state": "login"}"""; x.sendText(200, "{}") } else x.send(400, "error" to "that is not this network's recovery key")
+                return@createContext
+            }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/cancel") {
+                held.clear(); loginJoinId = ""; x.sendText(200, "{}")
+                return@createContext
+            }
             if (x.requestMethod == "POST" && x.requestURI.path == "/recover") {
                 // the page's form, before any login: the recovery key sets a new password and opens the store
                 val typed = raw.split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
@@ -554,6 +570,13 @@ class FakeControlNode(
                         x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
                     }
                 "POST /api/join" -> {
+                    if (loginJoins && Regex("\"login\": *true") in raw) {
+                        val name = text("name")
+                        held[name] = text("key")
+                        loginJoinId = "0123456789abcdef-$name"
+                        x.sendText(200, buildJsonObject { put("name", name); put("waits", true); put("fingerprint", Fingerprint.of(text("key"))); put("login", "/join/$loginJoinId") }.toString())
+                        return@createContext
+                    }
                     var name = text("name")
                     val ok = invite != null && text("code") == invite &&
                         Regex("[a-z0-9][a-z0-9-]{0,27}").matches(name) &&
@@ -592,7 +615,10 @@ class FakeControlNode(
                     }
                     val key = controllers[text("name")]
                     if (key == null && held.containsKey(text("name"))) {
-                        x.send(403, "error" to "waits", "fingerprint" to Fingerprint.of(held.getValue(text("name"))))
+                        val print = Fingerprint.of(held.getValue(text("name")))
+                        // (who may say yes, and that somebody logged in: only for whoever knows the request)
+                        if (loginJoinId.isNotEmpty() && text("join") == loginJoinId) x.sendText(403, """{"error": "waits", "fingerprint": "$print", "join": $loginJoinStands}""")
+                        else x.send(403, "error" to "waits", "fingerprint" to print)
                     } else if (key == null && text("name") in refusedJoins) {
                         x.send(403, "error" to "refused")
                     } else if (key == null) {
