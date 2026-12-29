@@ -326,6 +326,9 @@ why_not_recovery() {
   local listed typed; listed=$($P exec kiwi-node sh -c "grep -A1 '^# recovery' /fleet/secrets.recipients | grep ^age1 | tail -1")
   typed=$(echo "$RECOVERY" | $P exec -i kiwi-node age-keygen -y 2>&1 | tail -1)
   case $typed in "$listed") say "      the key typed is the one on the control node's list";; age1*) say "      the control node's list has another recovery key";; *) say "      age-keygen: ${typed:0:120}";; esac
+  # (a folder where the store's link belongs: something made it while the store closed, and no key opens the store any more.
+  # Its files' names and times say what; never what is in them)
+  $P exec kiwi-node sh -c '[ -L /fleet/secrets ] || { [ -e /fleet/secrets ] && find /fleet/secrets -exec stat -c "%y %U %a %s %n" {} +; }' | head -20 | sed 's/^/      a real folder: /' | tee -a "$W/report.txt"
   $P exec kiwi-node tail -n 12 /fleet/control/audit.jsonl | python3 -c 'import json, sys
 for x in sys.stdin:
     try: d = json.loads(x)
