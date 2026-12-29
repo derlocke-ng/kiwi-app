@@ -34,7 +34,7 @@ internal object PasswordBox {
     private const val PASSES = 3
 
     fun seal(password: String, secret: ByteArray): ByteArray {
-        if (passwordLength(password) < MIN_PASSWORD) throw KiwiException(Problem.WeakPassword)
+        // (how long it has to be is asked where a new one is set, Phone's check: a rekey seals under the one there is)
         val random = SecureRandom()
         val salt = ByteArray(SALT).also(random::nextBytes)
         val nonce = ByteArray(NONCE).also(random::nextBytes)

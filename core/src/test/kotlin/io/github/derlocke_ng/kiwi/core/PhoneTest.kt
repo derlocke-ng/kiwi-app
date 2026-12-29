@@ -272,6 +272,29 @@ class PhoneTest {
         }
     }
 
+    /** Its signs were counted another way when it was set: it opens, and a rekey keeps it; only a new one has to be longer. */
+    @Test
+    fun `an older Kiwi's password that is too short today goes through a rekey`() {
+        val short = "\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F\u2602\uFE0F"
+        FakeControlNode().use { node ->
+            val file = file()
+            val vault = FakeVault()
+            val phone = Phone(file, vault)
+            val (_, key) = phone.join(node.newInvite(), "phone", "correct horse")
+            val box = java.util.Base64.getEncoder().encodeToString(vault.wrap(Lock.Password, PasswordBox.seal(short, key.secret.toByteArray())))
+            val kept = kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as JsonObject
+            file.writeText(JsonObject(kept + ("locks" to JsonObject(mapOf("password" to JsonPrimitive(box))))).toString())
+            assertEquals(key.public, phone.open(Lock.Password, short).public)
+            val next = AgeKey.new(true)
+            phone.rekeyBegin(Rekey.newId(), next, short)
+            assertEquals(next.public, phone.openRekeyed(Lock.Password, short).public)
+            phone.rekeyEnded(true)
+            assertEquals(next.public, phone.open(Lock.Password, short).public)
+            assertEquals(Problem.WeakPassword, problem { phone.set(Lock.Password, next, short) })
+            assertEquals(next.public, phone.open(Lock.Password, short).public)
+        }
+    }
+
     @Test
     fun `a phone that does not count its starts always asks for the password`() {
         FakeControlNode().use { node ->
@@ -304,6 +327,7 @@ class PhoneTest {
             val phone = Phone(file(), FakeVault(cannot = setOf(Lock.ScreenLock)))
             assertEquals(Problem.NoScreenLock, problem { phone.join(node.newInvite(), "phone") })
             assertEquals(Problem.WeakPassword, problem { phone.join(node.newInvite(), "phone", "short") })
+            assertEquals(Problem.WeakPassword, problem { phone.join(node.newInvite(), "phone", "\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F") })
             assertTrue(node.requests.isEmpty())
             assertFalse(file().exists())
         }
@@ -384,7 +408,6 @@ class PasswordBoxTest {
         assertEquals(6, passwordLength("428913"))
         assertEquals(3, passwordLength("\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F"))
         assertEquals(0, passwordLength("\uFE0F".repeat(6)))
-        assertEquals(Problem.WeakPassword, problem { PasswordBox.seal("\u2764\uFE0F\u2600\uFE0F\u2B50\uFE0F", byteArrayOf(1)) })
     }
 
     @Test
@@ -428,11 +451,6 @@ class PasswordBoxTest {
         // é as one character, and as e with an accent after it
         val box = PasswordBox.seal("café au lait", byteArrayOf(1))
         assertArrayEquals(byteArrayOf(1), PasswordBox.open("café au lait", box))
-    }
-
-    @Test
-    fun refusesAShortPassword() {
-        assertEquals(Problem.WeakPassword, problem { PasswordBox.seal("12345", byteArrayOf(1)) })
     }
 
     @Test
