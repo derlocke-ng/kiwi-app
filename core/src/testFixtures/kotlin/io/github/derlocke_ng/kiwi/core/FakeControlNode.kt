@@ -195,6 +195,10 @@ class FakeControlNode(
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
+    /** The network password is for emergencies only (kiwi-server 657): whom a login with it names, empty while nobody. */
+    var emergencyOnly = false
+    var emergencyBy = ""
+
     /** Whether `POST /api/store/open` is there (kiwi-server 626), and the network password it takes. */
     var storeOpens = false
     var pagePassword = "page-pw"
@@ -1173,10 +1177,17 @@ class FakeControlNode(
                         storeLocked == true && text("password") != pagePassword ->
                             x.send(403, "error" to "the password did not open it (or too many tries: wait ten minutes)")
                         else -> {
+                            val was = storeLocked == true
                             storeLocked = false
-                            x.sendText(200, """{"open": true}""")
+                            val login = if (emergencyOnly && was) """, "emergency": {"id": "e1", "name": "$emergencyBy", "known": ${emergencyBy.isNotEmpty()}${if (emergencyBy.isEmpty()) ", \"reason\": \"person-missing\"" else ""}}""" else ""
+                            x.sendText(200, """{"open": true$login}""")
                         }
                     }
+                }
+                "POST /api/emergency-logins/e1/name" -> when {
+                    text("person").isEmpty() -> x.sendText(409, """{"error": "Say who you are.", "reason": "person-missing"}""")
+                    emergencyBy.isNotEmpty() -> x.sendText(409, """{"error": "It has a name already.", "reason": "login-named"}""")
+                    else -> { emergencyBy = text("person"); x.sendText(200, """{"logins": []}""") }
                 }
                 "POST /api/store/recovery" -> {
                     recoveryAsked = raw

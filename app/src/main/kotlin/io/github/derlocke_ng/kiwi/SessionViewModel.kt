@@ -3771,8 +3771,10 @@ class SessionViewModel @JvmOverloads constructor(
         storeProblem = null
         viewModelScope.launch {
             try {
-                val opened = io { io.github.derlocke_ng.kiwi.core.openStore(now.api, password) }
+                var nobody: String? = null
+                val opened = io { io.github.derlocke_ng.kiwi.core.openStore(now.api, password) { nobody = it } }
                 if (!stillIn(now)) return@launch
+                emergency = nobody?.let { EmergencyAsk(it) }
                 storeAsking = false
                 if (opened) {
                     storeClosed = false
@@ -3785,6 +3787,31 @@ class SessionViewModel @JvmOverloads constructor(
             } finally {
                 storeOpening = false
             }
+        }
+    }
+
+    /** An emergency login of this phone that belongs to nobody yet: asked "Who are you?". */
+    data class EmergencyAsk(val id: String, val busy: Boolean = false, val problem: Problem? = null, val detail: String? = null)
+
+    var emergency: EmergencyAsk? by mutableStateOf(null)
+        private set
+
+    fun emergencyLater() {
+        if (emergency?.busy != true) emergency = null
+    }
+
+    fun nameEmergency(person: String) {
+        val now = session as? Session.In ?: return
+        val ask = emergency?.takeIf { !it.busy } ?: return
+        emergency = ask.copy(busy = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val after = try {
+                io { io.github.derlocke_ng.kiwi.core.nameEmergency(now.api, ask.id, person) }
+                null
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) null else ask.copy(problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) emergency = after
         }
     }
 
@@ -4378,6 +4405,7 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     private fun forgetWhatWasRead() {
+        emergency = null
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
         takeOver = null

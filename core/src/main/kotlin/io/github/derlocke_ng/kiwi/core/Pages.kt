@@ -310,8 +310,11 @@ fun storeClosed(api: ControlApi): Boolean {
  * A control node updated to roles with its store closed cannot know anybody's role yet and refuses every controller
  * (kiwi-server 2.420): there the same password opens it as on the page, by its login. The page's session that comes
  * with that is not kept.
+ *
+ * Where the network password is for emergencies only, that was one, and it belongs to a person (kiwi-server 657): a phone whose
+ * person the control node knows is named by itself, any other is asked. [onNobody] gets the login's id then ([nameEmergency]).
  */
-fun openStore(api: ControlApi, password: String): Boolean {
+fun openStore(api: ControlApi, password: String, onNobody: (id: String) -> Unit = {}): Boolean {
     val answer = try {
         api.call("POST", "/api/store/open", JsonObject(mapOf("password" to JsonPrimitive(password))))
     } catch (e: KiwiException) {
@@ -321,10 +324,27 @@ fun openStore(api: ControlApi, password: String): Boolean {
         throw KiwiException(Problem.WrongPassword)
     }
     return when (answer.status) {
-        in 200..299 -> true
+        in 200..299 -> {
+            (answer.json["emergency"] as? JsonObject)?.takeIf { it.text("name").isNullOrEmpty() }?.text("id")?.takeIf { it.isNotEmpty() }?.let(onNobody)
+            true
+        }
         401 -> throw KiwiException(Problem.LoggedOut)
         403 -> throw KiwiException(Problem.StoreStaysClosed)
         404, 405 -> false
+        else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
+    }
+}
+
+/**
+ * Who it was that logged in with the network password in an emergency (`POST /api/emergency-logins/ID/name`): any name is taken,
+ * and that person confirms it later with their own account. One that has a name by now needs none.
+ */
+fun nameEmergency(api: ControlApi, id: String, person: String) {
+    if (!Regex("[A-Za-z0-9_-]{1,80}").matches(id)) throw KiwiException(Problem.BadAnswer)
+    val answer = api.call("POST", "/api/emergency-logins/$id/name", JsonObject(mapOf("person" to JsonPrimitive(person.trim()))))
+    when {
+        answer.status in 200..299 || answer.status == 409 && answer.text("reason") == "login-named" -> Unit
+        answer.status == 401 -> throw KiwiException(Problem.LoggedOut)
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 }

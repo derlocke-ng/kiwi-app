@@ -775,6 +775,36 @@ fun StorePasswordDialog(opening: Boolean, problem: Pair<io.github.derlocke_ng.ki
     )
 }
 
+/** After an emergency login that names nobody: whose it was, as the control page asks it. */
+@Composable
+fun WhoAreYouDialog(ask: io.github.derlocke_ng.kiwi.SessionViewModel.EmergencyAsk, onName: (String) -> Unit, onLater: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.who_are_you)) },
+        text = { WhoAreYouForm(name, { name = it }, ask) },
+        confirmButton = { Button(onClick = { onName(name) }, enabled = name.isNotBlank() && !ask.busy) { Text(stringResource(R.string.next)) } },
+        dismissButton = { OutlinedButton(onClick = onLater, enabled = !ask.busy) { Text(stringResource(R.string.later)) } },
+    )
+}
+
+@Composable
+internal fun WhoAreYouForm(name: String, onChange: (String) -> Unit, ask: io.github.derlocke_ng.kiwi.SessionViewModel.EmergencyAsk) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.who_are_you_what))
+        OutlinedTextField(
+            value = name,
+            onValueChange = onChange,
+            label = { Text(stringResource(R.string.who_are_you_name)) },
+            singleLine = true,
+            enabled = !ask.busy,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ask.problem?.let { Trouble(it, ask.detail) }
+    }
+}
+
 /** What the store's password dialog asks: the password, and what went wrong with the last one. */
 @Composable
 internal fun StorePasswordForm(password: String, onChange: (String) -> Unit, opening: Boolean, problem: Pair<io.github.derlocke_ng.kiwi.core.Problem, String?>?, onForgot: (() -> Unit)? = null, onDone: () -> Unit) {

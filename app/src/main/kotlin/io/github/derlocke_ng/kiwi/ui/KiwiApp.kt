@@ -334,6 +334,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
                 }
+                model.emergency?.let { WhoAreYouDialog(it, model::nameEmergency, model::emergencyLater) }
                 if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
                 page?.let { url ->
                     val host = Uri.parse(url).host.orEmpty().lowercase()
@@ -554,6 +555,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onForgot = { model.askForgotten(true) },
                 )
             }
+            model.emergency?.let { WhoAreYouDialog(it, model::nameEmergency, model::emergencyLater) }
             if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings

@@ -1970,4 +1970,11 @@ class PicturesTest {
             KeepLine(Keeping("report.pdf", failed = io.github.derlocke_ng.kiwi.R.string.web_keep_untrusted), {}, {})
         }
     }
+
+    @Test
+    fun whoAreYou() = picture("who-are-you") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+            WhoAreYouForm("mira", {}, io.github.derlocke_ng.kiwi.SessionViewModel.EmergencyAsk("e1", problem = Problem.Refused, detail = "Say who you are."))
+        }
+    }
 }

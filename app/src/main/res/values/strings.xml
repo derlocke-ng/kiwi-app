@@ -465,6 +465,7 @@
     <string name="state_down">Unreachable</string>
     <string name="state_unknown">Pending</string>
     <string name="next">Next</string>
+    <string name="later">Later</string>
     <string name="problems">Problems</string>
     <string name="waiting_for_unlock">Waiting for unlock</string>
     <string name="notes">Notes</string>
@@ -1137,6 +1138,9 @@
     <string name="forgot_again">The password again</string>
     <string name="forgot_differ">The two passwords are not the same.</string>
     <string name="forgot_set">Set password</string>
+    <string name="who_are_you">Who are you?</string>
+    <string name="who_are_you_what">This was an emergency login. It belongs to a person in the audit log.</string>
+    <string name="who_are_you_name">Your account name</string>
     <string name="recovery_key">Recovery key</string>
     <string name="recovery_key_starts">It starts with AGE-SECRET-KEY-.</string>
     <string name="recovery_key_mistyped">A character is wrong. Compare it with your paper.</string>
