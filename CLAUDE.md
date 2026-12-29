@@ -140,7 +140,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
   Updated to roles with its store closed, a control node knows nobody's role (kiwi-server 2.420): no role and `locked` in
-  `/healthz` show Open the secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
+  `/healthz` show Open secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
 - **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
   `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
@@ -201,7 +201,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
   Publish the restored network, asked first (`POST /api/restored/publish`).
   A closed secret store (after a reboot or an update; `locked` in `GET /healthz`) is said on Home,
-  Machines and Services, with Open the secret store: the network password asked in Kiwi
+  Machines and Services, with Open secret store: the network password asked in Kiwi
   (`POST /api/store/open`, kiwi-server 626; older: the page's login inside Kiwi). Opening it with the
   phone's own key, nothing typed, waits for kiwi-server's design.
 

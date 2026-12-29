@@ -43,8 +43,8 @@
     <string name="restored_publish">Publish network</string>
     <string name="store_closed_title">The secret store is closed.</string>
     <string name="store_closed_text">Normal after a reboot. The network password opens it.</string>
-    <string name="store_closed_open">Open the secret store</string>
-    <string name="store_closed_key">Normal after a reboot. This phone opens it.</string>
+    <string name="store_closed_open">Open secret store</string>
+    <string name="store_closed_key">Normal after a reboot.</string>
     <string name="store_closed_others">Normal after a reboot. An admin\'s phone or computer opens it.</string>
     <string name="store_opened">The secret store is open.</string>
     <string name="store_not_opened">The secret store did not open.</string>
