@@ -3636,6 +3636,7 @@ class SessionViewModel @JvmOverloads constructor(
         // not known: as before (a card that is wrong is worse than none)
         val closed = runCatching { io { io.github.derlocke_ng.kiwi.core.storeClosed(now.api) } }.getOrDefault(false)
         if (stillIn(now)) storeClosed = closed
+        if (closed) lookAtStoreWay(now)
     }
 
     /**
@@ -3781,8 +3782,38 @@ class SessionViewModel @JvmOverloads constructor(
         private set
 
     fun askStore(asking: Boolean) {
-        storeAsking = asking
         storeProblem = null
+        if (asking && storeWay == io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key) return openStoreByKey()
+        storeAsking = asking
+    }
+
+    /** What opens the closed store from this phone: its own key, the network password, or neither. */
+    var storeWay: io.github.derlocke_ng.kiwi.core.StoreTap.Way by mutableStateOf(io.github.derlocke_ng.kiwi.core.StoreTap.Way.Password)
+        private set
+
+    private suspend fun lookAtStoreWay(now: Session.In) {
+        val way = runCatching { io { io.github.derlocke_ng.kiwi.core.StoreTap.way(now.api) } }.getOrNull() ?: return
+        if (stillIn(now)) storeWay = way
+    }
+
+    /** The owner's tap: nothing is asked, Kiwi's lock was just passed. */
+    private fun openStoreByKey() {
+        val now = session as? Session.In ?: return
+        if (storeOpening) return
+        storeOpening = true
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, now.membership.store, now.key) }
+                if (!stillIn(now)) return@launch
+                storeClosed = false
+                notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.store_opened))
+                refresh()
+            } catch (e: KiwiException) {
+                if (stillIn(now)) notice = Notice(Notice.What.Said, id = e.words ?: getApplication<Application>().getString(R.string.store_not_opened))
+            } finally {
+                storeOpening = false
+            }
+        }
     }
 
     /**

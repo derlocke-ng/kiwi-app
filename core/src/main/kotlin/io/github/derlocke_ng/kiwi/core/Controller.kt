@@ -121,7 +121,7 @@ object Controller {
     private fun challenge(api: ControlApi, name: String): Answer {
         var tries = 0
         while (true) {
-            val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to name))
+            val answer = api.call("POST", "/api/controller/hello", kotlinx.serialization.json.JsonObject(jsonOf("name" to name) + CAN))
             val said = answer.text("error")
             when {
                 answer.status == 200 -> return answer
@@ -138,6 +138,9 @@ object Controller {
     }
 
     private const val BUSY_TRIES = 3
+
+    /** What this Kiwi can do for a control node whose store is closed ([StoreTap]): counted as a way back in, so said only where it is true. */
+    private val CAN = mapOf("can" to kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("store-open"))))
 
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup(), at: String? = null): ControlApi {

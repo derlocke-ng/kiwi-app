@@ -639,6 +639,20 @@ class PicturesTest {
     }
 
     @Test
+    fun homeStoreClosedKey() = picture("home-store-closed-key") {
+        androidx.compose.runtime.CompositionLocalProvider(LocalStoreWay provides io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key) {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+        }
+    }
+
+    @Test
+    fun homeStoreClosedOthers() = picture("home-store-closed-others") {
+        androidx.compose.runtime.CompositionLocalProvider(LocalStoreWay provides io.github.derlocke_ng.kiwi.core.StoreTap.Way.Others) {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+        }
+    }
+
+    @Test
     fun homeStoreClosed() = picture("home-store-closed") {
         HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
     }

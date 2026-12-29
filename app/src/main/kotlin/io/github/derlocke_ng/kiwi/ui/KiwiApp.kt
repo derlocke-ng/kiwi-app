@@ -105,7 +105,7 @@ import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 fun KiwiApp(model: SessionViewModel) {
     // the phone's VPN belongs to neither part: it is reached from the start, from the lock and from either
     val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
-    CompositionLocalProvider(LocalVpnSeen provides vpn?.seen) { Kiwi(model, vpn) }
+    CompositionLocalProvider(LocalVpnSeen provides vpn?.seen, LocalStoreWay provides model.storeWay) { Kiwi(model, vpn) }
 }
 
 @Composable

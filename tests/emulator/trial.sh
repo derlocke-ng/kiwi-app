@@ -47,8 +47,8 @@ join() {
 }
 
 store_after_update() {
-  until_seen "Open the secret store" 60 || return 1
-  U shot store-closed; U tap "Open the secret store"; sleep 2; U edit 0 "$PW"; U shot store-password; U tap Open
+  until_seen "Open secret store" 60 || return 1
+  U shot store-closed; U tap "Open secret store"; sleep 2; U edit 0 "$PW"; U shot store-password; U tap Open
   gone_from "The secret store is closed" 40 && until_seen "Setup steps" 30
 }
 
@@ -337,8 +337,8 @@ for x in sys.stdin:
 }
 forgotten_password() {
   net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
-  until_seen "Open the secret store" 60 || return 1
-  U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
+  until_seen "Open secret store" 60 || return 1
+  U tap "Open secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
   typed 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
@@ -406,7 +406,7 @@ adb shell settings put global hide_error_dialogs 1       # the launcher of a bus
 if [[ "$2" = faults? ]]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   # ten minutes each: in two halves, so each ends well inside the job's time
   if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
   ended
@@ -535,7 +535,7 @@ fi
 if [ "$2" = behind ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   check "recent apps show nothing of Kiwi" no_picture
   check "what Kiwi copied goes as it locks" secret_goes
   check "what another app copied stays" others_stay
@@ -544,7 +544,7 @@ fi
 if [ "$2" = lock ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   check "wrong tries wait, and the right one opens" wrong_tries
   check "a fingerprint opens Kiwi" with_finger
   check "after a restart the password first, then the finger" phone_restarts
@@ -555,7 +555,7 @@ fi
 if [ "$2" = rotate ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   check "Kiwi looks every 15 minutes" due
   check "a new CA learnt while Kiwi is closed" learns
   check "the rotation's end followed while Kiwi is closed" follows
@@ -566,7 +566,7 @@ fi
 if [ "$2" = linked ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
@@ -575,7 +575,7 @@ fi
 if [[ "$2" = rekey* ]]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   masters && real_master && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   check "the phone on the VPN of both masters" vpn_on
   if [ "$2" = rekey-missed ]; then
