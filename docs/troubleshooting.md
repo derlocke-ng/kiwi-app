@@ -8,6 +8,8 @@ you are most likely to see.
 | Kiwi says | What to do |
 |---|---|
 | *The controller invite is used, or older than fifteen minutes. Make a new one.* | an invite works once; make a new one and scan it at once |
+| *Three requests from here wait already.* | joining with an account was begun three times from this connection and not finished: wait 15 minutes, then try again |
+| *Not me was pressed for this account.* | somebody reported a login of this account as not theirs. Change the account's password, or ask an admin, then join again |
 | *That is not a controller invite.* | the QR code may be a VPN config: scan it under *VPN*, *Scan a device's QR code* |
 | *An older Kiwi Server made this invite. Update it, then make a new one.* | update kiwi-server, then make a new invite |
 | *A device by that name exists. Choose another name, or remove it.* | the old entry of this phone is often the reason: remove it under *Devices* |

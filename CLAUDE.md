@@ -40,6 +40,16 @@ do, from a phone. It is a front end for the network's control node, not a second
   tries are written down before they are looked at (`LockTries`), and nothing is ever erased. Every wrapped key has a Keystore key of its own,
   named in it; the old one goes only once the file is on the disk (`Vault.clean`). While locked the VPN goes on and off, no more. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
+- **Joining is logging in** (kiwi-server after 2.450.0, its `docs/design/controllers.md`; `LoginJoin` in core, `LoginJoinScreens`): a phone that knows the
+  network (left it: `known`; only uses it: `control` in the registry, "Manage this network") asks without a code (`POST /api/join` with `login`), its
+  person logs in on the network's own page in Kiwi's web view (`/join/ID`), and it is in, or waits for a yes. Asked with hello and the request's ID every
+  3 seconds. A name that is taken gives the next one, and the person's older phone goes only by their word (`OldPhoneDialog`). A cancel is looked after
+  (`cancel` says whether it was let in all the same), a request left by a Kiwi that ended is given up before the next (`login-asked`), and a login page
+  that lost its thread after a wrong password is begun anew (`lostThread`). An older control node: the invite, as before.
+- **A closed secret store opens with one tap** (`StoreTap`, the same kiwi-server) where the network's admins have accounts and no network password: the control
+  node's opening key comes encrypted to this phone's key; its purpose, the store and the number are checked, and only that key goes back, after a person's
+  tap. `can: ["store-open"]` in hello says that this Kiwi can.
+- **Words of an exception are never a sentence for a person**: `KiwiException.words` is the control node's own, `detail` is for Details.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
   names it by at least 32 hex digits of its SHA-256 (128 bits); the 8 of an older kiwi-server

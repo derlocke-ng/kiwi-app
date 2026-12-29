@@ -146,7 +146,12 @@ The secret store holds the network's keys and passwords, encrypted. After the
 control node restarts it can be closed, and Kiwi then says *The secret store is
 closed*. Press *Open secret store* and type the network password.
 
-If nobody knows that password any more, press *Forgot the password?* there. Kiwi asks
+Where the network's admins have accounts and there is no network password, an admin's
+phone opens the store with its own key: one press on *Open secret store*, and nothing is
+typed. The key stays on the phone. On any other phone, Kiwi says that an admin's phone or
+computer opens it.
+
+If nobody knows the network password any more, press *Forgot the password?* there. Kiwi asks
 for the recovery key, which was shown when the network was made, and sets a new
 network password.
 
