@@ -60,7 +60,8 @@ class PlaceTilesTest {
         assertEquals(0, sent.size)
         compose.onNodeWithText("Client ID").performTextInput("12")
         compose.onNodeWithText("Client secret").performTextInput("S3CRET")
-        compose.onNodeWithText("S3CRET").assertDoesNotExist()
+        // what stands on the screen: dots
+        assertEquals("•".repeat(6), compose.onNodeWithText("Client secret").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
         compose.onNodeWithText("List its servers").performClick()
         compose.waitForIdle()
         assertEquals(listOf(mapOf("id" to "12", "secret" to "S3CRET")), sent)
