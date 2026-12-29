@@ -13,8 +13,6 @@ import java.net.URI
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /*
  * The part for the people who use a network without running it. Nothing here needs a
@@ -295,9 +293,7 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
     /** Keep [visit] as the network this phone uses. */
     fun keep(visit: Visit) {
         val json = JsonObject(mapOf("url" to JsonPrimitive(visit.url), "ca" to JsonPrimitive(visit.caPem)))
-        val next = File(file.parentFile, file.name + ".new")
-        next.writeText(json.toString())
-        Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        file.replaceWith(json.toString().toByteArray())
     }
 
     private companion object {

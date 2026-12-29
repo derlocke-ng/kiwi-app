@@ -69,13 +69,3 @@ class KeystoreSealer(private val alias: String) : Sealer {
         const val IV = 12
     }
 }
-
-/** [bytes] in this file, on the disk before they replace the old ones, in one step: a cut never leaves neither. */
-internal fun java.io.File.replaceWith(bytes: ByteArray) {
-    val next = java.io.File(parentFile, "$name.new")
-    java.io.FileOutputStream(next).use { out ->
-        out.write(bytes)
-        out.fd.sync()
-    }
-    java.nio.file.Files.move(next.toPath(), toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-}

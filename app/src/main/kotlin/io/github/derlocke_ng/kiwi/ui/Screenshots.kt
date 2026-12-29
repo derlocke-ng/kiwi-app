@@ -7,6 +7,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import java.util.WeakHashMap
 
 /**
@@ -67,13 +69,22 @@ internal object Screenshots {
     }
 }
 
+/** Whether a page asks who is there: a password is typed on it (the control page's, a service's, the accounts'). */
+internal fun asksForLogin(url: String): Boolean {
+    val path = runCatching { java.net.URI(url).path }.getOrNull().orEmpty()
+    return path.split('/').any { it == "login" || it == "signin" }
+}
+
 /** While this is shown, Kiwi's window stays out of screenshots: a password, a code or a key is on it. */
 @Composable
 internal fun KeepOutOfScreenshots() {
     // (not where it is only drawn: a picture has no window to keep)
     val window = LocalActivity.current?.window?.takeUnless { LocalInspectionMode.current }
-    DisposableEffect(window) {
-        window?.let(Screenshots::hold)
-        onDispose { window?.let(Screenshots::letGo) }
+    // a dialog has a window of its own, which looked at Kiwi's only as it opened: before this holds that one
+    val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window?.takeUnless { LocalInspectionMode.current }
+    DisposableEffect(window, dialog) {
+        val both = listOfNotNull(window, dialog)
+        both.forEach(Screenshots::hold)
+        onDispose { both.forEach(Screenshots::letGo) }
     }
 }

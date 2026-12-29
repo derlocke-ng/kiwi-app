@@ -6,7 +6,7 @@ import io.github.derlocke_ng.kiwi.Sealer
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.VpnKept
-import io.github.derlocke_ng.kiwi.replaceWith
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import java.io.File
 
 /**
