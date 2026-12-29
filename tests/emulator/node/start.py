@@ -26,6 +26,21 @@ def split(self, name, split, user="admin", **more):
 
 
 
+# /io/stretch there (store.sh --stretch): half a second between the store's link going and the network data's links going, so that
+# whoever writes just then is met often, not once in hundreds of rounds
+import os, time
+from kiwiserver import store
+lock = store.Store.lock
+
+
+def slow_lock(self, *a, **k):
+    done = lock(self, *a, **k)
+    if os.path.exists("/io/stretch"):
+        time.sleep(0.5)
+    return done
+
+
+store.Store.lock = slow_lock
 C.device_config, C.add_device, C.set_device_split = config, add, split
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")
