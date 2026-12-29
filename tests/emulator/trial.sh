@@ -302,8 +302,16 @@ machine_menu() {
 new_recovery_key() {
   menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
   RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
-  U edit 0 "${RECOVERY: -8}"; adb shell input keyevent 4; sleep 1; U edit 1 "$PW"; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
+  # (its QR code and the way onto paper stand above the fields)
+  adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
+  typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
+}
+# with the keyboard open, where a form's Save stands: seen, not judged (which field is first differs with the network's settings)
+keyboard() {
+  menu "Network settings"; sleep 2; U edit -1 9 || return 0; sleep 2; U shot keyboard
+  say "      keyboard open: $(adb shell dumpsys input_method | grep -o 'mInputShown=[a-z]*' | head -1), Save at $(U ls | grep -E "'Save( and apply)?'" | head -2 | tr '\n' ' ') of $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)"
+  adb shell input keyevent 4; sleep 1
 }
 forgotten_password() {
   net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
@@ -447,6 +455,7 @@ master_back; walk
 check "still logged in after more than ten minutes" U has Overview
 check "every button of the control page leads somewhere" ways
 check "a machine's menu: Remove" machine_menu
+keyboard
 check "a new recovery key" new_recovery_key
 check "a forgotten network password" forgotten_password
 U has "New network password" && U tap Cancel
