@@ -489,7 +489,14 @@ no_picture() {
 }
 # what any app gets to paste: the text of a new message
 box() { U ls | grep EditText | tail -1; }
-message() { adb shell am start -a android.intent.action.SENDTO -d sms:5550100 >/dev/null 2>&1; sleep 4; U has "security and privacy" && { U tap OK; sleep 3; }; adb shell input tap $(box | sed 's/^(\([0-9]*\), \([0-9]*\)).*/\1 \2/'); sleep 1; }
+# (Android's note on an old app comes when it likes, over the box: taken away until the box is free, twice in a row)
+message() {
+  local i free=0; adb shell am start -a android.intent.action.SENDTO -d sms:5550100 >/dev/null 2>&1
+  for i in $(seq 15); do
+    sleep 1; if U has "security and privacy"; then free=0; U tap OK; elif [ -n "$(box)" ]; then free=$((free + 1)); [ $free = 2 ] && break; fi
+  done
+  adb shell input tap $(box | sed 's/^(\([0-9]*\), \([0-9]*\)).*/\1 \2/'); sleep 1
+}
 pasted() { message; adb shell input keyevent 279; sleep 2; box | cut -d"'" -f2; adb shell input keyevent $(printf '67 %.0s' $(seq 150)) >/dev/null; }
 invite_copied() { menu Controllers; U tap "Add controller"; until_seen "Copy link" 30 || return 1; U tap "Copy link"; sleep 1; }
 secret_goes() {

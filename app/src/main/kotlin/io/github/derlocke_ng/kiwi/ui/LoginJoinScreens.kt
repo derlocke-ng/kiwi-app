@@ -86,6 +86,15 @@ internal fun loginNames(page: String): (host: String) -> Boolean {
     return { host -> host.lowercase().trimEnd('.').let { it == control && it.isNotEmpty() || domain.isNotEmpty() && it.startsWith("id.") && it.endsWith(".$domain") } }
 }
 
+/**
+ * The accounts lost the thread: after a wrong password their "Return to Login" knows nothing of the join any more, and a login there
+ * ends at their list of apps. Neither address stands on the way of a login that Kiwi's page began.
+ */
+internal fun lostThread(url: String): Boolean {
+    val at = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+    return at.host.orEmpty().lowercase().startsWith("id.") && at.path.orEmpty().trimEnd('/') in setOf("/ui/login", "/ui/apps")
+}
+
 /** Joining by login, whichever step it is at. */
 @Composable
 fun LoginJoinScreen(
@@ -101,11 +110,18 @@ fun LoginJoinScreen(
             // back from the accounts: logged in, and another device is no help any more
             var been by remember(state.page) { mutableStateOf(false) }
             val host = android.net.Uri.parse(at).host.orEmpty()
+            var round by remember(state.page) { mutableStateOf(0) }
             LoginPageFrame(host, onCancel, onElsewhere.takeUnless { been && !host.startsWith("id.") }) {
-                Web(
+                androidx.compose.runtime.key(round) { Web(
                     state.page, "", caPem, listOf("*." + state.network), ours, lookup, bar = false,
-                    onAt = { at = it; if (android.net.Uri.parse(it).host.orEmpty().startsWith("id.")) been = true }, onClose = onCancel,
-                )
+                    onAt = {
+                        // the join's own page once more: it leads to the login again
+                        if (lostThread(it)) { round++; at = state.page } else {
+                            at = it
+                            if (android.net.Uri.parse(it).host.orEmpty().startsWith("id.")) been = true
+                        }
+                    }, onClose = onCancel,
+                ) }
             }
         }
         LoginStep.Waits -> LoginWaitsScreen(state, { onRecovery(true) }, onCancel)

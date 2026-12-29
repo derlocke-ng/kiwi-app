@@ -359,6 +359,15 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `a login that lost its thread is begun again`() {
+        for (yes in listOf("https://id.papaya.home/ui/login", "https://id.papaya.home/ui/login/", "https://id.papaya.home/ui/apps")) assertTrue(yes, io.github.derlocke_ng.kiwi.ui.lostThread(yes))
+        // the way of every login, and a page that is not the accounts'
+        for (no in listOf("https://id.papaya.home/ui/oauth2?client_id=x", "https://id.papaya.home/ui/login/begin", "https://id.papaya.home/ui/login/totp", "https://control.papaya.home/ui/login", "https://control.papaya.home/join/abc")) {
+            assertFalse(no, io.github.derlocke_ng.kiwi.ui.lostThread(no))
+        }
+    }
+
+    @Test
     fun `the login goes over the network's own two names only`() {
         val ours = io.github.derlocke_ng.kiwi.ui.loginNames("https://control.papaya.home/join/abc")
         for (host in listOf("control.papaya.home", "id.papaya.home", "ID.papaya.home.")) assertTrue(host, ours(host))
