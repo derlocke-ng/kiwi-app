@@ -888,6 +888,14 @@ class PicturesTest {
         RotateKeysScreen(Shown(value = controllersView.copy(rotation = rot)), false, {}, onRun = { _, _, _ -> })
     }
 
+    @Test
+    fun controllersOwn() = picture("controllers-own", dark = true) {
+        ControllersScreen(
+            Shown(value = ControllersView(listOf(ControllerRow("pixel-10", "Phone", true, false), ControllerRow("laptop", "Kiwi Server", false, true)), null, own = true)),
+            "pixel-9", false, {}, {}, warning = "Its key is still in node1's boot system.",
+        )
+    }
+
     private val controllersView = ControllersView(
                 listOf(
                     ControllerRow("control", "this machine (your password)", false, false),

@@ -821,6 +821,7 @@
     <string name="controllers_short">Phones and computers that manage this network</string>
     <string name="controllers_what">Each manages this network with its own controller key.</string>
     <string name="controller_remove_ask">Remove %1$s? It can no longer open the network.</string>
+    <string name="controllers_own_what">Your phones and computers that manage this network.</string>
     <string name="controller_removed">%1$s is removed. If lost or stolen, it still knows the keys it saw.</string>
     <string name="lost_or_stolen_menu">Lost or stolen…</string>
     <string name="rotate_keys">Rotate keys</string>

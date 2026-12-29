@@ -85,8 +85,14 @@ data class WireRotation(
     val devices: List<String>,
 )
 
-/** The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). */
-data class ControllersView(val rows: List<ControllerRow>, val rotation: Rotation?)
+/**
+ * The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). [own]: only the
+ * devices of the person who asks, who is no admin.
+ */
+data class ControllersView(val rows: List<ControllerRow>, val rotation: Rotation?, val own: Boolean = false)
+
+/** One removed: who is left, and what is not done yet in the control node's words ("Its key is still in node1's boot system."). */
+data class ControllerGone(val rows: List<ControllerRow>, val warning: String?)
 
 object Controllers {
     /** `GET /api/controllers` (kiwi-server pull requests 558 and 559 and newer). */
@@ -132,6 +138,7 @@ object Controllers {
                     },
                 )
             },
+            own = j.flag("own"),
         )
     }
 
@@ -139,9 +146,10 @@ object Controllers {
      * `DELETE /api/controllers/{name}`: it gets nothing new from then on, as the page's Remove.
      * Never this phone itself: the control node refuses that too. Returns the list after.
      */
-    fun remove(api: ControlApi, name: String): List<ControllerRow> {
+    fun remove(api: ControlApi, name: String): ControllerGone {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
-        return rows(answered(api.call("DELETE", "/api/controllers/$name")))
+        val j = answered(api.call("DELETE", "/api/controllers/$name"))
+        return ControllerGone(rows(j), j.text("warning")?.takeIf { it.isNotEmpty() })
     }
 
     /** The CA's kinds, as the page offers them: (key, name, one line). */

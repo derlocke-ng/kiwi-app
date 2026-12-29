@@ -1104,6 +1104,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         keys = model.keys,
                         onSign = model::signSshKey,
                         onRotateKeys = { navController.navigate("${Destination.More.route}/controllers/lost") },
+                        warning = model.controllerWarning,
                     )
                 }
                 composable("${Destination.More.route}/controllers/lost") {

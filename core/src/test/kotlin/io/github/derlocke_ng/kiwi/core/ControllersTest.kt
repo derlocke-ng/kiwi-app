@@ -29,7 +29,7 @@ class ControllersTest {
             assertEquals(listOf(false, false, true, false), rows.map { it.me })
             assertEquals(listOf(false, false, false, true), rows.map { it.removable })
 
-            val after = Controllers.remove(api, "laptop")
+            val after = Controllers.remove(api, "laptop").rows
             assertEquals(listOf("control", "recovery", "phone"), after.map { it.name })
             assertFalse("laptop" in node.controllers)
             node.rotation = null
@@ -41,6 +41,22 @@ class ControllersTest {
             assertEquals(Problem.Refused, problem { Controllers.remove(api, "control") }.problem)
             assertEquals(Problem.Refused, problem { Controllers.remove(api, "gone") }.problem)
             assertEquals(Problem.BadName, problem { Controllers.remove(api, "../x") }.problem)
+        }
+    }
+
+    @Test
+    fun `whoever is no admin sees their own, and what a removed one leaves behind is said`() {
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.controllers["pixel-9"] = AgeKey.new().public
+            node.tokens["t"] = "pixel"
+            val api = ControlApi(node.url, node.ca.pem, token = "t")
+            assertFalse(Controllers.read(api).own)
+            node.controllersOwn = true
+            assertEquals(true to listOf("pixel", "pixel-9"), Controllers.read(api).let { it.own to it.rows.map { r -> r.name } })
+            node.removeWarning = "Its key is still in node1's boot system."
+            val gone = Controllers.remove(api, "pixel-9")
+            assertEquals(listOf("pixel") to "Its key is still in node1's boot system.", gone.rows.map { it.name } to gone.warning)
         }
     }
 

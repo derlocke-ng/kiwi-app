@@ -322,6 +322,10 @@ class FakeControlNode(
 
     /** Set: no controller goes, and this is the answer (403). */
     var removeRefused: String? = null
+
+    /** The one who asks is no admin: their own devices only (`own`). And what a removal leaves behind (`warning`). */
+    var controllersOwn = false
+    var removeWarning: String? = null
     var loginJoinAs = ""
 
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -1529,7 +1533,7 @@ class FakeControlNode(
                         put(
                             "controllers",
                             kotlinx.serialization.json.JsonArray(
-                                (listOf("control", "recovery") + controllers.keys).map { n ->
+                                ((if (controllersOwn) emptyList() else listOf("control", "recovery")) + controllers.keys).map { n ->
                                     buildJsonObject {
                                         put("name", n)
                                         put("words", mapOf("control" to "this machine (your password)", "recovery" to "your recovery key, on paper")[n] ?: "")
@@ -1539,7 +1543,9 @@ class FakeControlNode(
                                 },
                             ),
                         )
-                        if (name.isNotEmpty()) put("removed", name) else rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
+                        if (controllersOwn && name.isEmpty()) put("own", true)
+                        if (name.isNotEmpty()) removeWarning?.let { put("warning", it) }
+                        if (name.isNotEmpty()) put("removed", name) else if (!controllersOwn) rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
                     }.toString()
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")

@@ -1167,6 +1167,10 @@ class SessionViewModel @JvmOverloads constructor(
     var controllerRemoved: String? by mutableStateOf(null)
         private set
 
+    /** What of the one just removed is still somewhere, in the control node's words. */
+    var controllerWarning: String? by mutableStateOf(null)
+        private set
+
     fun readControllers() {
         val now = session as? Session.In ?: return
         if (controllers.loading) return
@@ -1187,11 +1191,15 @@ class SessionViewModel @JvmOverloads constructor(
         if (controllers.loading) return
         controllers = controllers.copy(loading = true, problem = null, detail = null)
         controllerRemoved = null
+        controllerWarning = null
         viewModelScope.launch {
             val read = try {
-                val rows = io { Controllers.remove(now.api, name) }
-                if (stillIn(now)) controllerRemoved = name
-                Shown(value = ControllersView(rows, controllers.value?.rotation))
+                val gone = io { Controllers.remove(now.api, name) }
+                if (stillIn(now)) {
+                    controllerRemoved = name
+                    controllerWarning = gone.warning
+                }
+                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true))
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -5440,8 +5448,8 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val app = getApplication<Application>()
             val said = try {
-                io { Controllers.remove(now.api, old.name) }
-                Notice(Notice.What.Removed, id = old.name)
+                val gone = io { Controllers.remove(now.api, old.name) }
+                if (gone.warning == null) Notice(Notice.What.Removed, id = old.name) else Notice(Notice.What.Said, id = app.getString(R.string.notice_removed, old.name) + " " + gone.warning)
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
                 Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
