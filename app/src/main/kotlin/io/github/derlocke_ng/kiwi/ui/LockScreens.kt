@@ -182,7 +182,8 @@ fun LockedScreen(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.password_or_pin)) },
-                        supportingText = said?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+                        // (a wait is read, though nothing can be typed meanwhile: not in the grey of a field that is off)
+                        supportingText = said?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (waits > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error) } },
                         isError = waits == 0L && state.problem == Problem.WrongPassword,
                         enabled = !state.busy && waits == 0L,
                         singleLine = true,
