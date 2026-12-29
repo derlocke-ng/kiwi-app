@@ -63,8 +63,9 @@ fun StickScreen(state: StickState, onYes: (Stick.Disk?) -> Unit, onAgain: () -> 
             }
             seen?.locked == true || state.answered == Stick.Answered.Locked -> {
                 Title(R.string.stick_locked)
+                // (nothing here helps before the computer started again)
                 Text(stringResource(R.string.stick_locked_what))
-                Button(onClick = onScan) { Text(stringResource(R.string.stick_scan_again)) }
+                Button(onClick = onClose) { Text(stringResource(R.string.close)) }
             }
             state.answered == Stick.Answered.WrongCode -> {
                 Title(R.string.stick_wrong_code)

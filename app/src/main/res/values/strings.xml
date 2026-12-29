@@ -887,7 +887,7 @@
     <string name="new_download">Download</string>
     <string name="new_etchdroid">EtchDroid</string>
     <string name="new_boot">2. The first machine</string>
-    <string name="new_boot_what">Stick and cable in, power on. It installs (15 min), then shows a setup code.</string>
+    <string name="new_boot_what">Stick and cable in, power on. It installs, then shows a setup code.</string>
     <string name="new_page">3. Its questions</string>
     <string name="new_page_what">Scan the QR code on its screen and answer here. Write the recovery key down.</string>
     <string name="new_open">Open kiwi.local</string>
@@ -912,10 +912,10 @@
     <string name="stick_other_question">The computer asks anew. Look at the disk again.</string>
     <string name="stick_scan_again">Scan again</string>
     <string name="stick_locked">Five wrong codes</string>
-    <string name="stick_locked_what">Restart the computer from the stick to try again.</string>
+    <string name="stick_locked_what">Nothing was erased. Restart the computer from the stick, then scan its new code.</string>
     <string name="stick_looks">The computer checks its disks</string>
     <string name="stick_installs">Installing</string>
-    <string name="stick_installs_what">About 15 minutes. You can put the phone away.</string>
+    <string name="stick_installs_what">This takes a while. You can put the phone away.</string>
     <string name="stick_stopped">The install stopped</string>
     <string name="stick_said">What the installer said</string>
     <string name="stick_ready">Installed</string>
