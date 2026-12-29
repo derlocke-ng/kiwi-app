@@ -986,6 +986,43 @@ class PicturesTest {
         JoinScreen(Session.Out(busy = true, step = JoinStep.Waits, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
 
+    // joining by the person's login (kiwi-server 665): the page inside Kiwi is drawn by hand here, the real one is the network's
+    private val loginJoin = LoginJoinState("papaya.home", "Z57F-NARR-GFIG-QW7R", listOf("pixel-8", "thinkpad"), admin = true, recovery = true)
+
+    @androidx.compose.runtime.Composable
+    private fun PageDrawn(title: String, lines: List<String>, button: String, second: String? = null) = androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        androidx.compose.material3.Text(title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+        for (line in lines) androidx.compose.material3.OutlinedTextField(line, {}, Modifier.fillMaxWidth().padding(top = 12.dp), readOnly = true)
+        androidx.compose.material3.Button({}, Modifier.fillMaxWidth().padding(top = 16.dp)) { androidx.compose.material3.Text(button) }
+        if (second != null) androidx.compose.material3.OutlinedButton({}, Modifier.fillMaxWidth().padding(top = 8.dp)) { androidx.compose.material3.Text(second) }
+    }
+
+    @Test
+    fun loginStart() = picture("login-1-start") { LoginJoinStart(loginJoin, "Pixel 9", true, {}, {}) { _, _ -> } }
+
+    @Test
+    fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) { PageDrawn("Log in to papaya.home", listOf("mira", "••••••••••••"), "Continue") } }
+
+    @Test
+    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, {}) { PageDrawn("Add this phone?", listOf("pixel-9"), "Add this phone", "Not now") } }
+
+    @Test
+    fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginElsewhere() = picture("login-5-elsewhere") { LoginElsewhereScreen(loginJoin.copy(recovery = false), {}, {}) }
+
+    @Test
+    fun loginClosed() = picture("login-6-closed") { LoginStoreClosedScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginRecovery() = picture("login-7-recovery") { LoginRecoveryScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginRefused() = picture("login-8-refused") { LoginRefusedScreen(LoginRefused.Blocked, {}, {}) }
+
     @Test
     fun joinRefused() = picture("join-refused") {
         JoinScreen(Session.Out(problem = io.github.derlocke_ng.kiwi.core.Problem.JoinRefused, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
