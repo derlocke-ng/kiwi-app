@@ -715,6 +715,7 @@
     <string name="login_not_allowed">Somebody who manages the network said no.</string>
     <string name="login_blocked">You reported a login as not yours. Change your password first, or ask an admin.</string>
     <string name="login_in">This phone is in.</string>
+    <string name="login_in_already">This phone was let in before you cancelled.</string>
     <string name="old_phone">Remove the old %1$s?</string>
     <string name="old_phone_last">You have a phone of that name already, last seen %1$s.</string>
     <string name="old_phone_never">You have a phone of that name already. It was never seen.</string>

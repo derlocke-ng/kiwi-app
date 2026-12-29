@@ -66,13 +66,27 @@ class LoginJoinTest {
     fun `the recovery key is a yes, and a wrong one is said in the control node's words`() {
         FakeControlNode().use { node ->
             node.loginJoins = true
-            val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
+            val key = AgeKey.new()
+            val asked = LoginJoin.ask(fleet(node), "pixel", key)
             node.loginJoinStands = """{"state": "closed"}"""
             assertEquals("that is not this network's recovery key", problem { LoginJoin.recovery(asked, "AGE-SECRET-KEY-1NOPE") }.detail)
             LoginJoin.recovery(asked, " age-secret-key-1test key ")
             assertEquals(LoginJoin.State.Login, LoginJoin.look(asked)!!.state)
-            LoginJoin.cancel(asked)
+            assertFalse(LoginJoin.cancel(asked, key))
             assertTrue(node.held.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a cancel after the phone was let in does not undo it, and is known`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val key = AgeKey.new()
+            val asked = LoginJoin.ask(fleet(node), "pixel", key)
+            node.loginJoinIn()
+            assertTrue(LoginJoin.cancel(asked, key))
+            // another device of that name is not this phone
+            assertFalse(LoginJoin.cancel(asked, AgeKey.new()))
         }
     }
 

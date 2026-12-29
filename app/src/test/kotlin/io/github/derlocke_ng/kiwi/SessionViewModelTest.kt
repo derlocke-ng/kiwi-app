@@ -301,13 +301,28 @@ class SessionViewModelTest {
             model.loginAsk("pixel-9", null)
             until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
             model.loginCancel()
-            until("the request ended") { node.held.isEmpty() }
+            until("the request ended") { node.held.isEmpty() && model.loginJoin?.busy == false }
             assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin!!.step)
             model.loginAsk("pixel-9", null)
             until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
             node.loginJoinStands = """{"state": "refused", "reason": "no-role"}"""
             until("the refusal") { model.loginJoin?.refused == io.github.derlocke_ng.kiwi.ui.LoginRefused.NoRole }
             assertFalse(File(app.filesDir, "controller.json").exists())
+        }
+    }
+
+    @Test
+    fun `cancelled a moment after it was let in, the phone is in and says so`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinIn()
+            model.loginCancel()
+            until("the login") { model.session is Session.In }
+            assertEquals("pixel-9", (model.session as Session.In).membership.name)
+            assertTrue(File(app.filesDir, "controller.json").exists())
         }
     }
 

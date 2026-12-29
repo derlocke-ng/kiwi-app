@@ -5548,13 +5548,24 @@ class SessionViewModel @JvmOverloads constructor(
 
     fun loginCancel() {
         val waiting = loginWaiting
-        loginWaiting = null
         loginWatch?.cancel()
         if (loginJoin != null) {
             io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
-            loginJoin = loginStart()
+            loginJoin = loginStart()?.copy(busy = waiting != null)
         }
-        if (waiting != null) viewModelScope.launch { io { io.github.derlocke_ng.kiwi.core.LoginJoin.cancel(waiting.asked, lookup) } }
+        if (waiting == null) return
+        loginWatch = viewModelScope.launch {
+            val inAlready = io { io.github.derlocke_ng.kiwi.core.LoginJoin.cancel(waiting.asked, waiting.key, lookup) }
+            if (loginWaiting !== waiting) return@launch
+            if (inAlready) {
+                // let in a moment before: it is in, and says so. Leaving is under More, as for any phone that is in
+                loginIn(waiting, io.github.derlocke_ng.kiwi.core.LoginJoin.Stands(io.github.derlocke_ng.kiwi.core.LoginJoin.State.In))
+                if (session is Session.In) notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in_already))
+            } else {
+                loginWaiting = null
+                loginJoin = loginJoin?.copy(busy = false)
+            }
+        }
     }
 
     /** Leave the fleet on this phone: back to the join screen. */

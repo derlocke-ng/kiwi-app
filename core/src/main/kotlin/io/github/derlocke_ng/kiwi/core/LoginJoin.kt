@@ -135,9 +135,13 @@ object LoginJoin {
         if (answer.status !in 200..299) throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 
-    /** Given up: the request ends at once, so the next one is not one too many. What goes wrong here is nobody's concern. */
-    fun cancel(asked: Asked, lookup: Lookup = Lookup()) {
+    /**
+     * Given up: the request ends at once, so the next one is not one too many. True: the phone had been let in just before, which a
+     * cancel does not undo; its [key] opens the network, and thrown away it would leave a device there that is nobody's.
+     */
+    fun cancel(asked: Asked, key: AgeKey, lookup: Lookup = Lookup()): Boolean {
         runCatching { api(asked, lookup).call("POST", "/api/join/${asked.id}/cancel", JsonObject(emptyMap()), readSeconds = 10, once = true) }
+        return runCatching { Controller.login(asked.membership, key, lookup) }.isSuccess
     }
 
     private fun api(asked: Asked, lookup: Lookup) = ControlApi(asked.membership.url, asked.membership.caPem, lookup = lookup)
