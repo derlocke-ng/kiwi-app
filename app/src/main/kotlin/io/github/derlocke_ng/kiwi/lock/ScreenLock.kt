@@ -12,7 +12,7 @@ import io.github.derlocke_ng.kiwi.core.Lock
 /**
  * Ask the owner as [lock] wants it: a fingerprint or face alone for [Lock.Biometric], else the
  * screen lock (fingerprint or face where the phone has one, or PIN, pattern or password).
- * After a yes the Keystore opens that lock's key for a moment.
+ * A yes releases [cipher], and nothing else; without one the Keystore opens that lock's key for a moment.
  */
 fun askOwner(
     activity: FragmentActivity,
@@ -20,15 +20,16 @@ fun askOwner(
     title: String,
     subtitle: String,
     cancel: String,
-    done: (Boolean) -> Unit,
+    cipher: javax.crypto.Cipher? = null,
+    done: (yes: Boolean, released: javax.crypto.Cipher?) -> Unit,
 ) {
     val prompt = BiometricPrompt(
         activity,
         ContextCompat.getMainExecutor(activity),
         object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true)
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, result.cryptoObject?.cipher)
 
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = done(false)
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = done(false, null)
         },
     )
     val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(subtitle)
@@ -38,5 +39,5 @@ fun askOwner(
         // before Android 11 the prompt takes PIN, pattern or password only together with "weak"
         else -> info.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
     }
-    prompt.authenticate(info.build())
+    if (cipher != null) prompt.authenticate(info.build(), BiometricPrompt.CryptoObject(cipher)) else prompt.authenticate(info.build())
 }

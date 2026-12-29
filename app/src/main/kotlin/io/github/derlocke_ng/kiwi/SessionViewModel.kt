@@ -161,6 +161,8 @@ sealed interface Session {
         val locks: Set<Lock>,
         val busy: Boolean = false,
         val ask: Lock? = null,
+        /** What a fingerprint or face has to release, where that is what is asked. */
+        val cipher: javax.crypto.Cipher? = null,
         val problem: Problem? = null,
         val detail: String? = null,
         /** Why Kiwi asks to be unlocked, where nothing went wrong. */
@@ -400,7 +402,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** Finds the addresses of the network's names, for the app's connections and the pages inside it. */
     val lookup = Lookup(servers = ::dnsServers)
-    private val phone = Phone(File(app.filesDir, "controller.json"), vault, lookup)
+    private val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(app, vault, lookup)
 
     // the control node at its LAN address when the VPN's path fails (kiwi-server 711): kept per network, its
     // sockets bound to the Wi-Fi
@@ -2410,7 +2412,24 @@ class SessionViewModel @JvmOverloads constructor(
         if (triedByItself) return
         triedByItself = true
         val now = session as? Session.Locked ?: return
-        listOf(Lock.Biometric, Lock.ScreenLock).firstOrNull { it in now.locks }?.let { unlock(it) }
+        viewModelScope.launch {
+            lookAtLock()
+            // (after a start of the phone the password comes first: no fingerprint is asked for that would open nothing)
+            val by = if (Lock.ScreenLock in now.locks) Lock.ScreenLock else Lock.Biometric.takeIf { lockSeen.finger == Phone.Finger.Now }
+            if (by != null && (session as? Session.Locked)?.busy == false) unlock(by)
+        }
+    }
+
+    /** What the lock screen says of the lock itself: the fingerprint, the wait after wrong tries, and how many are left. */
+    data class LockSeen(val finger: Phone.Finger = Phone.Finger.Off, val waitUntil: Long = 0, val left: Int = io.github.derlocke_ng.kiwi.core.LockTries.FREE)
+
+    var lockSeen: LockSeen by mutableStateOf(LockSeen())
+        private set
+
+    suspend fun lookAtLock() {
+        lockSeen = runCatching {
+            io { LockSeen(phone.finger(), phone.waits().let { if (it > 0) android.os.SystemClock.elapsedRealtime() + it else 0 }, phone.triesLeft()) }
+        }.getOrDefault(LockSeen())
     }
 
     /**
@@ -3106,33 +3125,49 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     /**
-     * Open the key by [lock] and log in. Where the lock wants the owner asked first, the screen
-     * is told to; [afterAsking] it is not asked a second time.
+     * Open the key by [lock] and log in. The screen lock and a fingerprint are asked for first, every time: no yes from a
+     * moment ago opens Kiwi. [afterAsking] the owner said yes, with what a fingerprint [released].
      */
-    fun unlock(lock: Lock, password: String? = null, afterAsking: Boolean = false) {
+    fun unlock(lock: Lock, password: String? = null, afterAsking: Boolean = false, released: javax.crypto.Cipher? = null) {
         val now = session as? Session.Locked ?: return
         if (now.busy) return
+        if (lock != Lock.Password && !afterAsking) {
+            session = now.copy(busy = true, ask = null, cipher = null, problem = null, detail = null)
+            viewModelScope.launch {
+                session = try {
+                    val cipher = io { phone.ready(lock) }
+                    now.copy(ask = lock, cipher = cipher, problem = null, detail = null)
+                } catch (e: KiwiException) {
+                    now.copy(problem = e.told(), detail = e.detail)
+                }
+                lookAtLock()
+            }
+            return
+        }
         besideFor(now.membership)
-        session = now.copy(busy = true, ask = null, problem = null, detail = null)
+        session = now.copy(busy = true, ask = null, cipher = null, problem = null, detail = null)
         viewModelScope.launch {
             val turn = ++unlocking
             var silent: kotlinx.coroutines.Job? = null
             var opened: AgeKey? = null
             val got: Session = try {
                 io {
-                    val key = phone.open(lock, password)
+                    val key = phone.open(lock, password, released)
                     opened = key
+                    // what a Kiwi before this kept: several ways in, one from here on
+                    runCatching { phone.settle(key) }
+                    val locks = phone.locks()
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
                     silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(now, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
                     val rekeyed = if (phone.pendingRekey() != null) runCatching { phone.openRekeyed(lock, password) }.getOrNull() else null
                     val inside: Session = try {
-                        Session.In(now.membership, loginHere(now.membership, key), key, now.locks)
+                        Session.In(now.membership, loginHere(now.membership, key), key, locks)
                     } catch (e: KiwiException) {
                         // done meanwhile: the control node knows only the new key, and the session holds that one
-                        rekeyed?.let { k -> runCatching { Session.In(now.membership, loginHere(now.membership, k), k, now.locks) }.getOrNull() }
+                        rekeyed?.let { k -> runCatching { Session.In(now.membership, loginHere(now.membership, k), k, locks) }.getOrNull() }
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
-                            ?: movedLogin(now.membership, key, now.locks)
+                            ?: movedLogin(now.membership, key, locks)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
                             ?: awayWith(now, key, e) ?: throw e
                     }
@@ -3145,12 +3180,11 @@ class SessionViewModel @JvmOverloads constructor(
                     // Kiwi was closed while its join waited: waited on, and in with the yes
                     silent?.cancel()
                     joinHeldBefore(now, key)
-                } else if (e.problem == Problem.Locked && !afterAsking) {
-                    now.copy(busy = false, ask = lock, problem = null, detail = null)
                 } else {
-                    now.copy(busy = false, ask = null, problem = io.github.derlocke_ng.kiwi.lock.afterAsking(lock, e.told(), afterAsking), detail = e.detail)
+                    now.copy(busy = false, ask = null, cipher = null, problem = e.told(), detail = e.detail)
                 }
             }
+            lookAtLock()
             silent?.cancel()
             if (turn != unlocking) {
                 // locked again by the owner meanwhile: this login opens nothing any more, whatever is typed since
@@ -4363,7 +4397,7 @@ class SessionViewModel @JvmOverloads constructor(
     /** The owner is being asked, or declined. */
     fun asked(declined: Boolean = false) {
         val now = session as? Session.Locked ?: return
-        session = if (declined) now.copy(ask = null, problem = Problem.Locked, detail = null) else now.copy(ask = null)
+        session = if (declined) now.copy(ask = null, cipher = null, problem = Problem.Locked, detail = null) else now.copy(ask = null, cipher = null)
     }
 
     /** Set a lock (with another [password], set it anew), or take it away. Only while unlocked. */

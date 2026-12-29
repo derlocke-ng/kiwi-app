@@ -169,6 +169,7 @@ class PhoneTest {
 
             p.start++
             assertFalse(p.phone.fingerNow())
+            assertEquals(Phone.Finger.Restarted, p.phone.finger())
             assertEquals(Problem.PasswordFirst, problem { p.phone.open(Lock.Biometric) })
             // what it opened is gone from the phone, not only refused
             p.phone.restarted()
@@ -193,7 +194,7 @@ class PhoneTest {
             p.phone.set(Lock.Biometric, key)
             p.vault.lost += Lock.Biometric
             assertEquals(Problem.FingersChanged, problem { p.phone.open(Lock.Biometric) })
-            assertFalse(p.phone.fingerNow())
+            assertEquals(Phone.Finger.Changed, p.phone.finger())
             assertEquals(key.public, p.phone.open(Lock.Password, "428913").public)
             assertEquals(key.public, p.phone.open(Lock.Biometric).public)
         }

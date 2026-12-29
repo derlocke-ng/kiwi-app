@@ -134,6 +134,31 @@ class Phone(
     /** Whether a fingerprint or face may open it now: not after a start of the phone, until the password was given once. */
     fun fingerNow(): Boolean = read()?.let(::fingerIn) == true
 
+    /** How it stands with the fingerprint or face beside the password. */
+    enum class Finger {
+        /** Not set. */
+        Off,
+
+        /** It opens Kiwi. */
+        Now,
+
+        /** The phone started since: the password first. */
+        Restarted,
+
+        /** Another one was added to the phone, or this one is gone: the password once. */
+        Changed,
+    }
+
+    fun finger(): Finger {
+        val kept = read() ?: return Finger.Off
+        return when {
+            fingerIn(kept) -> Finger.Now
+            !kept.finger -> Finger.Off
+            kept.since == boot() -> Finger.Changed
+            else -> Finger.Restarted
+        }
+    }
+
     private fun fingerIn(kept: Kept): Boolean =
         // (not while a rekey waits: which of two keys holds is tried then, and a finger releases one)
         Lock.Biometric in kept.locks && kept.rekey == null && (Lock.Password !in kept.locks || kept.finger && kept.since == boot())

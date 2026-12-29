@@ -193,6 +193,8 @@ class BootReceiver : BroadcastReceiver() {
         val vpn = (context.applicationContext as? KiwiApplication)?.vpn ?: return
         val done = goAsync()
         Thread {
+            // no fingerprint opens Kiwi after this until its password was given: what one opened goes from the phone now
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED) runCatching { io.github.derlocke_ng.kiwi.lock.phoneOf(context).restarted() }
             runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(SETTLE_MS) { vpn.settled.await() } } }
             done.finish()
         }.start()
