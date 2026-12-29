@@ -713,7 +713,7 @@
     <string name="login_refused">This phone did not get in</string>
     <string name="login_no_role">Your account does not manage this network. Ask an admin for a role.</string>
     <string name="login_not_allowed">Somebody who manages the network said no.</string>
-    <string name="login_blocked">You reported a login as not yours. Change your password first, or ask an admin.</string>
+    <string name="login_blocked">Not me was pressed for this account. Change its password first, or ask an admin.</string>
     <string name="login_in">This phone is in.</string>
     <string name="login_in_already">This phone was let in before you cancelled.</string>
     <string name="old_phone">Remove the old %1$s?</string>
