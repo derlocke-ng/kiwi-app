@@ -516,7 +516,7 @@ class FakeControlNode(
                 if (no != null) x.send(400, "error" to no) else {
                     pagePassword = text("new").orEmpty()
                     storeLocked = false
-                    x.sendText(200, """{"changed": true}""")
+                    x.sendText(200, """{"changed": true${if (emergencyOnly) """, "emergency": {"id": "e1", "name": "$emergencyBy", "known": ${emergencyBy.isNotEmpty()}}""" else ""}}""")
                 }
                 return@createContext
             }

@@ -325,7 +325,7 @@ fun openStore(api: ControlApi, password: String, onNobody: (id: String) -> Unit 
     }
     return when (answer.status) {
         in 200..299 -> {
-            (answer.json["emergency"] as? JsonObject)?.takeIf { it.text("name").isNullOrEmpty() }?.text("id")?.takeIf { it.isNotEmpty() }?.let(onNobody)
+            answer.nobodysLogin()?.let(onNobody)
             true
         }
         401 -> throw KiwiException(Problem.LoggedOut)
@@ -334,6 +334,10 @@ fun openStore(api: ControlApi, password: String, onNobody: (id: String) -> Unit 
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }
 }
+
+/** The id of the emergency login this was, where the control node does not know whose. */
+internal fun Answer.nobodysLogin(): String? =
+    (json["emergency"] as? JsonObject)?.takeIf { it.text("name").isNullOrEmpty() }?.text("id")?.takeIf { it.isNotEmpty() }
 
 /**
  * Who it was that logged in with the network password in an emergency (`POST /api/emergency-logins/ID/name`): any name is taken,

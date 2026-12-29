@@ -3830,8 +3830,9 @@ class SessionViewModel @JvmOverloads constructor(
         if (forgotten.busy) return
         forgotten = RekeyShown(step = "ask", busy = true)
         viewModelScope.launch {
+            var nobody: String? = null
             val failed = try {
-                io { io.github.derlocke_ng.kiwi.core.Recovery.newPassword(now.api, recovery, new) }
+                io { io.github.derlocke_ng.kiwi.core.Recovery.newPassword(now.api, recovery, new) { nobody = it } }
                 null
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
@@ -3842,6 +3843,7 @@ class SessionViewModel @JvmOverloads constructor(
                 forgotten = RekeyShown(step = "ask", problem = failed.told(), said = failed.detail)
             } else {
                 forgotten = RekeyShown()
+                emergency = nobody?.let { EmergencyAsk(it) }
                 storeClosed = false
                 notice = Notice(Notice.What.Saved)
                 refresh()
