@@ -114,10 +114,11 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
 
 /**
  * The network's own login page inside Kiwi ([page]): the phone's browser does not know the network's CA. Close ends the join,
- * at any time: an account without a role never comes back from its login. A passkey may not work in here.
+ * at any time: an account without a role never comes back from its login. A passkey may not work in here ([onOther]; null once
+ * somebody is logged in).
  */
 @Composable
-fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: () -> Unit, page: @Composable () -> Unit) {
+fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, page: @Composable () -> Unit) {
     KeepOutOfScreenshots()
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding()) {
@@ -129,8 +130,10 @@ fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: () -> Unit, page:
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { page() }
-            HorizontalDivider()
-            OutlinedButton(onClick = onOther, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Text(stringResource(R.string.login_join_other)) }
+            if (onOther != null) {
+                HorizontalDivider()
+                OutlinedButton(onClick = onOther, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Text(stringResource(R.string.login_join_other)) }
+            }
         }
     }
 }
@@ -224,7 +227,12 @@ fun LoginRefusedScreen(why: LoginRefused, onAgain: () -> Unit, onClose: () -> Un
         ),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onAgain) { Text(stringResource(R.string.try_again)) }
-        OutlinedButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+        // (without a role, or before the password is another one, the next try ends the same way)
+        if (why == LoginRefused.Over || why == LoginRefused.NotAllowed) {
+            Button(onClick = onAgain) { Text(stringResource(R.string.try_again)) }
+            OutlinedButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+        } else {
+            Button(onClick = onClose) { Text(stringResource(R.string.close)) }
+        }
     }
 }

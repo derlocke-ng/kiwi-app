@@ -705,12 +705,12 @@
     <string name="login_closed_what">Nobody can log in until it is open. An admin\'s phone or computer opens it.</string>
     <string name="login_closed_then">Then it goes on here by itself.</string>
     <string name="login_recovery">Use the recovery key</string>
-    <string name="login_recovery_what">It is the yes for this phone. Everybody who manages the network is told.</string>
-    <string name="login_recovery_do">Say yes</string>
+    <string name="login_recovery_what">It lets this phone in. Everybody who manages the network is told.</string>
+    <string name="login_recovery_do">Let this phone in</string>
     <string name="login_refused">This phone did not get in</string>
     <string name="login_no_role">Your account does not manage this network. Ask an admin for a role.</string>
     <string name="login_not_allowed">Somebody who manages the network said no.</string>
-    <string name="login_blocked">A login was reported as not yours. Change your password, or ask an admin.</string>
+    <string name="login_blocked">You reported a login as not yours. Change your password first, or ask an admin.</string>
     <string name="login_over">Time is up</string>
     <string name="login_over_what">Nobody said yes within 15 minutes.</string>
     <string name="join_step_waits">Waiting for a yes</string>

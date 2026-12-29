@@ -1006,7 +1006,7 @@ class PicturesTest {
     fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) { PageDrawn("Log in to papaya.home", listOf("mira", "••••••••••••"), "Continue") } }
 
     @Test
-    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, {}) { PageDrawn("Add this phone?", listOf("pixel-9"), "Add this phone", "Not now") } }
+    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, null) { PageDrawn("Add this phone?", listOf("pixel-9"), "Add this phone", "Not now") } }
 
     @Test
     fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }
