@@ -15,6 +15,9 @@ class KiwiApplication : Application() {
     /** The session's lock, where there is a session: called when Kiwi was out of sight for long enough ([LockTimer]). */
     var lockAway: (() -> Unit)? = null
 
+    /** The phone's screen went off: for a Kiwi that locks at once. */
+    var screenOff: (() -> Unit)? = null
+
     override fun onCreate() {
         super.onCreate()
         // a test build says what reads or writes storage on the screen's thread (the emulator's trial counts it)
@@ -27,6 +30,13 @@ class KiwiApplication : Application() {
         // Android's own network time (13 and newer): there without the VPN, and with a clock set by hand
         if (Build.VERSION.SDK_INT >= 33) PhoneClock.network = { runCatching { SystemClock.currentNetworkTimeClock().millis() }.getOrNull() }
         vpn = atStart { KiwiVpn(this) }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) { screenOff?.invoke() }
+            },
+            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // the system starts the VPN by itself: always-on, or after the app was stopped
         Engine.alwaysOn = { vpn.alwaysOn() }
     }

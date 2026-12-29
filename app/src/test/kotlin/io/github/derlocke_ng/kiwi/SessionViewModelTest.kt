@@ -46,7 +46,7 @@ class SessionViewModelTest {
     }
 
     private fun open(node: FakeControlNode): SessionViewModel = locked(node).also { model ->
-        model.unlock(Lock.ScreenLock)
+        model.unlock(Lock.ScreenLock, afterAsking = true)
         until("the login") { model.session is Session.In }
     }
 
@@ -55,10 +55,9 @@ class SessionViewModelTest {
         FakeControlNode().use { node ->
             val vault = FakeVault()
             val model = locked(node, vault)
-            vault.locked += Lock.ScreenLock
+            // asked every time: a yes from a moment ago, the phone just unlocked, opens nothing by itself
             model.unlock(Lock.ScreenLock)
             until("Android's question") { (model.session as? Session.Locked)?.ask == Lock.ScreenLock }
-            vault.locked -= Lock.ScreenLock
             model.unlock(Lock.ScreenLock, afterAsking = true)
             until("the login") { model.session is Session.In }
             model.lock()
@@ -101,6 +100,42 @@ class SessionViewModelTest {
             until("the question") { model.firstRun.asking }
             until("the login") { model.session is Session.In }
             assertEquals(1, node.fetches.size)
+        }
+    }
+
+    @Test
+    fun `wrong PINs are counted and told, and the right one opens`() {
+        FakeControlNode().use { node ->
+            val vault = FakeVault()
+            Phone(File(app.filesDir, "controller.json"), vault).join(node.newInvite(), "pixel", "428913")
+            val model = SessionViewModel(app, SavedStateHandle(), vault)
+            until("the lock screen") { model.session is Session.Locked }
+            fun problem() = (model.session as? Session.Locked)?.takeIf { !it.busy }?.problem
+            model.unlock(Lock.Password, "111111")
+            until("the refusal") { problem() == Problem.WrongPassword }
+            model.unlock(Lock.Password, "428913")
+            until("the login") { model.session is Session.In }
+            assertEquals(setOf(Lock.Password), (model.session as Session.In).locks)
+        }
+    }
+
+    @Test
+    fun `the lock is changed to a password with a fingerprint beside it, and back`() {
+        FakeControlNode().use { node ->
+            val model = open(node)
+            fun locks() = (model.session as Session.In).takeIf { !it.busy }?.locks
+            model.setLock(Lock.Password, true, "428913")
+            until("the password") { locks() == setOf(Lock.Password) }
+            model.setLock(Lock.Biometric, true)
+            until("the fingerprint") { locks() == setOf(Lock.Password, Lock.Biometric) }
+            model.lock()
+            until("the lock screen says so") { model.lockSeen.finger == Phone.Finger.Now || model.session is Session.Locked }
+            model.unlock(Lock.Biometric)
+            until("the finger") { (model.session as? Session.Locked)?.ask == Lock.Biometric }
+            model.unlock(Lock.Biometric, afterAsking = true)
+            until("the login") { model.session is Session.In }
+            model.setLock(Lock.ScreenLock, true)
+            until("the screen lock alone") { locks() == setOf(Lock.ScreenLock) }
         }
     }
 

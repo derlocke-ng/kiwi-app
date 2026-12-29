@@ -10,13 +10,20 @@ import android.os.Looper
 import android.os.SystemClock
 
 /**
- * Kiwi out of sight for [AFTER_MS] is locked then, whether or not somebody comes back to it: its key does not wait in
+ * Kiwi out of sight for as long as its owner set ([minutes], five at first) is locked then, whether or not somebody comes back to it: its key does not wait in
  * memory for that. A plain timer where Kiwi still runs; and an alarm, as Android freezes what is out of sight within
  * seconds, its timers too (seen on Android 16, 27 Dec 2026). Coming back asks the same question once more (MainActivity),
  * so a late one opens nothing.
  */
 object LockTimer {
     const val AFTER_MS = 5 * 60 * 1000L
+
+    /** The owner's setting, in minutes out of sight: 0 as the phone's screen locks, below 0 never (only [now] and the end of Kiwi). */
+    fun minutes(context: Context): Int = prefs(context).getInt("minutes", (AFTER_MS / 60_000).toInt())
+
+    fun setMinutes(context: Context, minutes: Int) = prefs(context).edit().putInt("minutes", minutes).apply()
+
+    private fun prefs(context: Context) = context.getSharedPreferences("auto-lock", Context.MODE_PRIVATE)
     private val hand by lazy { Handler(Looper.getMainLooper()) }
 
     fun start(context: Context, ms: Long) {

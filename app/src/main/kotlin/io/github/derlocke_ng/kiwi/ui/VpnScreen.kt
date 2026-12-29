@@ -138,8 +138,12 @@ fun VpnPane(
     // a config shared into Kiwi comes from any app: shown, and taken only when the owner says so;
     // one without a key of its own is refused (only the control node's configs for this phone are so)
     var sharedOffer by remember { mutableStateOf<Pair<String, Wire>?>(null) }
+    // while Kiwi is locked the VPN there is goes on and off, and nobody replaces it or takes it away (the owner, 28 Dec 2026)
+    val fixed = locked && vpn.seen.has
     LaunchedEffect(offered) {
         val config = offered ?: return@LaunchedEffect
+        // (it waits for Kiwi to be unlocked)
+        if (fixed) return@LaunchedEffect
         onOffered()
         val wire = runCatching { Wire.parse(config) }.getOrNull() ?: return@LaunchedEffect
         if (wire.privateKey.isNotBlank()) sharedOffer = config to wire
@@ -302,7 +306,7 @@ fun VpnScreen(
                 Where.Nowhere -> stringResource(R.string.where_nowhere)
                 null -> ""
             }
-            VpnHead(seen, where, onAgain = onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
+            VpnHead(seen, where, onAgain = if (locked) ({}) else onForget) { on -> if (!on && seen.blocks) offing = true else onSwitch(on) }
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
@@ -404,8 +408,12 @@ fun VpnScreen(
                 supportingContent = { Text(stringResource(R.string.vpn_phone_what)) },
                 modifier = Modifier.clickable(onClick = onPhoneSettings),
             )
-            OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.vpn_forget))
+            if (locked) {
+                Text(stringResource(R.string.vpn_locked), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                OutlinedButton(onClick = { forgetting = true }, enabled = !seen.busy, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.vpn_forget))
+                }
             }
         }
     }

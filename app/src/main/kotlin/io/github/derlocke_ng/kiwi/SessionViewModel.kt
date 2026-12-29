@@ -3463,6 +3463,7 @@ class SessionViewModel @JvmOverloads constructor(
                 // no answer now says nothing either way
                 if (me != null) noPerson = me.role == null
                 waited = waited || noPerson
+                me?.let { belongsTo(it.name) }
                 if (me?.role != null || me == null && !noPerson) break
                 delay(PERSON_ASK_MS)
             }
@@ -3987,16 +3988,48 @@ class SessionViewModel @JvmOverloads constructor(
     fun lockAway() {
         if (inFront || leftAt == 0L) return
         val out = android.os.SystemClock.elapsedRealtime() - leftAt
-        val left = LockTimer.AFTER_MS - out
+        // (at once is the screen's going off, and never is never: no timer for either)
+        if (autoLock <= 0) return
+        val left = autoLock * 60_000L - out
         // what is under way is not cut off: a file coming in, a page's own being saved, a new key being asked for
         val busy = fetching?.isActive == true || placeBusy || rekey.busy || awayOpening != null || (session as? Session.In)?.busy == true
-        if (left <= 0 && !busy) lock(Session.Why.Idle) else LockTimer.start(getApplication(), if (left > 0) left else BUSY_AGAIN_MS)
+        // Android lets a sleeping phone's alarms through every nine minutes only: the next one would come too late, and nobody uses it
+        val asleep = getApplication<Application>().getSystemService(android.os.PowerManager::class.java)?.isDeviceIdleMode == true
+        if ((left <= 0 || asleep) && !busy) lock(Session.Why.Idle) else LockTimer.start(getApplication(), if (left > 0) left else BUSY_AGAIN_MS)
+    }
+
+    /** Minutes out of sight until Kiwi locks by itself, as the owner set it ([LockTimer.minutes]). */
+    var autoLock: Int by mutableStateOf(5)
+        private set
+
+    fun autoLockAfter(minutes: Int) {
+        autoLock = minutes
+        LockTimer.setMinutes(getApplication(), minutes)
+    }
+
+    fun goneTooLong(ms: Long): Boolean = autoLock > 0 && ms > autoLock * 60_000L
+
+    /** The person this phone's key belongs to, as the control node last said it; else the phone's own name there. */
+    var whose: String by mutableStateOf("")
+        private set
+    private val lockPrefs by lazy { getApplication<Application>().getSharedPreferences("lock", android.content.Context.MODE_PRIVATE) }
+
+    private fun belongsTo(name: String) {
+        if (name == whose) return
+        whose = name
+        lockPrefs.edit().putString("whose", name).apply()
+    }
+
+    init {
+        viewModelScope.launch(AFTER_MADE) { autoLock = io { LockTimer.minutes(getApplication()) }; whose = io { lockPrefs.getString("whose", "").orEmpty() } }
     }
 
     fun foreground(on: Boolean) {
         inFront = on
         getApplication<KiwiApplication>().lockAway = ::lockAway
-        if (on || session is Session.Out || session is Session.Visiting) LockTimer.stop(getApplication()) else LockTimer.start(getApplication(), LockTimer.AFTER_MS)
+        getApplication<KiwiApplication>().screenOff = { if (autoLock == 0) lock(Session.Why.Idle) }
+        // (locked already, nothing is left to wait for)
+        if (on || autoLock <= 0 || !(session is Session.In || session is Session.Away)) LockTimer.stop(getApplication()) else LockTimer.start(getApplication(), autoLock * 60_000L)
         io.github.derlocke_ng.kiwi.unlock.Watcher.inFront = on
         letGo?.cancel()
         if (on) {
@@ -4029,6 +4062,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     override fun onCleared() {
         LockTimer.stop(getApplication())
+        getApplication<KiwiApplication>().screenOff = null
         getApplication<KiwiApplication>().lockAway = null
         getApplication<KiwiApplication>().vpn.release()
         super.onCleared()
@@ -5192,6 +5226,7 @@ class SessionViewModel @JvmOverloads constructor(
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }
             runCatching { io { io.github.derlocke_ng.kiwi.unlock.Watcher.forget(getApplication()) } }
             // what else it left on the phone: files fetched, what its control node could do, the last crash, its pages' logins
+            belongsTo("")
             runCatching { io { fetched.edit().clear().apply(); placesKept.edit().clear().apply(); crashFile.delete() } }
             crash = null
             clearAppLog()

@@ -1686,31 +1686,52 @@ class PicturesTest {
     @Test
     fun startUnread() = picture("start-unread", dark = true) { StartScreen({}, {}, problem = Problem.KeptUnread) }
 
-    @Test
-    fun locked() = picture("locked") {
+    private fun lockScreen(
+        locks: Set<Lock>, seen: io.github.derlocke_ng.kiwi.SessionViewModel.LockSeen = io.github.derlocke_ng.kiwi.SessionViewModel.LockSeen(), problem: Problem? = null, vpnOn: Boolean = true,
+    ): @Composable () -> Unit = {
         LockedScreen(
-            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Biometric, Lock.ScreenLock), problem = Problem.NoAnswer),
-            { _, _, _ -> }, {}, {},
+            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), locks, problem = problem), seen, "mira", { _, _, _, _ -> }, {}, {},
+            vpn = LockedVpn(io.github.derlocke_ng.kiwi.vpn.VpnSeen(has = true, on = vpnOn), {}, {}),
         )
     }
+
+    private fun lockSeen(finger: io.github.derlocke_ng.kiwi.core.Phone.Finger, waits: Long = 0, left: Int = 5) =
+        io.github.derlocke_ng.kiwi.SessionViewModel.LockSeen(finger, if (waits > 0) android.os.SystemClock.elapsedRealtime() + waits else 0, left)
+
+    private val passwordAndFinger = setOf(Lock.Password, Lock.Biometric)
+
+    @Test
+    fun locked() = picture("locked", content = lockScreen(passwordAndFinger, lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Now)))
+
+    @Test
+    fun lockedRestarted() = picture("locked-restarted", content = lockScreen(passwordAndFinger, lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Restarted), vpnOn = false))
+
+    @Test
+    fun lockedFingers() = picture("locked-fingers-changed", content = lockScreen(passwordAndFinger, lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Changed), Problem.FingersChanged))
+
+    @Test
+    fun lockedWrong() = picture("locked-wrong", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, left = 2), Problem.WrongPassword))
+
+    @Test
+    fun lockedWaits() = picture("locked-waits", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, waits = 30_000), Problem.TooManyTries))
+
+    @Test
+    fun lockedAndroid() = picture("locked-android", content = lockScreen(setOf(Lock.ScreenLock), problem = Problem.NoAnswer))
+
+    /** The same with big letters: nothing is cut off, everything scrolls. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-420dpi", fontScale = 2f)
+    fun lockedBig() = picture("locked-big-letters", content = lockScreen(passwordAndFinger, lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Now)))
 
     /** Off through a whole rotation of the CA: what to do, in words. */
     @Test
-    fun lockedNewCa() = picture("locked-new-ca") {
-        LockedScreen(
-            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Password), problem = Problem.NotTrusted),
-            { _, _, _ -> }, {}, {},
-        )
-    }
+    fun lockedNewCa() = picture("locked-new-ca", content = lockScreen(setOf(Lock.Password), problem = Problem.NotTrusted))
 
-    /** Locked by itself after a while out of sight: it says so. */
     @Test
-    fun lockedIdle() = picture("locked-idle") {
-        LockedScreen(
-            Session.Locked(Membership("https://control.papaya.home", "pixel", "", ""), setOf(Lock.Password), why = Session.Why.Idle),
-            { _, _, _ -> }, {}, {},
-        )
-    }
+    fun lockNoScreenLock() = picture("lock-no-screen-lock") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { LockChoice(null, false, true, {}, {}) } }
+
+    @Test
+    fun autoLock() = picture("auto-lock") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { AutoLockChoices(45, {}, {}) } }
 
     /** The control node is gone, and its spare can go on: offered, asked, under way, and why it did not. */
     @Test

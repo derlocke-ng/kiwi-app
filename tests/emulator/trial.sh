@@ -35,8 +35,11 @@ join() {
   local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
   adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
-  U edit 1 "$LOCK"; adb shell input keyevent 4; sleep 1; U edit 2 "$LOCK"; adb shell input keyevent 4; sleep 1
-  U tap "Join as controller" 1; sleep 6
+  # (what opens Kiwi is chosen first)
+  U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
+  # (the second field comes with the first one's letters)
+  U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Join as controller" -1; sleep 6
   until_seen "Setup steps" 40
 }
 
@@ -148,8 +151,8 @@ restarted() {
 }
 updated() { adb shell input keyevent 3; adb install -r "$1" >/dev/null && back_by_itself; }
 by_itself() {     # Auto-connect on: its switch is at the right of its row
-  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Unlock Kiwi" 30 || return 1
-  U edit 0 "$LOCK"; U tap "Unlock Kiwi"; until_seen Overview 60 || return 1; sleep 3; menu VPN; until_seen "Auto-connect" 20 || return 1
+  adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Password or PIN" 30 || return 1
+  U edit 0 "$LOCK"; U tap Unlock; until_seen Overview 60 || return 1; sleep 3; menu VPN; until_seen "Auto-connect" 20 || return 1
   adb shell input tap 980 "$(U ls | grep -m1 "'Auto-connect'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/')"; sleep 5; U shot auto-connect
   adb shell dumpsys activity services io.github.derlocke_ng.kiwi | grep -q 'AutoService'
 }
@@ -186,7 +189,7 @@ screens() {
 # back after the fault is gone: unlocked again where Kiwi locked itself, then Overview as it was
 back_after() {
   echo none > "$W/io/fault"; sleep 15
-  if U has "Kiwi's password"; then U edit 0 "$LOCK"; U tap "Unlock Kiwi"; sleep 8; fi
+  if U has "Password or PIN"; then U edit 0 "$LOCK"; U tap Unlock; sleep 8; fi
   U is Close && U tap Close
   U tap Overview -1; sleep 10
   local fine=0; ! U has "does not answer" && ! U has "certificate" && U has "Overview" || fine=1
@@ -232,7 +235,7 @@ follows() {
   look_now; local b=$SECONDS; until [ "$(kept_cas)" = 1 ]; do [ $((SECONDS - b)) -gt 60 ] && return 1; sleep 2; done
   [ "$(kept_sum)" != "$was" ]
 }
-opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Kiwi's password" 40 && U edit 0 "$LOCK" && U tap "Unlock Kiwi"; }
+opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Password or PIN" 40 && U edit 0 "$LOCK" && U tap Unlock; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
@@ -266,7 +269,7 @@ home_again() {
   # yet, and whose name server is as silent as the masters. Left running, a name found before hid the fault (27 Dec 2026).
   adb shell am force-stop $PKG; sleep 2
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
-  U has "Kiwi's password" && { U edit 0 "$LOCK"; U tap "Unlock Kiwi"; }
+  U has "Password or PIN" && { U edit 0 "$LOCK"; U tap Unlock; }
   until_seen "The control node does not answer" 90 || until_seen "Waiting for the control node" 5 || { say "HARNESS away, Kiwi does not wait for the control node"; home; return 1; }
   sleep 30; U shot away; home; local b=$SECONDS
   until U is Overview && ! U has "The control node does not answer"; do [ $((SECONDS - b)) -gt 240 ] && { say "      at home for $((SECONDS - b)) s, and Kiwi is not in"; return 1; }; sleep 2; done

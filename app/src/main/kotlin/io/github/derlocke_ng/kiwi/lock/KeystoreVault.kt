@@ -119,7 +119,16 @@ class KeystoreVault(private val context: Context) : Vault {
 
     override fun ready(lock: Lock, wrapped: ByteArray): Cipher? = if (lock != Lock.Biometric) null else looking(lock) { rsa(lock, wrapped) }
 
-    override fun open(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = looking(lock) {
+    override fun open(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = try {
+        opened(lock, wrapped, released)
+    } catch (e: KiwiException) {
+        // the owner's finger was taken, and the key is shut all the same: some phones say no more than that where another
+        // finger was added since (Android 16, 27 Dec 2026), and would say it for ever
+        if (released != null && e.problem == Problem.Locked) throw KiwiException(Problem.KeyLost, e)
+        throw e
+    }
+
+    private fun opened(lock: Lock, wrapped: ByteArray, released: Cipher?): ByteArray = looking(lock) {
         val (_, body) = parts(lock, wrapped)
         if (lock == Lock.Password && wrapped.size != OLD) {
             val key = keystore().getKey(aliasOf(lock, wrapped), null) ?: throw KiwiException(Problem.KeyLost)
