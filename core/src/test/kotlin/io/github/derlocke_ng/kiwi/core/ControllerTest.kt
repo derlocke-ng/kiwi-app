@@ -288,4 +288,34 @@ class ControllerTest {
             assertEquals(emptyList<String>(), node.requests)
         }
     }
+
+    @Test
+    fun `a login takes nothing but a token`() {
+        FakeControlNode().use { node ->
+            val phone = Phone(java.io.File(java.nio.file.Files.createTempDirectory("kiwi").toFile(), "controller.json"), FakeVault())
+            val (me, key) = phone.join(node.newInvite(), "phone")
+            for (other in listOf("""{"not":"a token"}""", "neither:this", "two\nlines", "")) {
+                node.instead = other
+                val asked = node.requests.size
+                val e = org.junit.Assert.assertThrows(KiwiException::class.java) { Controller.login(me, key) }
+                org.junit.Assert.assertEquals(Problem.BadAnswer, e.problem)
+                org.junit.Assert.assertTrue(node.requests.drop(asked).none { "a token" in it.toString() })
+            }
+            node.instead = null
+            Controller.login(me, key)
+        }
+    }
+
+    @Test
+    fun `a token with a line break is never sent`() {
+        FakeControlNode().use { node ->
+            val (me, key) = Phone(java.io.File(java.nio.file.Files.createTempDirectory("kiwi").toFile(), "controller.json"), FakeVault()).join(node.newInvite(), "phone")
+            val api = Controller.login(me, key)
+            val asked = node.requests.size
+            api.token = "one\ntwo\nZm9vYmFy"
+            val e = org.junit.Assert.assertThrows(Exception::class.java) { api.call("GET", "/api/machines") }
+            org.junit.Assert.assertEquals(asked, node.requests.size)
+            org.junit.Assert.assertFalse("Zm9vYmFy" in generateSequence<Throwable>(e) { it.cause }.joinToString { it.toString() })
+        }
+    }
 }

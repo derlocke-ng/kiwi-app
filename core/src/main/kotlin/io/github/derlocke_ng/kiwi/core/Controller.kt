@@ -152,9 +152,13 @@ object Controller {
         } catch (e: IllegalArgumentException) {
             throw KiwiException(Problem.BadAnswer, e)
         }
-        api.token = key.open(blob).decodeToString().trim()
+        // (anything that does not look like one is no answer to a login)
+        api.token = key.open(blob).decodeToString().trim().takeIf(TOKEN::matches) ?: throw KiwiException(Problem.BadAnswer)
         // a token that ends while the key is open: a new one the same way, where the control node is now
         api.renew = { login(membership, key, lookup, api.base).also { api.at(it.base); api.page = it.page }.token }
         return api
     }
+
+    /** A token as kiwi-server writes one: base64 for addresses, no other sign. */
+    private val TOKEN = Regex("[A-Za-z0-9_-]{8,2048}")
 }
