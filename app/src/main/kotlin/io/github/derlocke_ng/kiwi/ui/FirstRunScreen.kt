@@ -136,7 +136,7 @@ private fun Find(state: FirstRunState, onAt: (String) -> Unit, noLock: Boolean, 
         Box(Modifier.fillMaxSize()) {
             Scanner(
                 // its QR code, with its certificate's sum or (an older starter) without: then it is compared by eye
-                onText = { text -> if (text.startsWith("https://") && runCatching { Starter.parse(text) }.isSuccess) { scanning = false; onAt(text) } },
+                onText = { text -> if (io.github.derlocke_ng.kiwi.core.Stick.code(text) != null || text.startsWith("https://") && runCatching { Starter.parse(text) }.isSuccess) { scanning = false; onAt(text) } },
                 modifier = Modifier.fillMaxSize(),
             )
             Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

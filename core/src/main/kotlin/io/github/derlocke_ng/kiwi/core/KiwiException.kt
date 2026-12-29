@@ -94,6 +94,12 @@ enum class Problem {
     /** The text is no first machine's QR code or address. */
     NotAStarter,
 
+    /** At kiwi.local answers something else than the starter stick: the installed system, or nothing of Kiwi's. */
+    NotAStick,
+
+    /** The name kiwi.local is not found: another network than the computer's, or a phone that does not look for such names. */
+    StickNotFound,
+
     /** The fleet there is not the one the invite is from. Nothing was sent. */
     WrongFleet,
 

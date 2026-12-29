@@ -151,7 +151,10 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             // a join that still waited when Kiwi was opened again: its screen, not the start
             if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
-            when (way) {
+            val stick = model.stick
+            // its code scanned: what the starter stick asks, until it is installed or left
+            if (stick != null) StickScreen(stick, model::stickYes, model::stickLook, onScan = { model.stickLeave(); way = ""; scanning = true }, onClose = model::stickLeave)
+            else when (way) {
                 "use" -> FindScreen(
                     session, { name -> onLocalNetwork { model.find(name) } }, model.around, { onLocalNetwork { model.lookAround() } },
                     found = model.foundNetwork, onSame = model::foundSame,
@@ -212,7 +215,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         // its questions asked here; the hoster's sign-in opens in the browser
                         FirstRunScreen(
                             model.firstRun, Build.MODEL,
-                            onAt = { text -> onLocalNetwork { model.firstRunAt(text) } },
+                            onAt = { text -> onLocalNetwork { io.github.derlocke_ng.kiwi.core.Stick.code(text)?.let(model::stickAt) ?: model.firstRunAt(text) } },
                             onSame = model::firstRunSame,
                             onMake = { code, answers, password, name, apps -> model.firstRunMake(code, answers, password, name, null, apps) },
                             onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
@@ -241,6 +244,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             is io.github.derlocke_ng.kiwi.core.Scanned.Use -> { way = "use"; onLocalNetwork { model.find(code.code) } }
                             is io.github.derlocke_ng.kiwi.core.Scanned.Vpn -> model.offerShared(code.config, scanned = true)
                             is io.github.derlocke_ng.kiwi.core.Scanned.First -> { firstCode = code.code; way = "new" }
+                            is io.github.derlocke_ng.kiwi.core.Scanned.OfStick -> onLocalNetwork { model.stickAt(code.code) }
                             is io.github.derlocke_ng.kiwi.core.Scanned.No -> Unit
                         }
                     }

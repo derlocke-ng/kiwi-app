@@ -1712,6 +1712,47 @@ class PicturesTest {
     @Test
     fun lockedWrong() = picture("locked-wrong", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, left = 2), Problem.WrongPassword))
 
+    // the starter stick, asked from its screen's QR code
+    private val stickAsk = io.github.derlocke_ng.kiwi.core.Stick.Seen(
+        io.github.derlocke_ng.kiwi.core.Stick.Asks.Erase, "1",
+        listOf("nothing was installed yet: the one disk here is not empty.", "sda  500 GB  Samsung SSD 870: it holds Windows (NTFS).", "Installing Kiwi ERASES this disk and everything on it."), "",
+        listOf(io.github.derlocke_ng.kiwi.core.Stick.Disk(1, "sda  500 GB  Samsung SSD 870")), installs = false, locked = false,
+    )
+
+    private fun stick(name: String, state: StickState) = picture(name) { StickScreen(state, {}, {}, {}, {}) }
+
+    @Test
+    fun stickAsks() = stick("stick-1-asks", StickState("a1b2c3", stickAsk))
+
+    @Test
+    fun stickChoose() = stick(
+        "stick-2-choose",
+        StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Choose, message = listOf("2 disks here."), disks = listOf(
+            io.github.derlocke_ng.kiwi.core.Stick.Disk(1, "sda  500 GB  Samsung SSD 870", "Windows (NTFS)"), io.github.derlocke_ng.kiwi.core.Stick.Disk(2, "nvme0n1  1000 GB  WD Black SN770", "empty"),
+        ))),
+    )
+
+    @Test
+    fun stickPlain() = stick(
+        "stick-3-plain",
+        StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Plain, disks = emptyList(), message = listOf("this machine's disk cannot be encrypted: it has no TPM 2.0 chip that is switched on (in the firmware settings: TPM, fTPM or PTT)."))),
+    )
+
+    @Test
+    fun stickInstalls() = stick("stick-4-installs", StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Works, installs = true), started = true))
+
+    @Test
+    fun stickReady() = stick("stick-5-ready", StickState("a1b2c3", stickAsk, started = true, ready = true))
+
+    @Test
+    fun stickWrong() = stick("stick-6-wrong-code", StickState("a1b2c3", stickAsk, answered = io.github.derlocke_ng.kiwi.core.Stick.Answered.WrongCode))
+
+    @Test
+    fun stickLocked() = stick("stick-7-locked", StickState("a1b2c3", stickAsk, answered = io.github.derlocke_ng.kiwi.core.Stick.Answered.Locked))
+
+    @Test
+    fun stickNotFound() = stick("stick-8-not-found", StickState("a1b2c3", problem = Problem.StickNotFound))
+
     /** A new password, looked at while it is typed. */
     @Test
     fun passwordShown() = picture("password-shown") {
