@@ -66,11 +66,9 @@ def front():
 
 
 def nobody_seen():
-    """The list of the machines that reported once, empty: without one the control node (2.450.0) counts every machine, and a rotation would wait
-    for those of this made-up network, which are never installed."""
-    at = "/fleet/control/agents-seen.json"
-    if not os.path.exists(at):
-        json.dump({}, open(at, "w"))
+    """The list of the machines that reported once, empty: where it was missing the control node (2.450.0) has every machine in it as one that may have,
+    and a rotation would wait for those of this made-up network, which are never installed."""
+    json.dump({}, open("/fleet/control/agents-seen.json", "w"))
 
 
 def rotate(at=""):
