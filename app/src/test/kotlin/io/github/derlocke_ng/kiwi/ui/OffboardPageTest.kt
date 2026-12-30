@@ -28,12 +28,12 @@ class OffboardPageTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val sent = mutableListOf<Pair<Act?, Map<String, String>>>()
+    private val sent = mutableListOf<Pair<Act.Send, Map<String, String>>>()
 
     private fun show(name: String, change: (String) -> String = { it }) {
         val page = Json.parseToJsonElement(change(javaClass.getResource("/places/$name.json")!!.readText())) as JsonObject
         val answer = Places.of(page)!!
-        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { act, typed, _, _ -> sent += act to typed.toMap() }, {}, {}, {}, {})
+        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, _ -> sent += act to typed.toMap() }, {}, {}, {}, {})
         compose.setContent { PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways) }
         compose.waitForIdle()
     }
@@ -54,7 +54,7 @@ class OffboardPageTest {
         compose.onNodeWithText("Their access ends now, in the apps too.", substring = true).assertExists()
         compose.onNodeWithText("Offboard").performClick()
         val (act, typed) = sent.single()
-        assertEquals("/accounts/offboard/carla", (act as Act.Post).path)
+        assertEquals("/accounts/offboard/carla", act.path)
         assertEquals("anna", typed["take:cloud@papaya"])
         assertEquals("-", typed["take:git@medlar"])
         assertEquals("yes", typed["rotate:ssh"])
@@ -81,7 +81,7 @@ class OffboardPageTest {
         compose.onAllNodesWithText("bert").onLast().performClick()
         compose.onNodeWithText("Hand over").performScrollTo().performClick()
         val (act, typed) = sent.single()
-        assertEquals("/accounts/offboard/carla/give", (act as Act.Post).path)
+        assertEquals("/accounts/offboard/carla/give", act.path)
         assertEquals("over:git@medlar", act.fields["key"])
         assertEquals("bert", typed["to"])
     }
