@@ -661,7 +661,8 @@
     <string name="problem_address_gone">The control page\'s address is not known any more.</string>
     <string name="address_type">Type the new address…</string>
     <string name="address_title">Address of the control page</string>
-    <string name="address_what">An admin finds it in the browser. Kiwi checks that it is your network.</string>
+    <string name="address_what">Another admin sees it in the browser when the control page is open.</string>
+    <string name="address_checked">Kiwi checks that it is your network.</string>
     <string name="address_label">Address</string>
     <string name="address_take">Use it</string>
     <string name="address_wrong">Your network\'s control page does not answer there.</string>

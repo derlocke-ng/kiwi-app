@@ -19,7 +19,7 @@ you are most likely to see.
 | *The control node does not answer. The VPN is on.* | the control node may be restarting or off; a machine that waits for its password: [unlock it](unlock.md) |
 | *The control node does not answer. Is the VPN on?* | turn the VPN on; if it is on, the control node may be restarting or off |
 | *The phone finds no address for the control node. Is the VPN on?* | turn the VPN on, or connect to the Wi-Fi at home |
-| *The control page's address is not known any more.* | the page got another name, which Kiwi did not find by itself: press *Type the new address…*, an admin finds it in the browser; if that does not help, ask for a controller invite and press *Join as controller again* |
+| *The control page's address is not known any more.* | the page got another name, which Kiwi did not find by itself: press *Type the new address…*; another admin sees it in the browser when the control page is open. If that does not help, ask for a controller invite and press *Join as controller again* |
 | *The control page opens on the VPN only, for groups with admin services.* | turn the VPN on; if it is on, the phone is in a group that may not open the control page |
 | *Allow “Nearby devices” for Kiwi in the phone's settings, then try again.* | from Android 17 on, an app reaches the home network only with this |
 | *The control node's certificate does not fit the network's CA or name.* | check the phone's date and time first; if they are right, do not go on until you know why |

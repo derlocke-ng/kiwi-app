@@ -515,6 +515,7 @@ internal fun AddressDialog(asked: SessionViewModel.AddressAsked, onTake: (String
 internal fun AddressForm(asked: SessionViewModel.AddressAsked, text: String, onText: (String) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.address_what))
+        Text(stringResource(R.string.address_checked), color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = text, onValueChange = onText, modifier = Modifier.fillMaxWidth(), enabled = !asked.busy, singleLine = true,
             label = { Text(stringResource(R.string.address_label)) }, placeholder = { Text("control.example.home") },
