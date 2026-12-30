@@ -77,7 +77,10 @@ def aimed():
                 print("not even with that folder put aside"); break
             if stuck == 4:      # each one counted as a wrong password: the fifth has the control node refuse the right one for ten minutes
                 print("four did not open: enough"); break
-    print("AIMED %d FAILED %d" % (n + 1, stuck))
+    late = len(open("/tmp/late").readlines()) if os.path.exists("/tmp/late") else 0
+    print("AIMED %d FAILED %d" % (n + 1, stuck) + ("  judgements that came to write after the close: %d" % late if os.path.exists("/io/stretch") else ""))
+    if os.path.exists("/io/stretch") and not late and not stuck:
+        print("none came late: this run proves nothing"); return 3
     return 1 if stuck or n + 1 < N else 0
 
 
