@@ -263,6 +263,12 @@ kept_cas() { adb shell run-as $PKG cat files/controller.json | grep -o 'BEGIN CE
 kept_sum() { adb shell run-as $PKG cat files/controller.json | md5sum; }
 look_now() { adb shell cmd jobscheduler run -f $PKG 1 >/dev/null; }
 due() { adb shell dumpsys jobscheduler $PKG | grep -q 'PERIODIC: interval=+15m'; }
+# its looks begin by themselves after the login, once Kiwi has read what it shows: how long that took is said, half a minute at most. (Closed before that, a slow
+# phone had none: 30 Dec 2026, one run on a machine with 4 threads)
+looks_begin() {
+  local b=$SECONDS; until due; do [ $((SECONDS - b)) -gt 30 ] && { say "      none after 30 s; the control node gave its token: $($P exec kiwi-node grep -c 'watch token made' /fleet/control/audit.jsonl)"; return 1; }; sleep 1; done
+  say "      begun $((SECONDS - b)) s after the first screen"
+}
 # the overlap begins: the next look learns both, nobody opening Kiwi. Android has it run once in every 15 minutes, so two
 # may lie half an hour apart: BY_ITSELF=1 waits for that, else it is asked for at once
 learns() {
@@ -715,7 +721,7 @@ if [ "$2" = rotate ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
-  check "Kiwi looks every 15 minutes" due
+  check "Kiwi looks every 15 minutes" looks_begin
   check "a new CA learnt while Kiwi is closed" learns
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
