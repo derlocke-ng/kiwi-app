@@ -434,4 +434,19 @@ class DevicesTest {
             assertEquals(Problem.OldControlNode, problem { Devices.add(api, "pixel") }.problem)
         }
     }
+
+    /** kiwi-server up to 2.451.0 finds no device while its store is closed: the VPN's page then said that this phone was removed. */
+    @Test
+    fun `a control node whose store is closed says nothing of a removed phone`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            org.junit.Assert.assertNull(Devices.find(api, "pixel"))
+            node.storeLocked = true
+            org.junit.Assert.assertThrows(KiwiException::class.java) { Devices.find(api, "pixel") }
+            node.storeLocked = false
+            org.junit.Assert.assertNull(Devices.find(api, "pixel"))
+        }
+    }
 }

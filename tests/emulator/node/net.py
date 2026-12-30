@@ -65,8 +65,15 @@ def front():
         shutil.copy("/fleet/secrets/ca/hosts/front/" + name, "/io/tls/" + name)
 
 
+def nobody_seen():
+    """The list of the machines that reported once, empty: where it was missing the control node (2.450.0) has every machine in it as one that may have,
+    and a rotation would wait for those of this made-up network, which are never installed."""
+    json.dump({}, open("/fleet/control/agents-seen.json", "w"))
+
+
 def rotate(at=""):
     """A step of the CA's rotation as the page starts it, waited for, and the page's own certificate as it is after it."""
+    nobody_seen()
     who = token()
     status, said = call("POST", "/api/jobs", {"action": "rotate-ca", "hosts": [], "at": at}, who)
     if status != 200:

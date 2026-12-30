@@ -7,6 +7,8 @@ C = next(v for v in vars(control).values() if isinstance(v, type) and "device_in
 
 
 def config(self, name):
+    if self.locked():       # as the real one: a closed store knows no device
+        return None
     try:
         at = json.load(open("/io/device.json"))
         return open("/io/split.conf" if at["split"] else "/io/full.conf").read() if name == at["name"] else None
