@@ -311,6 +311,17 @@ machine_menu() {
   U tap Cancel; sleep 1
 }
 
+# Logins… on a machine's Services shows them there, twice, each password behind its Show (the button did nothing until 30 Dec 2026)
+machine_logins() {
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; sleep 3
+  reach "Logins…" || return 1
+  until_seen "DNS server (Pi-hole)" 20 || return 1
+  U has "••••••••" || return 1
+  U tap Show; sleep 1; ! U has "••••••••" || return 1
+  U tap Hide 0; sleep 1; U has "DNS server (Pi-hole)" && ! U has "••••••••" && return 1
+  adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+}
+
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
 new_recovery_key() {
   menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
@@ -550,6 +561,7 @@ if [ "$2" = behind ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open the secret store" && store_after_update
+  check "a machine's logins, where Logins… leads" machine_logins
   check "recent apps show nothing of Kiwi" no_picture
   check "what Kiwi copied goes as it locks" secret_goes
   check "what another app copied stays" others_stay
