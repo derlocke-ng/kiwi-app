@@ -1588,10 +1588,16 @@ private fun Logins(logins: Shown<List<Login>>?, onLogins: (show: Boolean) -> Uni
 
 @Composable
 private fun LoginCard(login: Login) {
+    Card(Modifier.fillMaxWidth()) { LoginLines(login) }
+}
+
+/** One login: where, as whom, and its password behind Show. */
+@Composable
+internal fun LoginLines(login: Login) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     val password = login.password
-    Card(Modifier.fillMaxWidth()) {
+    run {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(login.label, style = MaterialTheme.typography.titleMedium)
             if (login.address.isNotEmpty()) {

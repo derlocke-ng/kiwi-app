@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -549,6 +551,25 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h3600dp-420dpi")
     fun placeMachineServices() = picture("place-machine-services", dark = true) {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince_tab=services")), {}, noWays)
+    }
+
+    /** Its logins, where Logins… leads: one password shown. */
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-420dpi")
+    fun placeMachineLogins() {
+        val logins = listOf(
+            io.github.derlocke_ng.kiwi.core.Login("Accounts (Kanidm)", "https://accounts.papaya.home", "", null, "Each person logs in with their own account."),
+            io.github.derlocke_ng.kiwi.core.Login("Files (Nextcloud)", "https://cloud.papaya.home", "admin", "made-up-Quince-7", ""),
+            io.github.derlocke_ng.kiwi.core.Login("LUKS password", "", "", "made-up-Medlar-3", "Asked for at boot."),
+        )
+        screen("place-machine-logins", { it.onAllNodesWithText("Show")[0].performClick() }) {
+            val part = kotlinx.serialization.json.Json.parseToJsonElement("""{"place": {"key": "machine", "title": "quince", "sub": "node", "parts": [
+                {"kind": "group", "title": "Open a service", "rows": [{"title": "Files", "sub": "cloud.papaya.home"}, {"title": "Logins", "sub": "What to type when a service asks you to log in", "go": "logins:quince", "buttons": [{"label": "Logins…", "do": "logins:quince", "style": "suggested"}]}]},
+                {"kind": "slot", "name": "logins"}]}}""") as kotlinx.serialization.json.JsonObject
+            PlaceScreen("/hosts/quince?tab=services", io.github.derlocke_ng.kiwi.Shown(value = io.github.derlocke_ng.kiwi.core.Places.of(part)), {}, noWays, slot = { _, _ ->
+                LoginsPart("quince", io.github.derlocke_ng.kiwi.Shown(value = logins)) {}
+            })
+        }
     }
 
     @Test

@@ -672,6 +672,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
                         ?.let { MachineDetails(it) }
+                    "logins" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?.removePrefix("/api/hosts/")?.removeSuffix("/logins")?.takeIf { io.github.derlocke_ng.kiwi.core.isControllerName(it) }
+                        ?.let { machine -> LoginsPart(machine, model.logins?.takeIf { it.first == machine }?.second) { show -> if (show) model.showLogins(machine) else model.hideLogins() } }
                 }
             }
             // the page's places, as this control node was found to serve them (now or at the last login); not known
