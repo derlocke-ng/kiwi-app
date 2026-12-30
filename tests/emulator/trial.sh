@@ -47,12 +47,17 @@ join() {
   until_seen "Setup steps" 40
 }
 
+# pressed once more where it did not answer, as a person would; why it did not is said
+found_by_name() {
+  local i; for i in 1 2 3; do U tap Find -1; until_seen "Is it this network?" 25 && return 0
+    U tap Details; sleep 1; say "      not found ($i): $(U ls | grep -iE "exception|unable|timed|refused|resolve|failed" | head -2 | cut -c1-200 | tr '\n' ' ')"; adb shell "ping -c1 -W2 status.papaya.home" 2>&1 | head -1 | sed 's/^/      /' | tee -a "$W/report.txt"; U tap Details; done; return 1
+}
 # no invite and no code: the network is found by its status name, and its CA's mark compared, before anything of it is kept
 uses() {
   adb install "$1" >/dev/null || return 1
   quiet_notes; adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   until_seen "Use a network" 40 || return 1; U tap "Use a network"; sleep 2
-  typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap Find -1; until_seen "Is it this network?" 40 || return 1
+  typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; found_by_name || return 1
   # (the mark is of the CA's file as it stands, as the control page shows it)
   local mark; mark=$($P exec kiwi-node sha256sum /fleet/secrets/ca/kiwiCA.pem | cut -c1-8)
   U shot login-compare; U ls | tr -d ' ' | grep -qi "$mark" || { say "      the code shown is not the CA's ($mark)"; return 1; }
