@@ -87,9 +87,15 @@ object Controller {
      * fingerprint, so a request of the same name with another key is [Hold.Other]. Busy (429): it waits still.
      */
     fun hold(membership: Membership, ours: String, lookup: Lookup = Lookup()): Hold {
-        val answer = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
-            // asked again in seconds anyway: one question whose connection broke is not waited for a minute
-            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
+        val answer = try {
+            ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
+                // asked again in seconds anyway: one question whose connection broke is not waited for a minute
+                .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
+        } catch (e: KiwiException) {
+            // only its closed store says whose the join is: it waits still
+            if (e.problem == Problem.StoreClosed) return Hold.Waits
+            throw e
+        }
         val said = answer.text("error")
         return when {
             answer.status == 200 -> Hold.Allowed
@@ -121,7 +127,7 @@ object Controller {
     private fun challenge(api: ControlApi, name: String): Answer {
         var tries = 0
         while (true) {
-            val answer = api.call("POST", "/api/controller/hello", jsonOf("name" to name))
+            val answer = api.call("POST", "/api/controller/hello", kotlinx.serialization.json.JsonObject(jsonOf("name" to name) + CAN))
             val said = answer.text("error")
             when {
                 answer.status == 200 -> return answer
@@ -138,6 +144,9 @@ object Controller {
     }
 
     private const val BUSY_TRIES = 3
+
+    /** What this Kiwi can do for a control node whose store is closed ([StoreTap]): counted as a way back in, so said only where it is true. */
+    private val CAN = mapOf("can" to kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("store-open"))))
 
     /** Log in: open the control node's challenge with this phone's key. The token in it is the pass. */
     fun login(membership: Membership, key: AgeKey, lookup: Lookup = Lookup(), at: String? = null): ControlApi {

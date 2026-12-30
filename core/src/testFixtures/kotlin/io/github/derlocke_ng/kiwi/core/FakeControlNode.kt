@@ -139,7 +139,7 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null, var goesOn: Boolean = false)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -205,9 +205,16 @@ class FakeControlNode(
     /** A control node that has the page's form for it only; and why it takes no key at this moment, the right one neither. */
     var recoverByForm = false
 
-    /** The bar of `GET /api/applying`, as JSON, "null" for none; null: an older control node. With none and no job asked about it says its sentence, always. */
-    @Volatile
-    var applyingBar: String? = null
+    /** The public key of the phone that may open the store with its own key, what it is handed, and what came back. */
+    var tapFor: String? = null
+
+    /** Set: this one does not open the store, and this is the answer (403). */
+    var tapRefused: String? = null
+    var tapText: (gen: String) -> String = { "kiwi-store-open\nstore\n$it\n${"a".repeat(64)}\n" }
+    val tapSent = mutableListOf<String>()
+
+    /** The bodies of the sign-ins at a hosting provider. */
+    val hosterAsked = mutableListOf<String>()
     var recoverRefused: String? = null
     var recoveryAnswer = 200 to """{"changed": true}"""
     var recoveryAsked = ""
@@ -307,7 +314,49 @@ class FakeControlNode(
     /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
     @Volatile
     var holdJoins = false
+    /** Phones may join by their person's login (kiwi-server 665); the request that waits, and what hello says of it. */
+    var loginJoins = false
+
+    /** One request at a time (the control node: three of an address). */
+    var loginJoinOne = false
+
+    /** The bar of `GET /api/applying`, as JSON, "null" for none; null: an older control node. With none and no job asked about it says its sentence, always. */
+    @Volatile
+    var applyingBar: String? = null
+    var loginJoinId = ""
+    var loginJoinStands = """{"state": "login", "until": 1798506327}"""
+
+    /** The login was enough, or somebody said yes. */
+    fun loginJoinIn() { held.forEach { (n, k) -> controllers[n] = k }; held.clear() }
+
+    /** As above, and the asked name is taken by the same person's phone from before: it is in as [name], hello says so to whoever knows the request. */
+    fun loginJoinInAs(name: String, yours: String) {
+        val (asked, key) = held.entries.first()
+        controllers[name] = key; held.clear()
+        loginJoinRenamed = asked to """{"name": "$name", "yours": {"name": "$yours", "last": 1798540000}}"""
+        loginJoinAs = name
+    }
+    var loginJoinRenamed: Pair<String, String>? = null
+
+    /** Set: no controller goes, and this is the answer (403). */
+    var removeRefused: String? = null
+
+    /** The answer to a removal gets lost: true: after it was done, false: before. */
+    @Volatile var removeLost: Boolean? = null
+
+    /** The one who asks is no admin: their own devices only (`own`). And what a removal leaves behind (`warning`). */
+    var controllersOwn = false
+    var removeWarning: String? = null
+    var loginJoinAs = ""
+
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Answered on this path in place of what stands here: the code and the body. */
+    val answerAs: MutableMap<String, Pair<Int, String>> = java.util.concurrent.ConcurrentHashMap()
+
+    /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
+    @Volatile
+    var helloClosed = false
+
     val refusedJoins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** A control node that names another fingerprint than the key's. */
@@ -520,9 +569,36 @@ class FakeControlNode(
                 }
                 return@createContext
             }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/recovery") {
+                if (recoveryKey in raw) { loginJoinStands = """{"state": "login"}"""; x.sendText(200, "{}") } else x.send(400, "error" to "that is not this network's recovery key")
+                return@createContext
+            }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/elsewhere") {
+                loginJoinStands = """{"state": "elsewhere"}"""; x.sendText(200, loginJoinStands)
+                return@createContext
+            }
+            if (loginJoinId.isNotEmpty() && x.requestMethod == "POST" && x.requestURI.path == "/api/join/$loginJoinId/cancel") {
+                held.clear(); loginJoinId = ""; x.sendText(200, "{}")
+                return@createContext
+            }
             applyingBar?.takeIf { x.requestURI.path == "/api/applying" }?.let {
                 val over = it == "null" && x.requestURI.query == null
                 x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
+            }
+            answerAs[x.requestURI.path]?.let { (code, body) -> x.sendText(code, body); return@createContext }
+            tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
+            if (tapFor != null && x.requestURI.path == "/api/store/open") {
+                val gen = "0123456789abcdef0123456789abcdef"
+                if (x.requestMethod == "GET") {
+                    val out = ByteArrayOutputStream()
+                    val to = tapFor!!
+                    Age.encryptStream(listOf(if (to.startsWith("age1pq1")) MlKem768X25519Recipient.decode(to) else X25519Recipient.decode(to)), ByteArrayInputStream(tapText(gen).toByteArray()), out, false)
+                    x.send(200, "gen" to gen, "blob" to Base64.getEncoder().encodeToString(out.toByteArray()))
+                } else {
+                    tapSent += raw
+                    if ("a".repeat(64) in raw && gen in raw) { storeLocked = false; x.sendText(200, """{"open": true}""") } else x.send(403, "error" to "The store did not open.")
+                }
+                return@createContext
             }
             if (x.requestMethod == "POST" && x.requestURI.path == "/recover") {
                 // the page's form, before any login: the recovery key sets a new password and opens the store
@@ -562,6 +638,17 @@ class FakeControlNode(
                         x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
                     }
                 "POST /api/join" -> {
+                    if (loginJoins && loginJoinId.isNotEmpty() && loginJoinOne && Regex("\"login\": *true") in raw) {
+                        x.send(429, "error" to "Three requests from here wait already. Cancel one, or try again in 15 minutes.")
+                        return@createContext
+                    }
+                    if (loginJoins && Regex("\"login\": *true") in raw) {
+                        val name = text("name")
+                        held[name] = text("key")
+                        loginJoinId = "0123456789abcdef-$name"
+                        x.sendText(200, buildJsonObject { put("name", name); put("waits", true); put("fingerprint", Fingerprint.of(text("key"))); put("login", "/join/$loginJoinId") }.toString())
+                        return@createContext
+                    }
                     var name = text("name")
                     val ok = invite != null && text("code") == invite &&
                         Regex("[a-z0-9][a-z0-9-]{0,27}").matches(name) &&
@@ -598,9 +685,16 @@ class FakeControlNode(
                         x.send(429, "error" to "too many at once: try again")
                         return@createContext
                     }
-                    val key = controllers[text("name")]
-                    if (key == null && held.containsKey(text("name"))) {
-                        x.send(403, "error" to "waits", "fingerprint" to Fingerprint.of(held.getValue(text("name"))))
+                    // the request's ID says which one asks, whatever name it got
+                    val renamed = loginJoinRenamed?.takeIf { it.first == text("name") && loginJoinId.isNotEmpty() && text("join") == loginJoinId }
+                    val key = controllers[if (renamed != null) loginJoinAs else text("name")]
+                    if (helloClosed) {
+                        x.sendText(503, """{"error": "store-closed", "closed": true}""")
+                    } else if (key == null && held.containsKey(text("name"))) {
+                        val print = Fingerprint.of(held.getValue(text("name")))
+                        // (who may say yes, and that somebody logged in: only for whoever knows the request)
+                        if (loginJoinId.isNotEmpty() && text("join") == loginJoinId) x.sendText(403, """{"error": "waits", "fingerprint": "$print", "join": $loginJoinStands}""")
+                        else x.send(403, "error" to "waits", "fingerprint" to print)
                     } else if (key == null && text("name") in refusedJoins) {
                         x.send(403, "error" to "refused")
                     } else if (key == null) {
@@ -611,6 +705,10 @@ class FakeControlNode(
                         val out = ByteArrayOutputStream()
                         val to = if (key.startsWith("age1pq1")) MlKem768X25519Recipient.decode(key) else X25519Recipient.decode(key)
                         Age.encryptStream(listOf(to), ByteArrayInputStream((instead ?: token).toByteArray()), out, false)
+                        if (renamed != null) {
+                            x.sendText(200, """{"challenge": "${Base64.getEncoder().encodeToString(out.toByteArray())}", "join": ${renamed.second}}""")
+                            return@createContext
+                        }
                         val challenge = "challenge" to Base64.getEncoder().encodeToString(out.toByteArray())
                         page?.let { x.send(200, challenge, "page" to it) } ?: x.send(200, challenge)
                     }
@@ -972,7 +1070,7 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
-                        x.requestURI.path.startsWith("/api/hosters/") -> x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""")
+                        x.requestURI.path.startsWith("/api/hosters/") -> { hosterAsked += raw; x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""") }
                         x.requestMethod == "GET" -> x.sendText(200, addForm)
                         text("name").isEmpty() -> x.sendText(400, """{"error": "Some fields need a look.", "wrong": {"name": "A name, please."}}""")
                         text("name") in addedMachines -> x.send(409, "error" to "a machine called ${text("name")} exists already")
@@ -1488,7 +1586,7 @@ class FakeControlNode(
                         put(
                             "controllers",
                             kotlinx.serialization.json.JsonArray(
-                                (listOf("control", "recovery") + controllers.keys).map { n ->
+                                ((if (controllersOwn) emptyList() else listOf("control", "recovery")) + controllers.keys).map { n ->
                                     buildJsonObject {
                                         put("name", n)
                                         put("words", mapOf("control" to "this machine (your password)", "recovery" to "your recovery key, on paper")[n] ?: "")
@@ -1498,12 +1596,16 @@ class FakeControlNode(
                                 },
                             ),
                         )
-                        if (name.isNotEmpty()) put("removed", name) else rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
+                        if (controllersOwn && name.isEmpty()) put("own", true)
+                        if (name.isNotEmpty()) removeWarning?.let { put("warning", it) }
+                        if (name.isNotEmpty()) put("removed", name) else if (!controllersOwn) rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
                     }.toString()
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" && name.isEmpty() -> x.sendText(200, rows())
+                        x.requestMethod == "DELETE" && removeLost != null -> { if (removeLost == true) controllers.remove(name); x.close() }
+                        x.requestMethod == "DELETE" && removeRefused != null -> x.sendText(403, removeRefused!!)
                         x.requestMethod != "DELETE" || name.isEmpty() -> x.sendText(405, """{"detail": "Method Not Allowed"}""")
                         name !in controllers && name !in setOf("control", "recovery") -> x.send(404, "error" to "there is no computer called $name")
                         name == who -> x.send(409, "error" to "that is the computer asking: remove it from another one")
@@ -1575,6 +1677,7 @@ class FakeControlNode(
                                     "restarts_control" to JsonPrimitive(job.restartsControl), "waits" to JsonPrimitive(job.waits),
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
                                     (job.said?.let { mapOf("said" to JsonPrimitive(it)) } ?: emptyMap()) +
+                                    (if (job.goesOn) mapOf("goes_on" to JsonPrimitive(true)) else emptyMap()) +
                                     (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )

@@ -141,6 +141,8 @@ data class Job(
     val waits: String = "",
     /** A master that was not told of the machine it set up or adopted, in the control node's words (kiwi-server 2.444); "" else. */
     val said: String = "",
+    /** The control node's own apply, still running after the restart it made: nothing can stop it (kiwi-server after 2.450.0). */
+    val goesOn: Boolean = false,
 ) {
     /** Who started it, as a person reads it: the person where one is known, else the controller. */
     val who: String get() = person.ifEmpty { user }

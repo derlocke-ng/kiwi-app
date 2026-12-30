@@ -30,6 +30,8 @@ class RestoreTest {
         assertEquals("machines/papaya/snapshots", kiwiRoute("/backups/papaya"))
         assertEquals("more/backups", kiwiRoute("/backups"))
         assertEquals(null, kiwiRoute("/backups/network.tar"))
+        // a list of machines to back up to is the page's own, not the restore of one (kiwi-server after 2.450)
+        assertEquals(null, kiwiRoute("/backups/papaya/to"))
     }
 
     @Test

@@ -133,6 +133,18 @@ class NowBarTest {
         compose.onAllNodesWithText("does not answer", substring = true).assertCountEquals(0)
     }
 
+    /** The control node's own apply after its restart: nothing can stop it, so nothing offers to. */
+    @Test
+    fun aJobThatGoesOnByItselfHasNoStop() {
+        val job = androidx.compose.runtime.mutableStateOf(Job("20261220-082738-a1", "apply", listOf("damson"), "pixel", "running"))
+        compose.setContent {
+            Column { JobScreen(io.github.derlocke_ng.kiwi.Followed(job.value.id, job.value, state = "running"), job.value.id, {}, {}, onStop = {}) }
+        }
+        compose.onNodeWithText("Stop", substring = true).assertExists()
+        job.value = job.value.copy(goesOn = true)
+        compose.onAllNodesWithText("Stop", substring = true).assertCountEquals(0)
+    }
+
     @Test
     fun theUnlockListSaysWhichOneAndWhatItDoes() {
         val shown = androidx.compose.runtime.mutableStateOf(Shows.Silent)

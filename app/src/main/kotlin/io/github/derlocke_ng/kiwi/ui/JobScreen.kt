@@ -191,7 +191,7 @@ fun JobScreen(
         if (followed != null && !followed.ended) LinearProgressIndicator(Modifier.fillMaxWidth())
         // a job that hangs holds up every other: stopped from here, asked first
         var stopping by remember(id) { mutableStateOf(false) }
-        if (onStop != null && followed != null && followed.state in setOf("running", "waiting")) {
+        if (onStop != null && followed != null && followed.state in setOf("running", "waiting") && job?.goesOn != true) {
             OutlinedButton(onClick = { stopping = true }, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.job_stop), color = MaterialTheme.colorScheme.error) }
         }
         if (stopping) {

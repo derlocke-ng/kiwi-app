@@ -275,7 +275,7 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     Row(
         Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier)
             // a button ends where the list under it ends; an ⓘ alone has its own air
-            .padding(start = Side, end = if (buttons.isEmpty()) 8.dp else Side, top = 20.dp, bottom = 8.dp),
+            .padding(start = Side, end = if (buttons.isEmpty() || p.objs("menu").isNotEmpty()) 8.dp else Side, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -287,6 +287,8 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
             if (i > 0) Spacer(Modifier.width(8.dp))
             AdwButton(b, hands, small = true)
         }
+        // what a whole group has (a linked network's End link…)
+        if (p.objs("menu").isNotEmpty()) AdwMenu(p.objs("menu"), hands, title)
         if (folded != null) Icon(if (folded) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, contentDescription = null)
     }
 }

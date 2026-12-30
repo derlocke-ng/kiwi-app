@@ -57,6 +57,8 @@ data class Question(
     val preset: String = "",
     /** A lookup (a server at a hoster): the question that names the hoster. */
     val lookup: String = "master_where",
+    /** What each hoster is signed in with, by its name; none where it has a page for that. */
+    val keys: Map<String, List<HosterKey>> = emptyMap(),
 ) {
     /** Whether it is asked with these [answers] (what is not answered counts as its default). */
     fun asked(answers: Map<String, String>): Boolean = When.holds(whenText, answers)
@@ -179,6 +181,7 @@ object FirstRun {
         fields = q.objects("fields").map(::question),
         preset = q.text("preset").orEmpty(),
         lookup = q.text("lookup")?.takeIf { it.isNotEmpty() } ?: "master_where",
+        keys = (q["keys"] as? JsonObject).orEmpty().mapValues { (_, v) -> HosterKey.of((v as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }) },
     )
 
     /**
@@ -311,7 +314,8 @@ object FirstRun {
     private const val FETCH_SECONDS = 900L
 
     /** Sign in at the hoster for the master: where to sign in and the code to type there. */
-    fun hoster(api: ControlApi, code: String, hoster: String): HosterSignIn = signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster))))))
+    fun hoster(api: ControlApi, code: String, hoster: String, keys: Map<String, String> = emptyMap()): HosterSignIn =
+        signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster)) + HosterKey.body(keys)), once = true)))
 
     /** How the sign-in at the hoster stands, with the account's servers once listed. */
     /** How that sign-in goes; [handle] stays the one asked with, as the answer does not say it again. */
