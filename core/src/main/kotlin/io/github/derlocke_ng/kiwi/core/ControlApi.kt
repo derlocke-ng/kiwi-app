@@ -592,7 +592,7 @@ class ControlApi(
 
         /** The control page's own pages that this Kiwi has a screen for: a control node offers them only to a Kiwi that says so. */
         const val OWN = "X-Kiwi-Own"
-        const val OWN_SCREENS = "recover"
+        const val OWN_SCREENS = "recover,reset"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

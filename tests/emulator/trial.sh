@@ -345,6 +345,29 @@ new_recovery_key() {
   typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
 }
+# the network password and the recovery key both lost: this phone asks for new ones and sets them. Its 24 hours pass by a clock of their own (start.py)
+reset_asks() {
+  U has "Ask for new ones…" || { menu Controllers; reach "Ask…"; until_seen "Ask for new ones…" 30 || return 1; }
+  U shot reset-ask; U tap "Ask for new ones…"; sleep 1; net reset | grep -q "^none" || { say "      asked before the question was answered"; return 1; }
+  U tap Yes; until_seen "This phone asked for new ones" 30 && net reset | tee -a "$W/report.txt" | grep -q "^waiting" && U shot reset-waits
+}
+reset_stopped() { net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90; }
+reset_waited() { reset_asks || return 1; sleep 65; U has "Ready. Set both" && { say "      ready without waiting"; return 1; }; echo 86460 > "$W/io/ahead"; until_seen "Ready. Set both anew now" 150; }
+reset_sets() {
+  U tap "Show the new recovery key"; sleep 2; RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  OLDPW=$PW; PW=$(openssl rand -hex 8); echo "::add-mask::$PW"
+  adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
+  typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Set both" -1; until_seen "are in place" 90 && U shot reset-done
+}
+# (`net` logs in with $PW, the container's own copy of it: given anew)
+old_refused() {
+  PW=$OLDPW net login 2>/dev/null | grep -q '/login' || { say "      the old password still opens the control page"; return 1; }
+  net recover /io/recovery.key "$(openssl rand -hex 8)" >/dev/null && { say "      the old recovery key still counts"; return 1; }
+  net login | grep -q '/login' && { say "      the new password does not open it"; return 1; }
+  PW2=$(openssl rand -hex 8); echo "::add-mask::$PW2"; net recover "$RECOVERY" "$PW2" >/dev/null || { say "      the new recovery key does not count"; return 1; }
+  U tap Close; sleep 2; U tap Overview -1; until_seen "Setup steps" 40
+}
 # with the keyboard open, where a form's Save stands: seen, not judged (which field is first differs with the network's settings)
 keyboard() {
   # (the emulator has a keyboard of its own, and shows none on the screen unless told to)
@@ -611,6 +634,17 @@ if [ "$2" = renamed ]; then
   check "a closed Kiwi goes along while the former name still answers" goes_along
   check "a closed Kiwi finds the page where the former name is gone" finds_it
   check "a name nobody could guess: Kiwi says that the address is not known" nowhere
+  ended
+fi
+if [ "$2" = both-lost ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "the phone asks for a new password and recovery key" reset_asks
+  check "another controller stops it, and the phone sees that" reset_stopped
+  check "asked again, it is ready after its 24 hours and not before" reset_waited
+  check "the phone sets both" reset_sets
+  check "the old ones are refused, the new ones count" old_refused
   ended
 fi
 if [ "$2" = linked ]; then

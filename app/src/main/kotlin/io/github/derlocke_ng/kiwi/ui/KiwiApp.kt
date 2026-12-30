@@ -597,6 +597,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     own is MachineOwn.Move -> navController.navigate(own.route)
                     // pages of the control page that are no place: Kiwi has them itself
                     asked == "/recover" -> model.askForgotten(true)
+                    asked == "/credential-reset" -> navController.navigate("${Destination.More.route}/both-lost") { launchSingleTop = true }
                     asked == "/controllers/recovery" -> navController.navigate("${Destination.More.route}/recovery-key")
                     asked == "/controllers/move" -> navController.navigate("${Destination.More.route}/rekey")
                     // the status page, for everyone on the network (HTML only): Kiwi's Service directory reads the same

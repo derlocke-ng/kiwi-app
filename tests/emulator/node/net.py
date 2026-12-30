@@ -127,6 +127,24 @@ def rename(*names):
     front()
 
 
+def reset(what=""):
+    """How the credential reset stands, as the other controller sees it; `stop`: that one stops it."""
+    who = token()
+    seen = call("GET", "/api/credential-reset", token=who)[1]
+    if what:
+        status, seen = call("POST", "/api/credential-reset/" + what, {"by": seen.get("by"), "at": seen.get("at")}, who)
+        if status != 200:
+            sys.exit("%s %s" % (status, seen))
+    print(seen.get("state"), seen.get("by", "-"))
+
+
+def recover(key, new):
+    """A new network password by a recovery key: exit 1 where the control node refuses that key."""
+    status, said = call("POST", "/api/recover", {"recovery": open(key).read().strip() if key.startswith("/") else key, "new": new, "again": new}, token())
+    print(status, said.get("error") or "")
+    sys.exit(status != 200)
+
+
 def second(a, b):
     """A second master in use beside the first, at the addresses of the two containers."""
     def change(fleet):
@@ -165,7 +183,7 @@ def spare():
 
 
 # pages of the control page that are no place: Kiwi has a screen of its own for each (KiwiApp.kt, openPlace; PageScreens.kt, machineOwn)
-KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
+KIWIS_OWN = re.compile(r"/credential-reset|/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
                        r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
 
 
@@ -225,4 +243,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
