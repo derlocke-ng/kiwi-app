@@ -87,7 +87,13 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`Unlocked.NotSafe`). `Watcher` asks too (`lookAtDials`): one note per address. No `allow` in the kit: nothing of this.
 - **The control page's address may change** (kiwi-server 2.433; `PageAddress` in core): `page` in hello's answer is followed once
   `/api/charge` answers there as `acting` with the network's CA, kept as `Membership.next` until then, and tried where the address
-  before is silent. What is kept by the address goes along (`addressMoved`): put a new such thing there.
+  before is silent. A phone that logged in nowhere between the change and the end of the former name heard none of it (the owner's own stood
+  outside for good, 30 Dec 2026): so `Watcher` asks `/api/charge` for its `url` too (`heard`, no login), and where the name kept is gone the names
+  the page may have by now are tried (`find`: `control.` and `control-spare.` under each domain above), each checked as the page itself, at the
+  LAN address as well. Not found: `Problem.AddressGone`, never "does not answer". What is kept by the address goes along (`PageMoved`): put a new
+  such thing there. The trial's part `renamed` renames the control page for real.
+- **A slot of a place is Kiwi's to draw** (`placeSlot` in `KiwiApp`): one it does not know is left out, and a button that leads to it does nothing
+  (Logins… until 30 Dec 2026).
 - **What goes on right now is one line under the header bar** (`NowBar`; the owner, 19 Dec 2026): a planned restart
   (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
   neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
