@@ -10,6 +10,7 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
+# With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by Not me.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -44,6 +45,33 @@ join() {
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Join as controller" -1; sleep 6
   until_seen "Setup steps" 40
+}
+
+# no invite and no code: the network is found by its status name, and its CA's mark compared, before anything of it is kept
+uses() {
+  adb install "$1" >/dev/null || return 1
+  quiet_notes; adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  until_seen "Use a network" 40 || return 1; U tap "Use a network"; sleep 2
+  typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap Find -1; until_seen "Is it this network?" 40 || return 1
+  local mark; mark=$($P exec kiwi-node python3 -c 'import hashlib,ssl; print(hashlib.sha256(ssl.PEM_cert_to_DER_cert(open("/fleet/secrets/ca/kiwiCA.pem").read().split("-----END CERTIFICATE-----")[0] + "-----END CERTIFICATE-----\n")).hexdigest()[:8].upper())')
+  U shot login-compare; U ls | tr -d ' ' | grep -qi "$mark" || { say "      the code shown is not the CA's ($mark)"; return 1; }
+  U tap Same; until_seen "Manage this network" 40 || reach "Manage this network"
+}
+# (without accounts the network password on the page is the login, and the yes)
+joins_by_login() {
+  U has "Name of this phone" || reach "Manage this network"; until_seen "Name of this phone" 20 || return 1
+  U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
+  U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Log in with account" -1; until_seen "Network password" 40 || return 1; U shot login-page
+  U edit -1 not-the-password; adb shell input keyevent 66; until_seen "Wrong password" 30 || { say "      a wrong password is not told"; return 1; }
+  joined && { say "      a wrong password let it in"; return 1; }
+  U edit -1 "$PW"; adb shell input keyevent 66; until_seen "Setup steps" 60 && U shot login-in && joined
+}
+# the phone's name among those that joined by a login, as the other controller sees them
+joined() { JOINED=$(net ask GET /api/controllers/waiting | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["joined"]))'); [ -n "$JOINED" ]; }
+not_me() {
+  net ask POST "/api/controllers/joined/$JOINED" '{"mine": false}' | head -1 | grep -q ^200 || { say "      the control node did not take Not me"; return 1; }
+  local b=$SECONDS; while U has "Setup steps"; do [ $((SECONDS - b)) -gt 90 ] && return 1; adb shell input swipe 540 700 540 1500 200; sleep 5; done; sleep 2; U shot login-out; U ls | head -12
 }
 
 store_after_update() {
@@ -664,6 +692,13 @@ if [ "$2" = linked ]; then
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
+  ended
+fi
+if [ "$2" = by-login ]; then
+  lan_names && node $NEW && net login >/dev/null || exit 1
+  check "a new phone uses the network, found by a name" uses "$1"
+  check "it joins by a login: a wrong password refused, the right one enough" joins_by_login
+  check "another device says Not me, and the phone is out" not_me
   ended
 fi
 if [[ "$2" = rekey* ]]; then
