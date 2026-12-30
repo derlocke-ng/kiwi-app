@@ -244,7 +244,13 @@ opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U ha
 kept_page() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'; }
 page_is() { local b=$SECONDS; until [ "$(kept_page)" = "https://$1" ]; do [ $((SECONDS - b)) -gt "${2:-60}" ] && { say "      kept: $(kept_page)"; return 1; }; sleep 2; done; say "      at its new name after $((SECONDS - b)) s"; }
 was_off() { closed && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5; }
-goes_along() { closed && renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now && page_is page.papaya.home; }
+# Kiwi's look may come while the control node cannot say its page's address (its store closed, or just opened: found on 30 Dec 2026, when one run in five
+# missed it): nothing is lost by that, and the next look goes along. Android has it come within 15 minutes
+goes_along() {
+  closed && LATER=1 renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now || return 1
+  sleep 20; [ "$(kept_page)" = https://control.papaya.home ] && due || { say "      after a look at a closed control node: $(kept_page), $(due && echo still || echo no longer) looking"; return 1; }
+  net login >/dev/null && named page.papaya.home && look_now && page_is page.papaya.home
+}
 finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
 nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
@@ -367,6 +373,23 @@ old_refused() {
   net login | grep -q '/login' && { say "      the new password does not open it"; return 1; }
   PW2=$(openssl rand -hex 8); echo "::add-mask::$PW2"; net recover "$RECOVERY" "$PW2" >/dev/null || { say "      the new recovery key does not count"; return 1; }
   U tap Close; sleep 2; U tap Overview -1; until_seen "Setup steps" 40
+}
+# the control node itself is what waits at boot: Kiwi sends its LUKS password from the kit it keeps, on the Wi-Fi, and to that machine's own key only
+kit_fetched() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do grep -q "unlock kit fetched" "$W/fleet/control/audit.jsonl" 2>/dev/null || $P exec kiwi-node grep -q "unlock kit fetched" /fleet/control/audit.jsonl && return 0; sleep 5; done; return 1; }
+control_waits() { closed && $P stop -t 1 kiwi-node >/dev/null && opened && until_seen "papaya" 90 && until_seen "Unlock disk" 60; }
+unlocked_there() {
+  boot_waits || return 1
+  control_waits || { say "      Kiwi does not say that it waits"; return 1; }
+  U shot kit-waits; [ -z "$($P exec kiwi-boot cat /asked 2>/dev/null)" ] || { say "      asked before anybody pressed Unlock disk"; return 1; }
+  U tap "Unlock disk" -1; local b=$SECONDS; until $P exec kiwi-boot test -e /opened; do [ $((SECONDS - b)) -gt 40 ] && { say "      not opened: $($P exec kiwi-boot cat /asked 2>&1 | tail -1)"; return 1; }; sleep 1; done
+  say "      opened $((SECONDS - b)) s after the tap, by the command '$($P exec kiwi-boot cat /asked)'"; until_seen "Opened" 30; U shot kit-opened; return 0
+}
+kit_back() { node $NEW && net login >/dev/null && until_seen "Setup steps" 90; }
+# another machine at that address: its key is not the one on record, and it gets nothing
+another_key() {
+  $P exec kiwi-boot sh -c 'rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null' && boot_waits || return 1
+  closed && $P stop -t 1 kiwi-node >/dev/null && opened && until_seen "another SSH host key" 90 || { say "      not said"; U has "Unlock disk" && U tap "Unlock disk" -1; sleep 8; $P exec kiwi-boot test -e /asked && return 1; until_seen "another SSH host key" 20 || return 1; }
+  U shot kit-other-key; ! $P exec kiwi-boot test -e /asked
 }
 # with the keyboard open, where a form's Save stands: seen, not judged (which field is first differs with the network's settings)
 keyboard() {
@@ -645,6 +668,17 @@ if [ "$2" = both-lost ]; then
   check "asked again, it is ready after its 24 hours and not before" reset_waited
   check "the phone sets both" reset_sets
   check "the old ones are refused, the new ones count" old_refused
+  ended
+fi
+if [ "$2" = kit ]; then
+  export BOOTPW; BOOTPW=$(openssl rand -hex 12); echo "::add-mask::$BOOTPW"; export W
+  lan_names && boot_system || { say "HARNESS no boot system"; exit 1; }
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "Kiwi fetches the unlock kit after its login" kit_fetched
+  check "the control node waits at boot: unlocked from the phone" unlocked_there
+  check "it is back, and Kiwi in" kit_back
+  check "another key at that address: no password sent" another_key
   ended
 fi
 if [ "$2" = linked ]; then
