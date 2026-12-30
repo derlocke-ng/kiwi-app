@@ -553,6 +553,25 @@ class PicturesTest {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince_tab=services")), {}, noWays)
     }
 
+    /** The logins as a page of their own (kiwi-server 2.452), one that is there for when the account fails opened. */
+    @Test
+    @Config(qualifiers = "w411dp-h1150dp-420dpi")
+    fun placeLogins() = screen("place-logins", { it.onAllNodesWithText("Files (Nextcloud)")[0].performClick() }) {
+        PlaceScreen("/hosts/papaya/logins", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_papaya_logins")), {}, noWays)
+    }
+
+    /** The same where nobody has an account: every login is the admins'. */
+    @Test
+    @Config(qualifiers = "w411dp-h1000dp-420dpi")
+    fun placeLoginsAlone() = picture("place-logins-alone", dark = true) {
+        PlaceScreen("/hosts/papaya/logins", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_papaya_logins_alone")), {}, noWays)
+    }
+
+    @Test
+    fun placeLoginsPassword() = screen("place-logins-password") {
+        ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("papaya: Files (Nextcloud)", "made-up-Quince-7", "User name: admin", ""), {})
+    }
+
     /** The page's Sign SSH key on Controllers, and the QR code of Use this network. */
     @Test
     @Config(qualifiers = "w411dp-h800dp-420dpi")

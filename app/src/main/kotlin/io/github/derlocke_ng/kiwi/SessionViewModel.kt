@@ -1489,15 +1489,22 @@ class SessionViewModel @JvmOverloads constructor(
     /** A page's address that only shows something once (`/api/hosts/NAME/luks-password`): asked, shown, and Kiwi stays where it is. */
     fun peekOnce(path: String) {
         val now = session as? Session.In ?: return
+        // (each asking is a line in the audit log: a second tap while the first is under way is none)
+        if (peeking) return
+        peeking = true
         viewModelScope.launch {
             try {
                 val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }
                 if (stillIn(now)) read?.once?.let { showOnce(it) }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            } finally {
+                peeking = false
             }
         }
     }
+
+    private var peeking = false
 
     /** The settings of the machine (or of every machine) whose screen is open. */
     var settings: Shown<SettingsForm> by mutableStateOf(Shown())
