@@ -686,14 +686,14 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
-    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean) {
+    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) {
         val now = session as? Session.In ?: return
         if (adding) return
         adding = true
         addProblem = null
         viewModelScope.launch {
             try {
-                val got = io { Add.add(now.api, kind, name, group, manage, everything) }
+                val got = io { Add.add(now.api, kind, name, group, manage, everything, person) }
                 if (stillIn(now)) {
                     added = got
                     addedName = name

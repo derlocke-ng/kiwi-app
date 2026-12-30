@@ -66,6 +66,45 @@ class AddTest {
     }
 
     @Test
+    fun `whose a new device is, as the control node asks it`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            // an older control node, and one that asks nobody
+            assertEquals(null to null, Add.choices(api).let { it.device to it.controller })
+            Add.add(api, "desktop", "annas-laptop", "family", manage = false)
+            assertFalse("person" in node.added.last())
+            fun offers(person: String) = """{"kinds": [], "pc_ways": [], "groups": [], "default_group": "", "vpn": true, "person": $person}"""
+            node.answerAs["/api/add"] = 200 to offers("""{"device": [], "controller": []}""")
+            assertEquals(null, Add.choices(api).device)
+            // with accounts: a choice, and a controller has to be somebody's
+            node.answerAs["/api/add"] = 200 to offers(
+                """{"device": [{"name": "person", "label": "Person", "help": "Offboard… removes the device with this person.", "required": false, "default": "", "type": "choice",
+                    "choices": [{"value": "", "label": "Nobody"}, {"value": "anna", "label": "anna (Anna Berg)"}]}],
+                  "controller": [{"name": "person", "label": "Person", "help": "", "required": true, "default": "", "type": "choice",
+                    "choices": [{"value": "", "label": "Choose…"}, {"value": "anna", "label": "anna"}, {"value": "*", "label": "Shared: whoever is logged in"}]}]}""",
+            )
+            val with = Add.choices(api)
+            assertEquals(listOf("" to "Nobody", "anna" to "anna (Anna Berg)"), with.device!!.choices)
+            assertTrue(with.device!!.fits(""))
+            assertFalse(with.device!!.fits("*"))
+            assertFalse("somebody has to be chosen", with.controller!!.fits(""))
+            assertTrue(with.controller!!.fits("*"))
+            // without: a name typed, those named before offered
+            node.answerAs["/api/add"] = 200 to offers(
+                """{"device": [{"name": "person", "label": "Person", "help": "", "required": false, "default": "", "type": "text", "pattern": "[a-z0-9][a-z0-9._-]{0,63}", "suggestions": ["carla"]}],
+                  "controller": [{"name": "person", "type": "of a kind to come"}]}""",
+            )
+            val typed = Add.choices(api)
+            assertEquals(listOf("carla"), typed.device!!.suggestions)
+            assertEquals(listOf(true, true, false), listOf("", "eva-2", "Eva !").map { typed.device!!.fits(it) })
+            assertEquals("a field this Kiwi does not know is not asked", null, typed.controller)
+            node.answerAs.remove("/api/add")
+            Add.add(api, "phone", "annas-phone", "family", manage = false, person = "anna")
+            assertEquals("anna", (node.added.last()["person"] as JsonPrimitive).content)
+        }
+    }
+
+    @Test
     fun `invites that are out are listed and withdrawn, never with their code`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)

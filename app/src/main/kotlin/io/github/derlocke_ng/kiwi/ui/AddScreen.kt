@@ -71,7 +71,7 @@ fun AddScreen(
     problem: Pair<Problem, String?>?,
     startAsController: Boolean,
     onRead: () -> Unit,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
     onDone: () -> Unit,
     /** Whether what was added for another phone is on the VPN yet, and asking it. */
     addedName: String = "",
@@ -133,7 +133,7 @@ private fun Details(
     asController: Boolean,
     busy: Boolean,
     problem: Pair<Problem, String?>?,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf(c.groups.firstOrNull { asController && it.admin }?.name ?: c.defaultGroup.ifEmpty { c.groups.firstOrNull()?.name.orEmpty() }) }
@@ -170,6 +170,11 @@ private fun Details(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
+    // whose it is, as the page's form asks: a controller's is another question than a device's
+    val asked = if (manage && mayManage) c.controller else c.device
+    var person by rememberSaveable { mutableStateOf<String?>(null) }
+    val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
+    if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
     // a phone's traffic is Kiwi's to decide (everything); a computer's own VPN is asked
     if (kind == "vpn") {
         Text(stringResource(R.string.add_traffic), fontWeight = FontWeight.SemiBold)
@@ -183,9 +188,32 @@ private fun Details(
     problem?.let { (p, detail) -> Trouble(p, detail) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
-        onClick = { onAdd(kind, name, group, manage && mayManage, everything) },
-        enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty(),
+        onClick = { onAdd(kind, name, group, manage && mayManage, everything, whose) },
+        enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty() && (asked == null || asked.fits(whose.orEmpty())),
     ) { Text(stringResource(R.string.add_do)) }
+}
+
+/** Whose the new device is, in the control node's words: one of the accounts, or a name typed, those named before a tap away. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Whose(f: io.github.derlocke_ng.kiwi.core.PersonField, value: String, onChange: (String) -> Unit) {
+    if (f.choices.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { ChoiceRow(f.label, "", f.choices, value, info = f.help, onChange = onChange) }
+        return
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.lowercase()) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(f.label) },
+        supportingText = f.help.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        isError = !f.fits(value),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+    )
+    if (f.suggestions.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        f.suggestions.forEach { n -> androidx.compose.material3.FilterChip(selected = n == value, onClick = { onChange(n) }, label = { Text(n) }) }
+    }
 }
 
 /** What Add gave, once: the code to scan or type; kept out of screenshots. */

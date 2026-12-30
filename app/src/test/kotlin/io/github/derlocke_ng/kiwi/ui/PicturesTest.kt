@@ -872,10 +872,25 @@ class PicturesTest {
     )
 
     @Test
-    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _ -> }, {}) }
+    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}) }
 
     @Test
-    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _ -> }, {}) }
+    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}) }
+
+    private val annas = listOf("anna" to "anna (Anna Berg)", "bert" to "bert (Bert)", "carla" to "carla (Carla)")
+
+    /** Whose the new device is (kiwi-server 2.453): with accounts a choice, without them a name, those from before a tap away. */
+    @Test
+    fun addPerson() = picture("add-person", dark = true) {
+        AddScreen(Shown(value = addChoices.copy(device = io.github.derlocke_ng.kiwi.core.PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody") + annas))),
+            null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone")
+    }
+
+    @Test
+    fun addPersonTyped() = picture("add-person-typed", dark = true) {
+        AddScreen(Shown(value = addChoices.copy(device = io.github.derlocke_ng.kiwi.core.PersonField("Person", "Offboard… removes the device with this person.", false, "carla", emptyList(), listOf("carla", "eva")))),
+            null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone")
+    }
 
     private val machineForm = AddMachineForm(
         listOf(
