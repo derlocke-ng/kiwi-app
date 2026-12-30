@@ -410,6 +410,21 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h1700dp-420dpi")
     fun placeLinkEnd() = picture("place-link-end", dark = true) { PlaceScreen("/federation", io.github.derlocke_ng.kiwi.Shown(value = place("link_end")), {}, noWays) }
 
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboard() = picture("place-offboard", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard")), {}, noWays) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboardAlone() = picture("place-offboard-alone", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_alone")), {}, noWays) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboardGoing() = picture("place-offboard-going", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_going")), {}, noWays) }
+
+    @Test
+    fun placeSignOn() = picture("place-sign-on", dark = true) { PlaceScreen("/accounts/sign-on/papaya/paperless", io.github.derlocke_ng.kiwi.Shown(value = place("sign_on")), {}, noWays) }
+
     /** A hosting provider without a page for the sign-in: its keys typed in Kiwi. */
     @Test
     fun hosterKeys() = screen("hoster-keys") {
