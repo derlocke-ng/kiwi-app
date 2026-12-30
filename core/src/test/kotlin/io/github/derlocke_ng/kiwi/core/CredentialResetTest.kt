@@ -46,7 +46,7 @@ class CredentialResetTest {
         val own = AgeKey.new()
         fun end(code: Int, body: String): Recovery.End {
             node.answerAs[at] = code to body
-            return CredentialReset.finish(api, "a new long password", recovery, own)
+            return CredentialReset.finish(api, "a new long password", recovery, own, 1798600000)
         }
         assertEquals(Recovery.End.Done, end(200, """{"state": "none", "can": [], "closed": false}"""))
         val sent = node.bodies[at].orEmpty()
@@ -55,7 +55,7 @@ class CredentialResetTest {
         assertEquals(Recovery.End.NotDone("the credential reset still waits: nothing changed"), end(409, """{"error": "the credential reset still waits: nothing changed"}"""))
         assertEquals(Recovery.End.Both("the disk failed"), end(409, """{"error": "the disk failed", "begun": true}"""))
         assertEquals(Recovery.End.NotKnown, end(500, "{}"))
-        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery, own) }
+        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery, own, 1798600000) }
     }
 
     @Test
@@ -66,7 +66,7 @@ class CredentialResetTest {
         assertThrows(KiwiException::class.java) { CredentialReset.ask(api, own) }
         assertEquals("""{"key":"${own.secret}"}""", node.bodies["/api/credential-reset"])
         node.answerAs["/api/credential-reset/finish"] = 409 to """{"error": "the secret store is closed", "closed": true}"""
-        assertEquals(Problem.StoreClosed, assertThrows(KiwiException::class.java) { CredentialReset.finish(api, "a new long password", recovery, own) }.problem)
+        assertEquals(Problem.StoreClosed, assertThrows(KiwiException::class.java) { CredentialReset.finish(api, "a new long password", recovery, own, 1798600000) }.problem)
         val sent = node.bodies["/api/credential-reset/finish"].orEmpty()
         assertTrue(own.secret in sent && recovery.public in sent)
         assertFalse(recovery.secret in sent)
@@ -78,5 +78,68 @@ class CredentialResetTest {
         node.answerAs["/api/credential-reset/stop"] = 409 to """{"error": "closed", "closed": true}"""
         assertThrows(KiwiException::class.java) { CredentialReset.stop(api, ResetSeen("waiting", setOf("stop"), true, 24, "pixel", at = 1)) }
         assertFalse("key" in node.bodies["/api/credential-reset/stop"].orEmpty())
+    }
+
+    private val closed = 409 to """{"error": "the secret store is closed: this controller's key opens it", "closed": true}"""
+    private fun turns(vararg answers: Pair<Int, String>) = java.util.concurrent.ConcurrentLinkedQueue(answers.toList())
+
+    @Test
+    fun `the phone's own key goes out once for one tap, whatever is answered`() = with { node, api ->
+        val own = AgeKey.new()
+        var renewed = 0
+        api.token = "old"
+        api.renew = { "new-${++renewed}" }
+        val answers = mapOf(
+            "a job runs" to (503 to """{"error": "a job is running", "busy": true}"""),
+            "led elsewhere" to (302 to "{}"),
+            "its token ended" to (401 to """{"error": "who?"}"""),
+            "its spare took over" to (409 to """{"error": "not-in-charge", "charge": "quince", "url": "https://control-spare.papaya.home"}"""),
+            "no answer" to (0 to ""),
+            "still closed" to closed,
+        )
+        for ((what, answer) in answers) {
+            node.came.clear()
+            node.inTurn["/api/credential-reset"] = turns(closed, answer)
+            val e = assertThrows(what, KiwiException::class.java) { CredentialReset.ask(api, own) }
+            assertFalse("$what: no ended login", e.problem == Problem.LoggedOut)
+            assertEquals(what, listOf("/api/credential-reset"), node.came.filter { own.secret in it.second }.map { it.first })
+        }
+        assertFalse("the redirect was not followed", node.requests.any { "/elsewhere" in it })
+    }
+
+    @Test
+    fun `the phone's own key goes to nobody whose certificate was not checked`() = with { node, _ ->
+        val own = AgeKey.new()
+        for (unproven in listOf(ControlApi(node.url, null), ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256()))) {
+            node.came.clear()
+            node.inTurn["/api/credential-reset"] = turns(closed)
+            assertEquals(Problem.NotTrusted, assertThrows(KiwiException::class.java) { CredentialReset.ask(unproven, own) }.problem)
+            assertEquals("asked without the key", 1, node.came.size)
+            assertTrue(node.came.none { own.secret in it.second })
+        }
+    }
+
+    @Test
+    fun `a lost answer is asked after, and nothing is sent again`() = with { node, api ->
+        val own = AgeKey.new()
+        val at = "/api/credential-reset/finish"
+        fun end(now: String?): Recovery.End {
+            node.came.clear()
+            node.inTurn[at] = turns(closed, 0 to "")
+            node.answerAs["/api/credential-reset"] = if (now == null) 500 to "{}" else 200 to now
+            return CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000).also {
+                assertEquals("without the key, then once with it", 2, node.came.size)
+            }
+        }
+        fun last(how: String, asked: Long) = """{"state": "none", "can": [], "closed": false, "hours": 24, "last": {"name": "pixel", "asked": $asked, "how": "$how", "by": "pixel", "at": 1798700000}}"""
+        assertEquals(Recovery.End.Done, end(last("done", 1798600000)))
+        assertEquals("another reset's end", Recovery.End.NotKnown, end(last("done", 1798500000)))
+        assertEquals(Recovery.End.Both(""), end(waiting.replace("\"begun\": false", "\"begun\": true")))
+        // it stands as before: the control node may not have come to it yet, so the new key is to be kept
+        assertEquals(Recovery.End.NotKnown, end(waiting))
+        assertEquals(Recovery.End.NotKnown, end(null))
+        // said before anything was done
+        node.inTurn[at] = turns(closed, 503 to """{"error": "a job is running", "busy": true}""")
+        assertEquals(Recovery.End.NotDone("a job is running"), CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000))
     }
 }

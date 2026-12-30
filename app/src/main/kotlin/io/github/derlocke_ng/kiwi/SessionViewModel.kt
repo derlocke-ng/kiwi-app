@@ -4011,7 +4011,7 @@ class SessionViewModel @JvmOverloads constructor(
         bothLost = bothLost.copy(busy = true, said = null, problem = null)
         viewModelScope.launch {
             val shown = try {
-                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret), now.key) }) {
+                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret), now.key, reset.value?.at ?: 0) }) {
                     io.github.derlocke_ng.kiwi.core.Recovery.End.Done -> RekeyShown(step = "done")
                     is io.github.derlocke_ng.kiwi.core.Recovery.End.Both -> RekeyShown(step = "both", said = end.said)
                     is io.github.derlocke_ng.kiwi.core.Recovery.End.NotDone -> bothLost.copy(busy = false, said = end.said)
