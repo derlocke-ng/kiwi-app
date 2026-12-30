@@ -1183,7 +1183,8 @@ class SessionViewModel @JvmOverloads constructor(
         val now = session as? Session.In ?: return
         if (controllers.loading) return
         controllers = controllers.copy(loading = true, problem = null, detail = null)
-        controllerRemoved = null
+        // (one that is still in a boot system stays said: nothing here hears when it is out)
+        if (controllerWarning == null) controllerRemoved = null
         viewModelScope.launch {
             val read = try {
                 Shown(value = io { Controllers.read(now.api) })
@@ -4548,6 +4549,8 @@ class SessionViewModel @JvmOverloads constructor(
 
     private fun forgetWhatWasRead() {
         oldPhone = null
+        oldPhoneLeft = null
+        controllerWarning = null
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
         takeOver = null
@@ -5642,6 +5645,14 @@ class SessionViewModel @JvmOverloads constructor(
     var oldPhone: io.github.derlocke_ng.kiwi.core.LoginJoin.Yours? by mutableStateOf(null)
         private set
 
+    /** It was removed, and what of it is still somewhere, in the control node's words: stands until it is closed. */
+    var oldPhoneLeft: Pair<String, String>? by mutableStateOf(null)
+        private set
+
+    fun oldPhoneLeftClosed() {
+        oldPhoneLeft = null
+    }
+
     fun oldPhoneAnswered(remove: Boolean) {
         val old = oldPhone ?: return
         oldPhone = null
@@ -5652,10 +5663,18 @@ class SessionViewModel @JvmOverloads constructor(
             val app = getApplication<Application>()
             val said = try {
                 val gone = io { Controllers.remove(now.api, old.name) }
-                if (gone.warning == null) Notice(Notice.What.Removed, id = old.name) else Notice(Notice.What.Said, id = app.getString(R.string.notice_removed, old.name) + " " + gone.warning)
+                gone.warning?.let {
+                    if (stillIn(now)) oldPhoneLeft = old.name to it
+                    return@launch
+                }
+                Notice(Notice.What.Removed, id = old.name)
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) return@launch
-                Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem.ofRole) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
+                // the answer is lost, not what was done: looked at, and never sent again
+                val lost = e.problem == Problem.NoAnswer
+                if (lost && runCatching { io { Controllers.read(now.api) }.rows.none { it.name == old.name } }.getOrDefault(false)) Notice(Notice.What.Removed, id = old.name)
+                else if (lost) Notice(Notice.What.Said, id = app.getString(R.string.old_phone_unknown, old.name))
+                else Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem.ofRole) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
             }
             if (stillIn(now)) notice = said
         }

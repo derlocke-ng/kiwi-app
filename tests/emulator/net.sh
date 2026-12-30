@@ -1,7 +1,7 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.450.0}
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.451.0}
 IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
 N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -38,7 +38,7 @@ masters() {
     $P exec kiwi-$m sh -c "wg genkey > /key; wg pubkey < /key" > "$W/io/$m.pub"
     $P exec kiwi-$m sh -c "ip link add wg0 type wireguard && wg set wg0 listen-port 51820 private-key /key && ip addr add 10.162.0.$i/16 dev wg0 &&
       ip addr add 10.162.254.53/32 dev wg0 && ip link set wg0 up && ip route add 10.162.0.9/32 via $FAR && iptables -t nat -A POSTROUTING -o eth0 ! -d 10.162.0.9 -j MASQUERADE &&
-      dnsmasq --no-resolv --log-queries --log-facility=/dns --address=/#/10.162.0.$i --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE \
+      dnsmasq --no-hosts --no-resolv --log-queries --log-facility=/dns --address=/#/10.162.0.$i --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE \
         --server=/masters.trial/$DNS --listen-address=10.162.0.$i,10.162.254.53 --bind-interfaces" || return 1
     # a machine answers through the master it was asked through
     $P exec kiwi-far sh -c "iptables -t mangle -A PREROUTING -d 10.162.0.9 -m mac --mac-source $($P exec kiwi-$m cat /sys/class/net/eth0/address) -j CONNMARK --set-mark $i;
@@ -74,8 +74,8 @@ master_named() {
 # both masters take the key the phone made
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
-# names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+# names before the VPN is up: the LAN's name server (--no-hosts: a container has the names its host knows, and one of them hid the trial's own); the first master by its name (a master at home), at [ADDRESS]
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-hosts --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
 # said into the report where there is one, so that it is not taken for Kiwi's fault
 harness() { if declare -F say >/dev/null; then say "HARNESS $1"; else echo "HARNESS $1"; fi; }
 # renamed "NAMES THE NETWORK KNOWS" NAME...: the control page is called the first NAME from now on, its certificate has all of them; what the LAN's DNS

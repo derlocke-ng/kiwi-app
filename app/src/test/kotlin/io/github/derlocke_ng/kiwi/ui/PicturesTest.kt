@@ -1097,6 +1097,9 @@ class PicturesTest {
     fun loginOldPhone() = screen("login-9-old-phone") { OldPhoneDialog(io.github.derlocke_ng.kiwi.core.LoginJoin.Yours("pixel-9", System.currentTimeMillis() / 1000 - 21 * 86_400)) {} }
 
     @Test
+    fun loginOldPhoneLeft() = screen("login-10-old-phone-left") { OldPhoneLeftDialog("pixel-9", "Its key is still in node1's boot system.") {} }
+
+    @Test
     fun loginRefused() = picture("login-8-refused") { LoginRefusedScreen(LoginRefused.Blocked, {}, {}) }
 
     @Test

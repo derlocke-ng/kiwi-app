@@ -91,8 +91,13 @@ fun ControllersScreen(
             }
             removed?.let {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (own) R.string.notice_removed else R.string.controller_removed, it), color = MaterialTheme.colorScheme.primary)
-                    if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
+                    if (warning != null) {
+                        Text(stringResource(R.string.removed_left, it), color = MaterialTheme.colorScheme.error)
+                        Text(warning)
+                        Text(stringResource(R.string.removed_left_then), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(stringResource(if (own) R.string.notice_removed else R.string.controller_removed, it), color = MaterialTheme.colorScheme.primary)
+                    }
                     if (!own) OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys) + "…") }
                 }
             }

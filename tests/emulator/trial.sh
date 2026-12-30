@@ -10,6 +10,7 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
+# With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -44,6 +45,44 @@ join() {
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Join as controller" -1; sleep 6
   until_seen "Setup steps" 40
+}
+
+# pressed once more where it did not answer, as a person would; why it did not is said
+found_by_name() {
+  local i; for i in 1 2 3; do U tap Find -1; until_seen "Is it this network?" 25 && return 0
+    U tap Details; sleep 1; say "      not found ($i): $(U ls | grep -iE "exception|unable|timed|refused|resolve|failed" | head -2 | cut -c1-200 | tr '\n' ' ')"; adb shell "ping -c1 -W2 status.papaya.home" 2>&1 | head -1 | sed 's/^/      /' | tee -a "$W/report.txt"; U tap Details; done; return 1
+}
+# no invite and no code: the network is found by its status name, and its CA's mark compared, before anything of it is kept
+uses() {
+  adb install "$1" >/dev/null || return 1
+  quiet_notes; adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  until_seen "Use a network" 40 || return 1; U tap "Use a network"; sleep 2
+  typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; found_by_name || return 1
+  # (the mark is of the CA's file as it stands, as the control page shows it)
+  local mark; mark=$($P exec kiwi-node sha256sum /fleet/secrets/ca/kiwiCA.pem | cut -c1-8)
+  U shot login-compare; U ls | tr -d ' ' | grep -qi "$mark" || { say "      the code shown is not the CA's ($mark)"; return 1; }
+  U tap Same; until_seen "Manage this network" 40 || reach "Manage this network"
+}
+# (without accounts the network password on the page is the login, and the yes)
+joins_by_login() {
+  U has "Name of this phone" || reach "Manage this network"; until_seen "Name of this phone" 20 || return 1
+  U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
+  U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Log in with account" -1; until_seen "Network password" 40 || return 1; U shot login-page
+  say "      the page: $(U page | cut -c1-160)"
+  U edit -1 not-the-password; adb shell input keyevent 66; page_says "Wrong password" 30 || { say "      a wrong password is not told: $(U page | cut -c1-200)"; return 1; }
+  # (the screen's reading has the page's field again a little later than the page)
+  local b=$SECONDS; until U ls | grep -q EditText; do [ $((SECONDS - b)) -gt 40 ] && { say "      the page says so, and its field cannot be read on the screen"; return 1; }; adb shell input swipe 540 900 540 800 100; sleep 2; done
+  joined && { say "      a wrong password let it in"; return 1; }
+  U edit -1 "$PW"; adb shell input keyevent 66; until_seen "Setup steps" 60 && U shot login-in && joined
+}
+page_says() { local b=$SECONDS; until U page | grep -qF "$1"; do [ $((SECONDS - b)) -gt "$2" ] && return 1; sleep 1; done; }
+# the phone's name among the controllers, as the other one sees them (*Not me* is an account's: without accounts nobody stands behind a login)
+joined() { JOINED=$(net ask GET /api/controllers | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["controllers"] if x.get("removable")))'); [ -n "$JOINED" ]; }
+put_out() {
+  net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || { say "      the control node did not remove $JOINED"; return 1; }
+  local b=$SECONDS; while U has "Setup steps"; do [ $((SECONDS - b)) -gt 90 ] && return 1; adb shell input swipe 540 700 540 1500 200; sleep 5; done
+  sleep 2; U shot login-out; until_seen "Join as controller again" 30
 }
 
 store_after_update() {
@@ -717,6 +756,13 @@ if [ "$2" = linked ]; then
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
+  ended
+fi
+if [ "$2" = by-login ]; then
+  lan_names && node $NEW && net login >/dev/null || exit 1
+  check "a new phone uses the network, found by a name" uses "$1"
+  check "it joins by a login: a wrong password refused, the right one enough" joins_by_login
+  check "another device removes it, and the phone is out and says so" put_out
   ended
 fi
 if [[ "$2" = rekey* ]]; then

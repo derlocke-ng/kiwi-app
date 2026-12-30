@@ -577,6 +577,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 }) { model.askForgotten(false) }
             }
             model.oldPhone?.let { OldPhoneDialog(it, model::oldPhoneAnswered) }
+            model.oldPhoneLeft?.let { (name, what) -> OldPhoneLeftDialog(name, what, model::oldPhoneLeftClosed) }
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
             val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
