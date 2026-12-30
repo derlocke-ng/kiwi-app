@@ -36,7 +36,7 @@ join() {
   adb install "$1" >/dev/null || return 1
   quiet_notes
   local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
-  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
+  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://${JOINS_AT:-control.papaya.home}/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
   # (what opens Kiwi is chosen first)
   U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
@@ -240,6 +240,13 @@ follows() {
 }
 opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Password or PIN" 40 && U edit 0 "$LOCK" && U tap Unlock; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# renamed: the control page gets another name (the owner's phone stood outside for good, 30 Dec 2026)
+kept_page() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'; }
+page_is() { local b=$SECONDS; until [ "$(kept_page)" = "https://$1" ]; do [ $((SECONDS - b)) -gt "${2:-60}" ] && { say "      kept: $(kept_page)"; return 1; }; sleep 2; done; say "      at its new name after $((SECONDS - b)) s"; }
+was_off() { closed && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5; }
+goes_along() { closed && renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now && page_is page.papaya.home; }
+finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
+nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
 announced() {
@@ -568,6 +575,16 @@ if [ "$2" = rotate ]; then
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
+  ended
+fi
+if [ "$2" = renamed ]; then
+  JOINS_AT=control.fig.papaya.home; renamed_to $JOINS_AT $JOINS_AT || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open the secret store" && store_after_update
+  check "the page's name changed while the phone was off: unlocking is enough" was_off
+  check "a closed Kiwi goes along while the former name still answers" goes_along
+  check "a closed Kiwi finds the page where the former name is gone" finds_it
+  check "a name nobody could guess: Kiwi says that the address is not known" nowhere
   ended
 fi
 if [ "$2" = linked ]; then

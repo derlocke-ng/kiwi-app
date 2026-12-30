@@ -57,7 +57,9 @@ def all_admins():
 def front():
     """A certificate of the network's CA for the names of the page, for front.py."""
     from kiwiserver import certs
-    certs._ensure_names_cert("/fleet/secrets/ca", "front", ["control.papaya.home", "control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
+    # (/io/names: what the page is called by now, after `rename`)
+    pages = open("/io/names").read().split() if os.path.exists("/io/names") else ["control.papaya.home"]
+    certs._ensure_names_cert("/fleet/secrets/ca", "front", pages + ["control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
     os.makedirs("/io/tls", exist_ok=True)
     for name in ("fullchain.pem", "privkey.pem"):
         shutil.copy("/fleet/secrets/ca/hosts/front/" + name, "/io/tls/" + name)
@@ -105,6 +107,17 @@ def written(change):
     text = yaml.safe_dump(fleet, sort_keys=False).encode()
     open("/fleet/fleet.yaml", "wb").write(text)
     open("/fleet/fleet.yaml.age", "wb").write(store.encrypt_bytes("/fleet/secrets.recipients", text))
+
+
+def rename(*names):
+    """The control page is called names[0] from the control node's next start on; its certificate has all of them."""
+    def change(fleet):
+        host = fleet["hosts"]["papaya"]
+        host.setdefault(host["role"], {}).setdefault("control", {})["control_hostname"] = names[0]
+    written(change)
+    open("/io/names", "w").write(" ".join(names))
+    shutil.rmtree("/fleet/secrets/ca/hosts/front", ignore_errors=True)
+    front()
 
 
 def second(a, b):
@@ -194,4 +207,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
