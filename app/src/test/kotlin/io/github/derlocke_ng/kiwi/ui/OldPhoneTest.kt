@@ -18,10 +18,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 /** What is asked once and must not happen by accident, and what is typed once and must not stay. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class OldPhoneTest {
     @get:Rule
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
