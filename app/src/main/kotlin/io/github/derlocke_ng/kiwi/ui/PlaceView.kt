@@ -400,6 +400,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     val beside = buttons.singleOrNull()?.takeIf {
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
     }
+    // pills and a value both, with the buttons on a line of their own: they stand there too, or they leave the words no room (a login's kind and who has it)
+    val below = buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
+    val whose: @Composable () -> Unit = {
+        (r["pills"] as? JsonArray)?.forEach { pill ->
+            (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
+        }
+    }
     Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
@@ -427,11 +434,9 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             // the end of the row: its bars, pills and tag, its value, its switch, its ⓘ and ⋮, then where it leads
             // (the bars only on a wide screen, as the page: on a phone they leave the name no room)
             (r["spark"] as? JsonArray)?.takeIf { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 1150 }?.let { Spark(it.filterIsInstance<JsonObject>()) }
-            (r["pills"] as? JsonArray)?.forEach { pill ->
-                (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
-            }
+            if (!below) whose()
             if (r.s("tag").isNotEmpty()) { AdwPill(r.s("tag"), "acc"); Spacer(Modifier.width(4.dp)) }
-            if (r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (!below && r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             r.o("switch")?.let { sw ->
                 val doing = sw.s("do")
                 if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), askOf(sw)) }, enabled = !hands.busy)
@@ -456,7 +461,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             }
         }
         // its buttons under its words, at the end, as the page on a phone
-        if (buttons.isNotEmpty() && beside == null) {
+        if (below) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                whose()
+                Text(r.s("value"), Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons.forEach { AdwButton(it, hands, small = true) } }
+            }
+        } else if (buttons.isNotEmpty() && beside == null) {
             FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 buttons.forEach { AdwButton(it, hands, small = true) }
             }
