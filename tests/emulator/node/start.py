@@ -25,7 +25,6 @@ def split(self, name, split, user="admin", **more):
     return config(self, name)
 
 
-
 # /io/stretch there (store.sh --stretch): half a second between the store's link going and the network data's links going, so that
 # whoever writes just then is met often, not once in hundreds of rounds
 import os, time
@@ -41,6 +40,10 @@ def slow_lock(self, *a, **k):
 
 
 store.Store.lock = slow_lock
+# a control node on an encrypted disk opens its store by itself after a restart: whether the PC under this trial has one must not decide
+# what the phone is shown (GitHub's have none), so here nothing opens the store but a person
+if hasattr(C, "_disk_encrypted"):
+    C._disk_encrypted = lambda self, *a, **k: False
 C.device_config, C.add_device, C.set_device_split = config, add, split
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")
