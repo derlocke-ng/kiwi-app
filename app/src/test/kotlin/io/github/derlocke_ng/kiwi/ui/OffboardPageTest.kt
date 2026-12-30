@@ -82,7 +82,7 @@ class OffboardPageTest {
         compose.onNodeWithText("Hand over").performScrollTo().performClick()
         val (act, typed) = sent.single()
         assertEquals("/accounts/offboard/carla/give", act.path)
-        assertEquals("over:git@medlar", act.fields["key"])
+        assertEquals("over:git@medlar", act.fields.toMap()["key"])
         assertEquals("bert", typed["to"])
     }
 
