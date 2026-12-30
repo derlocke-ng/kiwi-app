@@ -1,0 +1,266 @@
+{
+ "place": {
+  "key": "logins",
+  "title": "Logins",
+  "sub": "papaya",
+  "back": {
+   "to": "/hosts/papaya?tab=services",
+   "label": "papaya"
+  },
+  "parts": [
+   {
+    "key": "logins",
+    "few": 1000,
+    "kind": "group",
+    "title": "Apps",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "info": "This password was set when Nextcloud first started. If someone changed it inside Nextcloud, the new one is not known here.",
+      "pills": [],
+      "mark": [
+       "login",
+       "files-nextcloud.cloud"
+      ],
+      "anchor": "files-nextcloud.cloud",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/files-nextcloud.cloud",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "go": "https://cloud.papaya.example",
+      "link": true,
+      "title": "Files (Nextcloud)",
+      "sub": "admin"
+     },
+     {
+      "info": "Everyone makes their own account here. The network keeps no password for it.",
+      "pills": [],
+      "mark": [
+       "login",
+       "passwords-vaultwarden.vault"
+      ],
+      "anchor": "passwords-vaultwarden.vault",
+      "buttons": [],
+      "go": "https://vault.papaya.example",
+      "link": true,
+      "title": "Passwords (Vaultwarden)",
+      "sub": ""
+     },
+     {
+      "info": "The admin page asks for this token only.",
+      "pills": [],
+      "mark": [
+       "login",
+       "vaultwarden-admin-page.vault"
+      ],
+      "anchor": "vaultwarden-admin-page.vault",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/vaultwarden-admin-page.vault",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "go": "https://vault.papaya.example/admin",
+      "link": true,
+      "title": "Vaultwarden admin page",
+      "sub": "Password only"
+     },
+     {
+      "info": "This password was set when Immich first started. If someone changed it inside Immich, the new one is not known here.",
+      "pills": [],
+      "mark": [
+       "login",
+       "photos-immich.immich"
+      ],
+      "anchor": "photos-immich.immich",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/photos-immich.immich",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "go": "https://photos.papaya.example",
+      "link": true,
+      "title": "Photos (Immich)",
+      "sub": "admin@photos.papaya.example"
+     },
+     {
+      "info": "This password was set when Paperless first started. If someone changed it inside Paperless, the new one is not known here.",
+      "pills": [],
+      "mark": [
+       "login",
+       "documents-paperless.paperless"
+      ],
+      "anchor": "documents-paperless.paperless",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/documents-paperless.paperless",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "go": "https://paperless.papaya.example",
+      "link": true,
+      "title": "Documents (Paperless)",
+      "sub": "admin"
+     },
+     {
+      "info": "It opens with the password chosen when the page was set up. The network keeps no copy of it.",
+      "pills": [],
+      "mark": [
+       "login",
+       "control-page.control"
+      ],
+      "anchor": "control-page.control",
+      "buttons": [],
+      "go": "https://control.papaya.example",
+      "link": true,
+      "title": "Control page",
+      "sub": ""
+     },
+     {
+      "info": "Not a web page. Open the address in a file manager, or in an SFTP program such as FileZilla.",
+      "pills": [],
+      "mark": [
+       "login",
+       "file-transfer-sftp.sftp"
+      ],
+      "anchor": "file-transfer-sftp.sftp",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/file-transfer-sftp.sftp",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "value": "scanner in the hall",
+      "title": "File transfer (SFTP)",
+      "sub": "scan · sftp://papaya.example:2224"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "Machine",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "info": "At the machine's console (its screen and keyboard). Over SSH the local admin user logs in with its SSH key, never with this.",
+      "pills": [],
+      "mark": [
+       "login",
+       "console-password.console"
+      ],
+      "anchor": "console-password.console",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/console-password.console",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "Console password",
+      "sub": "core"
+     },
+     {
+      "info": "Typed at the machine's console when it starts and nothing unlocks its disk automatically. Write it down and keep it away from the machine.",
+      "pills": [],
+      "mark": [
+       "login",
+       "luks-password.disk"
+      ],
+      "anchor": "luks-password.disk",
+      "buttons": [
+       {
+        "label": "Show password",
+        "do": "/api/machines/papaya/logins/luks-password.disk",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "LUKS password",
+      "sub": ""
+     }
+    ]
+   }
+  ]
+ },
+ "said": null,
+ "here": "/hosts/papaya/logins",
+ "acts": {
+  "/api/machines/papaya/logins/console-password.console": {
+   "href": "/api/machines/papaya/logins/console-password.console",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/documents-paperless.paperless": {
+   "href": "/api/machines/papaya/logins/documents-paperless.paperless",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/file-transfer-sftp.sftp": {
+   "href": "/api/machines/papaya/logins/file-transfer-sftp.sftp",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/files-nextcloud.cloud": {
+   "href": "/api/machines/papaya/logins/files-nextcloud.cloud",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/luks-password.disk": {
+   "href": "/api/machines/papaya/logins/luks-password.disk",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/photos-immich.immich": {
+   "href": "/api/machines/papaya/logins/photos-immich.immich",
+   "type": "page"
+  },
+  "/api/machines/papaya/logins/vaultwarden-admin-page.vault": {
+   "href": "/api/machines/papaya/logins/vaultwarden-admin-page.vault",
+   "type": "page"
+  },
+  "https://cloud.papaya.example": {
+   "href": "https://cloud.papaya.example",
+   "type": "page"
+  },
+  "https://control.papaya.example": {
+   "href": "https://control.papaya.example",
+   "type": "page"
+  },
+  "https://paperless.papaya.example": {
+   "href": "https://paperless.papaya.example",
+   "type": "page"
+  },
+  "https://photos.papaya.example": {
+   "href": "https://photos.papaya.example",
+   "type": "page"
+  },
+  "https://vault.papaya.example": {
+   "href": "https://vault.papaya.example",
+   "type": "page"
+  },
+  "https://vault.papaya.example/admin": {
+   "href": "https://vault.papaya.example/admin",
+   "type": "page"
+  }
+ }
+}

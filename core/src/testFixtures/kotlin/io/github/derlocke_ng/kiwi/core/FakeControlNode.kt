@@ -353,6 +353,15 @@ class FakeControlNode(
     /** Answered on this path in place of what stands here: the code and the body. */
     val answerAs: MutableMap<String, Pair<Int, String>> = java.util.concurrent.ConcurrentHashMap()
 
+    /** Answered on this path one after another, before [answerAs]; code 0: the connection ends without an answer. A 503 names one second, a 302 leads to /elsewhere. */
+    val inTurn: MutableMap<String, java.util.concurrent.ConcurrentLinkedQueue<Pair<Int, String>>> = java.util.concurrent.ConcurrentHashMap()
+
+    /** Every body that came, with its path, in order. */
+    val came: MutableList<Pair<String, String>> = java.util.Collections.synchronizedList(mutableListOf())
+
+    /** What was sent to such a path last. */
+    val bodies: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
+
     /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
     @Volatile
     var helloClosed = false
@@ -496,6 +505,13 @@ class FakeControlNode(
             requests += "${x.requestMethod} ${x.requestURI.path}"
             ports += x.remoteAddress.port
             val raw = x.requestBody.readBytes().decodeToString()
+            if (raw.isNotEmpty()) came += x.requestURI.path to raw
+            inTurn[x.requestURI.path]?.poll()?.let { (code, said) ->
+                if (code == 0) { x.close(); return@createContext }
+                if (code == 503) x.responseHeaders.add("Retry-After", "1")
+                if (code == 302) x.responseHeaders.add("Location", "/elsewhere")
+                x.sendText(code, said); return@createContext
+            }
             val body = try {
                 Json.parseToJsonElement(raw).jsonObject
             } catch (e: Exception) {
@@ -585,7 +601,7 @@ class FakeControlNode(
                 val over = it == "null" && x.requestURI.query == null
                 x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
             }
-            answerAs[x.requestURI.path]?.let { (code, body) -> x.sendText(code, body); return@createContext }
+            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"

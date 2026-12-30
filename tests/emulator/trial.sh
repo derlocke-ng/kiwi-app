@@ -263,6 +263,12 @@ kept_cas() { adb shell run-as $PKG cat files/controller.json | grep -o 'BEGIN CE
 kept_sum() { adb shell run-as $PKG cat files/controller.json | md5sum; }
 look_now() { adb shell cmd jobscheduler run -f $PKG 1 >/dev/null; }
 due() { adb shell dumpsys jobscheduler $PKG | grep -q 'PERIODIC: interval=+15m'; }
+# its looks begin by themselves after the login, once Kiwi has read what it shows: how long that took is said, half a minute at most. (Closed before that, a slow
+# phone had none: 30 Dec 2026, one run on a machine with 4 threads)
+looks_begin() {
+  local b=$SECONDS; until due; do [ $((SECONDS - b)) -gt 30 ] && { say "      none after 30 s; the control node gave its token: $($P exec kiwi-node grep -c 'watch token made' /fleet/control/audit.jsonl)"; return 1; }; sleep 1; done
+  say "      begun $((SECONDS - b)) s after the first screen"
+}
 # the overlap begins: the next look learns both, nobody opening Kiwi. Android has it run once in every 15 minutes, so two
 # may lie half an hour apart: BY_ITSELF=1 waits for that, else it is asked for at once
 learns() {
@@ -381,7 +387,14 @@ machine_menu() {
 machine_logins() {
   # (the service has the same name above, among what can be opened: its note is only in the list of logins)
   local note="asks for the password only" what="Showing them is logged"
-  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; until_seen "$what" 20 || { say "      no part for logins"; return 1; }
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; sleep 3
+  # kiwi-server 2.452: a page of their own, each password asked for by its button, shown once
+  if ! U has "$what"; then
+    reach "Logins…" && until_seen "Show password" 20 || { say "      Logins… shows none"; return 1; }
+    U tap "Show password" && until_seen "Copy" 15 && U has "cobbler: DNS server (Pi-hole)" || { say "      Show password shows none"; return 1; }
+    U tap Close; sleep 2; ! U has "Copy" && U has "Show password" || { say "      the password stays"; return 1; }
+    adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+  fi
   reach "Logins…" && until_seen "$note" 20 || { say "      Logins… shows none"; return 1; }
   U has "••••••••" || { say "      a password is not hidden"; return 1; }
   U tap Show; sleep 1; ! U has "••••••••" || { say "      Show does not show it"; return 1; }
@@ -398,6 +411,47 @@ new_recovery_key() {
   adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
   typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
+}
+# the network password and the recovery key both lost: this phone asks for new ones and sets them. Its 24 hours pass by a clock of their own (start.py)
+reset_asks() {
+  U has "Ask for new ones…" || { menu Controllers; reach "Ask…"; until_seen "Ask for new ones…" 30 || return 1; }
+  U shot reset-ask; U tap "Ask for new ones…"; sleep 1; net reset | grep -q "^none" || { say "      asked before the question was answered"; return 1; }
+  U tap Yes; until_seen "This phone asked for new ones" 30 && net reset | tee -a "$W/report.txt" | grep -q "^waiting" && U shot reset-waits
+}
+reset_stopped() {
+  # (a controller that has been an admin's for less than 7 days cannot end the wait)
+  net reset confirm >/dev/null 2>&1 && { say "      a new controller confirmed it"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
+}
+# with the store closed nobody has a password to open it: asking works all the same, by the phone's own key, and leaves it closed
+reset_closed() {
+  net ask POST /api/store/close '{}' >/dev/null; until_seen "This phone sends its key to open it" 90 || return 1
+  U shot reset-closed; reset_asks || return 1; store_closed || { say "      asking opened the store"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
+}
+store_closed() { net ask GET /healthz | grep -q '"locked": *true'; }
+# another admin's controller of long standing confirms it: ready at once
+reset_confirmed() {
+  echo 950400 > "$W/io/ahead"; sleep 3; reset_asks || return 1; U has "Ready. Set both" && return 1
+  net reset confirm | grep -q "^ready" || { say "      not confirmed: $(net reset confirm 2>&1 | tail -1)"; return 1; }
+  until_seen "Ready. Set both anew now" 90 && net reset stop | grep -q "^none"
+}
+reset_waited() { reset_asks || return 1; sleep 65; U has "Ready. Set both" && { say "      ready without waiting"; return 1; }; echo 86460 > "$W/io/ahead"; until_seen "Ready. Set both anew now" 150; }
+reset_sets() {
+  U tap "Show the new recovery key"; sleep 2; RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  OLDPW=$PW; PW=$(openssl rand -hex 8); echo "::add-mask::$PW"
+  adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
+  typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1
+  store_closed || { say "      the store is open already: this says nothing about a closed one"; return 1; }
+  reach "Set both" -1; until_seen "are in place" 90 && U shot reset-done && { ! store_closed || { say "      both are set, and the store is still closed"; return 1; }; }
+}
+# (`net` logs in with $PW, the container's own copy of it: given anew)
+old_refused() {
+  PW=$OLDPW net login 2>/dev/null | grep -q '/login' || { say "      the old password still opens the control page"; return 1; }
+  net recover /io/recovery.key "$(openssl rand -hex 8)" >/dev/null && { say "      the old recovery key still counts"; return 1; }
+  net login | grep -q '/login' && { say "      the new password does not open it"; return 1; }
+  PW2=$(openssl rand -hex 8); echo "::add-mask::$PW2"; net recover "$RECOVERY" "$PW2" >/dev/null || { say "      the new recovery key does not count"; return 1; }
+  U tap Close; sleep 2; U tap Overview -1; until_seen "Setup steps" 40
 }
 # the control node itself is what waits at boot: Kiwi sends its LUKS password from the kit it keeps, on the Wi-Fi, and to that machine's own key only
 kit_fetched() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do grep -q "unlock kit fetched" "$W/fleet/control/audit.jsonl" 2>/dev/null || $P exec kiwi-node grep -q "unlock kit fetched" /fleet/control/audit.jsonl && return 0; sleep 5; done; return 1; }
@@ -667,7 +721,7 @@ if [ "$2" = rotate ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
-  check "Kiwi looks every 15 minutes" due
+  check "Kiwi looks every 15 minutes" looks_begin
   check "a new CA learnt while Kiwi is closed" learns
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
@@ -685,11 +739,24 @@ if [ "$2" = renamed ]; then
   check "typed by hand: a wrong address is refused, the right one taken" typed_by_hand
   ended
 fi
+if [ "$2" = both-lost ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "the phone asks for a new password and recovery key" reset_asks
+  check "another controller stops it, and the phone sees that" reset_stopped
+  check "with the secret store closed it asks all the same, by its own key" reset_closed
+  check "asked again, it is ready after its 24 hours and not before" reset_waited
+  check "the phone sets both, and opens the closed store with it" reset_sets
+  check "the old ones are refused, the new ones count" old_refused
+  check "another admin confirms, and it is ready at once" reset_confirmed
+  ended
+fi
 if [ "$2" = kit ]; then
   export BOOTPW; BOOTPW=$(openssl rand -hex 12); echo "::add-mask::$BOOTPW"; export W
   lan_names && boot_system || { say "HARNESS no boot system"; exit 1; }
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   check "Kiwi fetches the unlock kit after its login" kit_fetched
   check "the control node waits at boot: unlocked from the phone" unlocked_there
   check "it is back, and Kiwi in" kit_back

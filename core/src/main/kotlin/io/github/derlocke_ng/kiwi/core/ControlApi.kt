@@ -125,7 +125,7 @@ class ControlApi(
     private fun whereItIs(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
         val request = chain.request()
         val answer = chain.proceed(request)
-        if (answer.code != 409) return answer
+        if (answer.code != 409 || request.body?.isOneShot() == true) return answer
         // where this one was asked: another may have been sent on meanwhile
         val asked = request.url.toString()
         val from = asked.removeSuffix(request.url.encodedPath + request.url.encodedQuery?.let { "?$it" }.orEmpty())
@@ -164,7 +164,7 @@ class ControlApi(
     private fun busy(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
         val until = System.currentTimeMillis() + busyMostMs
         var answer = chain.proceed(chain.request())
-        while (answer.code == 503) {
+        while (answer.code == 503 && chain.request().body?.isOneShot() != true) {
             val wait = answer.header("Retry-After")?.toLongOrNull() ?: return answer
             val said = runCatching { Json.parseToJsonElement(answer.peekBody(DOOR_PAGE).string()).jsonObject }.getOrNull()
             if ((said?.get("busy") as? JsonPrimitive)?.booleanOrNull != true) return answer
@@ -290,21 +290,35 @@ class ControlApi(
         }
     }
 
-    fun call(method: String, path: String, body: JsonObject? = null, readSeconds: Long? = null, once: Boolean = method != "GET"): Answer {
+    /** Whoever answers here has a certificate of the network's CA, over TLS: the least for a secret of this phone. */
+    val proven: Boolean get() = fleet != null && base.startsWith("https://")
+
+    /** A body that goes out once, whatever the answer: not again after a wait, to the spare control node, or with a new token ([single]). */
+    private fun single(body: String) = object : okhttp3.RequestBody() {
+        private val bytes = body.toByteArray()
+        override fun contentType() = JSON
+        override fun contentLength() = bytes.size.toLong()
+        override fun isOneShot() = true
+        override fun writeTo(sink: okio.BufferedSink) { sink.write(bytes) }
+    }
+
+    /** [single]: sent this one time and never by itself again, for what holds this phone's own key; only where it is [proven] who answers. */
+    fun call(method: String, path: String, body: JsonObject? = null, readSeconds: Long? = null, once: Boolean = method != "GET", single: Boolean = false): Answer {
+        if (single && !proven) throw KiwiException(Problem.NotTrusted)
         val request = try {
             Request.Builder()
                 .url(base + path)
                 .header("Accept", "application/json")
                 .header(OWN, OWN_SCREENS)
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
-                .method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "GET") null else EMPTY)
+                .method(method, body?.toString()?.let { if (single) single(it) else it.toRequestBody(JSON) } ?: if (method == "GET") null else EMPTY)
                 .build()
         } catch (e: IllegalArgumentException) {
             throw KiwiException(Problem.NoAnswer, e)
         }
         try {
             // [once]: never sent a second time by the client on a broken connection (the control node would take it twice)
-            (if (once) sender else client).let { c -> readSeconds?.let { c.newBuilder().readTimeout(it, TimeUnit.SECONDS).build() } ?: c }
+            (if (once || single) sender else client).let { c -> readSeconds?.let { c.newBuilder().readTimeout(it, TimeUnit.SECONDS).build() } ?: c }
                 .newCall(request).execute().use { response ->
                 clock(response)
                 pastTheDoor(response)
@@ -592,7 +606,7 @@ class ControlApi(
 
         /** The control page's own pages that this Kiwi has a screen for: a control node offers them only to a Kiwi that says so. */
         const val OWN = "X-Kiwi-Own"
-        const val OWN_SCREENS = "recover"
+        const val OWN_SCREENS = "recover,reset"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

@@ -44,6 +44,23 @@ def slow_lock(self, *a, **k):
 store.Store.lock = slow_lock
 # a control node on an encrypted disk opens its store by itself after a restart: whether the PC under this trial has one must not decide
 # what the phone is shown (GitHub's have none), so here nothing opens the store but a person
+# a credential reset waits 24 hours: /io/ahead says how many seconds its clock is ahead, and nothing else's
+try:
+    from kiwiserver import waitperiod
+    begin = waitperiod.WaitPeriod.__init__
+
+    def ahead():
+        try:
+            return time.monotonic() + float(open("/io/ahead").read())
+        except (OSError, ValueError):
+            return time.monotonic()
+
+    def begins(self, path, clock=None, **k):
+        begin(self, path, clock=ahead, **k)
+
+    waitperiod.WaitPeriod.__init__ = begins
+except ImportError:         # (a kiwi-server from before it)
+    pass
 # a machine that waits at boot (/io/boot.json: net.sh, boot_system), in the unlock kit beside the real ones: this made-up network has none installed
 try:
     from kiwiserver import unlock

@@ -402,6 +402,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     val beside = buttons.singleOrNull()?.takeIf {
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
     }
+    // pills and a value both, with the buttons on a line of their own: they stand there too, or they leave the words no room (a login's kind and who has it)
+    val below = buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
+    val whose: @Composable () -> Unit = {
+        (r["pills"] as? JsonArray)?.forEach { pill ->
+            (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
+        }
+    }
     Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
@@ -429,11 +436,9 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             // the end of the row: its bars, pills and tag, its value, its switch, its ⓘ and ⋮, then where it leads
             // (the bars only on a wide screen, as the page: on a phone they leave the name no room)
             (r["spark"] as? JsonArray)?.takeIf { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 1150 }?.let { Spark(it.filterIsInstance<JsonObject>()) }
-            (r["pills"] as? JsonArray)?.forEach { pill ->
-                (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
-            }
+            if (!below) whose()
             if (r.s("tag").isNotEmpty()) { AdwPill(r.s("tag"), "acc"); Spacer(Modifier.width(4.dp)) }
-            if (r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (!below && r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             r.o("switch")?.let { sw ->
                 val doing = sw.s("do")
                 if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), askOf(sw)) }, enabled = !hands.busy)
@@ -458,7 +463,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             }
         }
         // its buttons under its words, at the end, as the page on a phone
-        if (buttons.isNotEmpty() && beside == null) {
+        if (below) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                whose()
+                Text(r.s("value"), Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons.forEach { AdwButton(it, hands, small = true) } }
+            }
+        } else if (buttons.isNotEmpty() && beside == null) {
             FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 buttons.forEach { AdwButton(it, hands, small = true) }
             }
@@ -731,6 +742,14 @@ internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, St
 /** What is typed or switched in a sheet, by each field's name, beside what it was. */
 internal class SheetState(val values: SnapshotStateMap<String, String>, val was: Map<String, String>, val multi: SnapshotStateMap<String, Set<String>>, val clear: SnapshotStateMap<String, Boolean>) {
     val changed: Int get() = values.count { (k, v) -> was[k] != v } + clear.count { it.value }
+
+    /** The switch [f] turned. One that goes `with` another is on whenever that one is, and one it `ties` comes on with it (ui.tied): as on the page. */
+    fun turn(f: JsonObject, on: Boolean) {
+        val with = f.s("with")
+        values[f.s("name")] = if (on || with.isNotEmpty() && values[with] == "yes") "yes" else ""
+        val ties = f.s("ties")
+        if (on && ties in values) values[ties] = "yes"
+    }
 }
 
 private fun fieldValue(f: JsonObject): String = when (val v = f["value"]) {
@@ -792,14 +811,14 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
     Column(Modifier.fillMaxWidth()) {
         when (f.s("kind")) {
             "hidden" -> return
-            "switch" -> Row(Modifier.fillMaxWidth().clickable { sheet.values[name] = if (sheet.values[name] == "yes") "" else "yes" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            "switch" -> Row(Modifier.fillMaxWidth().clickable { sheet.turn(f, sheet.values[name] != "yes") }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title)
                     if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (f.b("set")) AdwPill(stringResource(R.string.set_here), "dim")
                 InfoMark(f.s("help"))
-                Switch(checked = sheet.values[name] == "yes", onCheckedChange = { sheet.values[name] = if (it) "yes" else "" })
+                Switch(checked = sheet.values[name] == "yes", onCheckedChange = { sheet.turn(f, it) })
             }
             "choice" -> ChoiceRow(title, r.s("sub"), f.objs("options").map { it.s("value") to it.s("label") }, sheet.values[name].orEmpty(), info = f.s("help")) { sheet.values[name] = it }
             "multi" -> {

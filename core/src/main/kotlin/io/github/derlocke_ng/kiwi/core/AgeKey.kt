@@ -14,7 +14,7 @@ import java.io.ByteArrayOutputStream
  */
 class AgeKey private constructor(
     private val identity: Identity,
-    /** `AGE-SECRET-KEY-1…` or `AGE-SECRET-KEY-PQ-1…`: never leaves the phone, and rests only wrapped. */
+    /** `AGE-SECRET-KEY-1…` or `AGE-SECRET-KEY-PQ-1…`: rests only wrapped, and leaves the phone in one case: [CredentialReset] with the secret store closed. */
     val secret: String,
     /** `age1…` or `age1pq1…`: what the control node keeps. */
     val public: String,

@@ -133,13 +133,14 @@ internal fun KeyWrittenDown(secret: String, nothingYet: String, typed: String, o
 }
 
 @Composable
-internal fun PasswordField(value: String, label: String, enabled: Boolean = true, onChange: (String) -> Unit) {
+internal fun PasswordField(value: String, label: String, enabled: Boolean = true, help: String? = null, onChange: (String) -> Unit) {
     KeepOutOfScreenshots()
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
+        supportingText = help?.let { { Text(it) } },
         singleLine = true,
         enabled = enabled,
         visualTransformation = PasswordVisualTransformation(),

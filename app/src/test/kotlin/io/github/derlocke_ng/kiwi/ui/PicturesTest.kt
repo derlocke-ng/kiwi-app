@@ -410,6 +410,21 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h1700dp-420dpi")
     fun placeLinkEnd() = picture("place-link-end", dark = true) { PlaceScreen("/federation", io.github.derlocke_ng.kiwi.Shown(value = place("link_end")), {}, noWays) }
 
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboard() = picture("place-offboard", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard")), {}, noWays) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboardAlone() = picture("place-offboard-alone", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_alone")), {}, noWays) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboardGoing() = picture("place-offboard-going", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_going")), {}, noWays) }
+
+    @Test
+    fun placeSignOn() = picture("place-sign-on", dark = true) { PlaceScreen("/accounts/sign-on/papaya/paperless", io.github.derlocke_ng.kiwi.Shown(value = place("sign_on")), {}, noWays) }
+
     /** A hosting provider without a page for the sign-in: its keys typed in Kiwi. */
     @Test
     fun hosterKeys() = screen("hoster-keys") {
@@ -580,6 +595,25 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h3600dp-420dpi")
     fun placeMachineServices() = picture("place-machine-services", dark = true) {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince_tab=services")), {}, noWays)
+    }
+
+    /** The logins as a page of their own (kiwi-server 2.452), one that is there for when the account fails opened. */
+    @Test
+    @Config(qualifiers = "w411dp-h1150dp-420dpi")
+    fun placeLogins() = screen("place-logins", { it.onAllNodesWithText("Files (Nextcloud)")[0].performClick() }) {
+        PlaceScreen("/hosts/papaya/logins", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_papaya_logins")), {}, noWays)
+    }
+
+    /** The same where nobody has an account: every login is the admins'. */
+    @Test
+    @Config(qualifiers = "w411dp-h1000dp-420dpi")
+    fun placeLoginsAlone() = picture("place-logins-alone", dark = true) {
+        PlaceScreen("/hosts/papaya/logins", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_papaya_logins_alone")), {}, noWays)
+    }
+
+    @Test
+    fun placeLoginsPassword() = screen("place-logins-password") {
+        ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("papaya: Files (Nextcloud)", "made-up-Quince-7", "User name: admin", ""), {})
     }
 
     /** The page's Sign SSH key on Controllers, and the QR code of Use this network. */
@@ -1858,6 +1892,29 @@ class PicturesTest {
     /** Off through a whole rotation of the CA: what to do, in words. */
     @Test
     fun lockedNewCa() = picture("locked-new-ca", content = lockScreen(setOf(Lock.Password), problem = Problem.NotTrusted))
+
+    /** The network password and the recovery key both lost: before it is asked for, while it waits, and at somebody else's phone. */
+    @Test
+    @Config(qualifiers = "w411dp-h600dp-420dpi")
+    fun bothLostAsk() = bothLost("both-lost-1-ask", io.github.derlocke_ng.kiwi.core.ResetSeen("none", setOf("ask"), false, 24))
+
+    @Test
+    @Config(qualifiers = "w411dp-h600dp-420dpi")
+    fun bothLostWaits() = bothLost("both-lost-2-waits", io.github.derlocke_ng.kiwi.core.ResetSeen("waiting", setOf("stop"), false, 24, "pixel", "Mira", 5, 71_000, mine = true))
+
+    @Test
+    @Config(qualifiers = "w411dp-h600dp-420dpi")
+    fun bothLostTheirs() = bothLost("both-lost-3-theirs", io.github.derlocke_ng.kiwi.core.ResetSeen("waiting", setOf("confirm", "stop"), false, 24, "laptop-2", "Jonas", 5, 71_000))
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-420dpi")
+    fun bothLostSet() = bothLost(
+        "both-lost-4-set", io.github.derlocke_ng.kiwi.core.ResetSeen("ready", setOf("finish", "stop"), false, 24, "pixel", "Mira", 5, 0, mine = true),
+        io.github.derlocke_ng.kiwi.RekeyShown(step = "key", recovery = "AGE-SECRET-KEY-1" + "MADEUP7QUINCE".repeat(5).take(58)),
+    )
+
+    private fun bothLost(name: String, seen: io.github.derlocke_ng.kiwi.core.ResetSeen, made: io.github.derlocke_ng.kiwi.RekeyShown = io.github.derlocke_ng.kiwi.RekeyShown()) =
+        picture(name, dark = true) { BothLostScreen(io.github.derlocke_ng.kiwi.Shown(value = seen), made, BothLostWays()) }
 
     /** The control page has another name, and the phone did not find it. */
     @Test
