@@ -327,7 +327,14 @@ machine_menu() {
 machine_logins() {
   # (the service has the same name above, among what can be opened: its note is only in the list of logins)
   local note="asks for the password only" what="Showing them is logged"
-  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; until_seen "$what" 20 || { say "      no part for logins"; return 1; }
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; sleep 3
+  # kiwi-server 2.452: a page of their own, each password asked for by its button, shown once
+  if ! U has "$what"; then
+    reach "Logins…" && until_seen "Show password" 20 || { say "      Logins… shows none"; return 1; }
+    U tap "Show password" && until_seen "Copy" 15 && U has "cobbler: DNS server (Pi-hole)" || { say "      Show password shows none"; return 1; }
+    U tap Close; sleep 2; ! U has "Copy" && U has "Show password" || { say "      the password stays"; return 1; }
+    adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+  fi
   reach "Logins…" && until_seen "$note" 20 || { say "      Logins… shows none"; return 1; }
   U has "••••••••" || { say "      a password is not hidden"; return 1; }
   U tap Show; sleep 1; ! U has "••••••••" || { say "      Show does not show it"; return 1; }
