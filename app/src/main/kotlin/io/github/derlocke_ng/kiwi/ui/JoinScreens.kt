@@ -89,6 +89,7 @@ fun Problem.text(): Int = when (this) {
     Problem.OtherKey -> R.string.problem_other_key
     Problem.NotInCharge -> R.string.problem_not_in_charge
     Problem.AdminOnly -> R.string.problem_admin_only
+    Problem.StoreClosed -> R.string.problem_store_closed
     Problem.OperatorOnly -> R.string.problem_operator_only
     Problem.NoPerson -> R.string.problem_no_person
     Problem.WrongKey -> R.string.problem_wrong_key

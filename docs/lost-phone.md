@@ -34,7 +34,8 @@ The new phone joins like any other. While you still have the old one:
 1. Install Kiwi on the new phone.
 2. On the old one: **+**, *Smartphone*. Give the new phone a
    name of its own and turn *Controller* on.
-3. On the new one: *Join as controller*, and scan the QR code.
+3. On the new one: *Join as controller*, and scan the QR code. If it already uses the
+   network, it can also [join with your account](join.md#with-your-account).
 4. Check on the new phone that *Overview* opens.
 5. On the new phone, remove the old one under *Devices* and under *Controllers*.
 6. Uninstall Kiwi on the old phone, or reset it.

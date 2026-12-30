@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Act
 import io.github.derlocke_ng.kiwi.core.Places
@@ -47,6 +48,24 @@ class PlaceTilesTest {
         waits = emptyList()
         compose.waitForIdle()
         compose.onNodeWithText("Unreachable", substring = true).assertExists()
+    }
+
+    /** A hosting provider without a page for the sign-in: what it asks for is typed, sent once, and gone from the fields. */
+    @Test
+    fun aProvidersKeysAreTypedSentOnceAndGone() {
+        val sent = mutableListOf<Map<String, String>>()
+        val keys = listOf(io.github.derlocke_ng.kiwi.core.HosterKey("id", "Client ID", false, ""), io.github.derlocke_ng.kiwi.core.HosterKey("secret", "Client secret", true, ""))
+        compose.setContent { HosterAsk(keys, true) { sent += it } }
+        compose.onNodeWithText("List its servers").performClick()
+        assertEquals(0, sent.size)
+        compose.onNodeWithText("Client ID").performTextInput("12")
+        compose.onNodeWithText("Client secret").performTextInput("S3CRET")
+        // what stands on the screen: dots
+        assertEquals("•".repeat(6), compose.onNodeWithText("Client secret").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
+        compose.onNodeWithText("List its servers").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(mapOf("id" to "12", "secret" to "S3CRET")), sent)
+        compose.onNodeWithText("12").assertDoesNotExist()
     }
 
     /** On a real network "Add controller…" stood out over its list's edge, and "Invite code…" touched "New account…" (29 Dec 2026). */

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME  -- Kiwi's screen on the emulator, by its words."""
+"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page  -- Kiwi's screen on the emulator, by its words."""
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 W = os.environ.get("W", "/tmp/kiwi-trial")
@@ -54,7 +54,41 @@ def clear(n):
     time.sleep(1)
 
 
+def page():
+    """The words of the page in Kiwi's web view as the web view itself has them (a test build lets adb ask): the screen's own reading
+    often has nothing of a page that was just loaded anew, and a login page is kept out of pictures."""
+    import base64, json, socket, urllib.request
+    pid = sh("pidof", "io.github.derlocke_ng.kiwi").split()
+    if not pid:
+        return "(Kiwi does not run)"
+    subprocess.run(["adb", "forward", "tcp:9333", "localabstract:webview_devtools_remote_" + pid[0]], capture_output=True)
+    try:
+        at = [t for t in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if t.get("type") == "page"]
+        if not at:
+            return "(no page)"
+        s = socket.create_connection(("127.0.0.1", 9333), 10)
+        s.sendall(("GET %s HTTP/1.1\r\nHost: 127.0.0.1:9333\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n" % (
+            "/" + at[0]["webSocketDebuggerUrl"].split("/", 3)[3], base64.b64encode(os.urandom(16)).decode())).encode())
+        f = s.makefile("rb")
+        while f.readline().strip():
+            pass
+        ask = json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"returnByValue": True, "expression": "location.pathname.split('/')[1] + ' ' + document.readyState + ': ' + document.body.innerText"}}).encode()
+        mask = os.urandom(4)
+        s.sendall(bytes([0x81, 0xFE]) + len(ask).to_bytes(2, "big") + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(ask)))
+        while True:
+            n = f.read(2)[1] & 127
+            n = int.from_bytes(f.read(2), "big") if n == 126 else int.from_bytes(f.read(8), "big") if n == 127 else n
+            got = json.loads(f.read(n))
+            if got.get("id") == 1:
+                return got["result"]["result"].get("value") or "(nothing)"
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        return "(not known: %r)" % e
+
+
 what, more = sys.argv[1], sys.argv[2:]
+if what == "page":
+    print(" ".join(page().split()))
+    sys.exit()
 if what == "ls":
     for text, kind, at, n in nodes():
         if text or kind in ("EditText", "CheckBox", "Switch"):

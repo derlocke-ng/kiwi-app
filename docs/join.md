@@ -17,8 +17,11 @@ Without a code, the ways in stand under it:
 
 ## As a controller
 
-A controller is a phone or computer that may manage the network. You need a
-controller invite, which another controller makes:
+A controller is a phone or computer that may manage the network. A phone becomes
+one with a controller invite, or, if it already knows the network, with
+[your account](#with-your-account).
+
+Another controller makes the invite:
 
 1. On the control page or in Kiwi on another phone: **+**, *Smartphone*.
 2. Give the phone a name and choose a *Group* that opens the control page. Turn
@@ -65,6 +68,37 @@ VPN yourself: open the menu with *More*, then *VPN*, *Add this phone*.
 
 Whoever has an unused invite can manage the network. If one got into the wrong
 hands, revoke it under *Controllers*.
+
+### With your account
+
+This needs no invite and no QR code. It works if the phone already knows the network.
+The network needs kiwi-server 2.451.0 or newer. With an older one there is no *Manage
+this network*, and *Join as controller again* asks for an invite.
+
+1. Where you begin depends on the phone:
+   - It uses the network's services: press *Manage this network*, at the end of the
+     list of services.
+   - It was a controller before: press *Join as controller again* on the lock screen.
+2. Check *Name of this phone*, and choose what opens Kiwi.
+3. Press *Log in with account*. The network's own login page opens inside Kiwi. Log in
+   there, then press *Add*. Where the network has no accounts, that page asks for the
+   network password instead, and nothing more is needed.
+
+With a second factor on your account, the phone is in at once. With a password alone,
+somebody has to say yes: you on another of your devices, or another admin. Kiwi shows
+who, and a key of four groups. Compare it with the one on the other device before you
+press *Allow* there. If you have no such device, *Use the recovery key*.
+
+A passkey may not work on the login page inside Kiwi. Press *Log in on another
+device* then, and follow the three steps on the screen.
+
+If you had a phone of the same name, the new one gets a number after its name, and
+Kiwi asks *Remove the old NAME?* Press *Remove* if you do not have that phone any more.
+Nothing is removed unless you say so. If the old phone's key is still in a machine that
+is off, Kiwi says which. The control node takes it out when that machine is back.
+
+An account needs a role on the control page for this. Without one, Kiwi says *Your
+account does not manage this network*, and an admin can give it a role.
 
 ## On the VPN only
 

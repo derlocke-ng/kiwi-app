@@ -391,6 +391,35 @@ class PicturesTest {
         PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
     }
 
+    /** The PCs of VPN groups on Disk unlock (kiwi-server after 2.450): On demand, Automatic until 17:12, and one with a computer of its own way. */
+    @Test
+    @Config(qualifiers = "w411dp-h1000dp-420dpi")
+    fun placeUnlockGroups() = picture("place-unlock-groups", dark = true) {
+        PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock_groups")), {}, noWays)
+    }
+
+    /** Choose data… where an apply stopped with a question: one app with a button for each side, and several in one form. */
+    @Test
+    fun placeWhichData() = picture("place-which-data", dark = true) { PlaceScreen("/hosts/quince/data", io.github.derlocke_ng.kiwi.Shown(value = place("which_data")), {}, noWays) }
+
+    @Test
+    fun placeWhichDataTwo() = picture("place-which-data-two", dark = true) { PlaceScreen("/hosts/quince/data", io.github.derlocke_ng.kiwi.Shown(value = place("which_data_two")), {}, noWays) }
+
+    /** Linked networks with End link… in each one's menu, and one whose other side ended it (kiwi-server's backlog 698). */
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeLinkEnd() = picture("place-link-end", dark = true) { PlaceScreen("/federation", io.github.derlocke_ng.kiwi.Shown(value = place("link_end")), {}, noWays) }
+
+    /** A hosting provider without a page for the sign-in: its keys typed in Kiwi. */
+    @Test
+    fun hosterKeys() = screen("hoster-keys") {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(16.dp)) {
+                HosterAsk(listOf(io.github.derlocke_ng.kiwi.core.HosterKey("id", "Client ID", false, "In its panel, under API"), io.github.derlocke_ng.kiwi.core.HosterKey("secret", "Client secret", true, "")), true) {}
+            }
+        }
+    }
+
     /** A machine's Disks (kiwi-server 1271), with tests/test_datadisk.py's drives: Use for data… and Add data disk. */
     @Test
     @Config(qualifiers = "w411dp-h2000dp-420dpi")
@@ -690,6 +719,20 @@ class PicturesTest {
     }
 
     @Test
+    fun homeStoreClosedKey() = picture("home-store-closed-key") {
+        androidx.compose.runtime.CompositionLocalProvider(LocalStoreWay provides io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key) {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+        }
+    }
+
+    @Test
+    fun homeStoreClosedOthers() = picture("home-store-closed-others") {
+        androidx.compose.runtime.CompositionLocalProvider(LocalStoreWay provides io.github.derlocke_ng.kiwi.core.StoreTap.Way.Others) {
+        HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
+        }
+    }
+
+    @Test
     fun homeStoreClosed() = picture("home-store-closed") {
         HomeScreen(fine, "control.gate.home", {}, {}, {}, page = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture("home")), onAdd = {}, onOpenStore = {})
     }
@@ -831,7 +874,7 @@ class PicturesTest {
 
     @Test
     fun addMachine() = picture("add-machine") {
-        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, {}, { _, _ -> }, {}, {})
+        AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {})
     }
 
     @Test
@@ -939,6 +982,14 @@ class PicturesTest {
         RotateKeysScreen(Shown(value = controllersView.copy(rotation = rot)), false, {}, onRun = { _, _, _ -> })
     }
 
+    @Test
+    fun controllersOwn() = picture("controllers-own", dark = true) {
+        ControllersScreen(
+            Shown(value = ControllersView(listOf(ControllerRow("pixel-10", "Phone", true, false), ControllerRow("laptop", "Kiwi Server", false, true)), null, own = true)),
+            "pixel-9", false, {}, {}, warning = "Its key is still in node1's boot system.",
+        )
+    }
+
     private val controllersView = ControllersView(
                 listOf(
                     ControllerRow("control", "this machine (your password)", false, false),
@@ -1036,6 +1087,39 @@ class PicturesTest {
     fun joinWaits() = picture("join-waits") {
         JoinScreen(Session.Out(busy = true, step = JoinStep.Waits, fingerprint = "Z57F-NARR-GFIG-QW7R"), "Pixel 9") { _, _, _ -> }
     }
+
+    // joining by the person's login (kiwi-server 665): the frame only, its page is the network's own
+    private val loginJoin = LoginJoinState("papaya.home", "Z57F-NARR-GFIG-QW7R", listOf("pixel-8", "thinkpad"), admin = true, recovery = true)
+
+    @Test
+    fun loginStart() = picture("login-1-start") { LoginJoinStart(loginJoin, "Pixel 9", true, {}, {}) { _, _ -> } }
+
+    @Test
+    fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) {} }
+
+    @Test
+    fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, null) {} }
+
+    @Test
+    fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginElsewhere() = picture("login-5-elsewhere") { LoginElsewhereScreen(loginJoin.copy(recovery = false), {}, {}) }
+
+    @Test
+    fun loginClosed() = picture("login-6-closed") { LoginStoreClosedScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginRecovery() = picture("login-7-recovery") { LoginRecoveryScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginOldPhone() = screen("login-9-old-phone") { OldPhoneDialog(io.github.derlocke_ng.kiwi.core.LoginJoin.Yours("pixel-9", System.currentTimeMillis() / 1000 - 21 * 86_400)) {} }
+
+    @Test
+    fun loginOldPhoneLeft() = screen("login-10-old-phone-left") { OldPhoneLeftDialog("pixel-9", "Its key is still in node1's boot system.") {} }
+
+    @Test
+    fun loginRefused() = picture("login-8-refused") { LoginRefusedScreen(LoginRefused.Blocked, {}, {}) }
 
     @Test
     fun joinRefused() = picture("join-refused") {
@@ -1182,7 +1266,7 @@ class PicturesTest {
     }
 
     private fun firstRun(state: io.github.derlocke_ng.kiwi.FirstRunState, noLock: Boolean = false): @Composable () -> Unit = {
-        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _ -> }, {}, {}, noLock = noLock)
+        FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _, _ -> }, {}, {}, noLock = noLock)
     }
 
     @Test
@@ -1796,6 +1880,14 @@ class PicturesTest {
 
     /** The control page has another name, and the phone did not find it. */
     @Test
+    fun lockedAddressTyped() = picture("locked-address-typed", dark = true) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            Text(androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.address_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+            AddressForm(io.github.derlocke_ng.kiwi.SessionViewModel.AddressAsked(wrong = true), "control.quince.home") {}
+        }
+    }
+
+    @Test
     fun lockedAddressGone() = picture("locked-address-gone", content = lockScreen(setOf(Lock.Password), problem = Problem.AddressGone))
 
     @Test
@@ -1961,6 +2053,11 @@ class PicturesTest {
 
     @Test
     fun people() = picture("people") { NetworkScreen(visit.url, "ab12cd34", Shown(value = registry), {}, { _, _ -> }, {}) }
+
+    @Test
+    fun peopleManage() = picture("people-manage", dark = true) {
+        NetworkScreen(visit.url, visit.caMark, Shown(value = registry.copy(control = "https://control.home/", games = emptyList(), services = registry.services.take(2))), {}, { _, _ -> }, {}, onVpn = {}, onManage = {}, vpnOn = true)
+    }
 
     @Test
     fun peopleDark() = picture("people-dark", dark = true) { NetworkScreen(visit.url, null, Shown(value = registry), {}, { _, _ -> }, null) }

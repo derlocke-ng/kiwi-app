@@ -143,10 +143,15 @@ class ControlApi(
     private fun pastTheDoor(response: okhttp3.Response) {
         // both machines say so: neither can be asked now (the names change places in a moment)
         if (response.code == 409 && Spare.refused(response.peekBody(DOOR_PAGE).string())) throw KiwiException(Problem.NotInCharge)
-        if (response.code != 403) return
+        if (response.code < 400) return
         val page = response.peekBody(DOOR_PAGE).string()
         // what this phone's role may not do is no ended login: told apart here, once, for every question Kiwi asks
         val said = runCatching { Json.parseToJsonElement(page).jsonObject }.getOrNull()
+        // closed is neither: nobody's role is known then, and no login ended. kiwi-server after 2.450.0 says it by this field, whatever the
+        // code (400, 403, 409, 423, 503) and the words beside it. Not where the store is being opened: that answer is about the opening.
+        val opening = response.request.url.encodedPath == "/api/store/open"
+        if (!opening && (said?.get("closed") as? JsonPrimitive)?.booleanOrNull == true) throw KiwiException(Problem.StoreClosed)
+        if (response.code != 403) return
         if (said?.text("error") == "role") throw KiwiException(if (said.text("needs") == "operator") Problem.OperatorOnly else Problem.AdminOnly)
         // (kiwi-modules 0.181.0 alone has the page without its mark: known by its title)
         if (DOOR_MARK in page || "<center>nginx</center>" in page || "<title>Opens on the VPN only</title>" in page) throw KiwiException(Problem.VpnOnly)

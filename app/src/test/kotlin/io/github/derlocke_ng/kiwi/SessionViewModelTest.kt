@@ -11,6 +11,7 @@ import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,22 +49,6 @@ class SessionViewModelTest {
     private fun open(node: FakeControlNode): SessionViewModel = locked(node).also { model ->
         model.unlock(Lock.ScreenLock, afterAsking = true)
         until("the login") { model.session is Session.In }
-    }
-
-    @Test
-    fun `the machines took a change is said at the end of one that was shown, and never else`() {
-        FakeControlNode().use { node ->
-            node.applyingBar = "null"
-            val model = open(node)
-            until("the look at it") { "GET /api/applying" in node.requests }
-            repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(5) }
-            assertTrue("${model.notice}", model.notice?.id != "The machines took the change")
-            node.applyingBar = """{"level": "run", "title": "2 machines fetch it", "job": ""}"""
-            model.refresh()
-            until("the bar") { model.applying != null }
-            node.applyingBar = "null"
-            until("its end") { model.notice?.id == "The machines took the change" }
-        }
     }
 
     @Test
@@ -188,6 +173,259 @@ class SessionViewModelTest {
             model.repinSame(true)
             until("the new one kept") { phone.membership()!!.pin != another }
         }
+    }
+
+    /** A phone whose key went ("Join as controller again"): the network is known, its person logs in. */
+    private fun left(node: FakeControlNode): SessionViewModel = open(node).also { model ->
+        model.forget()
+        until("the start") { model.session is Session.Out && model.known != null }
+        model.loginOffer()
+        assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin!!.step)
+    }
+
+    @Test
+    fun `a phone joins again by its person's login, without a code`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            assertTrue(model.loginJoin!!.page.startsWith("${node.url}/join/"))
+            // nothing is kept before the phone is in
+            assertFalse(File(app.filesDir, "controller.json").exists())
+            node.loginJoinStands = """{"state": "yes", "by": ["thinkpad", "recovery"]}"""
+            until("who can say yes") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Waits }
+            assertEquals(listOf("thinkpad"), model.loginJoin!!.by)
+            // the recovery key is typed: a look at the control node takes it from nobody's fingers
+            model.loginRecovery(true)
+            model.loginRecoveryKey("AGE-SECRET-KEY-1NOPE")
+            until("the refusal") { model.loginJoin?.said != null && !model.loginJoin!!.busy }
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery, model.loginJoin!!.step)
+            node.loginJoinIn()
+            until("the login") { model.session is Session.In }
+            assertEquals("pixel-9", (model.session as Session.In).membership.name)
+            assertNull(model.loginJoin)
+            assertNull(model.known)
+        }
+    }
+
+    @Test
+    fun `a phone that uses a network comes to manage it by its person's login`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            node.registry = """{"kind": "kiwi-registry", "network": "Kiwi", "domain": "papaya.home", "status": "${node.url}/", "control": "${node.url}/", "services": []}"""
+            io.github.derlocke_ng.kiwi.core.Visitor(File(app.filesDir, "network.json")).keep(io.github.derlocke_ng.kiwi.core.Visit(node.url, node.ca.pem))
+            val model = SessionViewModel(app, SavedStateHandle(), FakeVault())
+            until("the network used") { model.session is Session.Visiting }
+            model.readRegistry()
+            until("its registry") { model.offered.value != null }
+            model.loginFromVisit()
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin?.step)
+            // back: it uses the network as before, and nothing was sent
+            model.loginLeave()
+            assertTrue(model.loginJoin == null && model.known == null && model.session is Session.Visiting)
+            model.loginFromVisit()
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinIn()
+            until("the login") { model.session is Session.In }
+            assertFalse(File(app.filesDir, "network.json").exists())
+        }
+    }
+
+    @Test
+    fun `the phone from before stays until its person says otherwise`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinInAs("pixel-9-2", "pixel-9")
+            until("the login") { model.session is Session.In }
+            // logged in and kept under the name it was given
+            assertEquals("pixel-9-2", (model.session as Session.In).membership.name)
+            assertTrue("pixel-9-2" in File(app.filesDir, "controller.json").readText())
+            assertEquals("pixel-9", model.oldPhone?.name)
+            model.oldPhoneAnswered(false)
+            assertNull(model.oldPhone)
+        }
+    }
+
+    /** Logged in beside the same person's older phone, its removal said yes to and [answer]ed (null: it goes): what is said then. */
+    private fun oldPhoneSays(answer: String?, shown: String) = FakeControlNode().use { node ->
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9-2", "pixel-9")
+        until("the question") { model.oldPhone != null }
+        node.controllers["pixel-9"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        node.removeRefused = answer
+        model.oldPhoneAnswered(true)
+        until("its end") { model.notice?.id == shown }
+        assertEquals(answer != null, "pixel-9" in node.controllers)
+        assertTrue(model.session is Session.In)
+    }
+
+    @Test
+    fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
+
+    /** Logged in, and asked about pixel-9, which stands on the control node. */
+    private fun oldPhoneAsked(node: FakeControlNode): SessionViewModel {
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9-2", "pixel-9")
+        until("the question") { model.oldPhone != null }
+        node.controllers["pixel-9"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        return model
+    }
+
+    @Test
+    fun `a lost answer to the removal is looked after, never sent again and never called a no`() {
+        for ((done, shown) in listOf(true to "pixel-9", false to "Not known whether pixel-9 was removed. Look under Controllers.")) FakeControlNode().use { node ->
+            val model = oldPhoneAsked(node)
+            node.removeLost = done
+            model.oldPhoneAnswered(true)
+            until("its end") { model.notice?.id == shown }
+            assertEquals(1, node.requests.count { it == "DELETE /api/controllers/pixel-9" })
+        }
+    }
+
+    @Test
+    fun `a removal that is only half done stands until it is closed, and no line says that it is gone`() = FakeControlNode().use { node ->
+        val model = oldPhoneAsked(node)
+        node.removeWarning = "Its key is still in node1's boot system."
+        model.oldPhoneAnswered(true)
+        until("what is left") { model.oldPhoneLeft != null }
+        assertEquals("pixel-9" to "Its key is still in node1's boot system.", model.oldPhoneLeft)
+        assertTrue(model.notice?.id != "pixel-9")
+        model.oldPhoneLeftClosed()
+        assertNull(model.oldPhoneLeft)
+        // under Controllers it stays said when the list is read again
+        node.controllers["laptop-7"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        until("Controllers free") { !model.controllers.loading }
+        model.removeController("laptop-7")
+        until("the removal") { model.controllerRemoved == "laptop-7" && !model.controllers.loading }
+        model.readControllers()
+        until("read again") { !model.controllers.loading }
+        assertEquals("laptop-7" to "Its key is still in node1's boot system.", model.controllerRemoved to model.controllerWarning)
+    }
+
+    @Test
+    fun `this phone itself is never asked about`() = FakeControlNode().use { node ->
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9", "pixel-9")
+        until("the login") { model.session is Session.In }
+        assertNull(model.oldPhone)
+    }
+
+    @Test
+    fun `where only an admin may remove the phone from before, that is said`() =
+        oldPhoneSays("""{"error": "role", "needs": "admin"}""", "pixel-9 was not removed. An admin can do it.")
+
+    @Test
+    fun `the control node's own reason for keeping the phone from before is said`() =
+        oldPhoneSays("""{"error": "pixel-9 joined with an invite."}""", "pixel-9 joined with an invite.")
+
+    @Test
+    fun `a control node without logins for phones leads to the invite, as today`() {
+        FakeControlNode().use { node ->
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the invite's screen") { model.loginJoin == null }
+            assertNull(model.known)
+            val out = model.session as Session.Out
+            assertNull(out.problem)
+            // and it joins there as it always did
+            model.join(node.newInvite(), "pixel-9", null)
+            until("the login") { model.session is Session.In }
+        }
+    }
+
+    @Test
+    fun `a login that is given up or refused leaves nothing behind, and says why`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            model.loginCancel()
+            until("the request ended") { node.held.isEmpty() && model.loginJoin?.busy == false }
+            assertEquals(io.github.derlocke_ng.kiwi.ui.LoginStep.Start, model.loginJoin!!.step)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinStands = """{"state": "refused", "reason": "no-role"}"""
+            until("the refusal") { model.loginJoin?.refused == io.github.derlocke_ng.kiwi.ui.LoginRefused.NoRole }
+            assertFalse(File(app.filesDir, "controller.json").exists())
+        }
+    }
+
+    @Test
+    fun `cancelled a moment after it was let in, the phone is in and says so`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            node.loginJoinIn()
+            model.loginCancel()
+            until("the login") { model.session is Session.In }
+            assertEquals("pixel-9", (model.session as Session.In).membership.name)
+            assertTrue(File(app.filesDir, "controller.json").exists())
+        }
+    }
+
+    @Test
+    fun `Kiwi closed in the middle of a login does not stand in its own way`() {
+        FakeControlNode().use { node ->
+            node.loginJoins = true
+            node.loginJoinOne = true
+            left(node).let { model ->
+                model.loginAsk("pixel-9", null)
+                until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+            }
+            // another Kiwi: it knows nothing of the first one's request but its ID
+            val model = left(node)
+            model.loginAsk("pixel-9", null)
+            until("the login page again") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        }
+    }
+
+    @Test
+    fun `the machines took a change is said at the end of one that was shown, and never else`() {
+        FakeControlNode().use { node ->
+            node.applyingBar = "null"
+            val model = open(node)
+            until("the look at it") { "GET /api/applying" in node.requests }
+            repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(5) }
+            assertTrue("${model.notice}", model.notice?.id != "The machines took the change")
+            node.applyingBar = """{"level": "run", "title": "2 machines fetch it", "job": ""}"""
+            model.refresh()
+            until("the bar") { model.applying != null }
+            node.applyingBar = "null"
+            until("its end") { model.notice?.id == "The machines took the change" }
+        }
+    }
+
+    @Test
+    fun `a login that lost its thread is begun again`() {
+        for (yes in listOf("https://id.papaya.home/ui/login", "https://id.papaya.home/ui/login/", "https://id.papaya.home/ui/apps")) assertTrue(yes, io.github.derlocke_ng.kiwi.ui.lostThread(yes))
+        // the way of every login, and a page that is not the accounts'
+        for (no in listOf("https://id.papaya.home/ui/oauth2?client_id=x", "https://id.papaya.home/ui/login/begin", "https://id.papaya.home/ui/login/totp", "https://control.papaya.home/ui/login", "https://control.papaya.home/join/abc")) {
+            assertFalse(no, io.github.derlocke_ng.kiwi.ui.lostThread(no))
+        }
+    }
+
+    @Test
+    fun `the login goes over the network's own two names only`() {
+        val ours = io.github.derlocke_ng.kiwi.ui.loginNames("https://control.papaya.home/join/abc")
+        for (host in listOf("control.papaya.home", "id.papaya.home", "ID.papaya.home.")) assertTrue(host, ours(host))
+        for (host in listOf("papaya.home", "cloud.papaya.home", "id.papaya.home.evil.example", "id.evil.example", "")) assertFalse(host, ours(host))
     }
 
     /** At once is at once: the login that was on its way opens nothing on a phone whose screen went off. */
@@ -350,4 +588,30 @@ class SessionViewModelTest {
             assertEquals(Problem.AddressGone, (model.session as Session.Locked).problem)
             assertTrue(phone.membership()!!.url.startsWith("https://control.kiwi.test:"))
         }
+
+    @Test
+    fun `an address typed by hand is taken where this network's control node answers, and nowhere else`() {
+        // the former name leads to a certificate that has it no longer; the new one no phone could guess
+        val names: (String) -> Array<java.net.InetAddress> = { if (it == "control.kiwi.test" || it == "control.test") arrayOf(here) else throw java.net.UnknownHostException(it) }
+        renamed({ if (it == "control.test" && !typedNow) throw java.net.UnknownHostException(it) else names(it) }) { new, model, phone ->
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login's end") { (model.session as? Session.Locked)?.let { !it.busy && it.problem == Problem.AddressGone } == true }
+            model.askAddress(true)
+            typedNow = true
+            for (wrong in listOf("not an address", "page.other.test:${new.port}")) {
+                model.takeAddress(wrong)
+                until("its refusal") { model.addressAsked?.let { it.wrong && !it.busy } == true }
+            }
+            assertTrue(phone.membership()!!.url.startsWith("https://control.kiwi.test:"))
+            model.takeAddress(" https://Control.test:${new.port}/login ")
+            until("its taking") { model.addressAsked == null }
+            assertEquals("https://control.test:${new.port}", phone.membership()!!.url)
+            assertTrue("still locked", model.session is Session.Locked)
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+        }
+    }
+
+    @Volatile
+    private var typedNow = false
 }

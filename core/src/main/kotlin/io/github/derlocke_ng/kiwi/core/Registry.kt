@@ -67,7 +67,12 @@ data class Registry(
     val caMark: String = "",
     /** The networks linked with this one, with what they share. */
     val linked: List<LinkedNetwork> = emptyList(),
+    /** The control page, for a phone inside the network that is to manage it; empty from an older control node. */
+    val control: String = "",
 ) {
+    /** [control] where it is a name of this network: a phone logs in nowhere else with the network's CA. */
+    val controlPage: String get() = control.takeIf { it.isNotEmpty() && has(hostIn(it)) }?.trimEnd('/').orEmpty()
+
     /**
      * A linked network's domain and CA, for its pages: only where its CA may be taken, and never
      * for this network's own domain, one above or below it, or a domain of the Internet.
@@ -250,6 +255,7 @@ class Visitor(private val file: File, private val lookup: Lookup = Lookup()) {
             play = json.text("play")?.takeIf { isPage(it) }.orEmpty(),
             status = json.text("status")?.takeIf { isPage(it) }.orEmpty(),
             caMark = json.text("ca_mark").orEmpty(),
+            control = json.text("control")?.takeIf { isPage(it) }.orEmpty(),
             linked = json.objects("linked").mapNotNull { l ->
                 val domain = l.text("domain").orEmpty().lowercase().trim('.')
                 if (domain.isEmpty()) return@mapNotNull null

@@ -32,7 +32,7 @@ class FirstRunRestoreTest {
         // the view model reads the form again after a restart: an equal one, not the same object
         var state by androidx.compose.runtime.mutableStateOf(FirstRunState(starter = Starter("https://192.168.1.30", ByteArray(32)), form = form))
         val tester = StateRestorationTester(compose)
-        tester.setContent { FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _ -> }, {}, {}) }
+        tester.setContent { FirstRunScreen(state, "Pixel 9", {}, {}, { _, _, _, _, _ -> }, { _, _, _ -> }, {}, {}) }
         compose.onNode(hasText("Offsite URL", substring = true) and hasSetTextAction()).performTextInput("sftp://backup.example.org")
         compose.onNode(hasText("Setup code", substring = true) and hasSetTextAction()).performTextInput("ABCD-1234")
 

@@ -40,6 +40,16 @@ do, from a phone. It is a front end for the network's control node, not a second
   tries are written down before they are looked at (`LockTries`), and nothing is ever erased. Every wrapped key has a Keystore key of its own,
   named in it; the old one goes only once the file is on the disk (`Vault.clean`). While locked the VPN goes on and off, no more. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
+- **Joining is logging in** (kiwi-server after 2.450.0, its `docs/design/controllers.md`; `LoginJoin` in core, `LoginJoinScreens`): a phone that knows the
+  network (left it: `known`; only uses it: `control` in the registry, "Manage this network") asks without a code (`POST /api/join` with `login`), its
+  person logs in on the network's own page in Kiwi's web view (`/join/ID`), and it is in, or waits for a yes. Asked with hello and the request's ID every
+  3 seconds. A name that is taken gives the next one, and the person's older phone goes only by their word (`OldPhoneDialog`). A cancel is looked after
+  (`cancel` says whether it was let in all the same), a request left by a Kiwi that ended is given up before the next (`login-asked`), and a login page
+  that lost its thread after a wrong password is begun anew (`lostThread`). An older control node: the invite, as before.
+- **A closed secret store opens with one tap** (`StoreTap`, the same kiwi-server) where the network's admins have accounts and no network password: the control
+  node's opening key comes encrypted to this phone's key; its purpose, the store and the number are checked, and only that key goes back, after a person's
+  tap. `can: ["store-open"]` in hello says that this Kiwi can.
+- **Words of an exception are never a sentence for a person**: `KiwiException.words` is the control node's own, `detail` is for Details.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
   names it by at least 32 hex digits of its SHA-256 (128 bits); the 8 of an older kiwi-server
@@ -146,7 +156,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
   Updated to roles with its store closed, a control node knows nobody's role (kiwi-server 2.420): no role and `locked` in
-  `/healthz` show Open the secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
+  `/healthz` show Open secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
 - **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
   `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
@@ -207,7 +217,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
   Publish the restored network, asked first (`POST /api/restored/publish`).
   A closed secret store (after a reboot or an update; `locked` in `GET /healthz`) is said on Home,
-  Machines and Services, with Open the secret store: the network password asked in Kiwi
+  Machines and Services, with Open secret store: the network password asked in Kiwi
   (`POST /api/store/open`, kiwi-server 626; older: the page's login inside Kiwi). Opening it with the
   phone's own key, nothing typed, waits for kiwi-server's design.
 

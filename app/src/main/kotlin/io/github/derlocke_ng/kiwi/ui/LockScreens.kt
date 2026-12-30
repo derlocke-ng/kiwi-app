@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Session
+import io.github.derlocke_ng.kiwi.SessionViewModel
 import io.github.derlocke_ng.kiwi.SessionViewModel.LockSeen
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.MIN_PASSWORD
@@ -99,7 +100,12 @@ fun LockedScreen(
     onRepinLook: () -> Unit = {},
     onRepinSame: (Boolean) -> Unit = {},
     onWaited: () -> Unit = {},
+    /** The control page's address typed by hand, where Kiwi did not find it. */
+    address: SessionViewModel.AddressAsked? = null,
+    onAskAddress: (Boolean) -> Unit = {},
+    onAddress: (String) -> Unit = {},
 ) {
+    address?.let { AddressDialog(it, onAddress) { onAskAddress(false) } }
     val activity = LocalActivity.current as? FragmentActivity
     // the first machine made a new certificate (its page restarted): compared with its screen again
     if (repin != null) {
@@ -186,6 +192,9 @@ fun LockedScreen(
                 } else if (state.problem == Problem.NotTrusted) {
                     // off through the whole overlap of a CA rotation: the way back, in words (the button is below)
                     Text(stringResource(R.string.ca_new_perhaps))
+                }
+                if (state.problem == Problem.AddressGone) {
+                    OutlinedButton(onClick = { onAskAddress(true) }, enabled = !state.busy) { Text(stringResource(R.string.address_type)) }
                 }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (own) {
@@ -486,5 +495,33 @@ internal fun AutoLockChoices(minutes: Int, onMinutes: (Int) -> Unit, onCustom: (
         ) { onCustom() }
         ChoiceLine(stringResource(R.string.never), stringResource(R.string.auto_lock_never_what), minutes < 0) { onMinutes(-1) }
         Text(stringResource(R.string.auto_lock_counted), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** The control page's address typed by hand. */
+@Composable
+internal fun AddressDialog(asked: SessionViewModel.AddressAsked, onTake: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.address_title)) },
+        text = { AddressForm(asked, text) { text = it } },
+        confirmButton = { androidx.compose.material3.Button(onClick = { onTake(text) }, enabled = !asked.busy && text.isNotBlank()) { Text(stringResource(R.string.address_take)) } },
+        dismissButton = { OutlinedButton(onClick = onDismiss, enabled = !asked.busy) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+internal fun AddressForm(asked: SessionViewModel.AddressAsked, text: String, onText: (String) -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.address_what))
+        Text(stringResource(R.string.address_checked), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = text, onValueChange = onText, modifier = Modifier.fillMaxWidth(), enabled = !asked.busy, singleLine = true,
+            label = { Text(stringResource(R.string.address_label)) }, placeholder = { Text("control.example.home") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        )
+        if (asked.wrong) Text(stringResource(R.string.address_wrong), color = MaterialTheme.colorScheme.error)
+        if (asked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }

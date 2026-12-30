@@ -106,6 +106,9 @@ fun Web(
     lookup: Lookup,
     /** Linked networks' CAs, each only for its own domain: (domain, CA). */
     others: List<Pair<String, String>> = emptyList(),
+    /** Off where the page stands in a frame of its own ([LoginPageFrame]): its address is nobody's to copy. */
+    bar: Boolean = true,
+    onAt: (url: String) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -150,7 +153,7 @@ fun Web(
             ofNetwork = pageNames::has,
             onProgress = { progress = it },
             page = { at },
-            onPage = { at = it; failed = null; untrusted = false },
+            onPage = { at = it; failed = null; untrusted = false; onAt(it) },
             onFailed = { what, notTrusted ->
                 // with what the tunnel found in the way, where it was the tunnel that did not get there
                 val inTheWay = if (notTrusted) null else tunnel?.trouble(Uri.parse(at).host.orEmpty())
@@ -263,7 +266,7 @@ fun Web(
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.windowInsetsPadding(beside)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (bar) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close)) }
                 Column(Modifier.weight(1f)) {
                     Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)

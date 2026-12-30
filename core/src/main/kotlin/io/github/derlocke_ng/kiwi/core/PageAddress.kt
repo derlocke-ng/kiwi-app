@@ -99,17 +99,28 @@ object PageAddress {
             val was = URI(me.url).host.orEmpty()
             all.forEach { url -> there.submit { url.takeIf { answers(it, me, lookup.alsoFor(was, URI(it).host.orEmpty())) } } }
             val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(FIND_SECONDS)
-            repeat(all.size) {
-                val one = there.poll(until - System.nanoTime(), TimeUnit.NANOSECONDS) ?: return null
-                runCatching { one.get() }.getOrNull()?.let { return me.copy(url = it, next = null) }
+            // the spare's name may lead to the control node as well: it is no page's address to keep, so only where no other one answers
+            var spare: String? = null
+            for (n in all) {
+                val one = there.poll(until - System.nanoTime(), TimeUnit.NANOSECONDS) ?: break
+                val found = runCatching { one.get() }.getOrNull() ?: continue
+                if (found == me.next || !Spare.isSpares(found)) return me.copy(url = found, next = null)
+                spare = spare ?: found
             }
-            return null
+            return spare?.let { me.copy(url = it, next = null) }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             return null
         } finally {
             asking.shutdownNow()
         }
+    }
+
+    /** An address as a person types it: `control.papaya.home`, with or without `https://` and what stands behind the name; null: none. */
+    fun typed(text: String): String? {
+        val bare = text.trim().removePrefix("https://").removePrefix("http://").substringBefore('/').lowercase()
+        if (!Regex("[a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?(:[0-9]{1,5})?").matches(bare) || '.' !in bare) return null
+        return of("https://$bare")
     }
 
     private const val MOST_NAMES = 8

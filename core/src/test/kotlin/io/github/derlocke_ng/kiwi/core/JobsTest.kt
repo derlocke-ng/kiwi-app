@@ -78,6 +78,17 @@ class JobsTest {
     }
 
     @Test
+    fun `the control node's own apply goes on over its restart`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            val id = Jobs.start(api, "apply", listOf("papaya"))
+            assertFalse(Jobs.get(api, id).goesOn)
+            node.jobs.getValue(id).goesOn = true
+            assertTrue(Jobs.get(api, id).goesOn)
+        }
+    }
+
+    @Test
     fun `a job in the queue says what it waits for, until it begins`() {
         FakeControlNode().use { node ->
             val api = loggedIn(node)
