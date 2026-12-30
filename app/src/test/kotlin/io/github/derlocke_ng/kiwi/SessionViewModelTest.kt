@@ -270,16 +270,23 @@ class SessionViewModelTest {
     @Test
     fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
 
+    /** The screen asks for the first reading after a login. */
     @Test
-    fun `the looks of a closed Kiwi begin before the rest is read`() = FakeControlNode().use { node ->
+    fun `the looks of a closed Kiwi begin with the first reading, whatever becomes of it`() {
         val jobs = app.getSystemService(android.app.job.JobScheduler::class.java)
+        val node = FakeControlNode()
+        val model = open(node)
         assertTrue(jobs.allPendingJobs.isEmpty())
-        open(node)
+        // it falls silent right after the login
+        node.close()
+        model.refresh()
         until("the looks") { jobs.allPendingJobs.any { it.isPeriodic && it.intervalMillis == 15 * 60_000L } }
-        // (no Keystore in a test, so no token is kept: the looks begin all the same)
+    }
+
+    @Test
+    fun `the watch token is asked for with the first reading`() = FakeControlNode().use { node ->
+        open(node).refresh()
         until("the token asked for") { "POST /api/watch" in node.requests }
-        until("the rest") { "GET /api/store" in node.requests }
-        assertTrue(node.requests.indexOf("POST /api/watch") < node.requests.indexOf("GET /api/store"))
     }
 
     /** Logged in, and asked about pixel-9, which stands on the control node. */
