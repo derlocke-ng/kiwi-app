@@ -169,4 +169,23 @@ class PageAddressTest {
         assertEquals("https://control.papaya.home:8443", PageAddress.typed("control.papaya.home:8443"))
         listOf("", "papaya", "a b.home", "someone@control.papaya.home", "control..home:x", "-control.home").forEach { assertNull(it, PageAddress.typed(it)) }
     }
+
+    /** Both names lead to the control node, and the spare's answers first: a closed Kiwi kept that one (the trial, 30 Dec 2026). */
+    @Test
+    fun `the spare's name is taken only where no other one answers`() {
+        FakeControlNode(ca, tls = ca.serverContext("control.test")).use { page ->
+            FakeControlNode(ca, tls = ca.serverContext("control-spare.test"), at = InetSocketAddress("127.0.0.2", page.port)).use {
+                val me = Membership("https://control.kiwi.test:${page.port}", "phone", "", ca.pem)
+                fun names(control: Boolean) = Lookup(own = { name ->
+                    when {
+                        name == "control-spare.test" -> arrayOf(InetAddress.getByName("127.0.0.2"))
+                        name == "control.test" && control -> { Thread.sleep(700); arrayOf(InetAddress.getByName("127.0.0.1")) }
+                        else -> throw java.net.UnknownHostException(name)
+                    }
+                })
+                assertEquals("https://control.test:${page.port}", PageAddress.find(me, names(control = true))?.url)
+                assertEquals("https://control-spare.test:${page.port}", PageAddress.find(me, names(control = false))?.url)
+            }
+        }
+    }
 }
