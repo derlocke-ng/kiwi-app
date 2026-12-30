@@ -46,7 +46,7 @@ class CredentialResetTest {
         val own = AgeKey.new()
         fun end(code: Int, body: String): Recovery.End {
             node.answerAs[at] = code to body
-            return CredentialReset.finish(api, "a new long password", recovery, own, 1798600000)
+            return CredentialReset.finish(api, "a new long password", recovery, own, 1798600000) { }
         }
         assertEquals(Recovery.End.Done, end(200, """{"state": "none", "can": [], "closed": false}"""))
         val sent = node.bodies[at].orEmpty()
@@ -55,7 +55,7 @@ class CredentialResetTest {
         assertEquals(Recovery.End.NotDone("the credential reset still waits: nothing changed"), end(409, """{"error": "the credential reset still waits: nothing changed"}"""))
         assertEquals(Recovery.End.Both("the disk failed"), end(409, """{"error": "the disk failed", "begun": true}"""))
         assertEquals(Recovery.End.NotKnown, end(500, "{}"))
-        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery, own, 1798600000) }
+        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery, own, 1798600000) { } }
     }
 
     @Test
@@ -66,7 +66,7 @@ class CredentialResetTest {
         assertThrows(KiwiException::class.java) { CredentialReset.ask(api, own) }
         assertEquals("""{"key":"${own.secret}"}""", node.bodies["/api/credential-reset"])
         node.answerAs["/api/credential-reset/finish"] = 409 to """{"error": "the secret store is closed", "closed": true}"""
-        assertEquals(Problem.StoreClosed, assertThrows(KiwiException::class.java) { CredentialReset.finish(api, "a new long password", recovery, own, 1798600000) }.problem)
+        assertEquals(Problem.StoreClosed, assertThrows(KiwiException::class.java) { CredentialReset.finish(api, "a new long password", recovery, own, 1798600000) { } }.problem)
         val sent = node.bodies["/api/credential-reset/finish"].orEmpty()
         assertTrue(own.secret in sent && recovery.public in sent)
         assertFalse(recovery.secret in sent)
@@ -120,26 +120,37 @@ class CredentialResetTest {
     }
 
     @Test
-    fun `a lost answer is asked after, and nothing is sent again`() = with { node, api ->
+    fun `a lost answer is asked after for half a minute, and nothing is sent again`() = with { node, api ->
         val own = AgeKey.new()
         val at = "/api/credential-reset/finish"
-        fun end(now: String?): Recovery.End {
-            node.came.clear()
+        var waited = 0L
+        /** [now]: what each look says, the last one again and again; null: no answer. */
+        fun end(vararg now: String?): Recovery.End {
+            node.came.clear(); waited = 0
             node.inTurn[at] = turns(closed, 0 to "")
-            node.answerAs["/api/credential-reset"] = if (now == null) 500 to "{}" else 200 to now
-            return CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000).also {
+            node.inTurn["/api/credential-reset"] = turns(*now.map { if (it == null) 0 to "" else 200 to it }.toTypedArray())
+            node.answerAs["/api/credential-reset"] = now.last()?.let { 200 to it } ?: (502 to "")
+            return CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000) { waited += it }.also {
                 assertEquals("without the key, then once with it", 2, node.came.size)
             }
         }
         fun last(how: String, asked: Long) = """{"state": "none", "can": [], "closed": false, "hours": 24, "last": {"name": "pixel", "asked": $asked, "how": "$how", "by": "pixel", "at": 1798700000}}"""
-        assertEquals(Recovery.End.Done, end(last("done", 1798600000)))
-        assertEquals("another reset's end", Recovery.End.NotKnown, end(last("done", 1798500000)))
-        assertEquals(Recovery.End.Both(""), end(waiting.replace("\"begun\": false", "\"begun\": true")))
-        // it stands as before: the control node may not have come to it yet, so the new key is to be kept
-        assertEquals(Recovery.End.NotKnown, end(waiting))
+        val ready = waiting.replace("\"waiting\"", "\"ready\"")
+        val done = last("done", 1798600000)
+        assertEquals(Recovery.End.Done, end(done))
+        assertEquals("said at once where it is known", 0L, waited)
+        assertEquals("it waited for a job", Recovery.End.Done, end(ready, ready, done))
+        assertEquals(10_000L, waited)
+        assertEquals("its control node starts", Recovery.End.Done, end(null, done))
+        assertEquals(Recovery.End.Both(""), end(ready, ready.replace("\"begun\": false", "\"begun\": true")))
+        // nobody knows: the new key is to be kept
+        assertEquals(Recovery.End.NotKnown, end(ready))
+        assertEquals(30_000L, waited)
         assertEquals(Recovery.End.NotKnown, end(null))
+        assertEquals("another reset's end", Recovery.End.NotKnown, end(last("done", 1798500000)))
+        assertEquals("stopped", Recovery.End.NotKnown, end(last("stopped", 1798600000)))
         // said before anything was done
         node.inTurn[at] = turns(closed, 503 to """{"error": "a job is running", "busy": true}""")
-        assertEquals(Recovery.End.NotDone("a job is running"), CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000))
+        assertEquals(Recovery.End.NotDone("a job is running"), CredentialReset.finish(api, "a new long password", AgeKey.new(), own, 1798600000) { })
     }
 }

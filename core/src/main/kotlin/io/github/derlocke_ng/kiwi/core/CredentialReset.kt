@@ -77,40 +77,48 @@ object CredentialReset {
     }
 
     /** Both set anew: [password], and [recovery] as made on this phone. How it ended, in [Recovery]'s words: `Both`: they are new, and [Recovery.End.Both.said] says what failed. [own]: as in [ask]. [asked]: when this reset was asked for. */
-    fun finish(api: ControlApi, password: String, recovery: AgeKey, own: AgeKey, asked: Long): Recovery.End {
+    fun finish(api: ControlApi, password: String, recovery: AgeKey, own: AgeKey, asked: Long, pause: (Long) -> Unit = Thread::sleep): Recovery.End {
         require(password.trim().length >= Recovery.PASSWORD_LEAST)
         val answer = try {
             post(api, "/finish", jsonOf("password" to password, "recovery" to recovery.public, "copy_key" to Rekey.copyKey(recovery.secret)), own)
         } catch (e: KiwiException) {
             if (e.problem != Problem.NoAnswer) throw e
-            return ended(api, asked)
+            return ended(api, asked, pause)
         }
         return when (answer.status) {
             200 -> Recovery.End.Done
             401 -> throw KiwiException(Problem.LoggedOut)
             in 400..499 -> if (answer.json.flag("begun")) Recovery.End.Both(answer.text("error").orEmpty()) else Recovery.End.NotDone(answer.text("error").orEmpty())
             // a job runs there: said before anything is done
-            503 -> if (answer.json.flag("busy")) Recovery.End.NotDone(answer.text("error").orEmpty()) else ended(api, asked)
-            else -> ended(api, asked)
+            503 -> if (answer.json.flag("busy")) Recovery.End.NotDone(answer.text("error").orEmpty()) else ended(api, asked, pause)
+            else -> ended(api, asked, pause)
         }
     }
 
     /**
-     * The answer was lost, not what was done: how it ended is asked, and nothing is sent again. A reset that still stands says little: the
-     * control node may not have come to it yet. Then the new recovery key is to be kept, as it may count in a moment.
+     * The answer was lost, not what was done: how it ended is asked, and nothing is sent again. The control node waits some seconds for a
+     * running job before it does anything, and says that the reset still stands meanwhile: asked every five seconds for half a minute. After
+     * that nobody knows, and the new recovery key is to be kept, as it may count in a moment.
      */
-    private fun ended(api: ControlApi, asked: Long): Recovery.End {
-        val now = try {
-            read(api)
-        } catch (e: KiwiException) {
-            null
-        } ?: return Recovery.End.NotKnown
-        return when {
-            now.begun -> Recovery.End.Both("")
-            asked != 0L && now.done == asked -> Recovery.End.Done
-            else -> Recovery.End.NotKnown
+    private fun ended(api: ControlApi, asked: Long, pause: (Long) -> Unit): Recovery.End {
+        for (again in 0..ASKED_AGAIN) {
+            if (again > 0) pause(5_000)
+            val now = try {
+                read(api) ?: return Recovery.End.NotKnown
+            } catch (e: KiwiException) {
+                // (it may start anew right now; a login that ended is not asked with again)
+                if (e.problem == Problem.NoAnswer) continue
+                return Recovery.End.NotKnown
+            }
+            if (now.begun) return Recovery.End.Both("")
+            if (asked != 0L && now.done == asked) return Recovery.End.Done
+            // stopped meanwhile, or another one's: no later look says more
+            if (now.state != "ready") return Recovery.End.NotKnown
         }
+        return Recovery.End.NotKnown
     }
+
+    private const val ASKED_AGAIN = 6
 
     internal fun of(json: JsonObject): ResetSeen {
         fun number(key: String) = (json[key] as? JsonPrimitive)?.longOrNull ?: 0L
