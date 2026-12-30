@@ -270,6 +270,16 @@ class SessionViewModelTest {
     @Test
     fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
 
+    @Test
+    fun `the looks of a closed Kiwi begin before the rest is read`() = FakeControlNode().use { node ->
+        val model = open(node)
+        until("the watch token") { model.watching }
+        val jobs = app.getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs
+        assertTrue("every 15 minutes", jobs.any { it.isPeriodic && it.intervalMillis == 15 * 60_000L })
+        until("the rest") { "GET /api/store" in node.requests }
+        assertTrue(node.requests.indexOf("POST /api/watch") in 0 until node.requests.indexOf("GET /api/store"))
+    }
+
     /** Logged in, and asked about pixel-9, which stands on the control node. */
     private fun oldPhoneAsked(node: FakeControlNode): SessionViewModel {
         node.loginJoins = true

@@ -3510,6 +3510,8 @@ class SessionViewModel @JvmOverloads constructor(
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
                 if (!stillIn(now)) return@launch
+                // before all the rest is read: whoever joins and puts the phone away at once is told of what waits all the same (30 Dec 2026)
+                lookAtWatch(now)
                 seen = read
                 seenAt = System.currentTimeMillis()
                 nowDown(now, read.look?.down.orEmpty().withControl())
@@ -3525,7 +3527,6 @@ class SessionViewModel @JvmOverloads constructor(
                 pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
-                lookAtWatch(now)
                 lookAtJoins()
                 watchChanges()
             } catch (e: KiwiException) {
