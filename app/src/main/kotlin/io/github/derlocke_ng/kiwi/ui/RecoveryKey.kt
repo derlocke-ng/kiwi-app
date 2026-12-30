@@ -84,7 +84,7 @@ internal fun ForgottenPasswordForm(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
     )
     PasswordField(new, stringResource(R.string.forgot_new), !asked.busy, stringResource(R.string.forgot_new_least), onNew)
-    PasswordField(again, stringResource(R.string.forgot_again), !asked.busy, onAgain)
+    PasswordField(again, stringResource(R.string.forgot_again), !asked.busy, onChange = onAgain)
     if (again.isNotEmpty() && !new.startsWith(again)) Text(stringResource(R.string.forgot_differ), color = MaterialTheme.colorScheme.error)
     if (asked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Trouble(asked.problem, asked.said)
