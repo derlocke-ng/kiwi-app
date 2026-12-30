@@ -69,10 +69,14 @@ joins_by_login() {
   U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Log in with account" -1; until_seen "Network password" 40 || return 1; U shot login-page
-  U edit -1 not-the-password; adb shell input keyevent 66; until_seen "Wrong password" 30 || { say "      a wrong password is not told"; return 1; }
+  say "      the page: $(U page | cut -c1-160)"
+  U edit -1 not-the-password; adb shell input keyevent 66; page_says "Wrong password" 30 || { say "      a wrong password is not told: $(U page | cut -c1-200)"; return 1; }
+  # (the screen's reading has the page's field again a little later than the page)
+  local b=$SECONDS; until U ls | grep -q EditText; do [ $((SECONDS - b)) -gt 40 ] && { say "      the page says so, and its field cannot be read on the screen"; return 1; }; adb shell input swipe 540 900 540 800 100; sleep 2; done
   joined && { say "      a wrong password let it in"; return 1; }
   U edit -1 "$PW"; adb shell input keyevent 66; until_seen "Setup steps" 60 && U shot login-in && joined
 }
+page_says() { local b=$SECONDS; until U page | grep -qF "$1"; do [ $((SECONDS - b)) -gt "$2" ] && return 1; sleep 1; done; }
 # the phone's name among the controllers, as the other one sees them (*Not me* is an account's: without accounts nobody stands behind a login)
 joined() { JOINED=$(net ask GET /api/controllers | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["controllers"] if x.get("removable")))'); [ -n "$JOINED" ]; }
 put_out() {
