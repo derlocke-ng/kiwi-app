@@ -54,7 +54,7 @@ internal fun LoginsPart(machine: String, logins: Shown<List<Login>>?, onLogins: 
             if (found.isEmpty()) Text(stringResource(R.string.nothing_yet), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             found.forEachIndexed { i, login ->
                 if (i > 0) RowLine()
-                LoginLines(login)
+                LoginLines(login, side = 12.dp)
             }
         }
     }
