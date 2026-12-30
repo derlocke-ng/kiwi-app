@@ -1777,6 +1777,14 @@ class PicturesTest {
 
     /** The control page has another name, and the phone did not find it. */
     @Test
+    fun lockedAddressTyped() = picture("locked-address-typed", dark = true) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+            Text(androidx.compose.ui.res.stringResource(io.github.derlocke_ng.kiwi.R.string.address_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+            AddressForm(io.github.derlocke_ng.kiwi.SessionViewModel.AddressAsked(wrong = true), "control.quince.home") {}
+        }
+    }
+
+    @Test
     fun lockedAddressGone() = picture("locked-address-gone", content = lockScreen(setOf(Lock.Password), problem = Problem.AddressGone))
 
     @Test

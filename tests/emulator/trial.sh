@@ -253,6 +253,15 @@ goes_along() {
 }
 finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
 nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
+# typed by hand then: another machine of the network at the address, or none, is refused and changes nothing; the right one is taken, and a person unlocks as ever
+typed_by_hand() {
+  U tap "Type the new address"; sleep 2; U has "Use it" && U has Cancel || { say "      the question has no buttons"; return 1; }; U shot address-asked
+  typed -1 nowhere.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap "Use it"; until_seen "does not answer there" 40 || return 1
+  [ "$(kept_page)" = https://control.papaya.home ] || { say "      a wrong one was kept: $(kept_page)"; return 1; }
+  typed -1 other.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap "Use it"; page_is other.papaya.home 40 || return 1
+  U has "Password or PIN" || { say "      Kiwi is not locked any more"; return 1; }
+  U edit 0 "$LOCK"; U tap Unlock; until_seen "Setup steps" 60
+}
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
 announced() {
@@ -634,6 +643,7 @@ if [ "$2" = renamed ]; then
   check "a closed Kiwi goes along while the former name still answers" goes_along
   check "a closed Kiwi finds the page where the former name is gone" finds_it
   check "a name nobody could guess: Kiwi says that the address is not known" nowhere
+  check "typed by hand: a wrong address is refused, the right one taken" typed_by_hand
   ended
 fi
 if [ "$2" = kit ]; then

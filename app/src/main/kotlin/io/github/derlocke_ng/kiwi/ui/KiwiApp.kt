@@ -292,6 +292,9 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 onWaited = model::lookAtLockAgain,
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
+                address = model.addressAsked,
+                onAskAddress = model::askAddress,
+                onAddress = { typed -> onLocalNetwork { model.takeAddress(typed) } },
                 onRepinSame = model::repinSame,
             )
         }

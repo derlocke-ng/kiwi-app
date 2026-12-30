@@ -161,6 +161,15 @@ class PageAddressTest {
         assertEquals(listOf("10.8.0.1"), asked)
     }
 
+    @Test
+    fun `an address is taken as a person types it`() {
+        for (typed in listOf("control.papaya.home", " https://Control.papaya.home/ ", "https://control.papaya.home/hosts/quince?tab=services", "http://control.papaya.home")) {
+            assertEquals(typed, "https://control.papaya.home", PageAddress.typed(typed))
+        }
+        assertEquals("https://control.papaya.home:8443", PageAddress.typed("control.papaya.home:8443"))
+        listOf("", "papaya", "a b.home", "someone@control.papaya.home", "control..home:x", "-control.home").forEach { assertNull(it, PageAddress.typed(it)) }
+    }
+
     /** Both names lead to the control node, and the spare's answers first: a closed Kiwi kept that one (the trial, 30 Dec 2026). */
     @Test
     fun `the spare's name is taken only where no other one answers`() {

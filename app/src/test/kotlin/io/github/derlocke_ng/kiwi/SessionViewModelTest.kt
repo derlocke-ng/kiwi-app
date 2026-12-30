@@ -350,4 +350,30 @@ class SessionViewModelTest {
             assertEquals(Problem.AddressGone, (model.session as Session.Locked).problem)
             assertTrue(phone.membership()!!.url.startsWith("https://control.kiwi.test:"))
         }
+
+    @Test
+    fun `an address typed by hand is taken where this network's control node answers, and nowhere else`() {
+        // the former name leads to a certificate that has it no longer; the new one no phone could guess
+        val names: (String) -> Array<java.net.InetAddress> = { if (it == "control.kiwi.test" || it == "control.test") arrayOf(here) else throw java.net.UnknownHostException(it) }
+        renamed({ if (it == "control.test" && !typedNow) throw java.net.UnknownHostException(it) else names(it) }) { new, model, phone ->
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login's end") { (model.session as? Session.Locked)?.let { !it.busy && it.problem == Problem.AddressGone } == true }
+            model.askAddress(true)
+            typedNow = true
+            for (wrong in listOf("not an address", "page.other.test:${new.port}")) {
+                model.takeAddress(wrong)
+                until("its refusal") { model.addressAsked?.let { it.wrong && !it.busy } == true }
+            }
+            assertTrue(phone.membership()!!.url.startsWith("https://control.kiwi.test:"))
+            model.takeAddress(" https://Control.test:${new.port}/login ")
+            until("its taking") { model.addressAsked == null }
+            assertEquals("https://control.test:${new.port}", phone.membership()!!.url)
+            assertTrue("still locked", model.session is Session.Locked)
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+        }
+    }
+
+    @Volatile
+    private var typedNow = false
 }

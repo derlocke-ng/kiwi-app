@@ -76,19 +76,23 @@ let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.
 
 # names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
 lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+# said into the report where there is one, so that it is not taken for Kiwi's fault
+harness() { if declare -F say >/dev/null; then say "HARNESS $1"; else echo "HARNESS $1"; fi; }
 # renamed "NAMES THE NETWORK KNOWS" NAME...: the control page is called the first NAME from now on, its certificate has all of them; what the LAN's DNS
 # still leads to it is said apart, as a former name ends in the DNS and in the certificate at its own time
 renamed_to() {
   local known=$1; shift
   # LATER=1: the store stays closed, as after any restart
-  net rename "$@" && node $NEW && { [ -n "$LATER" ] || net login >/dev/null; } && { $P rm -f kiwi-dns >/dev/null 2>&1; PAGES="$known" lan_names; } || { echo "HARNESS the page was not renamed"; return 1; }
+  # (the control node still runs and may write into the CA's folder in that moment: asked again, and a rename that stays out is the trial's fault)
+  local t; for t in 1 2 3; do net rename "$@" && break; [ $t = 3 ] && { harness "the page was not renamed"; return 1; }; sleep 4; done
+  node $NEW && { [ -n "$LATER" ] || net login >/dev/null; } && { $P rm -f kiwi-dns >/dev/null 2>&1; PAGES="$known" lan_names; } || { harness "the page was not renamed"; return 1; }
   sleep 2; [ -n "$LATER" ] || named "$1"
 }
 # until the control node says its page's address to anybody: it knows it only with its store open and its machines read, some seconds after a start
 named() {
   local i; for i in $(seq 60); do $P exec kiwi-node python3 -c "import json,ssl,sys,urllib.request as u
 sys.exit(json.loads(u.urlopen('https://127.0.0.1:8743/api/charge',context=ssl._create_unverified_context(),timeout=5).read()).get('url') != 'https://$1')" 2>/dev/null && return 0; sleep 1; done
-  echo "HARNESS the control node does not say that its page is $1"; return 1
+  harness "the control node does not say that its page is $1"; return 1
 }
 
 # another network, linked with this one: its own CA, one service, and what this network's registry says of it
