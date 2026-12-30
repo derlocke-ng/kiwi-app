@@ -121,6 +121,11 @@ class BootPlaces(dir: File, private val sealer: Sealer = KeystoreSealer("kiwi-bo
 
     fun write(machines: List<KitMachine>, allow: KitAllow? = null) = file.replaceWith(sealer.seal(UnlockKit.where(machines, allow).toByteArray()))
 
+    /** Gone until the next [write]: another kit is taken. */
+    fun drop() {
+        file.delete()
+    }
+
     fun forget() {
         file.delete()
         sealer.forget()

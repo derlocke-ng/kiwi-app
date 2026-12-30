@@ -463,6 +463,20 @@ private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: 
             return@Column
         }
         Text(stringResource(R.string.sshca_fingerprint, ca.fingerprint), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        SshSignForm(keys, onSign)
+    }
+}
+
+/** An SSH key signed for some days, on the page of the controllers (its slot `sshca-sign`; what the CA is stands above it there). */
+@Composable
+internal fun SshSignPart(title: String, keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: String, days: Int) -> Unit) {
+    PageSection(title)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SshSignForm(keys, onSign) }
+}
+
+@Composable
+private fun SshSignForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: String, days: Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         keys.certificate?.let { cert ->
             val context = androidx.compose.ui.platform.LocalContext.current
             Text(stringResource(R.string.sshca_signed, cert.days), color = MaterialTheme.colorScheme.primary)

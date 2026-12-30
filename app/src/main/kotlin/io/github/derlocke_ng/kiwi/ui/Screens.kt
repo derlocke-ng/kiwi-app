@@ -1601,36 +1601,40 @@ private fun Logins(logins: Shown<List<Login>>?, onLogins: (show: Boolean) -> Uni
 
 @Composable
 private fun LoginCard(login: Login) {
+    Card(Modifier.fillMaxWidth()) { LoginLines(login) }
+}
+
+/** One login: where, as whom, and its password behind Show. */
+@Composable
+internal fun LoginLines(login: Login, side: androidx.compose.ui.unit.Dp = 16.dp) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     val password = login.password
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(login.label, style = MaterialTheme.typography.titleMedium)
-            if (login.address.isNotEmpty()) {
-                Text(bareAddress(login.address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            if (login.user.isNotEmpty()) SelectionContainer { Text(login.user) }
-            if (password != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (shown) password else "••••••••",
-                        modifier = Modifier.weight(1f),
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    OutlinedButton(onClick = { shown = !shown }) {
-                        Text(stringResource(if (shown) R.string.hide else R.string.show))
-                    }
-                    OutlinedButton(onClick = {
-                        copy(context, login.label, password)
-                    }) {
-                        Text(stringResource(R.string.copy))
-                    }
+    Column(Modifier.padding(horizontal = side, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(login.label, style = MaterialTheme.typography.titleMedium)
+        if (login.address.isNotEmpty()) {
+            Text(bareAddress(login.address), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        if (login.user.isNotEmpty()) SelectionContainer { Text(login.user) }
+        if (password != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (shown) password else "••••••••",
+                    modifier = Modifier.weight(1f),
+                    fontFamily = FontFamily.Monospace,
+                )
+                OutlinedButton(onClick = { shown = !shown }) {
+                    Text(stringResource(if (shown) R.string.hide else R.string.show))
+                }
+                OutlinedButton(onClick = {
+                    copy(context, login.label, password)
+                }) {
+                    Text(stringResource(R.string.copy))
                 }
             }
-            if (login.note.isNotEmpty()) {
-                Text(login.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
+        }
+        if (login.note.isNotEmpty()) {
+            Text(login.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -1787,7 +1791,7 @@ internal val LocalFetchFile = androidx.compose.runtime.compositionLocalOf<((io.g
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
+internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit, title: String? = null) {
     val fetchFile = LocalFetchFile.current
     // a button that asks first (a confirm, or the machine's address right now): "machine|label"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1821,7 +1825,7 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
             dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    Heading(R.string.setup_steps)
+    if (title == null) Heading(R.string.setup_steps) else PageSection(title)
     Column(Modifier.padding(horizontal = Gutter).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         steps.forEach { c ->
             Card(Modifier.fillMaxWidth()) {

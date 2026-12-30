@@ -57,7 +57,9 @@ def all_admins():
 def front():
     """A certificate of the network's CA for the names of the page, for front.py."""
     from kiwiserver import certs
-    certs._ensure_names_cert("/fleet/secrets/ca", "front", ["control.papaya.home", "control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
+    # (/io/names: what the page is called by now, after `rename`)
+    pages = open("/io/names").read().split() if os.path.exists("/io/names") else ["control.papaya.home"]
+    certs._ensure_names_cert("/fleet/secrets/ca", "front", pages + ["control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
     os.makedirs("/io/tls", exist_ok=True)
     for name in ("fullchain.pem", "privkey.pem"):
         shutil.copy("/fleet/secrets/ca/hosts/front/" + name, "/io/tls/" + name)
@@ -107,6 +109,17 @@ def written(change):
     open("/fleet/fleet.yaml.age", "wb").write(store.encrypt_bytes("/fleet/secrets.recipients", text))
 
 
+def rename(*names):
+    """The control page is called names[0] from the control node's next start on; its certificate has all of them."""
+    def change(fleet):
+        host = fleet["hosts"]["papaya"]
+        host.setdefault(host["role"], {}).setdefault("control", {})["control_hostname"] = names[0]
+    written(change)
+    open("/io/names", "w").write(" ".join(names))
+    shutil.rmtree("/fleet/secrets/ca/hosts/front", ignore_errors=True)
+    front()
+
+
 def second(a, b):
     """A second master in use beside the first, at the addresses of the two containers."""
     def change(fleet):
@@ -149,6 +162,16 @@ KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/host
                        r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
 
 
+# what a page leaves to each side to draw and Kiwi knows (PlaceSlots.kt has the same, a test holds them together)
+KIWI_SLOTS = set("picture details logins next-step sshca-sign use-code next notices said hoster documents extras ordered sentence switch progress".split())
+
+
+def slots_of(x):
+    if isinstance(x, dict):
+        return ([str(x.get("name"))] if x.get("kind") == "slot" else []) + [s for v in x.values() for s in slots_of(v)]
+    return [s for v in x for s in slots_of(v)] if isinstance(x, list) else []
+
+
 def ways():
     """Every button that leads on from the control page's places, followed: each has to be a place, a file or Kiwi's own screen."""
     who = token()
@@ -177,6 +200,7 @@ def ways():
             if e.code == 406:
                 lost.append((to, where))
             continue
+        lost += [("the slot " + s, path) for s in slots_of(said) if s not in KIWI_SLOTS]
         for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
             on = (act or {}).get("href") or ""
             # (what + adds is Kiwi's own: PageScreens.kt, PAGE_ROUTES)
@@ -194,4 +218,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)

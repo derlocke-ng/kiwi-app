@@ -335,6 +335,14 @@ class Phone(
         }
     }
 
+    /** The control page's address moved, found by the background look: only that changes, and only where it is still [url]. False: it was not. */
+    fun pageMoved(url: String, to: Membership): Boolean = synchronized(WRITING) {
+        val kept = read() ?: return false
+        if (kept.membership.url != url) return false
+        write(kept.with(membership = kept.membership.copy(url = to.url, next = to.next)))
+        true
+    }
+
     /**
      * The network's CA moved on (a rotation's bundle, or its end), taken by the background look: only the CA
      * changes, and only for [url]'s network; everything else stays as it is kept now.

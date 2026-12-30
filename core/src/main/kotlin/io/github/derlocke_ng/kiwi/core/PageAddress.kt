@@ -1,12 +1,19 @@
 package io.github.derlocke_ng.kiwi.core
 
 import java.net.URI
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * The control page got another name (kiwi-server's `docs/control-reference.md`): the control node says its page's address
  * with each login (`page` in the answer to hello), and this phone goes there once the control node in charge answers there
  * with a certificate of the network's CA. Until then the address is kept as [Membership.next], for when the one before is
  * silent: the new name is served only once the control node's machine is applied.
+ *
+ * A phone that did not log in between the change and the end of the old name heard none of that, and stood outside for good (the owner's
+ * own, 30 Dec 2026). So a closed Kiwi asks too ([heard], no login needed), and where the name it has is gone it looks for the page at the
+ * names it may have by now ([find]).
  */
 object PageAddress {
     /** What a login said, as an address to keep: `https://NAME` and nothing more; else null. */
@@ -43,4 +50,68 @@ object PageAddress {
     /** [me] at the address said before, where the control node answers by now while the one before is silent; else null. Blocks. */
     fun since(me: Membership, lookup: Lookup): Membership? =
         me.next?.takeIf { answers(it, me, lookup) }?.let { me.copy(url = it, next = null) }
+
+    /**
+     * What the control node says of its page's address to anybody (`url` in `GET /api/charge`), for a phone nobody logs in on: [me] as it
+     * is kept then, or null: as before. Not the spare's name, which only stands in until the masters lead the page's own there. Blocks.
+     */
+    fun heard(me: Membership, lookup: Lookup): Membership? {
+        if (me.pin != null || me.caPem.isBlank()) return null
+        val said = try {
+            ControlApi(me.url, me.caPem, lookup = lookup).call("GET", "/api/charge", readSeconds = 5)
+        } catch (e: KiwiException) {
+            return null
+        }
+        if (said.status != 200 || said.text("role") != "acting") return null
+        return follow(me, said.text("url")?.takeIf { of(it) != Spare.other(me.url.trimEnd('/')) }, lookup)
+    }
+
+    /**
+     * The names the page may have by now, where [url] is gone: `control.` and `control-spare.` under each domain above the one it had
+     * (`control.damson.internal`: `control.internal`). On the Internet only under a domain somebody holds, never under `com` itself.
+     * The other name of the same domain is the spare's ([Spare.look]).
+     */
+    internal fun others(url: String): List<String> {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return emptyList()
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return emptyList()
+        if (':' in host || Regex("[0-9.]+").matches(host)) return emptyList()
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        val labels = host.split('.')
+        return (1 until labels.size).map { labels.drop(it) }
+            .filter { it.size > 1 || !PublicDomains.has(it.last()) }
+            .flatMap { up -> listOf("control", "control-spare").map { "https://$it.${up.joinToString(".")}$port" } }
+            .filter { it != "https://$host$port" && it != Spare.other("https://$host$port") }
+            .distinct().take(MOST_NAMES)
+    }
+
+    /**
+     * [me] at the page's present address, where the one it has is silent or no longer the page's: the one said before, else one of [others];
+     * null: none of them answers. Every one is checked as the page itself is (the network's CA, the name, the control node in charge) and asked
+     * at the control node's addresses at home too, all at once, some seconds at most. Blocks.
+     */
+    fun find(me: Membership, lookup: Lookup): Membership? {
+        if (me.pin != null || me.caPem.isBlank()) return null
+        val all = (listOfNotNull(me.next) + others(me.url)).distinct().filter { it != me.url.trimEnd('/') }
+        if (all.isEmpty()) return null
+        val asking = Executors.newFixedThreadPool(all.size) { work -> Thread(work, "kiwi-page").apply { isDaemon = true } }
+        try {
+            val there = ExecutorCompletionService<String?>(asking)
+            val was = URI(me.url).host.orEmpty()
+            all.forEach { url -> there.submit { url.takeIf { answers(it, me, lookup.alsoFor(was, URI(it).host.orEmpty())) } } }
+            val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(FIND_SECONDS)
+            repeat(all.size) {
+                val one = there.poll(until - System.nanoTime(), TimeUnit.NANOSECONDS) ?: return null
+                runCatching { one.get() }.getOrNull()?.let { return me.copy(url = it, next = null) }
+            }
+            return null
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        } finally {
+            asking.shutdownNow()
+        }
+    }
+
+    private const val MOST_NAMES = 8
+    private const val FIND_SECONDS = 8L
 }

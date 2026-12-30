@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [network, restore, restore-offsite, lock, lock-update, behind, faults1, faults2, rotate, rekey, rekey-missed, linked]
+        part: [network, restore, restore-offsite, lock, lock-update, behind, faults1, faults2, rotate, rekey, rekey-missed, linked, renamed]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

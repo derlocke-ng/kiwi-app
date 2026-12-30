@@ -52,6 +52,9 @@ enum class Problem {
     /** Nothing answers at the control node's address. */
     NoAnswer,
 
+    /** The network knows the control page by another name now, which this phone could not find ([PageAddress.find]). */
+    AddressGone,
+
     /** Something answers, but the connection could not be secured: the certificate is not the fleet's, or not for this name. */
     NotTrusted,
 

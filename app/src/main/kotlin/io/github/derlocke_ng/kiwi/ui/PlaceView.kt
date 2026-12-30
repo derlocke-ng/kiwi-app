@@ -303,7 +303,7 @@ internal fun BoxedList(modifier: Modifier = Modifier, content: @Composable () ->
 }
 
 @Composable
-private fun RowLine() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+internal fun RowLine() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
 @Composable
 private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = null) {
@@ -332,9 +332,16 @@ internal class Anchor(val name: String, val at: (y: Float) -> Unit)
 
 internal val LocalAnchor = androidx.compose.runtime.staticCompositionLocalOf<Anchor?> { null }
 
-private fun Modifier.anchored(name: String, anchor: Anchor?): Modifier =
-    if (anchor == null || name.isEmpty() || name != anchor.name) this
-    else onGloballyPositioned { anchor.at(it.positionInRoot().y) }
+/** Where it stands is kept too: asked for again (its button tapped a second time) nothing moves, so nothing would say it. */
+@Composable
+internal fun Modifier.anchored(name: String, anchor: Anchor?): Modifier {
+    if (name.isEmpty()) return this
+    val here = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    androidx.compose.runtime.LaunchedEffect(anchor) {
+        if (name == anchor?.name) here[0]?.takeIf { it.isAttached }?.let { anchor.at(it.positionInRoot().y) }
+    }
+    return onGloballyPositioned { here[0] = it; if (name == anchor?.name) anchor.at(it.positionInRoot().y) }
+}
 
 /** A row the page would leave out: a button row, or a row that is only its action, where the page has no way; a hidden field. */
 private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =

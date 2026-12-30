@@ -1,8 +1,8 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.449.0}
-IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.450.0}
+IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
 N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -75,7 +75,14 @@ master_named() {
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
 # names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+# renamed "NAMES THE NETWORK KNOWS" NAME...: the control page is called the first NAME from now on, its certificate has all of them; what the LAN's DNS
+# still leads to it is said apart, as a former name ends in the DNS and in the certificate at its own time
+renamed_to() {
+  local known=$1; shift
+  net rename "$@" && node $NEW && net login >/dev/null && { $P rm -f kiwi-dns >/dev/null 2>&1; PAGES="$known" lan_names; } || { echo "HARNESS the page was not renamed"; return 1; }
+  sleep 2
+}
 
 # another network, linked with this one: its own CA, one service, and what this network's registry says of it
 mango() {

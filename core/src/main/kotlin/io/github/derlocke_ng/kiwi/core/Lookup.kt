@@ -36,9 +36,23 @@ class Lookup(
     private val ask: (name: String, server: InetAddress) -> List<InetAddress> = { name, server -> DnsQuery.addresses(name, server) },
     /** Where a name is also reached: the control node at its LAN address (kiwi-server 711). */
     val beside: Beside = Beside(),
+    private val noSuch: (name: String, server: InetAddress) -> Boolean = { name, server -> DnsQuery.noSuch(name, server) },
 ) : Dns {
+    /** The same lookup for the control page's possible new name [name]: at home it is reached where [was], its name before, is. */
+    internal fun alsoFor(was: String, name: String): Lookup {
+        val there = beside.addresses[was.lowercase().trimEnd('.')].orEmpty()
+        val also = Beside().apply { sockets = beside.sockets; addresses = if (there.isEmpty()) emptyMap() else mapOf(name.lowercase().trimEnd('.') to there) }
+        return Lookup(own, servers, networkFirst, ask, also, noSuch)
+    }
+
+    /**
+     * Whether a DNS server inside a network says that there is no [name] ("no such name", not: no answer). Only for a phone that is on the
+     * network: any other DNS server says so of every private name. Blocks, a few seconds at most.
+     */
+    fun gone(name: String): Boolean = servers().filter { it.isInside() }.any { server -> runCatching { noSuch(name, server) }.getOrDefault(false) }
+
     /** The same lookup, asking the networks' DNS servers first. */
-    fun networkFirst(): Lookup = Lookup(own, servers, true, ask, beside)
+    fun networkFirst(): Lookup = Lookup(own, servers, true, ask, beside, noSuch)
 
     /**
      * The name's addresses, then those it is also reached at: OkHttp tries them in order, so the LAN address
@@ -182,7 +196,17 @@ internal object DnsQuery {
         from: InetAddress? = null,
         timeout: Int = TIMEOUT_MS,
         bind: (DatagramSocket) -> Unit = {},
-    ): List<InetAddress> {
+    ): List<InetAddress> = asked(name, server, port, from, timeout, bind) { id, packet -> answers(id, name, packet) } ?: emptyList()
+
+    /** Whether [server] says that the name does not exist (NXDOMAIN); any other answer, or none, is no such word. */
+    fun noSuch(name: String, server: InetAddress, port: Int = 53): Boolean =
+        asked(name, server, port, null, TIMEOUT_MS, {}) { id, packet ->
+            packet.size >= 4 && (packet[0].toInt() and 0xff shl 8 or (packet[1].toInt() and 0xff)) == id && packet[2].toInt() and 0x80 != 0 && packet[3].toInt() and 0x0f == 3
+        } ?: false
+
+    private fun <T> asked(
+        name: String, server: InetAddress, port: Int, from: InetAddress?, timeout: Int, bind: (DatagramSocket) -> Unit, read: (id: Int, packet: ByteArray) -> T,
+    ): T? {
         val id = SecureRandom().nextInt(0x10000)
         val question = question(id, name)
         (if (from != null) DatagramSocket(0, from) else DatagramSocket()).use { socket ->
@@ -192,8 +216,8 @@ internal object DnsQuery {
             val packet = DatagramPacket(ByteArray(1500), 1500)
             socket.receive(packet)
             // only what the server we asked sent counts
-            if (packet.address != server || packet.port != port) return emptyList()
-            return answers(id, name, packet.data.copyOf(packet.length))
+            if (packet.address != server || packet.port != port) return null
+            return read(id, packet.data.copyOf(packet.length))
         }
     }
 

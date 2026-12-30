@@ -36,7 +36,7 @@ join() {
   adb install "$1" >/dev/null || return 1
   quiet_notes
   local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
-  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
+  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://${JOINS_AT:-control.papaya.home}/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
   # (what opens Kiwi is chosen first)
   U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
@@ -240,6 +240,13 @@ follows() {
 }
 opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Password or PIN" 40 && U edit 0 "$LOCK" && U tap Unlock; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# renamed: the control page gets another name (the owner's phone stood outside for good, 30 Dec 2026)
+kept_page() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'; }
+page_is() { local b=$SECONDS; until [ "$(kept_page)" = "https://$1" ]; do [ $((SECONDS - b)) -gt "${2:-60}" ] && { say "      kept: $(kept_page)"; return 1; }; sleep 2; done; say "      at its new name after $((SECONDS - b)) s"; }
+was_off() { closed && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5; }
+goes_along() { closed && renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now && page_is page.papaya.home; }
+finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
+nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
 announced() {
@@ -302,6 +309,19 @@ machine_menu() {
   if U has "On its disk"; then adb shell input keyevent 4; sleep 2; return 0; fi
   U has "Remove cobbler?" || return 1
   U tap Cancel; sleep 1
+}
+
+# Logins… on a machine's Services shows them there, twice, each password behind its Show (the button did nothing until 30 Dec 2026)
+machine_logins() {
+  # (the service has the same name above, among what can be opened: its note is only in the list of logins)
+  local note="asks for the password only" what="Showing them is logged"
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; until_seen "$what" 20 || { say "      no part for logins"; return 1; }
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… shows none"; return 1; }
+  U has "••••••••" || { say "      a password is not hidden"; return 1; }
+  U tap Show; sleep 1; ! U has "••••••••" || { say "      Show does not show it"; return 1; }
+  U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
+  adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
 }
 
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
@@ -543,6 +563,7 @@ if [ "$2" = behind ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
+  check "a machine's logins, where Logins… leads" machine_logins
   check "recent apps show nothing of Kiwi" no_picture
   check "what Kiwi copied goes as it locks" secret_goes
   check "what another app copied stays" others_stay
@@ -568,6 +589,16 @@ if [ "$2" = rotate ]; then
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
+  ended
+fi
+if [ "$2" = renamed ]; then
+  JOINS_AT=control.fig.papaya.home; renamed_to $JOINS_AT $JOINS_AT || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "the page's name changed while the phone was off: unlocking is enough" was_off
+  check "a closed Kiwi goes along while the former name still answers" goes_along
+  check "a closed Kiwi finds the page where the former name is gone" finds_it
+  check "a name nobody could guess: Kiwi says that the address is not known" nowhere
   ended
 fi
 if [ "$2" = linked ]; then
