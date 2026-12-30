@@ -29,6 +29,9 @@ object Spare {
     private const val CONTROL = "https://control."
     private const val OTHER = "https://control-spare."
 
+    /** Whether [url] is by the spare's name. */
+    internal fun isSpares(url: String): Boolean = url.startsWith(OTHER)
+
     /** The other of the two names for the page at [url]; null where it is none of them (a first machine's address). */
     fun other(url: String): String? = when {
         url.startsWith(CONTROL) -> OTHER + url.removePrefix(CONTROL)
