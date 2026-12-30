@@ -651,6 +651,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 },
                 openUri = { inApp.openUri(it) },
+                page = openPage,
                 job = toJob,
                 busy = model.placeBusy,
                 fetch = { name -> model.fetchMedia(name) },

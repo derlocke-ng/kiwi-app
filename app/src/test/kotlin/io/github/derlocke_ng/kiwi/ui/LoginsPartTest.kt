@@ -86,4 +86,22 @@ class LoginsPartTest {
         assertEquals(listOf(true), asked)
         compose.onNodeWithText("Files (Nextcloud)").assertIsDisplayed()
     }
+
+    @Test
+    fun `a part of a newer page that Kiwi does not know is a row to the page itself, and the known ones are not`() {
+        val page = mutableListOf<String>()
+        val drawn = mutableListOf<String>()
+        val place = Places.of(
+            Json.parseToJsonElement(
+                """{"acts": {}, "place": {"key": "x", "title": "X", "sub": "", "parts": [{"kind": "slot", "name": "tides", "title": "Tides", "data": []},
+                {"kind": "slot", "name": "extras", "data": []}, {"kind": "slot", "name": "details", "data": []}]}}""",
+            ) as JsonObject,
+        )
+        val ways = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {}, page = { page += it })
+        compose.setContent { PlaceScreen("/x", Shown(value = place), {}, ways, slot = { name, _ -> if (name !in drawn) drawn += name }) }
+        compose.onNodeWithText("Tides").performClick()
+        assertEquals(listOf("/x"), page)
+        assertEquals(listOf("extras", "details"), drawn)
+        compose.onAllNodesWithText("Kiwi does not show this part", substring = true).assertCountEquals(1)
+    }
 }

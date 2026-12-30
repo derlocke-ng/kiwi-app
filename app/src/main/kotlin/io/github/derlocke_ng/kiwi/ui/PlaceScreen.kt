@@ -51,6 +51,8 @@ internal class PlaceWays(
     val save: (path: String) -> Unit = {},
     /** A big file of the download act (a board's image): into Downloads, resumed and checked. */
     val fetchFile: (Act.Fetch) -> Unit = {},
+    /** The control page itself at a path, for what Kiwi does not draw ([PlaceSlots.onThePage]). */
+    val page: (path: String) -> Unit = {},
 )
 
 /**
@@ -167,7 +169,7 @@ internal fun PlaceScreen(
         // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
         has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
-        slot = slot,
+        slot = { name, part -> if (PlaceSlots.onThePage(name)) OnThePage(name, part.s("title")) { ways.page(path) } else slot(name, part) },
         busy = ways.busy,
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },

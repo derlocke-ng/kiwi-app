@@ -555,11 +555,12 @@ class PicturesTest {
 
     /** The page's Sign SSH key on Controllers, and the QR code of Use this network. */
     @Test
-    @Config(qualifiers = "w411dp-h900dp-420dpi")
+    @Config(qualifiers = "w411dp-h800dp-420dpi")
     fun placeSlots() = picture("place-slots", dark = true) {
         androidx.compose.foundation.layout.Column {
             SshSignPart("Sign SSH key", io.github.derlocke_ng.kiwi.KeysShown()) { _, _ -> }
             Qr("https://status.papaya.home/#use=ab12CD")
+            OnThePage("switch", "") {}
         }
     }
 

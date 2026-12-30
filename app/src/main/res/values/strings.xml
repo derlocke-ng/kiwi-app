@@ -192,6 +192,8 @@
     <string name="settings_cleared">Cleared when saved.</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_keep">Keep</string>
+    <string name="part_on_the_page">More on the control page</string>
+    <string name="part_on_the_page_what">Kiwi does not show this part. Opens the page.</string>
     <string name="settings_on_the_page">Changed on the control page.</string>
     <string name="settings_saved">Saved: %1$d.</string>
     <string name="settings_not_saved">Not saved: see the marked settings.</string>

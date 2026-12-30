@@ -92,8 +92,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   the page may have by now are tried (`find`: `control.` and `control-spare.` under each domain above), each checked as the page itself, at the
   LAN address as well. Not found: `Problem.AddressGone`, never "does not answer". What is kept by the address goes along (`PageMoved`): put a new
   such thing there. The trial's part `renamed` renames the control page for real.
-- **A slot of a place is Kiwi's to draw** (`PlaceSlots`, `placeSlot` in `KiwiApp`): one it does not know is left out, and a button that leads to it does nothing
-  (Logins… until 30 Dec 2026). Each is in one of `PlaceSlots`' lists; the trial (`net.py ways`) fails on a new one.
+- **A slot of a place is Kiwi's to draw** (`PlaceSlots`, `placeSlot` in `KiwiApp`): one it does not know is a row
+  that opens the page itself (left out until 30 Dec 2026, so that Logins… did nothing). Each is in one of `PlaceSlots`' lists; the trial (`net.py ways`) fails on a new one.
 - **What goes on right now is one line under the header bar** (`NowBar`; the owner, 19 Dec 2026): a planned restart
   (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
   neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
