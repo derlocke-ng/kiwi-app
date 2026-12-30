@@ -5066,6 +5066,40 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The control page's address typed by hand on the lock screen, where Kiwi did not find it: null while none is asked for. */
+    data class AddressAsked(val busy: Boolean = false, val wrong: Boolean = false)
+
+    var addressAsked: AddressAsked? by mutableStateOf(null)
+        private set
+
+    fun askAddress(asking: Boolean) {
+        if (addressAsked?.busy != true) addressAsked = if (asking && session is Session.Locked) AddressAsked() else null
+    }
+
+    /**
+     * [text] taken as the control page's address where the control node in charge answers there with a certificate of this network's CA. No lock is asked
+     * for: nothing is trusted here that was not before, and Kiwi stays locked.
+     */
+    fun takeAddress(text: String) {
+        val now = session as? Session.Locked ?: return
+        if (addressAsked == null || addressAsked?.busy == true) return
+        val to = PageAddress.typed(text)
+        addressAsked = AddressAsked(busy = to != null, wrong = to == null)
+        if (to == null) return
+        viewModelScope.launch {
+            val me = now.membership
+            val moved = io {
+                me.copy(url = to, next = null).takeIf { PageAddress.answers(to, me, lookup) && (to == me.url || phone.pageMoved(me.url, it)) }?.also { addressMoved(me, it) }
+            }
+            if (moved == null) {
+                addressAsked = AddressAsked(wrong = true)
+                return@launch
+            }
+            addressAsked = null
+            (session as? Session.Locked)?.let { session = it.copy(membership = moved, problem = null, detail = null) }
+        }
+    }
+
     /** The page has another name by now, and the phone is in there. */
     private suspend fun awayMoved(now: Session.Away, lost: Boolean): Boolean {
         val got = runCatching { io { movedLogin(now.membership, now.key, now.locks, lost) } }.getOrNull() ?: return false

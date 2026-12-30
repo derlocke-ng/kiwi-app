@@ -1777,6 +1777,9 @@ class PicturesTest {
 
     /** The control page has another name, and the phone did not find it. */
     @Test
+    fun lockedAddressTyped() = screen("locked-address-typed") { AddressDialog(io.github.derlocke_ng.kiwi.SessionViewModel.AddressAsked(wrong = true), {}) {} }
+
+    @Test
     fun lockedAddressGone() = picture("locked-address-gone", content = lockScreen(setOf(Lock.Password), problem = Problem.AddressGone))
 
     @Test

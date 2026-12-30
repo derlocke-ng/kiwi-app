@@ -160,4 +160,13 @@ class PageAddressTest {
         assertTrue(at("9.9.9.9", "10.8.0.1").gone("control.kiwi.test"))
         assertEquals(listOf("10.8.0.1"), asked)
     }
+
+    @Test
+    fun `an address is taken as a person types it`() {
+        for (typed in listOf("control.papaya.home", " https://Control.papaya.home/ ", "https://control.papaya.home/hosts/quince?tab=services", "http://control.papaya.home")) {
+            assertEquals(typed, "https://control.papaya.home", PageAddress.typed(typed))
+        }
+        assertEquals("https://control.papaya.home:8443", PageAddress.typed("control.papaya.home:8443"))
+        listOf("", "papaya", "a b.home", "someone@control.papaya.home", "control..home:x", "-control.home").forEach { assertNull(it, PageAddress.typed(it)) }
+    }
 }

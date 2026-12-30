@@ -112,6 +112,13 @@ object PageAddress {
         }
     }
 
+    /** An address as a person types it: `control.papaya.home`, with or without `https://` and what stands behind the name; null: none. */
+    fun typed(text: String): String? {
+        val bare = text.trim().removePrefix("https://").removePrefix("http://").substringBefore('/').lowercase()
+        if (!Regex("[a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?(:[0-9]{1,5})?").matches(bare) || '.' !in bare) return null
+        return of("https://$bare")
+    }
+
     private const val MOST_NAMES = 8
     private const val FIND_SECONDS = 8L
 }
