@@ -505,19 +505,22 @@ internal fun AddressDialog(asked: SessionViewModel.AddressAsked, onTake: (String
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.address_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.address_what))
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth(), enabled = !asked.busy, singleLine = true,
-                    label = { Text(stringResource(R.string.address_label)) }, placeholder = { Text("control.example.home") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                )
-                if (asked.wrong) Text(stringResource(R.string.address_wrong), color = MaterialTheme.colorScheme.error)
-                if (asked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-        },
+        text = { AddressForm(asked, text) { text = it } },
         confirmButton = { androidx.compose.material3.Button(onClick = { onTake(text) }, enabled = !asked.busy && text.isNotBlank()) { Text(stringResource(R.string.address_take)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss, enabled = !asked.busy) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+internal fun AddressForm(asked: SessionViewModel.AddressAsked, text: String, onText: (String) -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.address_what))
+        OutlinedTextField(
+            value = text, onValueChange = onText, modifier = Modifier.fillMaxWidth(), enabled = !asked.busy, singleLine = true,
+            label = { Text(stringResource(R.string.address_label)) }, placeholder = { Text("control.example.home") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        )
+        if (asked.wrong) Text(stringResource(R.string.address_wrong), color = MaterialTheme.colorScheme.error)
+        if (asked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
 }
