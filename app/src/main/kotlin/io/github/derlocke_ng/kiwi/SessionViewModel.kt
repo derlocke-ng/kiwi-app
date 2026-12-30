@@ -3950,6 +3950,79 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    // ---- the network password and the recovery key both lost (core's CredentialReset) ----
+
+    /** How the credential reset stands. */
+    var reset: Shown<io.github.derlocke_ng.kiwi.core.ResetSeen> by mutableStateOf(Shown())
+        private set
+
+    /** The new recovery key while both are set: "key" shown, "both" (perhaps in place), "done". In memory only while its screen is open. */
+    var bothLost: RekeyShown by mutableStateOf(RekeyShown())
+        private set
+
+    fun readReset() = resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.read(it) ?: throw KiwiException(Problem.OldControlNode) }
+
+    fun askReset() = resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.ask(it) }
+
+    fun confirmReset() {
+        val seen = reset.value ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.confirm(it, seen) }
+    }
+
+    fun stopReset() {
+        val seen = reset.value ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.stop(it, seen) }
+    }
+
+    private fun resetDo(step: (ControlApi) -> io.github.derlocke_ng.kiwi.core.ResetSeen) {
+        val now = session as? Session.In ?: return
+        if (reset.loading) return
+        reset = reset.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val shown = try {
+                Shown(value = io { step(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                reset.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) reset = shown
+        }
+    }
+
+    fun bothLostShowKey() {
+        // its kind is the store's: not known, no key is made
+        val kind = storeKeys.value ?: return
+        if (session !is Session.In || bothLost.busy) return
+        bothLost = RekeyShown(step = "key", recovery = AgeKey.new(combined = kind.combined).secret)
+    }
+
+    fun bothLostClosed() {
+        bothLost = RekeyShown()
+        reset = Shown()
+    }
+
+    fun bothLostFinish(typed: String, password: String) {
+        val now = session as? Session.In ?: return
+        val secret = bothLost.recovery ?: return
+        if (bothLost.busy || !Rekey.typedRight(secret, typed)) return
+        bothLost = bothLost.copy(busy = true, said = null, problem = null)
+        viewModelScope.launch {
+            val shown = try {
+                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret)) }) {
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.Done -> RekeyShown(step = "done")
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.Both -> RekeyShown(step = "both", said = end.said)
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.NotDone -> bothLost.copy(busy = false, said = end.said)
+                    // no answer: they may be in place
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.NotKnown -> RekeyShown(step = "both")
+                }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                bothLost.copy(busy = false, problem = e.told(), said = e.detail)
+            }
+            if (stillIn(now) && bothLost.recovery == secret) bothLost = shown
+        }
+    }
+
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
 
@@ -4512,6 +4585,8 @@ class SessionViewModel @JvmOverloads constructor(
         storeProblem = null
         forgotten = RekeyShown()
         newRecovery = RekeyShown()
+        bothLost = RekeyShown()
+        reset = Shown()
         overview = null
         table = Shown()
         tableQuery = ""

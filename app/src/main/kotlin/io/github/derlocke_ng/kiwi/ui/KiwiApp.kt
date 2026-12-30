@@ -566,7 +566,13 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onForgot = { model.askForgotten(true) },
                 )
             }
-            if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
+            if (model.forgotten.step.isNotEmpty()) {
+                ForgottenPasswordDialog(model.forgotten, model::newPassword, onNoKey = {
+                    model.askForgotten(false)
+                    model.askStore(false)
+                    navController.navigate("${Destination.More.route}/both-lost") { launchSingleTop = true }
+                }) { model.askForgotten(false) }
+            }
             model.oldPhone?.let { OldPhoneDialog(it, model::oldPhoneAnswered) }
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
@@ -1308,6 +1314,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.newRecoveryClosed() } }
                     androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }
                     NewRecoveryScreen(model.newRecovery, model.storeKeys, model::newRecoveryShow, model::newRecoveryTake) { navController.popIfOn(entry) }
+                }
+                composable("${Destination.More.route}/both-lost") { entry ->
+                    // the recovery key goes from memory when the screen is left
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.bothLostClosed() } }
+                    // (the store opened from here, or the wait over: looked at again)
+                    LaunchedEffect(model.storeClosed) {
+                        if (model.storeKeys.value == null) model.readStore()
+                        while (true) { model.readReset(); kotlinx.coroutines.delay(60_000) }
+                    }
+                    BothLostScreen(
+                        model.reset, model.bothLost,
+                        BothLostWays(model::askReset, model::confirmReset, model::stopReset, { model.askStore(true) }, model::bothLostShowKey, model::bothLostFinish) { navController.popIfOn(entry) },
+                    )
                 }
                 composable("${Destination.More.route}/rekey") { entry ->
                     androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }

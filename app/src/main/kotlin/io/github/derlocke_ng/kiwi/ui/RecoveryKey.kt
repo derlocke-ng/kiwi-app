@@ -36,7 +36,7 @@ import io.github.derlocke_ng.kiwi.core.StoreKeys
 
 /** The forgotten network password: the recovery key, and a new one typed twice. */
 @Composable
-internal fun ForgottenPasswordDialog(asked: RekeyShown, onSet: (recovery: String, new: String) -> Unit, onDismiss: () -> Unit) {
+internal fun ForgottenPasswordDialog(asked: RekeyShown, onSet: (recovery: String, new: String) -> Unit, onNoKey: (() -> Unit)? = null, onDismiss: () -> Unit) {
     KeepOutOfScreenshots()
     var recovery by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
@@ -47,6 +47,8 @@ internal fun ForgottenPasswordDialog(asked: RekeyShown, onSet: (recovery: String
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ForgottenPasswordForm(asked, recovery, { recovery = it }, new, { new = it }, again) { again = it }
+                // both lost: another way, which takes a day
+                onNoKey?.let { OutlinedButton(onClick = it, enabled = !asked.busy) { Text(stringResource(R.string.both_lost_no_key)) } }
             }
         },
         confirmButton = {
