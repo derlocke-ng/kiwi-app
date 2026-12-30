@@ -95,7 +95,8 @@ internal fun BothLostScreen(reset: Shown<ResetSeen>, made: RekeyShown, ways: Bot
         }
         if (seen.state != "none" && secret == null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if ("confirm" in seen.can) Button(onClick = { asking = R.string.both_lost_confirm_sure to ways.confirm }, enabled = !busy) { Text(stringResource(R.string.both_lost_confirm)) }
+                // (no louder than Stop: whoever did not expect this is not led to say yes)
+                if ("confirm" in seen.can) OutlinedButton(onClick = { asking = R.string.both_lost_confirm_sure to ways.confirm }, enabled = !busy) { Text(stringResource(R.string.both_lost_confirm)) }
                 // nothing is asked before Stop: whoever did not ask for it ends it at once, as on the page
                 if ("stop" in seen.can) OutlinedButton(onClick = ways.stop, enabled = !busy) { Text(stringResource(R.string.both_lost_stop), color = MaterialTheme.colorScheme.error) }
             }
