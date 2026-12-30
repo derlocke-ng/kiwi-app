@@ -43,17 +43,40 @@ class CredentialResetTest {
     fun `finishing sends no secret but the new password, and says how it ended`() = with { node, api ->
         val at = "/api/credential-reset/finish"
         val recovery = AgeKey.new()
+        val own = AgeKey.new()
         fun end(code: Int, body: String): Recovery.End {
             node.answerAs[at] = code to body
-            return CredentialReset.finish(api, "a new long password", recovery)
+            return CredentialReset.finish(api, "a new long password", recovery, own)
         }
         assertEquals(Recovery.End.Done, end(200, """{"state": "none", "can": [], "closed": false}"""))
         val sent = node.bodies[at].orEmpty()
         assertTrue(recovery.public in sent && Rekey.copyKey(recovery.secret) in sent)
-        assertFalse("the recovery key stays on the phone", recovery.secret in sent || "\"key\"" in sent)
+        assertFalse("the recovery key stays on the phone, and so does its own while the store is open", recovery.secret in sent || own.secret in sent)
         assertEquals(Recovery.End.NotDone("the credential reset still waits: nothing changed"), end(409, """{"error": "the credential reset still waits: nothing changed"}"""))
         assertEquals(Recovery.End.Both("the disk failed"), end(409, """{"error": "the disk failed", "begun": true}"""))
         assertEquals(Recovery.End.NotKnown, end(500, "{}"))
-        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery) }
+        assertThrows(IllegalArgumentException::class.java) { CredentialReset.finish(api, "short", recovery, own) }
+    }
+
+    @Test
+    fun `with the store closed the phone's own key goes along, only after the control node said so`() = with { node, api ->
+        val own = AgeKey.new()
+        val recovery = AgeKey.new()
+        node.answerAs["/api/credential-reset"] = 409 to """{"error": "the secret store is closed: this controller's key opens it", "closed": true}"""
+        assertThrows(KiwiException::class.java) { CredentialReset.ask(api, own) }
+        assertEquals("""{"key":"${own.secret}"}""", node.bodies["/api/credential-reset"])
+        node.answerAs["/api/credential-reset/finish"] = 409 to """{"error": "the secret store is closed", "closed": true}"""
+        assertEquals(Problem.StoreClosed, assertThrows(KiwiException::class.java) { CredentialReset.finish(api, "a new long password", recovery, own) }.problem)
+        val sent = node.bodies["/api/credential-reset/finish"].orEmpty()
+        assertTrue(own.secret in sent && recovery.public in sent)
+        assertFalse(recovery.secret in sent)
+        // refused for another reason: no key
+        node.answerAs["/api/credential-reset"] = 409 to """{"error": "a credential reset is under way"}"""
+        assertThrows(KiwiException::class.java) { CredentialReset.ask(api, own) }
+        assertEquals("{}", node.bodies["/api/credential-reset"])
+        // stopping never takes it
+        node.answerAs["/api/credential-reset/stop"] = 409 to """{"error": "closed", "closed": true}"""
+        assertThrows(KiwiException::class.java) { CredentialReset.stop(api, ResetSeen("waiting", setOf("stop"), true, 24, "pixel", at = 1)) }
+        assertFalse("key" in node.bodies["/api/credential-reset/stop"].orEmpty())
     }
 }

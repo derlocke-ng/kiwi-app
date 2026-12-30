@@ -36,7 +36,6 @@ internal class BothLostWays(
     val ask: () -> Unit = {},
     val confirm: () -> Unit = {},
     val stop: () -> Unit = {},
-    val openStore: () -> Unit = {},
     val showKey: () -> Unit = {},
     val finish: (typed: String, password: String) -> Unit = { _, _ -> },
     val done: () -> Unit = {},
@@ -68,22 +67,20 @@ internal fun BothLostScreen(reset: Shown<ResetSeen>, made: RekeyShown, ways: Bot
         val seen = reset.value ?: return@Column
         when {
             // the phone that asked sets both, once nobody has to be waited for any more
-            "finish" in seen.can && !seen.closed && secret != null -> SetBoth(secret, made, ways.finish)
-            "finish" in seen.can && !seen.closed -> {
+            "finish" in seen.can && secret != null -> SetBoth(secret, made, ways.finish)
+            "finish" in seen.can -> {
                 Head(if (seen.begun) R.string.both_lost_perhaps else R.string.both_lost_ready)
                 Soft(stringResource(R.string.both_lost_ready_what))
+                if (seen.closed) Soft(stringResource(R.string.both_lost_closed))
                 Button(onClick = ways.showKey, enabled = !busy) { Text(stringResource(R.string.rekey_show_key)) }
             }
             // its admins log in with accounts
             seen.state == "none" && "ask" !in seen.can && seen.why == "no-password" -> Soft(stringResource(R.string.both_lost_none))
             seen.state == "none" && "ask" !in seen.can -> Soft(stringResource(R.string.both_lost_admins))
-            seen.closed && ("finish" in seen.can || "ask" in seen.can) -> {
-                Soft(stringResource(R.string.both_lost_closed))
-                Button(onClick = ways.openStore, enabled = !busy) { Text(stringResource(R.string.store_closed_open)) }
-            }
             seen.state == "none" -> {
                 Text(stringResource(R.string.both_lost_what))
                 Soft(stringResource(R.string.both_lost_waits))
+                if (seen.closed) Soft(stringResource(R.string.both_lost_closed))
                 Button(onClick = { asking = R.string.both_lost_ask_sure to ways.ask }, enabled = !busy) { Text(stringResource(R.string.both_lost_ask)) }
             }
             else -> {

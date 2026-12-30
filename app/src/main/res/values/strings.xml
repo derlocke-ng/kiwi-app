@@ -1430,7 +1430,7 @@
     <string name="both_lost_ask">Ask for new ones…</string>
     <string name="both_lost_ask_sure">Ask for new ones? Every admin is told and can stop it for 24 hours.</string>
     <string name="both_lost_admins">Only an admin\'s phone or computer can ask for new ones.</string>
-    <string name="both_lost_closed">The secret store is closed. Open it first.</string>
+    <string name="both_lost_closed">The secret store is closed. This phone sends its key to open it.</string>
     <string name="both_lost_mine">This phone asked for new ones.</string>
     <string name="both_lost_theirs">%1$s asked for a new password and recovery key, on %2$s.</string>
     <string name="both_lost_not_you">Not one of you? Stop it, then remove that controller.</string>

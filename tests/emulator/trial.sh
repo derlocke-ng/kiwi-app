@@ -371,11 +371,13 @@ reset_stopped() {
   net reset confirm >/dev/null 2>&1 && { say "      a new controller confirmed it"; return 1; }
   net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
 }
-# with the store closed the phone opens that first, by its own key: nothing is asked for before
+# with the store closed nobody has a password to open it: asking works all the same, by the phone's own key, and leaves it closed
 reset_closed() {
-  net ask POST /api/store/close '{}' >/dev/null; until_seen "The secret store is closed" 90 && ! U has "Ask for new ones…" || return 1
-  U shot reset-closed; U tap "Open secret store" -1; until_seen "Ask for new ones…" 60
+  net ask POST /api/store/close '{}' >/dev/null; until_seen "This phone sends its key to open it" 90 || return 1
+  U shot reset-closed; reset_asks || return 1; store_closed || { say "      asking opened the store"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
 }
+store_closed() { net ask GET /healthz | grep -q '"locked": *true'; }
 # another admin's controller of long standing confirms it: ready at once
 reset_confirmed() {
   echo 950400 > "$W/io/ahead"; sleep 3; reset_asks || return 1; U has "Ready. Set both" && return 1
@@ -690,9 +692,9 @@ if [ "$2" = both-lost ]; then
   U has "Open secret store" && store_after_update
   check "the phone asks for a new password and recovery key" reset_asks
   check "another controller stops it, and the phone sees that" reset_stopped
-  check "a closed secret store is opened first, by the phone's own key" reset_closed
+  check "with the secret store closed it asks all the same, by its own key" reset_closed
   check "asked again, it is ready after its 24 hours and not before" reset_waited
-  check "the phone sets both" reset_sets
+  check "the phone sets both, and opens the closed store with it" reset_sets
   check "the old ones are refused, the new ones count" old_refused
   check "another admin confirms, and it is ready at once" reset_confirmed
   ended

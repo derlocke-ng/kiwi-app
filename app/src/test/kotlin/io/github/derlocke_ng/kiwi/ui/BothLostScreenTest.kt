@@ -29,7 +29,7 @@ class BothLostScreenTest {
     val compose = createComposeRule()
 
     private val did = mutableListOf<String>()
-    private val ways = BothLostWays({ did += "ask" }, { did += "confirm" }, { did += "stop" }, { did += "open" }, { did += "key" }, { _, _ -> did += "finish" }, { did += "done" })
+    private val ways = BothLostWays({ did += "ask" }, { did += "confirm" }, { did += "stop" }, { did += "key" }, { _, _ -> did += "finish" }, { did += "done" })
     private var seen by mutableStateOf(ResetSeen("none", emptySet(), false, 24))
     private var made by mutableStateOf(RekeyShown())
 
@@ -50,11 +50,12 @@ class BothLostScreenTest {
         assertEquals(emptyList<String>(), did)
         compose.onNodeWithText("Yes").performClick()
         assertEquals(listOf("ask"), did)
-        // a closed store first, or this phone's own key would have to be sent
+        // nobody has a password to open a closed store with: asked all the same, and it says that this phone's key is sent
+        none("sends its key")
         seen = seen.copy(closed = true)
-        none("Ask for new ones")
-        compose.onNodeWithText("Open secret store").performClick()
-        assertEquals(listOf("ask", "open"), did)
+        compose.onNodeWithText("This phone sends its key to open it", substring = true).assertExists()
+        none("Open secret store")
+        compose.onNodeWithText("Ask for new ones…").assertExists()
     }
 
     @Test

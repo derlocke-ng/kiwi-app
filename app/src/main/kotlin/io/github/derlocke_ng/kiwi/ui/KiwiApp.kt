@@ -1329,7 +1329,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                     BothLostScreen(
                         model.reset, model.bothLost,
-                        BothLostWays(model::askReset, model::confirmReset, model::stopReset, { model.askStore(true) }, model::bothLostShowKey, model::bothLostFinish) { navController.popIfOn(entry) },
+                        BothLostWays(model::askReset, model::confirmReset, model::stopReset, model::bothLostShowKey, model::bothLostFinish) { navController.popIfOn(entry) },
                     )
                 }
                 composable("${Destination.More.route}/rekey") { entry ->

@@ -3962,7 +3962,10 @@ class SessionViewModel @JvmOverloads constructor(
 
     fun readReset() = resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.read(it) ?: throw KiwiException(Problem.OldControlNode) }
 
-    fun askReset() = resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.ask(it) }
+    fun askReset() {
+        val own = (session as? Session.In)?.key ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.ask(it, own) }
+    }
 
     fun confirmReset() {
         val seen = reset.value ?: return
@@ -4008,7 +4011,7 @@ class SessionViewModel @JvmOverloads constructor(
         bothLost = bothLost.copy(busy = true, said = null, problem = null)
         viewModelScope.launch {
             val shown = try {
-                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret)) }) {
+                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret), now.key) }) {
                     io.github.derlocke_ng.kiwi.core.Recovery.End.Done -> RekeyShown(step = "done")
                     is io.github.derlocke_ng.kiwi.core.Recovery.End.Both -> RekeyShown(step = "both", said = end.said)
                     is io.github.derlocke_ng.kiwi.core.Recovery.End.NotDone -> bothLost.copy(busy = false, said = end.said)

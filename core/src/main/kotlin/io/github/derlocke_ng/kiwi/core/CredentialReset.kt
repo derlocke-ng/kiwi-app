@@ -8,7 +8,7 @@ import kotlinx.serialization.json.longOrNull
 data class ResetSeen(
     val state: String,
     val can: Set<String>,
-    /** The secret store is closed: it is opened first, so that no key of this phone has to be sent. */
+    /** The secret store is closed: asking and finishing take this phone's own key, which opens it (there is no password to open it with). */
     val closed: Boolean,
     val hours: Int,
     val by: String = "",
@@ -27,6 +27,9 @@ data class ResetSeen(
  * The network password and the recovery key are both lost, and this phone is an admin's controller (kiwi-server, `docs/control-reference.md`;
  * `/api/credential-reset`). It asks; for a day everybody who manages the network is told and can stop it, or a second admin confirms. Then this
  * phone, and no other, sets both anew: the recovery key is made here, and only its public half and its copy key are sent.
+ *
+ * With the secret store closed nobody has a password to open it: the control node then takes the phone's own secret key for the one step
+ * (kiwi-server's `docs/design/controllers.md`, "Closed store"). It is sent only after the control node said `closed`, and only here.
  */
 object CredentialReset {
     /** How it stands; null: a control node from before it. */
@@ -40,17 +43,26 @@ object CredentialReset {
         }
     }
 
-    fun ask(api: ControlApi): ResetSeen = step(api, "", JsonObject(emptyMap()))
+    /** [own]: this phone's key, sent only where the store is closed. */
+    fun ask(api: ControlApi, own: AgeKey): ResetSeen = seen(post(api, "", JsonObject(emptyMap()), own))
 
     /** [seen]: the request that was shown, and no other that came in its place. */
-    fun confirm(api: ControlApi, seen: ResetSeen): ResetSeen = step(api, "/confirm", which(seen))
+    fun confirm(api: ControlApi, seen: ResetSeen): ResetSeen = seen(post(api, "/confirm", which(seen)))
 
-    fun stop(api: ControlApi, seen: ResetSeen): ResetSeen = step(api, "/stop", which(seen))
+    fun stop(api: ControlApi, seen: ResetSeen): ResetSeen = seen(post(api, "/stop", which(seen)))
 
     private fun which(seen: ResetSeen) = JsonObject(mapOf("by" to JsonPrimitive(seen.by), "at" to JsonPrimitive(seen.at)))
 
-    private fun step(api: ControlApi, what: String, body: JsonObject): ResetSeen {
-        val answer = api.call("POST", "/api/credential-reset$what", body, readSeconds = 60)
+    private fun post(api: ControlApi, what: String, body: JsonObject, own: AgeKey? = null): Answer {
+        try {
+            return api.call("POST", "/api/credential-reset$what", body, readSeconds = 120, once = true)
+        } catch (e: KiwiException) {
+            if (own == null || e.problem != Problem.StoreClosed) throw e
+        }
+        return api.call("POST", "/api/credential-reset$what", JsonObject(body + ("key" to JsonPrimitive(own.secret))), readSeconds = 120, once = true)
+    }
+
+    private fun seen(answer: Answer): ResetSeen {
         return when (answer.status) {
             200 -> of(answer.json)
             401 -> throw KiwiException(Problem.LoggedOut)
@@ -58,16 +70,11 @@ object CredentialReset {
         }
     }
 
-    /** Both set anew: [password], and [recovery] as made on this phone. How it ended, in [Recovery]'s words: `Both`: they are new, and [Recovery.End.Both.said] says what failed. */
-    fun finish(api: ControlApi, password: String, recovery: AgeKey): Recovery.End {
+    /** Both set anew: [password], and [recovery] as made on this phone. How it ended, in [Recovery]'s words: `Both`: they are new, and [Recovery.End.Both.said] says what failed. [own]: as in [ask]. */
+    fun finish(api: ControlApi, password: String, recovery: AgeKey, own: AgeKey): Recovery.End {
         require(password.trim().length >= Recovery.PASSWORD_LEAST)
         val answer = try {
-            api.call(
-                "POST", "/api/credential-reset/finish",
-                jsonOf("password" to password, "recovery" to recovery.public, "copy_key" to Rekey.copyKey(recovery.secret)),
-                readSeconds = 120,
-                once = true,
-            )
+            post(api, "/finish", jsonOf("password" to password, "recovery" to recovery.public, "copy_key" to Rekey.copyKey(recovery.secret)), own)
         } catch (e: KiwiException) {
             if (e.problem != Problem.NoAnswer) throw e
             return Recovery.End.NotKnown
