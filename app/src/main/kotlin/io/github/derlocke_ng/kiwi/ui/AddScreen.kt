@@ -87,11 +87,20 @@ fun AddScreen(
         Given(added, onDone, addedName, onVpn, onWatch)
         return
     }
-    var kind by rememberSaveable { mutableStateOf(startKind.ifEmpty { if (startAsController) "phone" else "" }) }
+    var kind by rememberSaveable { mutableStateOf(startKind) }
     var way by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = kind.isNotEmpty()) { if (way.isNotEmpty()) way = "" else kind = "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(stringResource(R.string.add_title))
+        Title(
+            stringResource(
+                when {
+                    startAsController -> R.string.add_title_controller
+                    kind == "phone" -> R.string.add_title_phone
+                    kind == "pc" -> R.string.add_title_pc
+                    else -> R.string.add_title
+                },
+            ),
+        )
         Trouble(choices.problem, choices.detail)
         if (choices.loading && choices.value == null) {
             BigLoading(Modifier.padding(top = 48.dp))
@@ -103,6 +112,8 @@ fun AddScreen(
                 Text(stringResource(R.string.add_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.kinds.forEach { k -> Choice(k.title, k.text) { kind = k.kind } }
             }
+            // (a computer that manages the network has Kiwi Server: its VPN and an invite)
+            kind == "pc" && startAsController -> Details(c, "vpn", true, busy, problem, onAdd)
             kind == "pc" && way.isEmpty() -> {
                 Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.pcWays.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
@@ -125,23 +136,24 @@ private fun Choice(title: String, text: String, onClick: () -> Unit) {
     }
 }
 
-/** Its name, its group, a controller or not; the traffic only where it is a computer's own VPN. */
+/**
+ * Its name, whose it is, and its group. A device gets the network's VPN and no more; what manages the network ([controller]) is added as that,
+ * in a group that opens the admin pages. The traffic is asked only where it is a computer's own VPN.
+ */
 @Composable
 private fun Details(
     c: AddChoices,
     kind: String,
-    asController: Boolean,
+    controller: Boolean,
     busy: Boolean,
     problem: Pair<Problem, String?>?,
     onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
+    val groups = if (controller) c.groups.filter { it.admin } else c.groups
     var name by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf(c.groups.firstOrNull { asController && it.admin }?.name ?: c.defaultGroup.ifEmpty { c.groups.firstOrNull()?.name.orEmpty() }) }
-    val admin = c.groups.firstOrNull { it.name == group }?.admin == true
-    var manage by rememberSaveable { mutableStateOf(asController) }
+    var group by rememberSaveable { mutableStateOf(if (controller) c.ownGroup else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }) }
     var everything by rememberSaveable { mutableStateOf(true) }
-    // a controller is so only in a group that opens the admin pages; a desktop with the agent is none
-    val mayManage = admin && kind in setOf("phone", "vpn")
+    Text(stringResource(if (controller) R.string.add_what_controller else R.string.add_what_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(
         value = name,
         onValueChange = { name = it.lowercase() },
@@ -152,29 +164,25 @@ private fun Details(
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
     )
-    Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
-    c.groups.forEach { g ->
-        Row(Modifier.fillMaxWidth().clickable { group = g.name }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = g.name == group, onClick = { group = g.name })
-            Column {
-                Text(g.name)
-                if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-    if (kind in setOf("phone", "vpn")) {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.add_controller)) },
-            supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
-            trailingContent = { Switch(checked = manage && mayManage, onCheckedChange = { manage = it }, enabled = mayManage) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-    }
     // whose it is, as the page's form asks: a controller's is another question than a device's
-    val asked = if (manage && mayManage) c.controller else c.device
+    val asked = if (controller) c.controller else c.device
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
+    // (a controller's group is asked only where several open the admin pages)
+    if (!controller || groups.size > 1) {
+        Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
+        groups.forEach { g ->
+            Row(Modifier.fillMaxWidth().clickable { group = g.name }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = g.name == group, onClick = { group = g.name })
+                Column {
+                    Text(g.name)
+                    if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    if (controller && groups.isEmpty()) Text(stringResource(R.string.add_controller_needs), color = MaterialTheme.colorScheme.error)
     // a phone's traffic is Kiwi's to decide (everything); a computer's own VPN is asked
     if (kind == "vpn") {
         Text(stringResource(R.string.add_traffic), fontWeight = FontWeight.SemiBold)
@@ -188,7 +196,7 @@ private fun Details(
     problem?.let { (p, detail) -> Trouble(p, detail) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
-        onClick = { onAdd(kind, name, group, manage && mayManage, everything, whose) },
+        onClick = { onAdd(kind, name, group, controller, everything, whose) },
         enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty() && (asked == null || asked.fits(whose.orEmpty())),
     ) { Text(stringResource(R.string.add_do)) }
 }

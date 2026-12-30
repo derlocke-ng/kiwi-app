@@ -34,21 +34,25 @@ class AddPersonTest {
     private val device = PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody", "anna" to "anna (Anna Berg)", "bert" to "bert"))
     private val controller = PersonField("Person", "", true, "", listOf("" to "Choose…", "anna" to "anna", "*" to "Shared: whoever is logged in"))
 
-    private fun show(device: PersonField?, controller: PersonField?) {
+    private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false) {
         val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), listOf(AddGroup("admins", "", true, true)), "admins", true, device, controller)
-        compose.setContent { AddScreen(Shown(value = c), null, false, null, false, {}, { _, _, _, manage, _, person -> sent += manage to person }, {}, startKind = "phone") }
+        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, _, manage, _, person -> sent += manage to person }, {}, startKind = "phone") }
         compose.onNode(hasText("Name", substring = true) and hasSetTextAction()).performTextInput("annas-phone")
     }
 
     private val add get() = compose.onAllNodesWithText("Add").onLast()
 
     @Test
-    fun `a device may stay nobody's, a controller has to be somebody's`() {
+    fun `a device may stay nobody's, and is no controller`() {
         show(device, controller)
+        compose.onAllNodesWithText("Controller").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         add.performScrollTo().assertIsEnabled().performClick()
         assertEquals(false to "", sent.last())
-        compose.onNodeWithText("Controller").performScrollTo()
-        compose.onNode(androidx.compose.ui.test.isToggleable()).performClick()
+    }
+
+    @Test
+    fun `a controller has to be somebody's`() {
+        show(device, controller, asController = true)
         add.performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Choose…").performScrollTo().performClick()
         compose.onAllNodesWithText("anna").onLast().performClick()

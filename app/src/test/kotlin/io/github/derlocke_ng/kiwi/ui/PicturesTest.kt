@@ -879,18 +879,18 @@ class PicturesTest {
 
     private val annas = listOf("anna" to "anna (Anna Berg)", "bert" to "bert (Bert)", "carla" to "carla (Carla)")
 
-    /** Whose the new device is (kiwi-server 2.453): with accounts a choice, without them a name, those from before a tap away. */
-    @Test
-    fun addPerson() = picture("add-person", dark = true) {
-        AddScreen(Shown(value = addChoices.copy(device = io.github.derlocke_ng.kiwi.core.PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody") + annas))),
-            null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone")
-    }
+    /** Whose the new device is (kiwi-server 2.453): a device in one form, what manages the network in another. */
+    private fun whose(what: String, required: Boolean, choices: List<Pair<String, String>>, picked: String) = io.github.derlocke_ng.kiwi.core.PersonField("Person", what, required, picked, choices)
+    private val people = addChoices.copy(
+        device = whose("If this person leaves, this device is removed too.", false, listOf("" to "Nobody") + annas, "carla"),
+        controller = whose("Activity names this person. If they leave, this controller is removed too.", true, annas, "anna"),
+    )
 
     @Test
-    fun addPersonTyped() = picture("add-person-typed", dark = true) {
-        AddScreen(Shown(value = addChoices.copy(device = io.github.derlocke_ng.kiwi.core.PersonField("Person", "Offboard… removes the device with this person.", false, "carla", emptyList(), listOf("carla", "eva")))),
-            null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone")
-    }
+    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+
+    @Test
+    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
 
     private val machineForm = AddMachineForm(
         listOf(

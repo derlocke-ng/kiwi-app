@@ -1045,6 +1045,11 @@
     <string name="add_title">Add</string>
     <string name="add_what">What is it?</string>
     <string name="add_how">How is it looked after?</string>
+    <string name="add_title_phone">Add smartphone</string>
+    <string name="add_title_pc">Add PC or laptop</string>
+    <string name="add_title_controller">Add controller</string>
+    <string name="add_what_device">It gets your VPN, and what its group may use.</string>
+    <string name="add_what_controller">It gets your VPN and may manage your network.</string>
     <string name="add_name">Name</string>
     <string name="add_name_what">Small letters, digits and hyphens.</string>
     <string name="add_group">Group</string>
