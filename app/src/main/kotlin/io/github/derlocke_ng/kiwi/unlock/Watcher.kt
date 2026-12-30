@@ -115,7 +115,9 @@ object Watcher {
      * a phone comes back at all. Only a login can ask for a token, as the phone's key is behind Kiwi's lock. Whoever joined and put the phone
      * away within seconds had no look until Kiwi was opened again (30 Dec 2026).
      */
-    fun begin(context: Context) = every(context.getSystemService(JobScheduler::class.java) ?: return, ComponentName(context, WatchJob::class.java))
+    fun begin(context: Context) {
+        context.getSystemService(JobScheduler::class.java)?.let { every(it, ComponentName(context, WatchJob::class.java)) }
+    }
 
     /** The control page is at another address: the watch token goes along. */
     fun moved(context: Context, from: Membership, to: Membership) {
