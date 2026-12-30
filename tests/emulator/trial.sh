@@ -10,7 +10,7 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
-# With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by Not me.
+# With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -73,11 +73,12 @@ joins_by_login() {
   joined && { say "      a wrong password let it in"; return 1; }
   U edit -1 "$PW"; adb shell input keyevent 66; until_seen "Setup steps" 60 && U shot login-in && joined
 }
-# the phone's name among those that joined by a login, as the other controller sees them
-joined() { JOINED=$(net ask GET /api/controllers/waiting | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["joined"]))'); [ -n "$JOINED" ]; }
-not_me() {
-  net ask POST "/api/controllers/joined/$JOINED" '{"mine": false}' | head -1 | grep -q ^200 || { say "      the control node did not take Not me"; return 1; }
-  local b=$SECONDS; while U has "Setup steps"; do [ $((SECONDS - b)) -gt 90 ] && return 1; adb shell input swipe 540 700 540 1500 200; sleep 5; done; sleep 2; U shot login-out; U ls | head -12
+# the phone's name among the controllers, as the other one sees them (*Not me* is an account's: without accounts nobody stands behind a login)
+joined() { JOINED=$(net ask GET /api/controllers | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["controllers"] if x.get("removable")))'); [ -n "$JOINED" ]; }
+put_out() {
+  net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || { say "      the control node did not remove $JOINED"; return 1; }
+  local b=$SECONDS; while U has "Setup steps"; do [ $((SECONDS - b)) -gt 90 ] && return 1; adb shell input swipe 540 700 540 1500 200; sleep 5; done
+  sleep 2; U shot login-out; until_seen "Join as controller again" 30
 }
 
 store_after_update() {
@@ -704,7 +705,7 @@ if [ "$2" = by-login ]; then
   lan_names && node $NEW && net login >/dev/null || exit 1
   check "a new phone uses the network, found by a name" uses "$1"
   check "it joins by a login: a wrong password refused, the right one enough" joins_by_login
-  check "another device says Not me, and the phone is out" not_me
+  check "another device removes it, and the phone is out and says so" put_out
   ended
 fi
 if [[ "$2" = rekey* ]]; then
