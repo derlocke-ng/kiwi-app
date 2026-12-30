@@ -205,7 +205,8 @@ private fun Details(
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
         onClick = { onAdd(kind, name, group, controller, everything, whose) },
-        enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty() && (asked == null || asked.fits(whose.orEmpty())),
+        // (asked for a controller and none can be: never a plain device in its place)
+        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty() && (asked == null || asked.fits(whose.orEmpty())),
     ) { Text(stringResource(R.string.add_do)) }
 }
 

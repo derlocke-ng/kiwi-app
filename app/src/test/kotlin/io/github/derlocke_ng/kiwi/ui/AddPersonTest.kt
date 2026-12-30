@@ -35,8 +35,8 @@ class AddPersonTest {
     private val device = PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody", "anna" to "anna (Anna Berg)", "bert" to "bert"))
     private val controller = PersonField("Person", "", true, "", listOf("" to "Choose…", "anna" to "anna", "*" to "Shared: whoever is logged in"))
 
-    private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false) {
-        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true)), "family", true, device, controller)
+    private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false, groups: List<AddGroup> = listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true))) {
+        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), groups, "family", true, device, controller)
         compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person -> sent += Triple(manage, person, group) }, {}, startKind = "phone") }
         compose.onNode(hasText("Name", substring = true) and hasSetTextAction()).performTextInput("annas-phone")
     }
@@ -66,6 +66,14 @@ class AddPersonTest {
         show(device, controller.copy(default = "anna"), asController = true)
         add.performScrollTo().assertIsEnabled().performClick()
         assertEquals(Triple(true, "anna", "admins"), sent.last())
+    }
+
+    @Test
+    fun `where no group opens the admin pages it says so, and adds no plain device in a controller's place`() {
+        show(null, null, asController = true, groups = listOf(AddGroup("family", "", false, true)))
+        compose.onNodeWithText("No group of this network opens the admin pages.").assertExists()
+        compose.onNode(isToggleable()).assertIsNotEnabled()
+        add.performScrollTo().assertIsNotEnabled()
     }
 
     @Test
