@@ -53,7 +53,8 @@ uses() {
   quiet_notes; adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   until_seen "Use a network" 40 || return 1; U tap "Use a network"; sleep 2
   typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap Find -1; until_seen "Is it this network?" 40 || return 1
-  local mark; mark=$($P exec kiwi-node python3 -c 'import hashlib,ssl; print(hashlib.sha256(ssl.PEM_cert_to_DER_cert(open("/fleet/secrets/ca/kiwiCA.pem").read().split("-----END CERTIFICATE-----")[0] + "-----END CERTIFICATE-----\n")).hexdigest()[:8].upper())')
+  # (the mark is of the CA's file as it stands, as the control page shows it)
+  local mark; mark=$($P exec kiwi-node sha256sum /fleet/secrets/ca/kiwiCA.pem | cut -c1-8)
   U shot login-compare; U ls | tr -d ' ' | grep -qi "$mark" || { say "      the code shown is not the CA's ($mark)"; return 1; }
   U tap Same; until_seen "Manage this network" 40 || reach "Manage this network"
 }
