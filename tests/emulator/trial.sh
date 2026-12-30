@@ -244,7 +244,13 @@ opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U ha
 kept_page() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'; }
 page_is() { local b=$SECONDS; until [ "$(kept_page)" = "https://$1" ]; do [ $((SECONDS - b)) -gt "${2:-60}" ] && { say "      kept: $(kept_page)"; return 1; }; sleep 2; done; say "      at its new name after $((SECONDS - b)) s"; }
 was_off() { closed && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5; }
-goes_along() { closed && renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now && page_is page.papaya.home; }
+# Kiwi's look may come while the control node cannot say its page's address (its store closed, or just opened: found on 30 Dec 2026, when one run in five
+# missed it): nothing is lost by that, and the next look goes along. Android has it come within 15 minutes
+goes_along() {
+  closed && LATER=1 renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now || return 1
+  sleep 20; [ "$(kept_page)" = https://control.papaya.home ] && due || { say "      after a look at a closed control node: $(kept_page), $(due && echo still || echo no longer) looking"; return 1; }
+  net login >/dev/null && named page.papaya.home && look_now && page_is page.papaya.home
+}
 finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
 nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
