@@ -1020,6 +1020,15 @@ class PicturesTest {
         )
     }
 
+    /** What a removed one left behind, for as long as the control node says so (kiwi-server 2.453). */
+    @Test
+    fun controllersKeyLeft() = picture("controllers-key-left", dark = true) {
+        ControllersScreen(
+            Shown(value = ControllersView(listOf(ControllerRow("pixel-10", "Phone", true, false), ControllerRow("laptop", "Kiwi Server", false, true)), null,
+                left = listOf(io.github.derlocke_ng.kiwi.core.KeyLeft("pixel-9", listOf("node1", "node2"))))), null, false, {}, {},
+        )
+    }
+
     private val controllersView = ControllersView(
                 listOf(
                     ControllerRow("control", "this machine (your password)", false, false),

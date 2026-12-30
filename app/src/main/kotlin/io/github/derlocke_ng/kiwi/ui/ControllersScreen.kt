@@ -89,7 +89,16 @@ fun ControllersScreen(
                 BigLoading(Modifier.height(320.dp))
                 return@Column
             }
-            removed?.let {
+            // what a removed one left behind, for as long as it is there
+            val left = rows.value?.left.orEmpty()
+            if (left.isNotEmpty()) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                left.forEach { k ->
+                    Text(stringResource(R.string.removed_left, k.name), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.removed_left_in, k.machines.joinToString(", ")))
+                }
+                Text(stringResource(R.string.removed_left_then), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            removed?.takeIf { r -> left.none { it.name == r } }?.let {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (warning != null) {
                         Text(stringResource(R.string.removed_left, it), color = MaterialTheme.colorScheme.error)

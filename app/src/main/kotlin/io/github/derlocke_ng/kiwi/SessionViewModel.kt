@@ -1191,7 +1191,13 @@ class SessionViewModel @JvmOverloads constructor(
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
-            if (stillIn(now)) controllers = read
+            if (!stillIn(now)) return@launch
+            controllers = read
+            // it says itself what is left, and until when: its word, in place of the one of the removal
+            if (read.value?.left != null) {
+                controllerWarning = null
+                controllerRemoved = null
+            }
         }
     }
 
@@ -1206,9 +1212,9 @@ class SessionViewModel @JvmOverloads constructor(
                 val gone = io { Controllers.remove(now.api, name) }
                 if (stillIn(now)) {
                     controllerRemoved = name
-                    controllerWarning = gone.warning
+                    controllerWarning = gone.warning.takeIf { gone.left == null }
                 }
-                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true))
+                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true, gone.left))
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }

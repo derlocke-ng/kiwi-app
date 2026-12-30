@@ -57,6 +57,12 @@ class ControllersTest {
             node.removeWarning = "Its key is still in node1's boot system."
             val gone = Controllers.remove(api, "pixel-9")
             assertEquals(listOf("pixel") to "Its key is still in node1's boot system.", gone.rows.map { it.name } to gone.warning)
+            // an older control node does not say it later; a newer one says it until it is out
+            assertEquals(null, Controllers.read(api).left)
+            node.keysLeft = """[{"controller": "pixel-9", "machines": ["node1", "node2"]}]"""
+            assertEquals(listOf(KeyLeft("pixel-9", listOf("node1", "node2"))), Controllers.read(api).left)
+            node.keysLeft = "[]"
+            assertEquals(emptyList<KeyLeft>(), Controllers.read(api).left)
         }
     }
 

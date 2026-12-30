@@ -789,6 +789,7 @@
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_removed">%1$s was removed.</string>
     <string name="removed_left">%1$s is not out of every machine yet.</string>
+    <string name="removed_left_in">Its key is still in the boot system of %1$s.</string>
     <string name="removed_left_then">It goes out when that machine is back. Activity says so.</string>
     <string name="notice_withdrawn">The invite is revoked.</string>
     <string name="notice_deleted">Deleted.</string>

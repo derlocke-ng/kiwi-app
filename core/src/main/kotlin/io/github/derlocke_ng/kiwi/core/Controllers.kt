@@ -89,10 +89,17 @@ data class WireRotation(
  * The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). [own]: only the
  * devices of the person who asks, who is no admin.
  */
-data class ControllersView(val rows: List<ControllerRow>, val rotation: Rotation?, val own: Boolean = false)
+data class ControllersView(
+    val rows: List<ControllerRow>, val rotation: Rotation?, val own: Boolean = false,
+    /** The removed ones whose key is still in a boot system, as it stands now (kiwi-server 2.453); null: an older one does not say. */
+    val left: List<KeyLeft>? = null,
+)
+
+/** A removed controller [name] whose key is still in the boot systems of [machines]: it goes out when they are back. */
+data class KeyLeft(val name: String, val machines: List<String>)
 
 /** One removed: who is left, and what is not done yet in the control node's words ("Its key is still in node1's boot system."). */
-data class ControllerGone(val rows: List<ControllerRow>, val warning: String?)
+data class ControllerGone(val rows: List<ControllerRow>, val warning: String?, val left: List<KeyLeft>? = null)
 
 object Controllers {
     /** `GET /api/controllers` (kiwi-server pull requests 558 and 559 and newer). */
@@ -139,6 +146,7 @@ object Controllers {
                 )
             },
             own = j.flag("own"),
+            left = left(j),
         )
     }
 
@@ -149,7 +157,7 @@ object Controllers {
     fun remove(api: ControlApi, name: String): ControllerGone {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val j = answered(api.call("DELETE", "/api/controllers/$name"))
-        return ControllerGone(rows(j), j.text("warning")?.takeIf { it.isNotEmpty() })
+        return ControllerGone(rows(j), j.text("warning")?.takeIf { it.isNotEmpty() }, left(j))
     }
 
     /** The CA's kinds, as the page offers them: (key, name, one line). */
@@ -159,6 +167,10 @@ object Controllers {
         Triple("ecdsa-p256", "ECDSA P-256", "As P-384, shorter"),
         Triple("ed25519", "Ed25519", "No browser takes it: for curl and the network's own tools only"),
     )
+
+    private fun left(j: kotlinx.serialization.json.JsonObject): List<KeyLeft>? = if ("unlock_keys_left" !in j) null else j.objects("unlock_keys_left").mapNotNull { k ->
+        k.text("controller")?.takeIf { it.isNotEmpty() }?.let { KeyLeft(it, k.texts("machines")) }
+    }
 
     private fun rows(j: kotlinx.serialization.json.JsonObject) = j.objects("controllers").mapNotNull { c ->
         val name = c.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null

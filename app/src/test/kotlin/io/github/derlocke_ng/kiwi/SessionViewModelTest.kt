@@ -331,6 +331,15 @@ class SessionViewModelTest {
         model.readControllers()
         until("read again") { !model.controllers.loading }
         assertEquals("laptop-7" to "Its key is still in node1's boot system.", model.controllerRemoved to model.controllerWarning)
+        // a newer control node says itself what is left, and when nothing is
+        node.keysLeft = """[{"controller": "laptop-7", "machines": ["node1"]}]"""
+        model.readControllers()
+        until("its word") { model.controllers.value?.left?.map { it.name } == listOf("laptop-7") }
+        assertEquals(null to null, model.controllerRemoved to model.controllerWarning)
+        node.keysLeft = "[]"
+        until("free") { !model.controllers.loading }
+        model.readControllers()
+        until("all out") { model.controllers.value?.left?.isEmpty() == true }
     }
 
     @Test
