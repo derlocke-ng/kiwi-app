@@ -429,7 +429,8 @@ reset_sets() {
   OLDPW=$PW; PW=$(openssl rand -hex 8); echo "::add-mask::$PW"
   adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
   typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1
-  reach "Set both" -1; until_seen "are in place" 90 && U shot reset-done
+  store_closed || { say "      the store is open already: this says nothing about a closed one"; return 1; }
+  reach "Set both" -1; until_seen "are in place" 90 && U shot reset-done && { ! store_closed || { say "      both are set, and the store is still closed"; return 1; }; }
 }
 # (`net` logs in with $PW, the container's own copy of it: given anew)
 old_refused() {
