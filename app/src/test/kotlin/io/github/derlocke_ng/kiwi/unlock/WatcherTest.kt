@@ -172,6 +172,23 @@ class WatcherTest {
     }
 
     @Test
+    fun `a Kiwi put away before it had a token still follows its network, and tells nobody anything`() = renamed { new, _ ->
+        val jobs = app.getSystemService(JobScheduler::class.java)
+        Watcher.forget(app)
+        assertTrue(jobs.allPendingJobs.isEmpty())
+        // after a restart of the phone or an update of Kiwi too
+        Watcher.begin(app)
+        assertEquals(listOf(true), jobs.allPendingJobs.map { it.isPeriodic })
+        Watcher.names = { if (it == "control.test") arrayOf(java.net.InetAddress.getByName("127.0.0.1")) else throw java.net.UnknownHostException(it) }
+        new.waiting = waits("quince")
+        look()
+        assertEquals("https://control.test:${new.port}", kept().url)
+        assertEquals(emptyList<String>(), titles())
+        assertFalse("GET /api/watch" in new.requests)
+        assertTrue("it goes on looking", jobs.allPendingJobs.any { it.isPeriodic })
+    }
+
+    @Test
     fun `nothing found leaves the address as it was`() = renamed { _, me ->
         Watcher.names = { throw java.net.UnknownHostException(it) }
         look()

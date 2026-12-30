@@ -3506,6 +3506,8 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 val read = io {
+                    // (before anything is asked: a Kiwi put away now still follows its network)
+                    runCatching { io.github.derlocke_ng.kiwi.unlock.Watcher.begin(getApplication()) }
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
