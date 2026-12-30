@@ -1764,6 +1764,10 @@ class PicturesTest {
     @Test
     fun lockedNewCa() = picture("locked-new-ca", content = lockScreen(setOf(Lock.Password), problem = Problem.NotTrusted))
 
+    /** The control page has another name, and the phone did not find it. */
+    @Test
+    fun lockedAddressGone() = picture("locked-address-gone", content = lockScreen(setOf(Lock.Password), problem = Problem.AddressGone))
+
     @Test
     fun lockNoScreenLock() = picture("lock-no-screen-lock") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { LockChoice(null, false, true, {}, {}) } }
 

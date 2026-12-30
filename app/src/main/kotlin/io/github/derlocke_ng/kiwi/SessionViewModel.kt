@@ -355,6 +355,13 @@ class SessionViewModel @JvmOverloads constructor(
         /** While the control node is silent: whether it answers again, asked this often; and the boot systems looked at. */
         private const val BACK_EVERY_MS = 4_000L
         private const val SILENT_EVERY_MS = 3_000L
+
+        /** How often a page that is silent at its address is looked for at the names it may have by now. */
+        private const val ELSEWHERE_EVERY_MS = 60_000L
+
+        /** The phone's own way to an address, but in a test. */
+        @Volatile
+        internal var names: (String) -> Array<java.net.InetAddress> = java.net.InetAddress::getAllByName
         private const val SLOW_S = 20L
         private const val BUSY_AGAIN_MS = 60_000L
 
@@ -401,7 +408,7 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     /** Finds the addresses of the network's names, for the app's connections and the pages inside it. */
-    val lookup = Lookup(servers = ::dnsServers)
+    val lookup = Lookup(own = { names(it) }, servers = ::dnsServers)
     private val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(app, vault, lookup)
 
     // the control node at its LAN address when the VPN's path fails (kiwi-server 711): kept per network, its
@@ -3176,7 +3183,11 @@ class SessionViewModel @JvmOverloads constructor(
                     // what a Kiwi before this kept: several ways in, one from here on
                     runCatching { phone.settle(key, lock) }
                     val locks = phone.locks()
-                    val here = now.copy(locks = locks)
+                    // the look of a closed Kiwi may have found the page's new address since this lock screen came up
+                    val me = phone.membership()?.takeIf { it.name == now.membership.name && it.store == now.membership.store } ?: now.membership
+                    if (me.url != now.membership.url) besideFor(me)
+                    elsewhereAsked = 0L
+                    val here = now.copy(locks = locks, membership = me)
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
                     silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(here, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
@@ -3189,12 +3200,13 @@ class SessionViewModel @JvmOverloads constructor(
                         null
                     }
                     val inside: Session = try {
-                        Session.In(now.membership, loginHere(now.membership, key), key, locks)
+                        Session.In(me, loginHere(me, key), key, locks)
                     } catch (e: KiwiException) {
                         // done meanwhile: the control node knows only the new key, and the session holds that one
-                        rekeyed?.let { k -> runCatching { Session.In(now.membership, loginHere(now.membership, k), k, locks) }.getOrNull() }
+                        rekeyed?.let { k -> runCatching { Session.In(me, loginHere(me, k), k, locks) }.getOrNull() }
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
-                            ?: movedLogin(now.membership, key, locks)
+                            ?: movedLogin(me, key, locks, lost = e.problem in SILENT || e.problem == Problem.NotTrusted)
+                            ?: (if (addressGone(me, e)) throw KiwiException(Problem.AddressGone, e) else null)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
                             ?: awayWith(here, key, e) ?: throw shut?.takeIf { e.problem == Problem.WrongKey || e.problem == Problem.LoggedOut || e.problem == Problem.UnknownController } ?: e
                     }
@@ -3313,12 +3325,37 @@ class SessionViewModel @JvmOverloads constructor(
         return api
     }
 
-    /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
-    private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
-        val to = me.next ?: return null
+    /** [me] at the name its page has by now ([PageAddress.find]); looked for once a minute at most, as it takes some seconds. Blocks. */
+    private fun elsewhere(me: Membership): Membership? {
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (me.next == null && elsewhereAsked != 0L && at - elsewhereAsked < ELSEWHERE_EVERY_MS) return null
+        elsewhereAsked = at
+        return PageAddress.find(me, lookup)
+    }
+
+    @Volatile
+    private var elsewhereAsked = 0L
+
+    /** Whether [e] says that the page is not where [me] has it, rather than nothing at all: another certificate of the network, or no such name. Blocks. */
+    private fun addressGone(me: Membership, e: KiwiException): Boolean {
+        if (me.pin != null) return false
+        if (e.problem == Problem.NotTrusted) return generateSequence(e.cause) { it.cause }.take(5).any { it is javax.net.ssl.SSLPeerUnverifiedException }
+        if (e.problem !in SILENT) return false
+        // only where the network's own name server is asked: any other knows none of its names
+        val vpn = getApplication<KiwiApplication>().vpn.seen
+        val on = vpn.on && !vpn.quiet || vpn.where == io.github.derlocke_ng.kiwi.core.Where.Site
+        return on && lookup.gone(runCatching { java.net.URI(me.url).host }.getOrNull() ?: return false)
+    }
+
+    /**
+     * The membership where the page went: a first machine's onto the VPN ([Membership.next]), or the network's to another name, the one said
+     * before or, with [lost] (it does not answer at the one kept), one it may have by now: logged in there, kept. Blocks.
+     */
+    private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>, lost: Boolean): Session.In? {
         if (me.caPem.isBlank()) return null
         // (the page's new name: only where the control node in charge answers there)
-        val moved = if (me.pin != null) Membership(to, me.name, me.store, me.caPem) else PageAddress.since(me, lookup) ?: return null
+        val moved = if (me.pin != null) Membership(me.next ?: return null, me.name, me.store, me.caPem)
+        else (if (lost) elsewhere(me) else PageAddress.since(me, lookup)) ?: return null
         val api = try {
             loginHere(moved, key)
         } catch (e: KiwiException) {
@@ -3603,12 +3640,8 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** What is kept by the control page's address goes along to its new one. Blocks. */
     private fun addressMoved(from: Membership, to: Membership) {
-        lanPrefs.getString(from.url, null)?.let { lanPrefs.edit().putString(to.url, it).remove(from.url).apply() }
-        if (placesKept.contains(from.url)) placesKept.edit().putBoolean(to.url, placesKept.getBoolean(from.url, false)).remove(from.url).apply()
+        PageMoved.keep(getApplication(), from, to)
         besideFor(to)
-        io.github.derlocke_ng.kiwi.unlock.Watcher.moved(getApplication(), from, to)
-        val (was, host) = listOf(from, to).map { Uri.parse(it.url).host.orEmpty() }
-        if (was.isNotEmpty() && host.isNotEmpty()) getApplication<KiwiApplication>().vpn.homeMoved(was, host)
     }
 
     /** Home and Services as the control page shows them on a phone (`/api/home`, `/api/services`); null from an older control node. */
@@ -4012,8 +4045,8 @@ class SessionViewModel @JvmOverloads constructor(
      */
     private suspend fun followMove(now: Session.In): Boolean {
         val me = now.membership
-        if (me.next == null) return false
-        val got = runCatching { io { movedLogin(me, now.key, now.locks) } }.getOrNull() ?: return false
+        if (me.next == null && me.pin != null) return false
+        val got = runCatching { io { movedLogin(me, now.key, now.locks, lost = true) } }.getOrNull() ?: return false
         if (session != now) return true
         session = got
         // read again from the new place once this read has ended
@@ -5033,23 +5066,30 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The page has another name by now, and the phone is in there. */
+    private suspend fun awayMoved(now: Session.Away, lost: Boolean): Boolean {
+        val got = runCatching { io { movedLogin(now.membership, now.key, now.locks, lost) } }.getOrNull() ?: return false
+        if (session !is Session.Away) return false
+        session = got
+        silentSince = null
+        refresh()
+        awayForget()
+        return true
+    }
+
     /** Log in again with the key in memory, once the control node answers at all. */
     private suspend fun tryBack() {
         val now = session as? Session.Away ?: return
         // still unlocking: that login goes on by itself
         if (now.busy) return
         if (now.membership.next != null) {
-            val got = runCatching { io { movedLogin(now.membership, now.key, now.locks) } }.getOrNull()
-            if (got != null && session is Session.Away) {
-                session = got
-                silentSince = null
-                refresh()
-                awayForget()
-                return
-            }
+            if (awayMoved(now, lost = false)) return
         }
         val me = now.membership
-        if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) return
+        if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) {
+            awayMoved(now, lost = true)
+            return
+        }
         try {
             val api = io { loginHere(me, now.key) }
             if (session !is Session.Away) return
@@ -5241,8 +5281,8 @@ class SessionViewModel @JvmOverloads constructor(
                     if (silentSince == null) silentSince = from
                     // the page got the new name by now that it said before, and the one before is gone
                     val me = (session as? Session.In)?.membership ?: break
-                    if (me.next != null) {
-                        val to = io { PageAddress.since(me, lookup) }
+                    if (me.pin == null) {
+                        val to = io { elsewhere(me) }
                         if (to != null && stillIn(now)) {
                             goTo(now, to)
                             continue

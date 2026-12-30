@@ -656,6 +656,7 @@
     <string name="problem_no_local_network">Allow “Nearby devices” for Kiwi in the phone\'s settings, then try again.</string>
     <string name="problem_code_vpn">The control node does not answer through the code\'s VPN. Try again in a minute.</string>
     <string name="problem_no_answer">The control node does not answer. Is the VPN on?</string>
+    <string name="problem_address_gone">The control page\'s address is not known any more.</string>
     <string name="problem_not_trusted">The control node\'s certificate does not fit the network\'s CA or name.</string>
     <string name="problem_not_a_control_node">That address is not a control node.</string>
     <string name="problem_no_lan">The phone is on no Wi-Fi.</string>

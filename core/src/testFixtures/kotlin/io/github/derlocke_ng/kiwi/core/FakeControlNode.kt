@@ -479,7 +479,7 @@ class FakeControlNode(
             }
             val away = chargeAt
             if (x.requestURI.path == "/api/charge") {
-                x.sendText(200, """{"role": "${if (away == null) "acting" else "spare"}", "number": 3, "name": "quince", "acts": false, "unsent": []}""")
+                x.sendText(200, """{"role": "${if (away == null) "acting" else "spare"}", "number": 3, "name": "quince", "acts": false, "unsent": []${if (away == null) page?.let { """, "url": "$it"""" }.orEmpty() else ""}}""")
                 return@createContext
             }
             if (away != null && x.requestURI.path == "/api/spare" && x.requestMethod == "GET") {

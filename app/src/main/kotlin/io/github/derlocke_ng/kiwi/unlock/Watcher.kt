@@ -24,6 +24,7 @@ import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.Membership
+import io.github.derlocke_ng.kiwi.core.PageAddress
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Restart
@@ -150,6 +151,32 @@ object Watcher {
         jobs.schedule(JobInfo.Builder(NOW, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
     }
 
+    /** The page is silent at the address kept: looked for at the names it may have by now, and the phone goes there. An open Kiwi does that itself. */
+    private fun foundElsewhere(context: Context, phone: io.github.derlocke_ng.kiwi.core.Phone, me: Membership, lookup: Lookup): Boolean {
+        if (inFront) return false
+        val to = PageAddress.find(me, lookup) ?: return false
+        if (!phone.pageMoved(me.url, to)) return false
+        io.github.derlocke_ng.kiwi.PageMoved.keep(context, me, to)
+        return true
+    }
+
+    /** The same look, at the page's new address: once, whatever is there. */
+    private fun again(context: Context) {
+        if (!moving) try {
+            moving = true
+            look(context)
+        } finally {
+            moving = false
+        }
+    }
+
+    @Volatile
+    private var moving = false
+
+    /** The phone's own way to an address, but in a test. */
+    @Volatile
+    internal var names: (String) -> Array<java.net.InetAddress> = java.net.InetAddress::getAllByName
+
     /** One look: which machines wait, a note for each new wait, the notes of waits that ended taken away. Blocks. */
     internal fun look(context: Context) {
         val store = WatchStore(context)
@@ -161,7 +188,7 @@ object Watcher {
             forget(context)
             return
         }
-        val lookup = Lookup(servers = { dnsServers(context) })
+        val lookup = Lookup(own = { names(it) }, servers = { dnsServers(context) })
         lookup.beside.sockets = LanSockets(context, lookup.beside)
         val host = runCatching { java.net.URI(url).host }.getOrNull()
         if (host != null) {
@@ -171,6 +198,8 @@ object Watcher {
         val api = ControlApi(url, membership.caPem, token, lookup, pin = membership.pinBytes)
         // asked with little patience first: a control node that is down costs no long waits
         if (!api.answers()) {
+            // the page may have another name by now, and the one kept here be gone (the owner's phone stood outside, 30 Dec 2026)
+            if (foundElsewhere(context, phone, membership, lookup)) return again(context)
             lookAtBoots(context, (context.applicationContext as? KiwiApplication)?.vpn)
             return
         }
@@ -185,11 +214,23 @@ object Watcher {
                 }
             }
         }
+        // the page's address, heard while the one before still answers: whoever does not open Kiwi for weeks is not left behind
+        if (!inFront) {
+            val me = phone.membership()?.takeIf { it.url == url } ?: return
+            PageAddress.heard(me, lookup)?.let { to ->
+                if (phone.pageMoved(url, to) && to.url != url) {
+                    io.github.derlocke_ng.kiwi.PageMoved.keep(context, me, to)
+                    return again(context)
+                }
+            }
+        }
         // this phone's VPN by its device name: a master's key rotation followed while Kiwi is closed (backlog 33)
         val vpn = (context.applicationContext as? KiwiApplication)?.vpn
         val looked = try {
             Watch.look(api, vpn?.let { runBlocking { it.deviceName() } }.orEmpty())
         } catch (e: KiwiException) {
+            // (another certificate: the address leads to another machine of the network since)
+            if (e.problem == Problem.NotTrusted && foundElsewhere(context, phone, membership, lookup)) return again(context)
             if (e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
             lookAtBoots(context, vpn)
             return
