@@ -1,8 +1,8 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.449.0}
-IMAGE=ghcr.io/derlocke-ng/kiwi-server-control
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.450.0}
+IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
 N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -75,7 +75,21 @@ master_named() {
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
 # names before the VPN is up: the LAN's name server; the first master by its name (a master at home), at [ADDRESS]
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv --address=/control.papaya.home/$N --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+# renamed "NAMES THE NETWORK KNOWS" NAME...: the control page is called the first NAME from now on, its certificate has all of them; what the LAN's DNS
+# still leads to it is said apart, as a former name ends in the DNS and in the certificate at its own time
+renamed_to() {
+  local known=$1; shift
+  # LATER=1: the store stays closed, as after any restart
+  net rename "$@" && node $NEW && { [ -n "$LATER" ] || net login >/dev/null; } && { $P rm -f kiwi-dns >/dev/null 2>&1; PAGES="$known" lan_names; } || { echo "HARNESS the page was not renamed"; return 1; }
+  sleep 2; [ -n "$LATER" ] || named "$1"
+}
+# until the control node says its page's address to anybody: it knows it only with its store open and its machines read, some seconds after a start
+named() {
+  local i; for i in $(seq 60); do $P exec kiwi-node python3 -c "import json,ssl,sys,urllib.request as u
+sys.exit(json.loads(u.urlopen('https://127.0.0.1:8743/api/charge',context=ssl._create_unverified_context(),timeout=5).read()).get('url') != 'https://$1')" 2>/dev/null && return 0; sleep 1; done
+  echo "HARNESS the control node does not say that its page is $1"; return 1
+}
 
 # another network, linked with this one: its own CA, one service, and what this network's registry says of it
 mango() {
@@ -114,3 +128,20 @@ offsite() {
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
 down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+
+# a machine that waits at boot for its LUKS password, on the phone's Wi-Fi (the emulator's 10.0.2.2 is this host): an SSH server that takes root with the
+# phone's key and runs one command only. Its first word on standard input is the password; the right one, and it goes away as a machine that boots on
+boot_system() {
+  $P run -d --name kiwi-boot -p 2222:22 -e BOOTPW="$BOOTPW" kiwi-trial-master sleep 36000 >/dev/null &&
+  $P exec kiwi-boot sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; mkdir -p /root/.ssh; echo "$BOOTPW" > /pw
+    printf "%s\n" "#!/bin/sh" "got=\$(cat); echo \"\$SSH_ORIGINAL_COMMAND\" >> /asked" "[ \"\$got\" = \"\$(cat /pw)\" ] || { echo \"cryptsetup failed, bad password or options?\"; exit 1; }" "touch /opened; setsid sh -c \"sleep 1; kill \\\$(cat /run/sshd.pid)\" >/dev/null 2>&1 </dev/null &" "exit 0" > /unlock; chmod 755 /unlock' &&
+  $P exec kiwi-boot cat /etc/ssh/ssh_host_ed25519_key.pub | python3 -c 'import json,os,sys; json.dump({"name": "papaya", "addresses": ["10.0.2.2"], "port": 2222, "host_key": " ".join(sys.stdin.read().split()[:2]),
+    "password": os.environ["BOOTPW"], "ready": True, "dropbear": "", "pq": True, "boot": None}, open(os.environ["W"] + "/io/boot.json", "w"))'
+}
+# it waits (again): with the phone's key as the control node was given it
+boot_waits() {
+  local key; key=$($P exec kiwi-node python3 -c 'import sys; sys.path.insert(0, "/opt/kiwi-server/lib")
+from kiwiserver import config, unlock
+print(next(iter(unlock.controller_keys(config.Fleet.load("/fleet/fleet.yaml")).values()), ""))'); [ -n "$key" ] || { echo "HARNESS the phone gave the control node no key for the boot systems"; return 1; }
+  echo "command=\"/unlock\",restrict $key" | $P exec -i kiwi-boot sh -c 'cat > /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; rm -f /asked /opened; /usr/sbin/sshd'
+}

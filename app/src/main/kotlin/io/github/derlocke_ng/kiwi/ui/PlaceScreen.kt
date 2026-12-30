@@ -51,6 +51,8 @@ internal class PlaceWays(
     val save: (path: String) -> Unit = {},
     /** A big file of the download act (a board's image): into Downloads, resumed and checked. */
     val fetchFile: (Act.Fetch) -> Unit = {},
+    /** The control page itself at a path, for what Kiwi does not draw ([PlaceSlots.onThePage]). */
+    val page: (path: String) -> Unit = {},
 )
 
 /**
@@ -74,6 +76,9 @@ internal fun PlaceScreen(
 ) {
     LaunchedEffect(path) { onRead() }
     val context = androidx.compose.ui.platform.LocalContext.current
+    // the spot of the address (`#…`), or of a button that leads to one on this very page (a machine's Logins…): nothing is read again for that
+    var spot by remember(path) { mutableStateOf(path.substringAfter('#', "")) }
+    var jumps by remember(path) { androidx.compose.runtime.mutableIntStateOf(0) }
     // a question first, in the page's words: [heading, body, verb] and what then happens
     var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
     var said by remember(path) { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -107,6 +112,7 @@ internal fun PlaceScreen(
                 null -> Unit
                 is Act.Open -> when {
                     act.to.startsWith("https://") -> ways.openUri(act.to)
+                    '#' in act.to && machineOwn(act.to) == null && act.to.substringBefore('#') == path.substringBefore('#') -> { spot = act.to.substringAfter('#'); jumps++ }
                     // the same place another way (the Audit log's All, Changes, Backups; a filter): switched here
                     onTab != null && machineOwn(act.to) == null && act.to.substringBefore('?').substringBefore('#') == path.substringBefore('#').substringBefore('?') -> onTab(act.to)
                     else -> ways.open(act.to)
@@ -163,7 +169,7 @@ internal fun PlaceScreen(
         // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
         has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
-        slot = slot,
+        slot = { name, part -> if (PlaceSlots.onThePage(name)) OnThePage(name, part.s("title")) { ways.page(path) } else slot(name, part) },
         busy = ways.busy,
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
@@ -180,11 +186,10 @@ internal fun PlaceScreen(
         // what is said after a button stands at the top: brought into sight from further down
         LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
         // an address with `#…` (Services' "Onion services" leads to /access#tor): brought into sight once, as the page's browser does
-        val spot = path.substringAfter('#', "")
         var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        var found by remember(path) { mutableStateOf(false) }
+        var found by remember(path, spot, jumps) { mutableStateOf(false) }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val anchor = remember(path) {
+        val anchor = remember(path, spot, jumps) {
             if (spot.isEmpty()) null else Anchor(spot) { y ->
                 if (!found) {
                     found = true

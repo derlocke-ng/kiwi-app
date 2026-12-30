@@ -77,4 +77,106 @@ class PageAddressTest {
         assertEquals(200, api.call("GET", "/api/fleet/revision").status)
         assertEquals(new.there(), api.page)
     }
+
+    @Test
+    fun `the names a page may have by now are the network's own, above the one it had`() {
+        assertEquals(listOf("https://control.internal", "https://control-spare.internal"), PageAddress.others("https://control.damson.internal"))
+        assertEquals(
+            listOf("https://control.b.home:8443", "https://control-spare.b.home:8443", "https://control.home:8443", "https://control-spare.home:8443"),
+            PageAddress.others("https://page.b.home:8443"),
+        )
+        // a domain on the Internet: whoever holds it, never everybody under com
+        assertEquals(listOf("https://control.example.com", "https://control-spare.example.com"), PageAddress.others("https://control.damson.example.com"))
+        listOf("https://control.example.com", "https://192.168.1.5", "https://[fd00::5]", "https://control", "nothing").forEach { assertEquals(it, emptyList<String>(), PageAddress.others(it)) }
+    }
+
+    /** The page under `control.test` now, its former name gone from the network's DNS. */
+    private fun renamed(newCa: TestCa = ca, block: (new: FakeControlNode, me: Membership) -> Unit) {
+        FakeControlNode(newCa, tls = newCa.serverContext("control.test")).use { new ->
+            new.controllers["phone"] = key.public
+            block(new, Membership("https://control.kiwi.test:${new.port}", "phone", "", ca.pem))
+        }
+    }
+
+    private fun only(name: String?) = Lookup(own = { if (it == name) arrayOf(InetAddress.getByName("127.0.0.1")) else throw java.net.UnknownHostException(it) })
+
+    @Test
+    fun `a phone that was off while the page got another name finds it, and logs in`() = renamed { new, me ->
+        val names = only("control.test")
+        assertEquals(Problem.NoName, org.junit.Assert.assertThrows(KiwiException::class.java) { Controller.login(me, key, names) }.problem)
+        val found = PageAddress.find(me, names)
+        assertEquals(me.copy(url = "https://control.test:${new.port}"), found)
+        Controller.login(found!!, key, names)
+        // at home, where only its address there is known
+        val home = only(null).apply { beside.set("control.kiwi.test", listOf("127.0.0.1")) }
+        assertEquals(found, PageAddress.find(me, home))
+        // the one said before counts as well, wherever it is
+        val said = me.copy(next = "https://control.test:${new.port}", url = "https://control.gone.example:${new.port}")
+        assertEquals(said.copy(url = said.next!!, next = null), PageAddress.find(said, names))
+        // not in charge there, a first machine, or nothing there
+        new.chargeAt = me.url
+        assertNull(PageAddress.find(me, names))
+        new.chargeAt = null
+        assertNull(PageAddress.find(me.copy(pin = "x"), names))
+        assertNull(PageAddress.find(me, only(null)))
+    }
+
+    @Test
+    fun `another network under that name is not taken`() = renamed(TestCa()) { _, me -> assertNull(PageAddress.find(me, only("control.test"))) }
+
+    @Test
+    fun `a closed Kiwi hears the new name while the former one still answers`() = both { old, new, me ->
+        assertNull(PageAddress.heard(me, lookup))
+        old.page = new.there()
+        assertEquals(me.copy(url = new.there()), PageAddress.heard(me, lookup))
+        assertTrue("without a login", old.requests.none { it.contains("hello") })
+        new.starting = true
+        assertEquals(me.copy(next = new.there()), PageAddress.heard(me, lookup))
+        // the spare's name stands in for a while only
+        old.page = Spare.other(me.url)
+        assertNull(PageAddress.heard(me, lookup))
+    }
+
+    @Test
+    fun `only the word that there is no such name counts as one`() {
+        fun server(flags: Int, block: (java.net.InetAddress, Int) -> Unit) = java.net.DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { s ->
+            Thread {
+                runCatching {
+                    val p = java.net.DatagramPacket(ByteArray(512), 512)
+                    s.receive(p)
+                    val back = p.data.copyOf(p.length).also { it[2] = 0x81.toByte(); it[3] = flags.toByte() }
+                    s.send(java.net.DatagramPacket(back, back.size, p.socketAddress))
+                }
+            }.start()
+            block(s.localAddress, s.localPort)
+        }
+        server(0x83) { at, port -> assertTrue(DnsQuery.noSuch("control.kiwi.test", at, port)) }
+        server(0x80) { at, port -> assertFalse(DnsQuery.noSuch("control.kiwi.test", at, port)) }
+        server(0x82) { at, port -> assertFalse("it failed, that says nothing", DnsQuery.noSuch("control.kiwi.test", at, port)) }
+        // asked only of a server inside a network
+        val asked = mutableListOf<String>()
+        fun at(vararg servers: String) = Lookup(servers = { servers.map { InetAddress.getByName(it) } }, noSuch = { _, server -> asked += server.hostAddress; true })
+        assertFalse(at("9.9.9.9").gone("control.kiwi.test"))
+        assertTrue(at("9.9.9.9", "10.8.0.1").gone("control.kiwi.test"))
+        assertEquals(listOf("10.8.0.1"), asked)
+    }
+
+    /** Both names lead to the control node, and the spare's answers first: a closed Kiwi kept that one (the trial, 30 Dec 2026). */
+    @Test
+    fun `the spare's name is taken only where no other one answers`() {
+        FakeControlNode(ca, tls = ca.serverContext("control.test")).use { page ->
+            FakeControlNode(ca, tls = ca.serverContext("control-spare.test"), at = InetSocketAddress("127.0.0.2", page.port)).use {
+                val me = Membership("https://control.kiwi.test:${page.port}", "phone", "", ca.pem)
+                fun names(control: Boolean) = Lookup(own = { name ->
+                    when {
+                        name == "control-spare.test" -> arrayOf(InetAddress.getByName("127.0.0.2"))
+                        name == "control.test" && control -> { Thread.sleep(700); arrayOf(InetAddress.getByName("127.0.0.1")) }
+                        else -> throw java.net.UnknownHostException(name)
+                    }
+                })
+                assertEquals("https://control.test:${page.port}", PageAddress.find(me, names(control = true))?.url)
+                assertEquals("https://control-spare.test:${page.port}", PageAddress.find(me, names(control = false))?.url)
+            }
+        }
+    }
 }

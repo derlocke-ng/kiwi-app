@@ -192,6 +192,8 @@
     <string name="settings_cleared">Cleared when saved.</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_keep">Keep</string>
+    <string name="part_on_the_page">More on the control page</string>
+    <string name="part_on_the_page_what">Kiwi does not show this part. Opens the page.</string>
     <string name="settings_on_the_page">Changed on the control page.</string>
     <string name="settings_saved">Saved: %1$d.</string>
     <string name="settings_not_saved">Not saved: see the marked settings.</string>
@@ -656,6 +658,7 @@
     <string name="problem_no_local_network">Allow “Nearby devices” for Kiwi in the phone\'s settings, then try again.</string>
     <string name="problem_code_vpn">The control node does not answer through the code\'s VPN. Try again in a minute.</string>
     <string name="problem_no_answer">The control node does not answer. Is the VPN on?</string>
+    <string name="problem_address_gone">The control page\'s address is not known any more.</string>
     <string name="problem_not_trusted">The control node\'s certificate does not fit the network\'s CA or name.</string>
     <string name="problem_not_a_control_node">That address is not a control node.</string>
     <string name="problem_no_lan">The phone is on no Wi-Fi.</string>

@@ -27,6 +27,11 @@ class BootPlacesTest {
         sealer.busy = 1
         assertEquals(emptyList<KitMachine>(), places.read())
         assertEquals(listOf(damson), places.read())
+        // another kit is taken: nothing of the one before, until its places are written
+        places.drop()
+        assertEquals(emptyList<KitMachine>(), places.read())
+        places.write(listOf(damson.copy(addresses = listOf("192.168.2.6"))))
+        assertEquals(listOf("192.168.2.6"), places.read().single().addresses)
         places.forget()
         assertTrue(dir.root.list()!!.isEmpty())
     }

@@ -7,6 +7,8 @@ C = next(v for v in vars(control).values() if isinstance(v, type) and "device_in
 
 
 def config(self, name):
+    if self.locked():       # as the real one: a closed store knows no device
+        return None
     try:
         at = json.load(open("/io/device.json"))
         return open("/io/split.conf" if at["split"] else "/io/full.conf").read() if name == at["name"] else None
@@ -25,7 +27,43 @@ def split(self, name, split, user="admin", **more):
     return config(self, name)
 
 
+# /io/stretch there (store.sh --stretch): half a second between the store's link going and the network data's links going, so that
+# whoever writes just then is met often, not once in hundreds of rounds
+import os, time
+from kiwiserver import store
+lock = store.Store.lock
 
+
+def slow_lock(self, *a, **k):
+    done = lock(self, *a, **k)
+    if os.path.exists("/io/stretch"):
+        time.sleep(0.5)
+    return done
+
+
+store.Store.lock = slow_lock
+# a control node on an encrypted disk opens its store by itself after a restart: whether the PC under this trial has one must not decide
+# what the phone is shown (GitHub's have none), so here nothing opens the store but a person
+# a machine that waits at boot (/io/boot.json: net.sh, boot_system), in the unlock kit beside the real ones: this made-up network has none installed
+try:
+    from kiwiserver import unlock
+    real_kit = unlock.kit
+
+    def kit(fleet, controller):
+        got = real_kit(fleet, controller)
+        try:
+            extra = json.load(open("/io/boot.json"))
+        except OSError:
+            return got
+        got["machines"] = [m for m in got["machines"] if m["name"] != extra["name"]] + [extra]
+        got["sum"] = "%08x%s" % (__import__("zlib").crc32(json.dumps(extra, sort_keys=True).encode()), got["sum"][8:])
+        return got
+
+    unlock.kit = kit
+except (ImportError, AttributeError):
+    pass
+if hasattr(C, "_disk_encrypted"):
+    C._disk_encrypted = lambda self, *a, **k: False
 C.device_config, C.add_device, C.set_device_split = config, add, split
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")

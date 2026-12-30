@@ -308,4 +308,46 @@ class SessionViewModelTest {
             assertNull(model.mediaFetch)
         }
     }
+
+    /** A locked phone that joined at `control.kiwi.test`; the control node has the name `control.test` only by now (the owner's phone, 30 Dec 2026). */
+    private fun renamed(names: (String) -> Array<java.net.InetAddress>, block: (new: FakeControlNode, model: SessionViewModel, phone: Phone) -> Unit) {
+        val ca = io.github.derlocke_ng.kiwi.core.TestCa()
+        SessionViewModel.names = names
+        try {
+            FakeControlNode(ca, tls = ca.serverContext("control.test")).use { new ->
+                FakeControlNode(ca).use { first ->
+                    val vault = FakeVault()
+                    val phone = Phone(File(app.filesDir, "controller.json"), vault)
+                    val (me, key) = phone.join(first.newInvite(), "pixel")
+                    phone.moved(me.copy(url = "https://control.kiwi.test:${new.port}"))
+                    new.controllers["pixel"] = key.public
+                    val model = SessionViewModel(app, SavedStateHandle(), vault).also { m -> until("the lock screen") { m.session is Session.Locked } }
+                    block(new, model, phone)
+                }
+            }
+        } finally {
+            SessionViewModel.names = java.net.InetAddress::getAllByName
+        }
+    }
+
+    private val here = java.net.InetAddress.getByName("127.0.0.1")
+
+    @Test
+    fun `the page got another name while the phone was off, and unlocking it is all a person does`() =
+        renamed({ if (it == "control.test") arrayOf(here) else throw java.net.UnknownHostException(it) }) { new, model, phone ->
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login") { model.session is Session.In }
+            assertEquals("https://control.test:${new.port}", (model.session as Session.In).membership.url)
+            assertEquals("https://control.test:${new.port}", phone.membership()!!.url)
+        }
+
+    @Test
+    fun `an address that leads to another machine of the network is said as not known any more`() =
+        // (its former name still leads to the control node, whose certificate has it no longer; the new one is found by nobody)
+        renamed({ if (it == "control.kiwi.test") arrayOf(here) else throw java.net.UnknownHostException(it) }) { _, model, phone ->
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the login's end") { (model.session as? Session.Locked)?.let { !it.busy && it.problem != null } == true }
+            assertEquals(Problem.AddressGone, (model.session as Session.Locked).problem)
+            assertTrue(phone.membership()!!.url.startsWith("https://control.kiwi.test:"))
+        }
 }
