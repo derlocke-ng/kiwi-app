@@ -162,6 +162,12 @@ do, from a phone. It is a front end for the network's control node, not a second
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
   control node silent for 20 seconds, `Spare.look` asks the other name: it took over, or it can ("Use NAME…", with the
   network password, `TakeOverDialog`). Only a person starts it.
+- **The network password and the recovery key both lost** (kiwi-server 2.452, `CredentialReset` in core, `BothLostScreen`; the owner saw it on
+  30 Dec 2026): an admin's phone asks, a day passes or another admin device confirms, then that phone sets both. With the store closed the
+  control node says `closed`, and only then the phone's own controller key goes along, the one case in which it leaves the phone: `single` in
+  `ControlApi.call`, once for one tap, nothing repeats it, only to a control node its CA proves. A lost answer is asked after, never sent again.
+- **Somebody leaves** (kiwi-server 2.452, backlog 742): Offboard and Enable single sign-on are the page's places; `-` is Nobody, an empty value
+  Not theirs, a switch that is off is not sent, and one that goes `with` another stays on while that one is (`SheetState.turn`).
 - **A page that is no place is Kiwi's own screen** (23 Dec 2026): the control page leads to folds and to pages of HTML only, which Kiwi
   got as nothing at all or as "older than Kiwi". `openPlace` takes them: `/hosts/NAME#rebuild`, `#remove`, `#move` and `/hosts/NAME/move`
   (`machineOwn`), `/recover` (a forgotten network password, `Recovery` in core), `/controllers/recovery`, `/controllers/move`,
