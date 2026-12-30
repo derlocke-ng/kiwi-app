@@ -675,6 +675,14 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     "logins" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.removePrefix("/api/hosts/")?.removeSuffix("/logins")?.takeIf { io.github.derlocke_ng.kiwi.core.isControllerName(it) }
                         ?.let { machine -> LoginsPart(machine, model.logins?.takeIf { it.first == machine }?.second) { show -> if (show) model.showLogins(machine) else model.hideLogins() } }
+                    "next-step" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.substringAfter("machine=", "")
+                        ?.let { machine -> model.steps.filter { it.machine == machine } }?.takeIf { it.isNotEmpty() }
+                        ?.let { SetupSteps(it, { a, at -> model.runStep(a, at, toJob) }, openStep, title = part.s("title").ifEmpty { null }) }
+                    "sshca-sign" -> {
+                        LaunchedEffect(Unit) { model.readSshCa() }
+                        SshSignPart(part.s("title").ifEmpty { stringResource(R.string.sshca) }, model.keys, model::signSshKey)
+                    }
+                    "use-code" -> PlaceSlots.useLink(model.placeShown["/devices/use"]?.value)?.let { Qr(it) }
                 }
             }
             // the page's places, as this control node was found to serve them (now or at the last login); not known

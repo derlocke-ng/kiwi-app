@@ -162,6 +162,16 @@ KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/host
                        r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
 
 
+# what a page leaves to each side to draw and Kiwi knows (PlaceSlots.kt has the same, a test holds them together)
+KIWI_SLOTS = set("picture details logins next-step sshca-sign use-code next notices said hoster documents extras ordered sentence switch progress".split())
+
+
+def slots_of(x):
+    if isinstance(x, dict):
+        return ([str(x.get("name"))] if x.get("kind") == "slot" else []) + [s for v in x.values() for s in slots_of(v)]
+    return [s for v in x for s in slots_of(v)] if isinstance(x, list) else []
+
+
 def ways():
     """Every button that leads on from the control page's places, followed: each has to be a place, a file or Kiwi's own screen."""
     who = token()
@@ -190,6 +200,7 @@ def ways():
             if e.code == 406:
                 lost.append((to, where))
             continue
+        lost += [("the slot " + s, path) for s in slots_of(said) if s not in KIWI_SLOTS]
         for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
             on = (act or {}).get("href") or ""
             # (what + adds is Kiwi's own: PageScreens.kt, PAGE_ROUTES)

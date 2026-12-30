@@ -553,6 +553,16 @@ class PicturesTest {
         PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_quince_tab=services")), {}, noWays)
     }
 
+    /** The page's Sign SSH key on Controllers, and the QR code of Use this network. */
+    @Test
+    @Config(qualifiers = "w411dp-h900dp-420dpi")
+    fun placeSlots() = picture("place-slots", dark = true) {
+        androidx.compose.foundation.layout.Column {
+            SshSignPart("Sign SSH key", io.github.derlocke_ng.kiwi.KeysShown()) { _, _ -> }
+            Qr("https://status.papaya.home/#use=ab12CD")
+        }
+    }
+
     /** Its logins, where Logins… leads: one password shown. */
     @Test
     @Config(qualifiers = "w411dp-h1100dp-420dpi")

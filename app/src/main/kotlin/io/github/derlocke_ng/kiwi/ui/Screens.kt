@@ -1778,7 +1778,7 @@ internal val LocalFetchFile = androidx.compose.runtime.compositionLocalOf<((io.g
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit) {
+internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> Unit, onPage: (String) -> Unit, title: String? = null) {
     val fetchFile = LocalFetchFile.current
     // a button that asks first (a confirm, or the machine's address right now): "machine|label"
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1812,7 +1812,7 @@ internal fun SetupSteps(steps: List<SetupCard>, onStep: (StepAction, String) -> 
             dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    Heading(R.string.setup_steps)
+    if (title == null) Heading(R.string.setup_steps) else PageSection(title)
     Column(Modifier.padding(horizontal = Gutter).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         steps.forEach { c ->
             Card(Modifier.fillMaxWidth()) {
