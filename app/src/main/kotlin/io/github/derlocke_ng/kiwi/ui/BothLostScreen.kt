@@ -110,7 +110,7 @@ private fun SetBoth(secret: String, made: RekeyShown, onFinish: (typed: String, 
     var new by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     KeyWrittenDown(secret, stringResource(R.string.both_lost_nothing_yet), typed) { typed = it }
-    PasswordField(new, stringResource(R.string.forgot_new), !made.busy) { new = it }
+    PasswordField(new, stringResource(R.string.forgot_new), !made.busy, stringResource(R.string.forgot_new_least)) { new = it }
     PasswordField(again, stringResource(R.string.forgot_again), !made.busy) { again = it }
     if (again.isNotEmpty() && !new.startsWith(again)) Text(stringResource(R.string.forgot_differ), color = MaterialTheme.colorScheme.error)
     if (made.problem != null) Trouble(made.problem, made.said) else made.said?.let { Text(it, color = MaterialTheme.colorScheme.error) }

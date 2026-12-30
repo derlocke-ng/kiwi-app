@@ -366,7 +366,22 @@ reset_asks() {
   U shot reset-ask; U tap "Ask for new ones…"; sleep 1; net reset | grep -q "^none" || { say "      asked before the question was answered"; return 1; }
   U tap Yes; until_seen "This phone asked for new ones" 30 && net reset | tee -a "$W/report.txt" | grep -q "^waiting" && U shot reset-waits
 }
-reset_stopped() { net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90; }
+reset_stopped() {
+  # (a controller that has been an admin's for less than 7 days cannot end the wait)
+  net reset confirm >/dev/null 2>&1 && { say "      a new controller confirmed it"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
+}
+# with the store closed the phone opens that first, by its own key: nothing is asked for before
+reset_closed() {
+  net ask POST /api/store/close '{}' >/dev/null; until_seen "The secret store is closed" 90 && ! U has "Ask for new ones…" || return 1
+  U shot reset-closed; U tap "Open secret store" -1; until_seen "Ask for new ones…" 60
+}
+# another admin's controller of long standing confirms it: ready at once
+reset_confirmed() {
+  echo 950400 > "$W/io/ahead"; sleep 3; reset_asks || return 1; U has "Ready. Set both" && return 1
+  net reset confirm | grep -q "^ready" || { say "      not confirmed: $(net reset confirm 2>&1 | tail -1)"; return 1; }
+  until_seen "Ready. Set both anew now" 90 && net reset stop | grep -q "^none"
+}
 reset_waited() { reset_asks || return 1; sleep 65; U has "Ready. Set both" && { say "      ready without waiting"; return 1; }; echo 86460 > "$W/io/ahead"; until_seen "Ready. Set both anew now" 150; }
 reset_sets() {
   U tap "Show the new recovery key"; sleep 2; RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
@@ -675,9 +690,11 @@ if [ "$2" = both-lost ]; then
   U has "Open secret store" && store_after_update
   check "the phone asks for a new password and recovery key" reset_asks
   check "another controller stops it, and the phone sees that" reset_stopped
+  check "a closed secret store is opened first, by the phone's own key" reset_closed
   check "asked again, it is ready after its 24 hours and not before" reset_waited
   check "the phone sets both" reset_sets
   check "the old ones are refused, the new ones count" old_refused
+  check "another admin confirms, and it is ready at once" reset_confirmed
   ended
 fi
 if [ "$2" = kit ]; then
