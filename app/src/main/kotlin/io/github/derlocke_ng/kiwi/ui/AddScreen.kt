@@ -112,8 +112,6 @@ fun AddScreen(
                 Text(stringResource(R.string.add_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.kinds.forEach { k -> Choice(k.title, k.text) { kind = k.kind } }
             }
-            // (a computer that manages the network has Kiwi Server: its VPN and an invite)
-            kind == "pc" && startAsController -> Details(c, "vpn", true, busy, problem, onAdd)
             kind == "pc" && way.isEmpty() -> {
                 Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.pcWays.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
@@ -137,23 +135,29 @@ private fun Choice(title: String, text: String, onClick: () -> Unit) {
 }
 
 /**
- * Its name, whose it is, and its group. A device gets the network's VPN and no more; what manages the network ([controller]) is added as that,
- * in a group that opens the admin pages. The traffic is asked only where it is a computer's own VPN.
+ * A device: its name, whose it is, whether it may manage the network (a controller, from the start: the owner, 30 Dec 2026), and its group.
+ * A controller stands in a group that opens the admin pages: the switch chooses one, it is never off because of the group. The traffic is
+ * asked only where it is a computer's own VPN.
  */
 @Composable
 private fun Details(
     c: AddChoices,
     kind: String,
-    controller: Boolean,
+    asController: Boolean,
     busy: Boolean,
     problem: Pair<Problem, String?>?,
     onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
-    val groups = if (controller) c.groups.filter { it.admin } else c.groups
+    val admins = c.groups.filter { it.admin }
+    // (a managed desktop is run by the network: it manages nothing)
+    val mayManage = kind != "managed" && admins.isNotEmpty()
+    var manage by rememberSaveable { mutableStateOf(asController) }
+    val controller = manage && mayManage
+    val groups = if (controller) admins else c.groups
     var name by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf(if (controller) c.ownGroup else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }) }
+    var chosen by rememberSaveable { mutableStateOf("") }
+    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
     var everything by rememberSaveable { mutableStateOf(true) }
-    Text(stringResource(if (controller) R.string.add_what_controller else R.string.add_what_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(
         value = name,
         onValueChange = { name = it.lowercase() },
@@ -169,20 +173,24 @@ private fun Details(
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
-    // (a controller's group is asked only where several open the admin pages)
-    if (!controller || groups.size > 1) {
-        Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
-        groups.forEach { g ->
-            Row(Modifier.fillMaxWidth().clickable { group = g.name }, verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = g.name == group, onClick = { group = g.name })
-                Column {
-                    Text(g.name)
-                    if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
+    if (kind != "managed") {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.add_controller)) },
+            supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
+            trailingContent = { Switch(checked = controller, onCheckedChange = { manage = it }, enabled = mayManage) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
+    groups.forEach { g ->
+        Row(Modifier.fillMaxWidth().clickable { chosen = g.name }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = g.name == group, onClick = { chosen = g.name })
+            Column {
+                Text(g.name)
+                if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
-    if (controller && groups.isEmpty()) Text(stringResource(R.string.add_controller_needs), color = MaterialTheme.colorScheme.error)
     // a phone's traffic is Kiwi's to decide (everything); a computer's own VPN is asked
     if (kind == "vpn") {
         Text(stringResource(R.string.add_traffic), fontWeight = FontWeight.SemiBold)
@@ -252,6 +260,10 @@ internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: S
             added.joinCode.isNotEmpty() -> {
                 Text(stringResource(R.string.add_enrol_how))
                 Card(Modifier.fillMaxWidth()) { Text(added.joinCode, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineSmall) }
+                if (added.invite.isNotEmpty()) {
+                    Text(stringResource(R.string.add_invite_how), fontWeight = FontWeight.SemiBold)
+                    Qr(added.invite)
+                }
             }
         }
         OutlinedButton(onClick = onDone) { Text(stringResource(R.string.close)) }

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -30,34 +31,41 @@ class AddPersonTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val sent = mutableListOf<Pair<Boolean, String?>>()
+    private val sent = mutableListOf<Triple<Boolean, String?, String>>()
     private val device = PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody", "anna" to "anna (Anna Berg)", "bert" to "bert"))
     private val controller = PersonField("Person", "", true, "", listOf("" to "Choose…", "anna" to "anna", "*" to "Shared: whoever is logged in"))
 
     private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false) {
-        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), listOf(AddGroup("admins", "", true, true)), "admins", true, device, controller)
-        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, _, manage, _, person -> sent += manage to person }, {}, startKind = "phone") }
+        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true)), "family", true, device, controller)
+        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person -> sent += Triple(manage, person, group) }, {}, startKind = "phone") }
         compose.onNode(hasText("Name", substring = true) and hasSetTextAction()).performTextInput("annas-phone")
     }
 
     private val add get() = compose.onAllNodesWithText("Add").onLast()
 
     @Test
-    fun `a device may stay nobody's, and is no controller`() {
+    fun `a device may stay nobody's, a controller has to be somebody's`() {
         show(device, controller)
-        compose.onAllNodesWithText("Controller").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         add.performScrollTo().assertIsEnabled().performClick()
-        assertEquals(false to "", sent.last())
-    }
-
-    @Test
-    fun `a controller has to be somebody's`() {
-        show(device, controller, asController = true)
+        assertEquals(Triple(false, "", "family"), sent.last())
+        // made a controller from the start: its group follows, and the switch is never off because of the group
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onAllNodesWithText("family").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         add.performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Choose…").performScrollTo().performClick()
         compose.onAllNodesWithText("anna").onLast().performClick()
         add.performScrollTo().assertIsEnabled().performClick()
-        assertEquals(true to "anna", sent.last())
+        assertEquals(Triple(true, "anna", "admins"), sent.last())
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        add.performScrollTo().performClick()
+        assertEquals("back in the usual group", Triple(false, "anna", "family"), sent.last())
+    }
+
+    @Test
+    fun `Controller behind the plus has the switch on from the start`() {
+        show(device, controller.copy(default = "anna"), asController = true)
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(Triple(true, "anna", "admins"), sent.last())
     }
 
     @Test
@@ -68,7 +76,7 @@ class AddPersonTest {
         add.performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("carla").performScrollTo().performClick()
         add.performScrollTo().assertIsEnabled().performClick()
-        assertEquals(false to "carla", sent.last())
+        assertEquals(Triple(false, "carla", "family"), sent.last())
     }
 
     @Test
@@ -76,6 +84,6 @@ class AddPersonTest {
         show(null, null)
         compose.onAllNodesWithText("Person").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         add.performScrollTo().performClick()
-        assertEquals(false to null, sent.last())
+        assertEquals(Triple(false, null, "family"), sent.last())
     }
 }
