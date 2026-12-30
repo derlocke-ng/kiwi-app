@@ -20,6 +20,8 @@ class CredentialResetTest {
         assertEquals(ResetSeen("none", setOf("ask"), closed = true, hours = 24), CredentialReset.read(api))
         node.answerAs["/api/credential-reset"] = 200 to waiting
         assertEquals(ResetSeen("waiting", setOf("stop"), false, 24, "pixel", "Mira", 1798600000, 80000, "", true), CredentialReset.read(api))
+        node.answerAs["/api/credential-reset"] = 200 to """{"state": "none", "can": [], "closed": false, "hours": 24, "why": "no-password"}"""
+        assertEquals(ResetSeen("none", emptySet(), false, 24, why = "no-password"), CredentialReset.read(api))
         node.answerAs["/api/credential-reset"] = 404 to "{}"
         assertNull(CredentialReset.read(api))
     }

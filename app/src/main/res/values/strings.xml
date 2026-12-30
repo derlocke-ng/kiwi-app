@@ -1437,7 +1437,9 @@
     <string name="both_lost_left">Ready in %1$s.</string>
     <string name="both_lost_hours">%1$d h</string>
     <string name="both_lost_by_them">Ready. Only %1$s can set them.</string>
-    <string name="both_lost_second">Another admin can confirm it on their own device. Then it is ready at once.</string>
+    <string name="both_lost_second">Another admin device can confirm it, if it is at least 7 days old.</string>
+    <string name="both_lost_second_then">Then it is ready at once.</string>
+    <string name="both_lost_none">This network has no password to reset.</string>
     <string name="both_lost_confirm">Confirm…</string>
     <string name="both_lost_confirm_sure">Confirm it? Then both can be replaced at once.</string>
     <string name="both_lost_stop">Stop</string>

@@ -19,6 +19,8 @@ data class ResetSeen(
     val mine: Boolean = false,
     /** Both are new already, and the control node's disk failed in the last step. */
     val begun: Boolean = false,
+    /** Why nothing can be asked, in one word: `no-password` (the admins log in with accounts); "" else, and from a kiwi-server before 2.452. */
+    val why: String = "",
 )
 
 /**
@@ -84,7 +86,7 @@ object CredentialReset {
         if (state !in setOf("none", "waiting", "ready")) throw KiwiException(Problem.BadAnswer)
         return ResetSeen(
             state, json.texts("can").toSet(), json.flag("closed"), number("hours").toInt(), json.text("by").orEmpty(), json.text("person").orEmpty(),
-            number("at"), number("left"), json.text("confirmed").orEmpty(), json.flag("mine"), json.flag("begun"),
+            number("at"), number("left"), json.text("confirmed").orEmpty(), json.flag("mine"), json.flag("begun"), json.text("why").orEmpty(),
         )
     }
 }

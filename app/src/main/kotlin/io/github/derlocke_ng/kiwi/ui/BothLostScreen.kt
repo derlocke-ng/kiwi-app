@@ -74,6 +74,8 @@ internal fun BothLostScreen(reset: Shown<ResetSeen>, made: RekeyShown, ways: Bot
                 Soft(stringResource(R.string.both_lost_ready_what))
                 Button(onClick = ways.showKey, enabled = !busy) { Text(stringResource(R.string.rekey_show_key)) }
             }
+            // its admins log in with accounts
+            seen.state == "none" && "ask" !in seen.can && seen.why == "no-password" -> Soft(stringResource(R.string.both_lost_none))
             seen.state == "none" && "ask" !in seen.can -> Soft(stringResource(R.string.both_lost_admins))
             seen.closed && ("finish" in seen.can || "ask" in seen.can) -> {
                 Soft(stringResource(R.string.both_lost_closed))
@@ -90,7 +92,10 @@ internal fun BothLostScreen(reset: Shown<ResetSeen>, made: RekeyShown, ways: Bot
                     Soft(stringResource(R.string.both_lost_not_you))
                 }
                 Soft(if (seen.left > 0) stringResource(R.string.both_lost_left, hours(seen.left)) else stringResource(R.string.both_lost_by_them, seen.by))
-                if (seen.mine && seen.left > 0) Soft(stringResource(R.string.both_lost_second))
+                if (seen.mine && seen.left > 0) {
+                    Soft(stringResource(R.string.both_lost_second))
+                    Soft(stringResource(R.string.both_lost_second_then))
+                }
             }
         }
         if (seen.state != "none" && secret == null) {
