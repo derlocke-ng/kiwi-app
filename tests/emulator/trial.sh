@@ -262,6 +262,17 @@ switched() {
   local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after the switch"
 }
+# every master silent and the control node just started, its store closed: it knows no device then, and Kiwi must not take that for a removed phone. Then
+# the store open and the phone really gone: now Kiwi has to say it, or the first half proved nothing
+closed_store_vpn() {
+  local m b
+  kiwi_opens; sleep 4; U has "Password or PIN" && { U edit 0 "$LOCK"; U tap Unlock; sleep 6; }
+  menu VPN; for m in a b; do $P exec kiwi-$m ip link set wg0 down; done; net ask POST /api/store/close '{}' >/dev/null
+  until_seen "No master answers" 260 || { say "      the masters' silence is not said"; return 1; }
+  b=$SECONDS; while [ $((SECONDS - b)) -lt 130 ]; do U has "Removed from the VPN" && { say "      removed, says Kiwi of a closed store"; return 1; }; sleep 5; done
+  U shot vpn-store-closed; net login >/dev/null; rm -f "$W/io/device.json" 2>/dev/null || $P exec kiwi-node rm -f /io/device.json
+  b=$SECONDS; until_seen "Removed from the VPN" 150 || { say "HARNESS a phone really removed is not said either"; return 1; }; say "      really removed: said after $((SECONDS - b)) s"
+}
 # away from home the only master takes a new key before the phone heard of it: the VPN leads nowhere, and nothing out there can
 # tell it. Coming home with Kiwi open and waiting, it reaches the control node over the Wi-Fi, past that VPN, and follows.
 # Away: the control node is reached through the VPN alone (the emulator's own packets are this host's). The phone keeps its
@@ -623,6 +634,7 @@ if [[ "$2" = rekey* ]]; then
   fi
   check "a master's new key heard of, out of sight" announced
   check "the new key taken by itself" switched 420
+  check "a closed store is no removed phone" closed_store_vpn
   ended
 fi
 if [ "$2" = restore ]; then
