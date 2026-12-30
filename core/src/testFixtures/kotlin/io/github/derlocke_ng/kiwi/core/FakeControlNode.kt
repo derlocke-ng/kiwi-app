@@ -341,6 +341,9 @@ class FakeControlNode(
     /** Set: no controller goes, and this is the answer (403). */
     var removeRefused: String? = null
 
+    /** The answer to a removal gets lost: true: after it was done, false: before. */
+    @Volatile var removeLost: Boolean? = null
+
     /** The one who asks is no admin: their own devices only (`own`). And what a removal leaves behind (`warning`). */
     var controllersOwn = false
     var removeWarning: String? = null
@@ -1601,6 +1604,7 @@ class FakeControlNode(
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
                         x.requestMethod == "GET" && name.isEmpty() -> x.sendText(200, rows())
+                        x.requestMethod == "DELETE" && removeLost != null -> { if (removeLost == true) controllers.remove(name); x.close() }
                         x.requestMethod == "DELETE" && removeRefused != null -> x.sendText(403, removeRefused!!)
                         x.requestMethod != "DELETE" || name.isEmpty() -> x.sendText(405, """{"detail": "Method Not Allowed"}""")
                         name !in controllers && name !in setOf("control", "recovery") -> x.send(404, "error" to "there is no computer called $name")

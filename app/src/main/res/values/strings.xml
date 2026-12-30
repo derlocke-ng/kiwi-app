@@ -729,6 +729,7 @@
     <string name="old_phone">Remove the old %1$s?</string>
     <string name="old_phone_last">You have a phone of that name already, last seen %1$s.</string>
     <string name="old_phone_never">You have a phone of that name already. It was never seen.</string>
+    <string name="old_phone_unknown">Not known whether %1$s was removed. Look under Controllers.</string>
     <string name="old_phone_stays">%1$s was not removed. Try again under Controllers.</string>
     <string name="old_phone_admin">%1$s was not removed. An admin can do it.</string>
     <string name="login_not_sent">The control node did not take it. Try again.</string>
@@ -787,6 +788,8 @@
     <string name="restart_by_itself">Nobody planned it. Its disk opened by itself.</string>
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_removed">%1$s was removed.</string>
+    <string name="removed_left">%1$s is not out of every machine yet.</string>
+    <string name="removed_left_then">It goes out when that machine is back. Activity says so.</string>
     <string name="notice_withdrawn">The invite is revoked.</string>
     <string name="notice_deleted">Deleted.</string>
     <string name="notice_muted">%1$s: muted.</string>

@@ -270,6 +270,60 @@ class SessionViewModelTest {
     @Test
     fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
 
+    /** Logged in, and asked about pixel-9, which stands on the control node. */
+    private fun oldPhoneAsked(node: FakeControlNode): SessionViewModel {
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9-2", "pixel-9")
+        until("the question") { model.oldPhone != null }
+        node.controllers["pixel-9"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        return model
+    }
+
+    @Test
+    fun `a lost answer to the removal is looked after, never sent again and never called a no`() {
+        for ((done, shown) in listOf(true to "pixel-9", false to "Not known whether pixel-9 was removed. Look under Controllers.")) FakeControlNode().use { node ->
+            val model = oldPhoneAsked(node)
+            node.removeLost = done
+            model.oldPhoneAnswered(true)
+            until("its end") { model.notice?.id == shown }
+            assertEquals(1, node.requests.count { it == "DELETE /api/controllers/pixel-9" })
+        }
+    }
+
+    @Test
+    fun `a removal that is only half done stands until it is closed, and no line says that it is gone`() = FakeControlNode().use { node ->
+        val model = oldPhoneAsked(node)
+        node.removeWarning = "Its key is still in node1's boot system."
+        model.oldPhoneAnswered(true)
+        until("what is left") { model.oldPhoneLeft != null }
+        assertEquals("pixel-9" to "Its key is still in node1's boot system.", model.oldPhoneLeft)
+        assertTrue(model.notice?.id != "pixel-9")
+        model.oldPhoneLeftClosed()
+        assertNull(model.oldPhoneLeft)
+        // under Controllers it stays said when the list is read again
+        node.controllers["laptop-7"] = io.github.derlocke_ng.kiwi.core.AgeKey.new().public
+        until("Controllers free") { !model.controllers.loading }
+        model.removeController("laptop-7")
+        until("the removal") { model.controllerRemoved == "laptop-7" && !model.controllers.loading }
+        model.readControllers()
+        until("read again") { !model.controllers.loading }
+        assertEquals("laptop-7" to "Its key is still in node1's boot system.", model.controllerRemoved to model.controllerWarning)
+    }
+
+    @Test
+    fun `this phone itself is never asked about`() = FakeControlNode().use { node ->
+        node.loginJoins = true
+        val model = left(node)
+        model.loginAsk("pixel-9", null)
+        until("the login page") { model.loginJoin?.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page }
+        node.loginJoinInAs("pixel-9", "pixel-9")
+        until("the login") { model.session is Session.In }
+        assertNull(model.oldPhone)
+    }
+
     @Test
     fun `where only an admin may remove the phone from before, that is said`() =
         oldPhoneSays("""{"error": "role", "needs": "admin"}""", "pixel-9 was not removed. An admin can do it.")

@@ -291,6 +291,20 @@ fun OldPhoneDialog(old: io.github.derlocke_ng.kiwi.core.LoginJoin.Yours, onAnswe
     dismissButton = { OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.old_phone_keep)) } },
 )
 
+/** The phone from before was removed, and [what] of it is still somewhere: not a line that goes by, as nothing says it again here. */
+@Composable
+fun OldPhoneLeftDialog(name: String, what: String, onClose: () -> Unit) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(stringResource(R.string.removed_left, name)) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(what)
+            Text(stringResource(R.string.removed_left_then), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    },
+    confirmButton = { Button(onClick = onClose) { Text(stringResource(R.string.close)) } },
+)
+
 /** It ended without the phone in it, and what helps. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
