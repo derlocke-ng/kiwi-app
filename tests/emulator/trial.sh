@@ -313,12 +313,14 @@ machine_menu() {
 
 # Logins… on a machine's Services shows them there, twice, each password behind its Show (the button did nothing until 30 Dec 2026)
 machine_logins() {
-  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; sleep 3
-  reach "Logins…" || return 1
-  until_seen "DNS server (Pi-hole)" 20 || return 1
-  U has "••••••••" || return 1
-  U tap Show; sleep 1; ! U has "••••••••" || return 1
-  U tap Hide 0; sleep 1; U has "DNS server (Pi-hole)" && ! U has "••••••••" && return 1
+  # (the service has the same name above, among what can be opened: its note is only in the list of logins)
+  local note="asks for the password only" what="Showing them is logged"
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; until_seen "$what" 20 || { say "      no part for logins"; return 1; }
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… shows none"; return 1; }
+  U has "••••••••" || { say "      a password is not hidden"; return 1; }
+  U tap Show; sleep 1; ! U has "••••••••" || { say "      Show does not show it"; return 1; }
+  U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
   adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
 }
 
