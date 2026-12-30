@@ -71,10 +71,9 @@ hands, revoke it under *Controllers*.
 
 ### With your account
 
-This needs no invite and no QR code. It works if the phone already knows the network,
-and if the network's admins have accounts. The kiwi-server of the network has to be
-newer than 2.450.0. With an older one there is no *Manage this network*, and *Join as
-controller again* asks for an invite.
+This needs no invite and no QR code. It works if the phone already knows the network.
+The network needs kiwi-server 2.451.0 or newer. With an older one there is no *Manage
+this network*, and *Join as controller again* asks for an invite.
 
 1. Where you begin depends on the phone:
    - It uses the network's services: press *Manage this network*, at the end of the
@@ -82,7 +81,8 @@ controller again* asks for an invite.
    - It was a controller before: press *Join as controller again* on the lock screen.
 2. Check *Name of this phone*, and choose what opens Kiwi.
 3. Press *Log in with account*. The network's own login page opens inside Kiwi. Log in
-   there, then press *Add*.
+   there, then press *Add*. Where the network has no accounts, that page asks for the
+   network password instead, and nothing more is needed.
 
 With a second factor on your account, the phone is in at once. With a password alone,
 somebody has to say yes: you on another of your devices, or another admin. Kiwi shows
@@ -94,7 +94,8 @@ device* then, and follow the three steps on the screen.
 
 If you had a phone of the same name, the new one gets a number after its name, and
 Kiwi asks *Remove the old NAME?* Press *Remove* if you do not have that phone any more.
-Nothing is removed unless you say so.
+Nothing is removed unless you say so. If the old phone's key is still in a machine that
+is off, Kiwi says which. The control node takes it out when that machine is back.
 
 An account needs a role on the control page for this. Without one, Kiwi says *Your
 account does not manage this network*, and an admin can give it a role.
