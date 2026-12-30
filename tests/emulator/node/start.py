@@ -44,6 +44,24 @@ def slow_lock(self, *a, **k):
 store.Store.lock = slow_lock
 # a control node on an encrypted disk opens its store by itself after a restart: whether the PC under this trial has one must not decide
 # what the phone is shown (GitHub's have none), so here nothing opens the store but a person
+# a machine that waits at boot (/io/boot.json: net.sh, boot_system), in the unlock kit beside the real ones: this made-up network has none installed
+try:
+    from kiwiserver import unlock
+    real_kit = unlock.kit
+
+    def kit(fleet, controller):
+        got = real_kit(fleet, controller)
+        try:
+            extra = json.load(open("/io/boot.json"))
+        except OSError:
+            return got
+        got["machines"] = [m for m in got["machines"] if m["name"] != extra["name"]] + [extra]
+        got["sum"] = "%08x%s" % (__import__("zlib").crc32(json.dumps(extra, sort_keys=True).encode()), got["sum"][8:])
+        return got
+
+    unlock.kit = kit
+except (ImportError, AttributeError):
+    pass
 if hasattr(C, "_disk_encrypted"):
     C._disk_encrypted = lambda self, *a, **k: False
 C.device_config, C.add_device, C.set_device_split = config, add, split

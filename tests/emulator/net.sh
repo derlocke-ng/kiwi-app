@@ -121,3 +121,20 @@ offsite() {
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
 down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+
+# a machine that waits at boot for its LUKS password, on the phone's Wi-Fi (the emulator's 10.0.2.2 is this host): an SSH server that takes root with the
+# phone's key and runs one command only. Its first word on standard input is the password; the right one, and it goes away as a machine that boots on
+boot_system() {
+  $P run -d --name kiwi-boot -p 2222:22 -e BOOTPW="$BOOTPW" kiwi-trial-master sleep 36000 >/dev/null &&
+  $P exec kiwi-boot sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; mkdir -p /root/.ssh; echo "$BOOTPW" > /pw
+    printf "%s\n" "#!/bin/sh" "got=\$(cat); echo \"\$SSH_ORIGINAL_COMMAND\" >> /asked" "[ \"\$got\" = \"\$(cat /pw)\" ] || { echo \"cryptsetup failed, bad password or options?\"; exit 1; }" "touch /opened; setsid sh -c \"sleep 1; kill \\\$(cat /run/sshd.pid)\" >/dev/null 2>&1 </dev/null &" "exit 0" > /unlock; chmod 755 /unlock' &&
+  $P exec kiwi-boot cat /etc/ssh/ssh_host_ed25519_key.pub | python3 -c 'import json,os,sys; json.dump({"name": "papaya", "addresses": ["10.0.2.2"], "port": 2222, "host_key": " ".join(sys.stdin.read().split()[:2]),
+    "password": os.environ["BOOTPW"], "ready": True, "dropbear": "", "pq": True, "boot": None}, open(os.environ["W"] + "/io/boot.json", "w"))'
+}
+# it waits (again): with the phone's key as the control node was given it
+boot_waits() {
+  local key; key=$($P exec kiwi-node python3 -c 'import sys; sys.path.insert(0, "/opt/kiwi-server/lib")
+from kiwiserver import config, unlock
+print(next(iter(unlock.controller_keys(config.Fleet.load("/fleet/fleet.yaml")).values()), ""))'); [ -n "$key" ] || { echo "HARNESS the phone gave the control node no key for the boot systems"; return 1; }
+  echo "command=\"/unlock\",restrict $key" | $P exec -i kiwi-boot sh -c 'cat > /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; rm -f /asked /opened; /usr/sbin/sshd'
+}
