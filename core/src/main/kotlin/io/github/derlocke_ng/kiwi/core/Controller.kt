@@ -87,16 +87,22 @@ object Controller {
      * fingerprint, so a request of the same name with another key is [Hold.Other]. Busy (429): it waits still.
      */
     fun hold(membership: Membership, ours: String, lookup: Lookup = Lookup()): Hold {
-        val answer = ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
-            // asked again in seconds anyway: one question whose connection broke is not waited for a minute
-            .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
+        val answer = try {
+            ControlApi(membership.url, membership.caPem, lookup = lookup, pin = membership.pinBytes)
+                // asked again in seconds anyway: one question whose connection broke is not waited for a minute
+                .call("POST", "/api/controller/hello", jsonOf("name" to membership.name), readSeconds = 10)
+        } catch (e: KiwiException) {
+            // only its closed store says whose the join is: it waits still
+            if (e.problem == Problem.StoreClosed) return Hold.Waits
+            throw e
+        }
         val said = answer.text("error")
         return when {
             answer.status == 200 -> Hold.Allowed
             answer.status == 403 && said == "waits" -> if (answer.text("fingerprint") == ours) Hold.Waits else Hold.Other
             answer.status == 403 && said == "refused" -> Hold.Refused
             answer.status == 404 && said == "unknown" -> Hold.Gone
-            answer.status == 429 || answer.status == 503 && said == "store-closed" -> Hold.Waits
+            answer.status == 429 -> Hold.Waits
             else -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
         }
     }
@@ -126,8 +132,6 @@ object Controller {
             when {
                 answer.status == 200 -> return answer
                 answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
-                // its store is closed, and only that says whether this phone is a controller: not a word about the phone
-                answer.status == 503 && said == "store-closed" -> throw KiwiException(Problem.StoreClosed)
                 // joined, and no device that is in has said yes yet (kiwi-server 953): its fingerprint said with it
                 answer.status == 403 && said == "waits" -> throw KiwiException(Problem.JoinWaits, said = answer.text("fingerprint")?.takeIf { Fingerprint.looks(it) })
                 // a device that is in refused the join, or nobody answered it (kiwi-server's join_state)

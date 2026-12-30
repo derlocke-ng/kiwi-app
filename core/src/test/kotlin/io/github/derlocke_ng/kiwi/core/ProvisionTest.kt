@@ -52,6 +52,35 @@ class ProvisionTest {
     }
 
     @Test
+    fun `a closed store is known by its field, whatever the code and the words`() {
+        FakeControlNode().use { node ->
+            val api = ControlApi(node.url, node.ca.pem)
+            for (code in listOf(400, 403, 409, 423, 503)) {
+                node.answerAs["/api/settings"] = code to """{"error": "the secret store is closed: log in", "closed": true}"""
+                assertEquals("$code", Problem.StoreClosed, org.junit.Assert.assertThrows(KiwiException::class.java) { api.call("GET", "/api/settings") }.problem)
+            }
+            // the same words without the field say nothing of the kind, nor does the field in an answer that went well
+            for ((code, said) in listOf(409 to """{"error": "the secret store is closed: log in"}""", 409 to """{"error": "x", "closed": false}""", 200 to """{"closed": true}""")) {
+                node.answerAs["/api/settings"] = code to said
+                assertEquals(code, api.call("GET", "/api/settings").status)
+            }
+        }
+    }
+
+    @Test
+    fun `opening the store shows why it stays closed, and the password still goes to the page where no role can be read`() {
+        FakeControlNode().use { node ->
+            val api = ControlApi(node.url, node.ca.pem)
+            node.answerAs["/api/store/open"] = 409 to """{"error": "a folder is in its place", "closed": true}"""
+            val said = org.junit.Assert.assertThrows(KiwiException::class.java) { openStore(api, "page-pw") }
+            assertEquals(Problem.Refused to "a folder is in its place", said.problem to said.detail)
+            node.answerAs["/api/store/open"] = 403 to """{"error": "role", "needs": "admin", "closed": true}"""
+            org.junit.Assert.assertTrue(openStore(api, "page-pw"))
+            org.junit.Assert.assertTrue(node.requests.any { it == "POST /login" })
+        }
+    }
+
+    @Test
     fun `a role nobody can read while the store is closed is told apart`() {
         FakeControlNode().use { node ->
             val api = ControlApi(node.url, node.ca.pem)
@@ -59,8 +88,8 @@ class ProvisionTest {
                 """{"error": "role", "needs": "admin", "closed": true}""" to Problem.StoreClosed, """{"error": "the secret store is closed", "closed": true}""" to Problem.StoreClosed, """{"error": "role", "needs": "admin", "closed": false}""" to Problem.AdminOnly,
                 """{"error": "role", "needs": "operator"}""" to Problem.OperatorOnly,
             )) {
-                node.tapRefused = answer
-                val said = org.junit.Assert.assertThrows(KiwiException::class.java) { api.call("GET", "/api/store/open") }.problem
+                node.answerAs["/api/settings"] = 403 to answer
+                val said = org.junit.Assert.assertThrows(KiwiException::class.java) { api.call("GET", "/api/settings") }.problem
                 assertEquals(problem, said)
                 org.junit.Assert.assertTrue(said.ofRole)
             }
