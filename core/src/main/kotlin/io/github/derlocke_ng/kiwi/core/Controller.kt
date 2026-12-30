@@ -96,7 +96,7 @@ object Controller {
             answer.status == 403 && said == "waits" -> if (answer.text("fingerprint") == ours) Hold.Waits else Hold.Other
             answer.status == 403 && said == "refused" -> Hold.Refused
             answer.status == 404 && said == "unknown" -> Hold.Gone
-            answer.status == 429 -> Hold.Waits
+            answer.status == 429 || answer.status == 503 && said == "store-closed" -> Hold.Waits
             else -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)
         }
     }
@@ -126,6 +126,8 @@ object Controller {
             when {
                 answer.status == 200 -> return answer
                 answer.status == 404 && said == "unknown" -> throw KiwiException(Problem.UnknownController)
+                // its store is closed, and only that says whether this phone is a controller: not a word about the phone
+                answer.status == 503 && said == "store-closed" -> throw KiwiException(Problem.StoreClosed)
                 // joined, and no device that is in has said yes yet (kiwi-server 953): its fingerprint said with it
                 answer.status == 403 && said == "waits" -> throw KiwiException(Problem.JoinWaits, said = answer.text("fingerprint")?.takeIf { Fingerprint.looks(it) })
                 // a device that is in refused the join, or nobody answered it (kiwi-server's join_state)

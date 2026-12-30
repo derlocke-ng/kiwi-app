@@ -139,7 +139,7 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null, var goesOn: Boolean = false)
 
     val jobs = linkedMapOf<String, FakeJob>()
 
@@ -347,6 +347,10 @@ class FakeControlNode(
     var loginJoinAs = ""
 
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
+    @Volatile
+    var helloClosed = false
+
     val refusedJoins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** A control node that names another fingerprint than the key's. */
@@ -677,7 +681,9 @@ class FakeControlNode(
                     // the request's ID says which one asks, whatever name it got
                     val renamed = loginJoinRenamed?.takeIf { it.first == text("name") && loginJoinId.isNotEmpty() && text("join") == loginJoinId }
                     val key = controllers[if (renamed != null) loginJoinAs else text("name")]
-                    if (key == null && held.containsKey(text("name"))) {
+                    if (helloClosed) {
+                        x.sendText(503, """{"error": "store-closed", "closed": true}""")
+                    } else if (key == null && held.containsKey(text("name"))) {
                         val print = Fingerprint.of(held.getValue(text("name")))
                         // (who may say yes, and that somebody logged in: only for whoever knows the request)
                         if (loginJoinId.isNotEmpty() && text("join") == loginJoinId) x.sendText(403, """{"error": "waits", "fingerprint": "$print", "join": $loginJoinStands}""")
@@ -1663,6 +1669,7 @@ class FakeControlNode(
                                     "restarts_control" to JsonPrimitive(job.restartsControl), "waits" to JsonPrimitive(job.waits),
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
                                     (job.said?.let { mapOf("said" to JsonPrimitive(it)) } ?: emptyMap()) +
+                                    (if (job.goesOn) mapOf("goes_on" to JsonPrimitive(true)) else emptyMap()) +
                                     (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )

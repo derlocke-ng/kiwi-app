@@ -187,6 +187,21 @@ class ControllerTest {
     }
 
     @Test
+    fun `a closed store that keeps the list of controllers says nothing of this phone`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val me = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
+            node.helloClosed = true
+            assertEquals(Problem.StoreClosed, problem { Controller.login(me, key) })
+            // a join that waits for its yes goes on waiting
+            assertEquals(Hold.Waits, Controller.hold(me, Fingerprint.of(key.public)))
+            node.helloClosed = false
+            Controller.login(me, key)
+        }
+    }
+
+    @Test
     fun `turned away before the control page is no removed controller and no ended login`() {
         FakeControlNode().use { node ->
             val invite = Invite.parse(node.newInvite())
