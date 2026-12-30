@@ -148,7 +148,8 @@ private fun Details(
     problem: Pair<Problem, String?>?,
     onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
-    val admins = c.groups.filter { it.admin }
+    // (one of which it is not known whether it opens them is offered too: the control node refuses it with its reason)
+    val admins = c.groups.filter { it.admin || it.unknown }
     // (a managed desktop is run by the network: it manages nothing)
     val mayManage = kind != "managed" && admins.isNotEmpty()
     var manage by rememberSaveable { mutableStateOf(asController) }
@@ -156,7 +157,7 @@ private fun Details(
     val groups = if (controller) admins else c.groups
     var name by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf("") }
-    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
+    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup.ifEmpty { groups.first().name } else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
     var everything by rememberSaveable { mutableStateOf(true) }
     OutlinedTextField(
         value = name,

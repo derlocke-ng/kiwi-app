@@ -71,9 +71,16 @@ class AddPersonTest {
     @Test
     fun `where no group opens the admin pages it says so, and adds no plain device in a controller's place`() {
         show(null, null, asController = true, groups = listOf(AddGroup("family", "", false, true)))
-        compose.onNodeWithText("No group of this network opens the admin pages.").assertExists()
+        compose.onNodeWithText("No group opens the admin services.").assertExists()
         compose.onNode(isToggleable()).assertIsNotEnabled()
         add.performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a group the control node knows nothing of may be tried`() {
+        show(null, null, asController = true, groups = listOf(AddGroup("family", "", false, true), AddGroup("office", "", false, false, unknown = true)))
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(Triple(true, null, "office"), sent.last())
     }
 
     @Test

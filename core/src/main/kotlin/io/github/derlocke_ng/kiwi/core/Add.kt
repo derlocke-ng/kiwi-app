@@ -6,8 +6,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** One choice of what is added: its kind (phone, pc; desktop, managed, vpn), its name and one line. */
 data class AddKind(val kind: String, val title: String, val text: String)
 
-/** A group a new device may go into: what it may reach, in the Access rules' words; [admin]: it opens the admin pages (only such may manage). */
-data class AddGroup(val name: String, val says: String, val admin: Boolean, val default: Boolean)
+/** A group a new device may go into: what it may reach, in the Access rules' words; [admin]: it opens the admin pages (only such may manage); [unknown]: the control node cannot say that now. */
+data class AddGroup(val name: String, val says: String, val admin: Boolean, val default: Boolean, val unknown: Boolean = false)
 
 /**
  * Whose a new device is, as the page's form asks it (kiwi-server 2.453): one of [choices] (value, name) where there are accounts, else a name
@@ -72,7 +72,7 @@ object Add {
             kinds = kinds("kinds"),
             pcWays = kinds("pc_ways"),
             groups = j.objects("groups").mapNotNull { g ->
-                g.text("name")?.takeIf { it.isNotEmpty() }?.let { AddGroup(it, g.text("says").orEmpty(), g.flag("admin"), g.flag("default")) }
+                g.text("name")?.takeIf { it.isNotEmpty() }?.let { AddGroup(it, g.text("says").orEmpty(), g.flag("admin"), g.flag("default"), g["admin"] is kotlinx.serialization.json.JsonNull) }
             },
             defaultGroup = j.text("default_group").orEmpty(),
             vpn = j.flag("vpn"),

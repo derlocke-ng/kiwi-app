@@ -89,6 +89,8 @@ class AddTest {
             assertFalse(with.device!!.fits("*"))
             assertFalse("somebody has to be chosen", with.controller!!.fits(""))
             assertTrue(with.controller!!.fits("*"))
+            node.answerAs["/api/add"] = 200 to """{"kinds": [], "pc_ways": [], "groups": [{"name": "a", "admin": null}, {"name": "b", "admin": false}, {"name": "c", "admin": true}], "default_group": "", "vpn": true}"""
+            assertEquals(listOf(true, false, false) to listOf(false, false, true), Add.choices(api).groups.let { g -> g.map { it.unknown } to g.map { it.admin } })
             // without: a name typed, those named before offered
             node.answerAs["/api/add"] = 200 to offers(
                 """{"device": [{"name": "person", "label": "Person", "help": "", "required": false, "default": "", "type": "text", "pattern": "[a-z0-9][a-z0-9._-]{0,63}", "suggestions": ["carla"]}],
