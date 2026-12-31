@@ -70,7 +70,6 @@ fun AccessScreen(access: Shown<AccessView>, busy: Boolean, onRead: () -> Unit, o
             val seen = access.value ?: return@Column
             seen.who.forEach { w ->
                 ListItem(
-            modifier = Modifier.turns(on, enabled = enabled && !busy, onChange = set),
                     overlineContent = { Text(stringResource(kindLabel(w.kind)) + if (w.range.isNotEmpty()) " · ${w.range}" else "") },
                     headlineContent = { Text(w.name) },
                     supportingContent = { Text(stringResource(R.string.may_reach, w.says.ifEmpty { "–" })) },
@@ -132,6 +131,7 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, exit: Stri
         Heading(R.string.may_reach_title)
         @Composable
         fun Toggle(title: Int, what: Int, on: Boolean, enabled: Boolean = true, set: (Boolean) -> Unit) = ListItem(
+            modifier = Modifier.turns(on, enabled = enabled && !busy, onChange = set),
             headlineContent = { Text(stringResource(title)) },
             supportingContent = { Text(stringResource(what)) },
             trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = enabled && !busy) },

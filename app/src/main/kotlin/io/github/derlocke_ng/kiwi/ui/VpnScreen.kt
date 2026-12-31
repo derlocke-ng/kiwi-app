@@ -315,7 +315,6 @@ fun VpnScreen(
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
-                modifier = Modifier.turns(seen.auto, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto), onChange = onByItself),
                     headlineContent = { Text(stringResource(R.string.vpn_tight)) },
                     supportingContent = { Text(stringResource(R.string.vpn_tight_what)) },
                     trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
@@ -335,6 +334,7 @@ fun VpnScreen(
                 }
             }
             ListItem(
+                modifier = Modifier.turns(seen.auto, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto), onChange = onByItself),
                 headlineContent = { Text(stringResource(R.string.vpn_auto)) },
                 supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) if (seen.hasHome) R.string.vpn_auto_what_home else R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
                 trailingContent = { Switch(checked = seen.auto, onCheckedChange = null, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto)) },
