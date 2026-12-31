@@ -349,6 +349,9 @@ class SessionViewModel @JvmOverloads constructor(
         private const val QUIET_EVERY_MS = 5_000L
         private const val QUIET_TRIES = 1440
 
+        /** While the starter stick checks its disks or installs: how often it is looked at. */
+        private const val STICK_EVERY_MS = 4_000L
+
         /** Unlocking, the control node silent this long: what the phone can open itself is shown beside it. */
         private const val SILENT_AFTER_MS = 3_000L
 
@@ -2744,6 +2747,77 @@ class SessionViewModel @JvmOverloads constructor(
     private fun starterApi(): ControlApi? = firstRun.starter?.let { ControlApi(it.url, null, pin = it.pin) }
 
     /** The first machine, by its QR code or its address: with a sum its page is read; without one, the sum is shown to compare. */
+    /** The starter stick asked from here, before it installs; null: none. Its code is kept in memory only. */
+    var stick: io.github.derlocke_ng.kiwi.ui.StickState? by mutableStateOf(null)
+        private set
+    private var stickLooks: kotlinx.coroutines.Job? = null
+
+    /** The stick's QR code was scanned: nothing is erased by that, its question is read and shown. */
+    fun stickAt(code: String) {
+        stick = io.github.derlocke_ng.kiwi.ui.StickState(code)
+        stickLook()
+    }
+
+    fun stickLeave() {
+        stickLooks?.cancel()
+        stick = null
+    }
+
+    /**
+     * Look what it asks, and on while it works. An open question is not read again under the finger: that another one stands
+     * there by now is what the answer says ([io.github.derlocke_ng.kiwi.core.Stick.Answered.AnotherQuestion]).
+     */
+    fun stickLook() {
+        stickLooks?.cancel()
+        stick = stick?.copy(busy = true, problem = null, detail = null)
+        stickLooks = viewModelScope.launch {
+            while (true) {
+                val now = stick ?: return@launch
+                val installs = now.started || now.seen?.installs == true
+                val next = try {
+                    val seen = io { io.github.derlocke_ng.kiwi.core.Stick.look(lookup) }
+                    now.copy(seen = seen, busy = false, started = installs, problem = null, detail = null)
+                } catch (e: KiwiException) {
+                    when {
+                        // the installed system answers at that name: it is done
+                        installs && e.problem == Problem.NotAStick -> now.copy(busy = false, ready = true)
+                        // it starts again, and says nothing meanwhile
+                        installs -> now.copy(busy = false, started = true)
+                        else -> now.copy(seen = null, busy = false, problem = e.told(), detail = e.detail)
+                    }
+                }
+                stick = next
+                val asks = next.seen?.asks
+                val works = next.started && asks != io.github.derlocke_ng.kiwi.core.Stick.Asks.Plain && asks != io.github.derlocke_ng.kiwi.core.Stick.Asks.Stopped
+                if (next.ready || next.problem != null || !works && asks != io.github.derlocke_ng.kiwi.core.Stick.Asks.Works) return@launch
+                do delay(STICK_EVERY_MS) while (!inFront)
+            }
+        }
+    }
+
+    /** The owner's own press: this disk is erased. Sent once. */
+    fun stickYes(disk: io.github.derlocke_ng.kiwi.core.Stick.Disk?) {
+        val now = stick ?: return
+        val seen = now.seen ?: return
+        if (now.busy) return
+        stickLooks?.cancel()
+        stick = now.copy(busy = true, answered = null, problem = null, detail = null)
+        stickLooks = viewModelScope.launch {
+            val answered = try {
+                io { io.github.derlocke_ng.kiwi.core.Stick.yes(seen, now.code, disk, lookup) }
+            } catch (e: KiwiException) {
+                // it may have taken it all the same: what it shows now says so
+                val after = runCatching { io { io.github.derlocke_ng.kiwi.core.Stick.look(lookup) } }.getOrNull()
+                stick = if (after != null) now.copy(seen = after, busy = false, started = after.installs, problem = if (after.installs) null else e.told())
+                else now.copy(busy = false, problem = e.told(), detail = e.detail)
+                if (after?.installs == true) stickLook()
+                return@launch
+            }
+            stick = now.copy(busy = false, answered = answered, started = now.started || answered == io.github.derlocke_ng.kiwi.core.Stick.Answered.Installs)
+            if (answered == io.github.derlocke_ng.kiwi.core.Stick.Answered.Installs || answered == io.github.derlocke_ng.kiwi.core.Stick.Answered.AnotherQuestion) stickLook()
+        }
+    }
+
     fun firstRunAt(text: String) {
         val starter = try {
             Starter.parse(text)

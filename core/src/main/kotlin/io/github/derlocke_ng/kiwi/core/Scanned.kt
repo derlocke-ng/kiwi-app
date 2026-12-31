@@ -25,6 +25,11 @@ sealed interface Scanned {
         override fun toString() = "First(…)"
     }
 
+    /** The starter stick's screen, before it installs ([io.github.derlocke_ng.kiwi.core.Stick]): the code that lets its disk be erased. */
+    class OfStick(val code: String) : Scanned {
+        override fun toString() = "OfStick(…)"
+    }
+
     /** A code of a Kiwi network that is not taken: an invite of a kiwi-server too old. */
     data class No(val problem: Problem) : Scanned
 
@@ -32,6 +37,7 @@ sealed interface Scanned {
         /** What [text] is for, or null where it is none of Kiwi's codes. */
         fun of(text: String): Scanned? {
             val t = text.trim()
+            Stick.code(t)?.let { return OfStick(it) }
             if (UseCode.parse(t) != null) return Use(t)
             runCatching { Invite.parse(t) }.getOrNull()?.let { return if (it.tooOld) No(Problem.OldInvite) else Join(t) }
             // an address alone is no code: only the one that names the certificate
