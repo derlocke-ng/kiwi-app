@@ -37,9 +37,9 @@ class AddPersonTest {
     private val device = PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody", "anna" to "anna (Anna Berg)", "bert" to "bert"))
     private val controller = PersonField("Person", "", true, "", listOf("" to "Choose…", "anna" to "anna", "*" to "Shared: whoever is logged in"))
 
-    private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false, groups: List<AddGroup> = listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true))) {
-        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), groups, "family", true, device, controller)
-        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person -> sent += Triple(manage, person, group) }, {}, startKind = "phone") }
+    private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false, groups: List<AddGroup> = listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true)), vpn: Boolean = true, kind: String = "phone") {
+        val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), groups, if (vpn) "family" else "", vpn, device, controller)
+        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person -> sent += Triple(manage, person, group) }, {}, startKind = kind) }
         compose.onNode(hasText("Name", substring = true) and hasSetTextAction()).performTextInput("annas-phone")
     }
 
@@ -69,6 +69,16 @@ class AddPersonTest {
         show(device, controller.copy(default = "anna"), asController = true)
         add.performScrollTo().assertIsEnabled().performClick()
         assertEquals(Triple(true, "anna", "admins"), sent.last())
+    }
+
+    @Test
+    fun `without a VPN a phone is a controller, and no group is asked`() {
+        show(null, null, groups = emptyList(), vpn = false)
+        compose.onNodeWithText("No VPN yet: a phone joins on your Wi-Fi, as a controller.").assertExists()
+        compose.onNode(isToggleable()).assertIsNotEnabled()
+        compose.onAllNodesWithText("Group").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(Triple(true, null, ""), sent.last())
     }
 
     @Test

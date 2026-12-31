@@ -114,7 +114,7 @@ fun AddScreen(
             }
             kind == "pc" && way.isEmpty() -> {
                 Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                c.pcWays.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
+                c.ways.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
             }
             else -> Details(c, if (kind == "pc") way else kind, startAsController, busy, problem, onAdd)
         }
@@ -148,16 +148,14 @@ private fun Details(
     problem: Pair<Problem, String?>?,
     onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
-    // (one of which it is not known whether it opens them is offered too: the control node refuses it with its reason)
-    val admins = c.groups.filter { it.admin || it.unknown }
-    // (a managed desktop is run by the network: it manages nothing)
-    val mayManage = kind != "managed" && admins.isNotEmpty()
+    val mayManage = c.mayManage(kind)
+    val mustManage = c.mustManage(kind)
     var manage by rememberSaveable { mutableStateOf(asController) }
-    val controller = manage && mayManage
-    val groups = if (controller) admins else c.groups
+    val controller = (manage || mustManage) && mayManage
+    val groups = if (controller) c.controllerGroups else c.groups
     var name by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf("") }
-    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup.ifEmpty { groups.first().name } else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
+    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() } else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
     var everything by rememberSaveable { mutableStateOf(true) }
     OutlinedTextField(
         value = name,
@@ -176,14 +174,14 @@ private fun Details(
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
     if (kind != "managed") {
         ListItem(
-            modifier = Modifier.turns(controller, enabled = mayManage, onChange = { manage = it }),
+            modifier = Modifier.turns(controller, enabled = mayManage && !mustManage, onChange = { manage = it }),
             headlineContent = { Text(stringResource(R.string.add_controller)) },
-            supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
-            trailingContent = { Switch(checked = controller, onCheckedChange = null, enabled = mayManage) },
+            supportingContent = { Text(stringResource(if (!mayManage) R.string.add_controller_needs else if (mustManage) R.string.add_controller_only else R.string.add_controller_what)) },
+            trailingContent = { Switch(checked = controller, onCheckedChange = null, enabled = mayManage && !mustManage) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
-    Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
+    if (groups.isNotEmpty()) Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
     groups.forEach { g ->
         Row(Modifier.fillMaxWidth().clickable { chosen = g.name }, verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = g.name == group, onClick = { chosen = g.name })
@@ -208,7 +206,7 @@ private fun Details(
     Button(
         onClick = { onAdd(kind, name, group, controller, everything, whose) },
         // (asked for a controller and none can be: never a plain device in its place)
-        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty() && (asked == null || asked.fits(whose.orEmpty())),
+        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && (group.isNotEmpty() || c.groups.isEmpty()) && (asked == null || asked.fits(whose.orEmpty())),
     ) { Text(stringResource(R.string.add_do)) }
 }
 

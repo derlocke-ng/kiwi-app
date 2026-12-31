@@ -43,6 +43,19 @@ data class AddChoices(
     val kinds: List<AddKind>, val pcWays: List<AddKind>, val groups: List<AddGroup>, val defaultGroup: String, val vpn: Boolean,
     val device: PersonField? = null, val controller: PersonField? = null,
 ) {
+    // (without a master there is no VPN and no group: a phone is a controller then or nothing at all, a desktop joins without a place on it)
+    /** The ways a PC can come in: without a VPN none with only its config. */
+    val ways: List<AddKind> get() = if (vpn) pcWays else pcWays.filter { it.kind != "vpn" }
+
+    /** The groups a controller may stand in; one of which it is not known whether it opens the admin pages is offered too: the control node refuses it with its reason. */
+    val controllerGroups: List<AddGroup> get() = groups.filter { it.admin || it.unknown }
+
+    /** Whether a new device of [kind] can be a controller: a managed desktop is run by the network and manages nothing; a network without groups refuses none. */
+    fun mayManage(kind: String): Boolean = kind != "managed" && (groups.isEmpty() || controllerGroups.isNotEmpty())
+
+    /** Whether it can be nothing else: a phone where there is no VPN to put it on. */
+    fun mustManage(kind: String): Boolean = kind == "phone" && !vpn
+
     /** The group of a controller's own phone: one that opens the control page (`devices` where it does), else none. */
     val ownGroup: String get() = groups.filter { it.admin }.map { it.name }.let { open -> open.firstOrNull { it == "devices" } ?: open.firstOrNull() }.orEmpty()
 }
@@ -81,8 +94,8 @@ object Add {
         )
     }
 
-    /** Add it: [kind] phone, desktop, managed or vpn; [manage] for a controller; [everything] through the VPN (the app's default); [person]: whose it is, null where nobody was asked. */
-    fun add(api: ControlApi, kind: String, name: String, group: String, manage: Boolean, everything: Boolean = true, person: String? = null): Added {
+    /** Add it: [kind] phone, desktop, managed or vpn; [manage] for a controller; [everything] through the VPN (the app's default); [person]: whose it is, null where nobody was asked; [vpn]: the network has one. */
+    fun add(api: ControlApi, kind: String, name: String, group: String, manage: Boolean, everything: Boolean = true, person: String? = null, vpn: Boolean = true): Added {
         if (kind !in setOf("phone", "desktop", "managed", "vpn")) throw KiwiException(Problem.BadAnswer)
         if (!isDeviceName(name) || name.endsWith("-join")) throw KiwiException(Problem.BadName)
         val body = JsonObject(
@@ -94,7 +107,7 @@ object Add {
             ) + (
                 // a phone's traffic is Kiwi's to choose, a computer's own VPN is asked; a desktop's is the control node's default
                 if (kind == "phone" || kind == "vpn") mapOf("traffic" to JsonPrimitive(if (everything) "everything" else "network")) else emptyMap()
-            ) + (if (person != null) mapOf("person" to JsonPrimitive(person)) else emptyMap()),
+            ) + (if (vpn) emptyMap() else mapOf("vpn" to JsonPrimitive(false))) + (if (person != null) mapOf("person" to JsonPrimitive(person)) else emptyMap()),
         )
         val answer = api.call("POST", "/api/add", body)
         if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))

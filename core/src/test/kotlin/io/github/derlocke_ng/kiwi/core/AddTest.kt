@@ -49,6 +49,28 @@ class AddTest {
         }
     }
 
+    /** Nothing at all could be added there (31 Dec 2026, tried with a network of one machine): no group, and Kiwi wanted one. */
+    @Test
+    fun `without a master there is no VPN and no group, and devices come in all the same`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.answerAs["/api/add"] = 200 to """{"kinds": [], "pc_ways": [{"kind": "desktop"}, {"kind": "managed"}, {"kind": "vpn"}], "groups": [], "default_group": "", "vpn": false}"""
+            val alone = Add.choices(api)
+            assertEquals(listOf("desktop", "managed"), alone.ways.map { it.kind })
+            assertEquals(listOf(true, true, false), listOf("phone", "desktop", "managed").map { alone.mayManage(it) })
+            assertEquals(listOf(true, false), listOf("phone", "desktop").map { alone.mustManage(it) })
+            node.answerAs.remove("/api/add")
+            Add.add(api, "desktop", "annas-laptop", "", manage = true, vpn = false)
+            assertEquals("false", (node.added.last()["vpn"] as JsonPrimitive).content)
+            Add.add(api, "desktop", "annas-laptop", "family", manage = false)
+            assertFalse("vpn" in node.added.last())
+            val with = Add.choices(api)
+            assertEquals(listOf("desktop", "managed", "vpn"), with.ways.map { it.kind })
+            assertFalse(with.mustManage("phone"))
+            assertFalse(with.copy(groups = with.groups.filterNot { it.admin }).mayManage("phone"))
+        }
+    }
+
     @Test
     fun `a master that was not told of the new device is said in the control node's words`() {
         FakeControlNode().use { node ->

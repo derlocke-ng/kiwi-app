@@ -693,10 +693,12 @@ class SessionViewModel @JvmOverloads constructor(
         addProblem = null
         viewModelScope.launch {
             try {
-                val got = io { Add.add(now.api, kind, name, group, manage, everything, person) }
+                // (without a master there is no VPN to put it on, and nothing to wait for on it)
+                val vpn = addChoices.value?.vpn != false
+                val got = io { Add.add(now.api, kind, name, group, manage, everything, person, vpn) }
                 if (stillIn(now)) {
                     added = got
-                    addedName = name
+                    addedName = if (vpn) name else ""
                     if (got.link.isNotEmpty() || got.invite.isNotEmpty()) invited()
                 }
             } catch (e: KiwiException) {
