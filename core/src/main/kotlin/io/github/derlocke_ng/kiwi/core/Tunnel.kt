@@ -62,7 +62,12 @@ class Tunnel(
                 }
                 clients += client
                 open += client
-                workers.execute { serve(client) }
+                // let in while the door was closing: nobody would end it any more, and whoever knocked waited for ever (31 Dec 2026)
+                try {
+                    if (server.isClosed) shut(client) else workers.execute { serve(client) }
+                } catch (e: java.util.concurrent.RejectedExecutionException) {
+                    shut(client)
+                }
             }
         }
     }
