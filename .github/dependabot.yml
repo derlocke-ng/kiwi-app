@@ -8,3 +8,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # from version 6 on its cache is no free software any more and has terms of use of its own: Kiwi is built with free software only
+      - dependency-name: "gradle/actions*"
+        versions: [">=6"]
