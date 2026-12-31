@@ -139,7 +139,7 @@ internal fun PlaceScreen(
                                     is Sent.Said -> if (!sent.bad && sent.area.isNotEmpty() && sent.area != place?.s("key") && place?.o("back")?.s("to").orEmpty().startsWith("/")) {
                                         ways.replace(place?.o("back")?.s("to").orEmpty())
                                     } else said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
-                                    is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to false }
+                                    is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to sent.bad }
                                 }
                             }
                         }

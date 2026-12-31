@@ -62,7 +62,7 @@ sealed interface Sent {
     }
 
     /** The page stayed and shows something once (a new invite code): [once] for Kiwi's dialog. */
-    class Shown(val once: List<OnceShown>, val said: String) : Sent
+    class Shown(val once: List<OnceShown>, val said: String, /** [said] is why the rest was not done: an account made, its controller's invite not. */ val bad: Boolean = false) : Sent
 }
 
 object Places {
@@ -74,10 +74,14 @@ object Places {
         path.startsWith("/") && !path.startsWith("//") && '\\' !in path && path.length <= 512 && path.none { it.isISOControl() }
 
     /** A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). */
+    /** The forms that ask whose a controller is: *New account…* is offered only to who says it knows its fields (kiwi-server 2.454). */
+    private fun knowing(path: String): String =
+        if (path.substringBefore('?') in setOf("/controllers/add", "/controllers/invite")) path + (if ('?' in path) "&" else "?") + "can=new-account" else path
+
     fun read(api: ControlApi, path: String): PlaceAnswer? {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
         // (`/access#tor`: the spot on the page is Kiwi's to scroll to, never asked)
-        val answer = api.call("GET", path.substringBefore('#'))
+        val answer = api.call("GET", knowing(path.substringBefore('#')))
         return when (answer.status) {
             200 -> of(answer.json) ?: throw KiwiException(Problem.OldControlNode)
             401, 403 -> throw KiwiException(Problem.LoggedOut)
@@ -140,7 +144,7 @@ object Places {
      */
     fun send(api: ControlApi, path: String, fields: List<Pair<String, String>>): Sent {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
-        val answer = api.form(path, fields)
+        val answer = api.form(knowing(path), fields)
         SwitchWaits.of(answer)?.let { throw it }
         val to = answer.location?.let { loc -> loc.substringAfter("://", "").let { if (it.isEmpty()) loc else "/" + it.substringAfter('/', "") } }
         return when {
@@ -153,6 +157,8 @@ object Places {
                 }
             }
             answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
+            // given once and nowhere else (a new account's reset link): shown whatever else went wrong
+            !answer.text("error").isNullOrEmpty() && !of(answer.json)?.once.isNullOrEmpty() -> Sent.Shown(of(answer.json)!!.once, answer.text("error").orEmpty(), bad = true)
             // the place again with why nothing was done (Back up now without a machine): no "Done"
             answer.status in 200..299 && !answer.text("error").isNullOrEmpty() -> Sent.Said(answer.text("error").orEmpty(), true)
             answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false).apply { area = it.place?.takeIf { p -> p["back"] !is JsonObject }?.str("key").orEmpty() } }

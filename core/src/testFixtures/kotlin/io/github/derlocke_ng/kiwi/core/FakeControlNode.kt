@@ -369,6 +369,9 @@ class FakeControlNode(
     /** What was sent to such a path last. */
     val bodies: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
+    /** What stood after the `?` of the same. */
+    val queries: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
+
     /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
     @Volatile
     var helloClosed = false
@@ -608,7 +611,7 @@ class FakeControlNode(
                 val over = it == "null" && x.requestURI.query == null
                 x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
             }
-            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; x.sendText(code, body); return@createContext }
+            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; queries[x.requestURI.path] = x.requestURI.query.orEmpty(); x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"
