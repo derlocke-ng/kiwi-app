@@ -69,7 +69,7 @@ loads_devices() {
 }
 # the control node at its place on the VPN, as the names of a real network give it there: a one-time place reaches only what is on the VPN
 page_on_vpn() {
-  local at; at=$($P exec kiwi-node python3 -c 'import json; print(next(c["address"] for c in json.load(open("/fleet/secrets/wg-easy/cobbler.json"))["clients"].values() if c["name"] == "papaya"))') && [ -n "$at" ] &&
+  local at; at=$($P exec kiwi-node python3 -c 'import json; print(next(c["address"] for c in json.load(open("/fleet/secrets/wg-easy/cobbler.json"))["clients"].values() if c["name"].split(".")[0] == "papaya"))') && [ -n "$at" ] &&
   $P exec kiwi-a sh -c "iptables -t nat -A PREROUTING -i wg0 -d $at -j DNAT --to-destination $N && pkill dnsmasq; sleep 1; dnsmasq --no-hosts --no-resolv --log-queries --log-facility=/dns --address=/#/10.162.0.1 \
     --address=/control.papaya.home/$at --address=/status.papaya.home/$at --listen-address=10.162.0.1,10.162.254.53 --bind-interfaces"
 }
