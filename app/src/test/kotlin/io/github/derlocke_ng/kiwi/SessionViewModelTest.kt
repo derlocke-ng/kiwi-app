@@ -22,6 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /** Kiwi's session as the screens use it, against a made-up control node: unlocked, a job, a sign-in, a download. */
 @RunWith(RobolectricTestRunner::class)
@@ -205,6 +206,39 @@ class SessionViewModelTest {
             until("its sum") { model.repin != null }
             model.repinSame(true)
             until("the new one kept") { phone.membership()!!.pin != another }
+        }
+    }
+
+    /** It restarted: silent as Kiwi opens, then there with a certificate made anew. Kiwi stood on "does not answer" until 31 Dec 2026. */
+    @Test
+    fun `a first machine that comes back with a new certificate is compared again`() {
+        FakeControlNode().use { node ->
+            val vault = FakeVault()
+            val phone = Phone(File(app.filesDir, "controller.json"), vault)
+            val (me, key) = phone.join(node.newInvite(), "pixel")
+            val port = java.net.ServerSocket(0).use { it.localPort }
+            val real = java.net.URI(node.url)
+            phone.keep(me.copy(url = "https://${real.host}:$port", pin = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32))), key)
+            io.github.derlocke_ng.kiwi.unlock.KitStore(app.filesDir).write(io.github.derlocke_ng.kiwi.core.KeptKit(ByteArray(3), "sum", key.public), listOf("papaya"))
+            val model = SessionViewModel(app, SavedStateHandle(), vault).also { m -> until("the lock screen") { m.session is Session.Locked } }
+            model.foreground(true)
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the machines this phone opens") { (model.session as? Session.Away)?.busy == false }
+            // it answers from now on: whatever comes in at its port goes to the machine, its certificate untouched
+            java.net.ServerSocket(port).use { door ->
+                thread(isDaemon = true) {
+                    runCatching {
+                        while (true) {
+                            val from = door.accept()
+                            val to = java.net.Socket(real.host, real.port)
+                            for ((a, b) in listOf(from to to, to to from)) thread(isDaemon = true) { runCatching { a.getInputStream().copyTo(b.getOutputStream()) }; runCatching { b.close() } }
+                        }
+                    }
+                }
+                until("the certificate") { (model.session as? Session.Locked)?.problem == Problem.NotTrusted }
+                model.repinLook()
+                until("its sum") { model.repin != null }
+            }
         }
     }
 

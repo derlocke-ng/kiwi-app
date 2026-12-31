@@ -5438,6 +5438,12 @@ class SessionViewModel @JvmOverloads constructor(
             awayForget()
         } catch (e: KiwiException) {
             val at = session as? Session.Away ?: return
+            if (e.problem == Problem.NotTrusted && me.pin != null) {
+                // the first machine answers again, with another certificate (it started anew): compared where Kiwi offers it, on the lock screen
+                session = Session.Locked(me, at.locks, problem = e.told(), detail = e.detail)
+                awayForget()
+                return
+            }
             session = at.copy(problem = e.told(), detail = e.detail)
         }
     }

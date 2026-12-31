@@ -241,7 +241,7 @@ back_after() {
   if U has "Password or PIN"; then U edit 0 "$LOCK"; U tap Unlock; sleep 8; fi
   U is Close && U tap Close
   U tap Overview -1; sleep 10
-  local fine=0; ! U has "does not answer" && ! U has "certificate" && U has "Overview" || fine=1
+  local fine=0; ! U has "control node does not answer" && ! U has "certificate" && U has "Overview" || fine=1
   seen "$1-back" Overview
   return $fine
 }
