@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.ui
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.core.AddGroup
@@ -49,7 +51,8 @@ class AddPersonTest {
         add.performScrollTo().assertIsEnabled().performClick()
         assertEquals(Triple(false, "", "family"), sent.last())
         // made a controller from the start: its group follows, and the switch is never off because of the group
-        compose.onNode(isToggleable()).performScrollTo().performClick()
+        // (by a tap on its words, as in the phone's own settings: only the switch itself took one until 31 Dec 2026)
+        compose.onNode(isToggleable()).performScrollTo().performTouchInput { click(centerLeft + androidx.compose.ui.geometry.Offset(60f, 0f)) }
         compose.onAllNodesWithText("family").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         add.performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Choose…").performScrollTo().performClick()

@@ -176,9 +176,10 @@ private fun Details(
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
     if (kind != "managed") {
         ListItem(
+            modifier = Modifier.turns(controller, enabled = mayManage, onChange = { manage = it }),
             headlineContent = { Text(stringResource(R.string.add_controller)) },
             supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
-            trailingContent = { Switch(checked = controller, onCheckedChange = { manage = it }, enabled = mayManage) },
+            trailingContent = { Switch(checked = controller, onCheckedChange = null, enabled = mayManage) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }

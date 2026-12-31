@@ -53,6 +53,7 @@ fun MoreScreen(
         // the network's areas are the page's menu (More in the bottom bar, the kiwi at the top left): one menu, not here too
         // this phone's own: what Kiwi Server keeps under its preferences
         ListItem(
+            modifier = Modifier.turns(noShots, onChange = onNoShots),
             headlineContent = { Text(stringResource(R.string.vpn)) },
             supportingContent = { Text(stringResource(if (!vpn.has) R.string.vpn_none else if (vpn.on) R.string.vpn_on else R.string.vpn_off)) },
             leadingContent = { Icon(AreaIcons["phone"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -84,13 +85,14 @@ fun MoreScreen(
         ListItem(
             headlineContent = { Text(stringResource(R.string.no_screenshots)) },
             supportingContent = { Text(stringResource(R.string.no_screenshots_what)) },
-            trailingContent = { Switch(checked = noShots, onCheckedChange = onNoShots) },
+            trailingContent = { Switch(checked = noShots, onCheckedChange = null) },
         )
         AreaGroup(R.string.notifications)
         ListItem(
+            modifier = Modifier.turns(moreNotes, onChange = onMoreNotes),
             headlineContent = { Text(stringResource(R.string.notes_more)) },
             supportingContent = { Text(stringResource(R.string.notes_more_what)) },
-            trailingContent = { Switch(checked = moreNotes, onCheckedChange = onMoreNotes) },
+            trailingContent = { Switch(checked = moreNotes, onCheckedChange = null) },
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.about)) },

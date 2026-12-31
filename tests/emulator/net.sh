@@ -69,7 +69,7 @@ loads_devices() {
 }
 # somebody else's phone with the config that was made for it: its place in the network's data, used from a container
 other_phone() {
-  $P run -d --name kiwi-anna --network kiwi-trial --cap-add NET_ADMIN kiwi-trial-master sleep 36000 >/dev/null &&
+  $P run -d --name kiwi-anna --network kiwi-trial --cap-add NET_ADMIN --cap-add NET_RAW kiwi-trial-master sleep 36000 >/dev/null &&
   $P exec kiwi-node cat "/fleet/secrets/devices/$1.conf" | $P exec -i kiwi-anna sh -c "umask 077; cat > /c; grep -vE '^(Address|DNS|MTU) ' /c > /strip; ip link add wg0 type wireguard && wg setconf wg0 /strip &&
     ip addr add \$(sed -n 's/^Address = \([0-9.]*\).*/\1/p' /c)/32 dev wg0 && ip link set wg0 up && ip route add 10.162.0.1/32 dev wg0 && ping -c 3 -W 2 10.162.0.1 >/dev/null"
 }

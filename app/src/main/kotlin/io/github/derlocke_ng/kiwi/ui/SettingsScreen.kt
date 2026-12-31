@@ -331,16 +331,17 @@ private fun FieldInput(f: Field, change: Change?, ofOne: Boolean, wrong: String?
         f.type == "bool" -> {
             val on = (change as? Change.Yes)?.on ?: (f.shown == "yes" || f.shown == "true")
             ListItem(
+                modifier = Modifier.turns(on, enabled = enabled) { now ->
+                    val was = f.shown == "yes" || f.shown == "true"
+                    onChange(if (now == was) null else Change.Yes(now))
+                },
                 headlineContent = { Text(f.label) },
                 supportingContent = supporting.takeIf { it.isNotEmpty() }?.let { { Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) } },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         info?.invoke()
-                        Switch(checked = on, enabled = enabled, onCheckedChange = { now ->
-                            val was = f.shown == "yes" || f.shown == "true"
-                            onChange(if (now == was) null else Change.Yes(now))
-                        })
+                        Switch(checked = on, enabled = enabled, onCheckedChange = null)
                     }
                 },
             )

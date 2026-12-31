@@ -315,6 +315,7 @@ fun VpnScreen(
             // on, and everything through it: what the owner set the phone to is as it should be, and no warning
             if (seen.blocks && seen.on && seen.through == Through.Everything) {
                 ListItem(
+                modifier = Modifier.turns(seen.auto, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto), onChange = onByItself),
                     headlineContent = { Text(stringResource(R.string.vpn_tight)) },
                     supportingContent = { Text(stringResource(R.string.vpn_tight_what)) },
                     trailingContent = { Icon(AreaIcons["out"], contentDescription = null) },
@@ -336,7 +337,7 @@ fun VpnScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.vpn_auto)) },
                 supportingContent = { Text(stringResource(if (mayBeByItself || seen.auto) if (seen.hasHome) R.string.vpn_auto_what_home else R.string.vpn_auto_what else R.string.vpn_auto_needs)) },
-                trailingContent = { Switch(checked = seen.auto, onCheckedChange = onByItself, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto)) },
+                trailingContent = { Switch(checked = seen.auto, onCheckedChange = null, enabled = !locked && !seen.busy && (mayBeByItself || seen.auto)) },
             )
             // the phone did not let it start: nothing watches where the phone is, so it is said, with a way to start it
             if (seen.autoRefused) {

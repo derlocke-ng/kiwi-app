@@ -805,6 +805,7 @@ if [ "$2" = add ]; then
   U has "Open secret store" && store_after_update
   masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   U has "Open secret store" && store_after_update
+  net places || harness "the control node got no place on the VPN"
   check "a phone added in Kiwi gets onto the VPN" adds_phone
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
