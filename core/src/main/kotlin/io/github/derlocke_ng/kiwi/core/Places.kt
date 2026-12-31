@@ -62,7 +62,7 @@ sealed interface Sent {
     }
 
     /** The page stayed and shows something once (a new invite code): [once] for Kiwi's dialog. */
-    class Shown(val once: List<OnceShown>, val said: String) : Sent
+    class Shown(val once: List<OnceShown>, val said: String, /** [said] is why the rest was not done: an account made, its controller's invite not. */ val bad: Boolean = false) : Sent
 }
 
 object Places {
@@ -153,6 +153,8 @@ object Places {
                 }
             }
             answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
+            // given once and nowhere else (a new account's reset link): shown whatever else went wrong
+            !answer.text("error").isNullOrEmpty() && !of(answer.json)?.once.isNullOrEmpty() -> Sent.Shown(of(answer.json)!!.once, answer.text("error").orEmpty(), bad = true)
             // the place again with why nothing was done (Back up now without a machine): no "Done"
             answer.status in 200..299 && !answer.text("error").isNullOrEmpty() -> Sent.Said(answer.text("error").orEmpty(), true)
             answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false).apply { area = it.place?.takeIf { p -> p["back"] !is JsonObject }?.str("key").orEmpty() } }

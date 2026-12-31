@@ -216,4 +216,27 @@ class PagesTest {
             assertEquals(false, storeClosed(api))
         }
     }
+
+    @Test
+    fun `the network password in an emergency belongs to a person`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.storeLocked = true
+            node.storeOpens = true
+            node.emergencyOnly = true
+            val asked = mutableListOf<String>()
+            assertTrue(openStore(api, node.pagePassword) { asked += it })
+            assertEquals(listOf("e1"), asked)
+            assertEquals("Say who you are.", problem { nameEmergency(api, "e1", " ") }.detail)
+            nameEmergency(api, "e1", " mira ")
+            assertEquals("mira", node.emergencyBy)
+            // named by somebody else meanwhile: nothing left to say
+            nameEmergency(api, "e1", "tom")
+            assertEquals("mira", node.emergencyBy)
+            // a phone whose person is known is not asked
+            node.storeLocked = true
+            assertTrue(openStore(api, node.pagePassword) { asked += it })
+            assertEquals(1, asked.size)
+        }
+    }
 }

@@ -24,8 +24,9 @@ one with a controller invite, or, if it already knows the network, with
 Another controller makes the invite:
 
 1. On the control page or in Kiwi on another phone: **+**, *Smartphone*.
-2. Give the phone a name and choose a *Group* that opens the control page. Turn
-   *Controller* on, then press *Add* (*Make QR code* on the control page).
+2. Give the phone a name, say [whose it is](machines.md#say-whose-it-is), and choose a
+   *Group* that opens the control page. Turn *Controller* on, then press *Add* (*Make QR
+   code* on the control page).
 3. A QR code appears. It is shown once and works once, for 15 minutes.
 
 On the new phone:

@@ -309,7 +309,7 @@ class ControlApi(
             Request.Builder()
                 .url(base + path)
                 .header("Accept", "application/json")
-                .header(OWN, OWN_SCREENS)
+                .header(OWN, OWN_SCREENS).header(CAN, CAN_DRAW)
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .method(method, body?.toString()?.let { if (single) single(it) else it.toRequestBody(JSON) } ?: if (method == "GET") null else EMPTY)
                 .build()
@@ -351,6 +351,8 @@ class ControlApi(
             Request.Builder()
                 .url(base + path)
                 .header("Accept", "application/json")
+                // (the form that comes back after a refusal is a place too)
+                .header(OWN, OWN_SCREENS).header(CAN, CAN_DRAW)
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .post(body)
                 .build()
@@ -383,7 +385,7 @@ class ControlApi(
         val request = Request.Builder()
             .url(base + path)
             .header("Accept", "application/json")
-            .header(OWN, OWN_SCREENS)
+            .header(OWN, OWN_SCREENS).header(CAN, CAN_DRAW)
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .post(body)
             .build()
@@ -607,6 +609,10 @@ class ControlApi(
         /** The control page's own pages that this Kiwi has a screen for: a control node offers them only to a Kiwi that says so. */
         const val OWN = "X-Kiwi-Own"
         const val OWN_SCREENS = "recover,reset"
+
+        /** The fields of a form that this Kiwi knows and one of before does not: said with everything, the control node offers them only then (kiwi-server 2.454). */
+        const val CAN = "X-Kiwi-Can"
+        const val CAN_DRAW = "new-account"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

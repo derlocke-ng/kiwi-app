@@ -54,14 +54,32 @@ class ControlLanTest {
             val membership = Controller.join(invite, Controller.fleetOf(invite), "phone", key)
             // the VPN's address answers nothing (nothing listens there)
             val lookup = Lookup(own = { arrayOf(InetAddress.getByName("127.0.0.3")) })
-            lookup.beside.set("localhost", Controller.lanOf(Controller.login(membership, key))!!)
+            lookup.beside.set("localhost", Controller.where(Controller.login(membership, key))!!.lan)
             val api = Controller.login(membership, key, lookup)
             assertEquals(200, api.call("GET", "/api/fleet/revision").status)
         }
         FakeControlNode(old = true).use { node ->
             val invite = Invite.parse(node.newInvite())
             val key = AgeKey.new()
-            assertNull(Controller.lanOf(Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)))
+            assertNull(Controller.where(Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)))
+        }
+    }
+
+    /** What a person called the network (kiwi-server 2.454), one line that fits, and only where there is one. */
+    @Test
+    fun `the network's name comes with where the control node is`() {
+        FakeControlNode().use { node ->
+            val invite = Invite.parse(node.newInvite())
+            val key = AgeKey.new()
+            val api = Controller.login(Controller.join(invite, Controller.fleetOf(invite), "phone", key), key)
+            fun seen() = Controller.where(api)!!.name
+            assertNull("a control node from before", seen())
+            node.networkName = ""
+            assertNull(seen())
+            node.networkName = "Berg"
+            assertEquals(NetworkName("Berg", "papaya.home"), seen())
+            node.networkName = "Haus\nam  See " + "x".repeat(60)
+            assertEquals(("Hausam  See " + "x".repeat(60)).take(40), seen()!!.name)
         }
     }
 }

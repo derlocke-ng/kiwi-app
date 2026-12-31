@@ -153,7 +153,10 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             // a join that still waited when Kiwi was opened again: its screen, not the start
             if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
-            when (way) {
+            val stick = model.stick
+            // its code scanned: what the starter stick asks, until it is installed or left
+            if (stick != null) StickScreen(stick, model::stickYes, model::stickLook, onScan = { model.stickLeave(); way = ""; scanning = true }, onClose = model::stickLeave)
+            else when (way) {
                 "use" -> FindScreen(
                     session, { name -> onLocalNetwork { model.find(name) } }, model.around, { onLocalNetwork { model.lookAround() } },
                     found = model.foundNetwork, onSame = model::foundSame,
@@ -218,7 +221,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         // its questions asked here; the hoster's sign-in opens in the browser
                         FirstRunScreen(
                             model.firstRun, Build.MODEL,
-                            onAt = { text -> onLocalNetwork { model.firstRunAt(text) } },
+                            onAt = { text -> onLocalNetwork { io.github.derlocke_ng.kiwi.core.Stick.code(text)?.let(model::stickAt) ?: model.firstRunAt(text) } },
                             onSame = model::firstRunSame,
                             onMake = { code, answers, password, name, apps -> model.firstRunMake(code, answers, password, name, null, apps) },
                             onHoster = { code, hoster, keys -> model.firstRunHoster(code, hoster, keys, browse) },
@@ -247,6 +250,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             is io.github.derlocke_ng.kiwi.core.Scanned.Use -> { way = "use"; onLocalNetwork { model.find(code.code) } }
                             is io.github.derlocke_ng.kiwi.core.Scanned.Vpn -> model.offerShared(code.config, scanned = true)
                             is io.github.derlocke_ng.kiwi.core.Scanned.First -> { firstCode = code.code; way = "new" }
+                            is io.github.derlocke_ng.kiwi.core.Scanned.OfStick -> onLocalNetwork { model.stickAt(code.code) }
                             is io.github.derlocke_ng.kiwi.core.Scanned.No -> Unit
                         }
                     }
@@ -349,6 +353,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
                 }
+                model.emergency?.let { WhoAreYouDialog(it, model::nameEmergency, model::emergencyLater) }
                 if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
                 page?.let { url ->
                     val host = Uri.parse(url).host.orEmpty().lowercase()
@@ -469,6 +474,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     back = sub,
                     onMenu = { menuOpen = !menuOpen },
                     bar = bar,
+                    // Overview is the network itself: its name is its title
+                    named = model.networkName?.name.takeIf { current?.route == Destination.Home.route },
                 )
                 NowBar(
                     down = model.downNow(),
@@ -569,6 +576,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onForgot = { model.askForgotten(true) },
                 )
             }
+            model.emergency?.let { WhoAreYouDialog(it, model::nameEmergency, model::emergencyLater) }
             if (model.forgotten.step.isNotEmpty()) {
                 ForgottenPasswordDialog(model.forgotten, model::newPassword, onNoKey = {
                     model.askForgotten(false)
@@ -841,7 +849,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             onCheckNow = { model.checkNow(); model.readPlace("/") },
                             actions = {
                                 IconButton(onClick = { navController.navigate("search") }) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
-                                AddMenu { what -> homeAdd(what) }
+                                if (model.mayAdd) AddMenu { what -> homeAdd(what) }
                             },
                             above = {
                                 KiwiOwnTop(
@@ -947,12 +955,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     // a new Add starts empty; turning the phone keeps what was given
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn, startKind = entry.arguments?.getString("kind").orEmpty()) }
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, false, model::readAdd, model::add, made = model.accountMade, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn, startKind = entry.arguments?.getString("kind").orEmpty()) }
                 composable("add/controller") {
                     // a new Add starts empty: what another Add gave once is not shown again here
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.addedSeen(); fresh = false } }
-                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn)
+                    AddScreen(model.addChoices, model.added, model.adding, model.addProblem, true, model::readAdd, model::add, made = model.accountMade, onDone = { model.addedSeen(); navController.popBackStack() }, addedName = model.addedName, onVpn = model.onVpn, onWatch = model::watchOnVpn)
                 }
                 composable("search") {
                     val placed = model.overview?.groups.orEmpty().flatMap { g -> g.machines.map { it.name to if (g.masters) "" else g.site } }.toMap()
@@ -1444,7 +1452,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             }
             // the page's menu, over the screen and above the bottom bar, as the page's More opens it
             if (menuOpen) {
-                MenuPanel(model.menuAreas, herePath, onClose = { menuOpen = false }) { to ->
+                MenuPanel(model.menuAreas, herePath, onClose = { menuOpen = false }, name = model.networkName) { to ->
                     menuOpen = false
                     goArea = to
                 }
@@ -1563,7 +1571,7 @@ internal fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
  * says nothing.
  */
 @Composable
-internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: BarState = BarState()) {
+internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: BarState = BarState(), named: String? = null) {
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
@@ -1581,7 +1589,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
             }
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    bar.shown ?: if (back) "" else stringResource(R.string.app_name),
+                    named ?: bar.shown ?: if (back) "" else stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -1617,7 +1625,7 @@ internal fun everyArea(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?):
  * (else Kiwi's copy), then this phone's own. [here] is marked; a tap beside it closes it.
  */
 @Composable
-internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, onGo: (String) -> Unit) {
+internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, name: io.github.derlocke_ng.kiwi.core.NetworkName? = null, onGo: (String) -> Unit) {
     val list = everyArea(areas)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
         Surface(
@@ -1628,6 +1636,11 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
             shadowElevation = 8.dp,
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
+                // as at the top of the page's sidebar
+                if (name != null) Column(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                    Text(name.name, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (name.node.isNotEmpty()) Text(name.node, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
                 // two beside each other: every area in sight at once, none below an edge nobody scrolls to
                 val groups = list.map { it.group }.distinct()
                 groups.forEach { group ->

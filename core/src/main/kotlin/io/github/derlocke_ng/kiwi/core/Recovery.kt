@@ -31,13 +31,17 @@ object Recovery {
      * store too. Refused: the control node's own words, as they are: another key, five wrong tries, or a key it could not look
      * at are three different things ([Problem.Refused]). A control node from before has the page's form (`POST /recover`) only:
      * sent on is done, and the form once more says that the key is not this network's ([Problem.WrongRecoveryKey]); the page's
-     * session that comes with it is not kept.
+     * session that comes with it is not kept. Where the network password is for emergencies only, this was one: [onNobody] as in
+     * [openStore].
      */
-    fun newPassword(api: ControlApi, recovery: String, new: String) {
+    fun newPassword(api: ControlApi, recovery: String, new: String, onNobody: (id: String) -> Unit = {}) {
         require(new.trim().length >= PASSWORD_LEAST)
         val said = api.call("POST", "/api/recover", jsonOf("recovery" to tidy(recovery), "new" to new, "again" to new), readSeconds = 60, once = true)
         when (said.status) {
-            200 -> return
+            200 -> {
+                said.nobodysLogin()?.let(onNobody)
+                return
+            }
             401 -> throw KiwiException(Problem.LoggedOut)
             404, 405 -> Unit
             else -> throw KiwiException(Problem.Refused, said = said.text("error"))

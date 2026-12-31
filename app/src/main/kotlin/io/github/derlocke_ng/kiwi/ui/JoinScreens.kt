@@ -82,6 +82,8 @@ fun Problem.text(): Int = when (this) {
     Problem.Stopped -> R.string.problem_stopped
     Problem.WrongSum -> R.string.problem_wrong_sum
     Problem.NotAStarter -> R.string.problem_not_a_starter
+    Problem.NotAStick -> R.string.problem_not_a_stick
+    Problem.StickNotFound -> R.string.problem_stick_not_found
     Problem.UnknownController -> R.string.problem_unknown_controller
     Problem.JoinWaits -> R.string.problem_join_waits
     Problem.JoinRefused -> R.string.problem_join_refused

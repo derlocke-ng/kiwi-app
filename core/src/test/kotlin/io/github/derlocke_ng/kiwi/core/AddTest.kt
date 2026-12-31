@@ -49,6 +49,52 @@ class AddTest {
         }
     }
 
+    /** kiwi-server 2.454's own answer (`addone.person_field`). */
+    @Test
+    fun `a new account made with the device, its reset link given once`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.answerAs["/api/add"] = 200 to javaClass.getResource("/answers/add-new-account.json")!!.readText()
+            val c = Add.choices(api)
+            assertEquals("new-account", node.saysItCan["/api/add"])
+            val (device, controller) = c.device!! to c.controller!!
+            assertEquals("New account…", device.choices.last().second)
+            assertEquals(emptyList<AccountField>(), device.beside("anna", false))
+            assertEquals(listOf("new_account", "display"), device.beside("+", false).map { it.name })
+            assertEquals(listOf("new_account", "display", "role"), controller.beside("+", true).map { it.name })
+            val (name, display, role) = controller.beside("+", true)
+            assertEquals(listOf(false, false, false, true), listOf("", "Carla", "-x", "carla").map { name.fits(it) })
+            assertEquals(listOf(true, true), listOf("", "Carla Berg").map { display.fits(it) })
+            assertEquals(listOf(false, false, true), listOf("", "king", "tech").map { role.fits(it) })
+
+            // sent instead of a person, without what was left empty
+            node.answerAs["/api/add"] = 200 to """{"link": "https://control.net.home/#join=x&as=y", "person": "carla", "reset_link": "https://id.net.home/ui/reset?token=abc"}"""
+            val made = Add.add(api, "phone", "carlas-phone", "admins", manage = true, person = "+", account = mapOf("new_account" to "carla", "display" to " ", "role" to "viewer"))
+            assertEquals("carla" to "https://id.net.home/ui/reset?token=abc", made.person to made.resetLink)
+            assertFalse(made.toString().contains("token"))
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(node.bodies["/api/add"]!!) as kotlinx.serialization.json.JsonObject
+            assertEquals(setOf("kind", "name", "group", "manage", "traffic", "new_account", "role"), body.keys)
+
+            // the account was made, the device was not: its link is not lost, and the next try is that person's
+            node.answerAs["/api/add"] = 409 to """{"error": "The account carla was created. A device called x exists already.", "person": "carla", "reset_link": "https://id.net.home/ui/reset?token=abc"}"""
+            val half = assertThrows(AccountMade::class.java) { Add.add(api, "phone", "x", "admins", manage = false, person = "+", account = mapOf("new_account" to "carla")) }
+            assertEquals(listOf("carla", "https://id.net.home/ui/reset?token=abc"), listOf(half.person, half.resetLink))
+            assertTrue(half.said.startsWith("The account carla was created."))
+            val next = c.with("carla")
+            assertEquals(listOf(true, true), listOf(next.device!!, next.controller!!).map { it.fits("carla") })
+            assertEquals("+", next.device!!.choices.last().first)
+            // the account's own name taken: nothing was made, and no word of a device
+            node.answerAs["/api/add"] = 409 to """{"error": "The account eva already exists."}"""
+            val taken = assertThrows(KiwiException::class.java) { Add.add(api, "phone", "x", "admins", manage = false, person = "+", account = mapOf("new_account" to "eva")) }
+            assertEquals(Problem.Refused to "The account eva already exists.", taken.problem to taken.words)
+            node.answerAs["/api/add"] = 409 to """{"error": "a device called x exists already"}"""
+            assertEquals(Problem.DeviceExists, assertThrows(KiwiException::class.java) { Add.add(api, "phone", "x", "admins", manage = false, person = "eva") }.problem)
+            // an address and nothing else is shown as one
+            node.answerAs["/api/add"] = 200 to """{"link": "https://x/#join=x", "person": "carla", "reset_link": "javascript:alert(1)"}"""
+            assertEquals("", Add.add(api, "phone", "y", "admins", manage = false, person = "carla").resetLink)
+        }
+    }
+
     /** Nothing at all could be added there (31 Dec 2026, tried with a network of one machine): no group, and Kiwi wanted one. */
     @Test
     fun `without a master there is no VPN and no group, and devices come in all the same`() {

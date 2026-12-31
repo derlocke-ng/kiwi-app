@@ -137,6 +137,9 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A recovery key nobody wrote down** (`recoveryOpen`): Kiwi ended while it showed a new network's; it is kept nowhere, so Home
   leads to a new one. Where one is shown it has its QR code and Print… (`RecoveryPaper`, the key itself and nothing beside it), where one is
   asked for it is scanned or typed (`RecoveryKeyField`; its own checksum says when a character is wrong).
+- **An emergency login belongs to a person** (kiwi-server 2.450, `emergencylogin.py`): where the network password is for emergencies only, opening the
+  store with it, or a new password by the recovery key, answers `emergency`; without a name in it (a phone that belongs to nobody) Kiwi asks
+  "Who are you?" (`nobodysLogin`, `nameEmergency` in core). Later is allowed: Overview keeps it, as the page.
 - **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
   seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
   one at a time, given up after ten seconds; a linked network's CA counts for no domain of the Internet
@@ -268,7 +271,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   Smartphone or PC asks what it is first, then its name, its Group (with what it may reach) and
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
   with Withdraw. Without a master (no VPN, `groups` empty) no group is asked, a phone is a controller or nothing, and a desktop is
-  sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
+  sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). Person may end with *New account…* (kiwi-server
+  2.454, given only to who says `X-Kiwi-Can: new-account`, as Kiwi does with everything): its fields by their `when` (a controller's role right under the switch), sent instead of a
+  person; the reset link comes this once, also with an error where the account was made and the device was not (`AccountMade`). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
   Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as
   kiwi-server gives it (`/api/machines/add`: kinds, ways, fields), sends each way where the page
@@ -338,6 +343,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`TopBar`): the kiwi (the menu) or back, the shown screen's title and line and its buttons (`ScreenBar`; a screen of
   Kiwi's own says its title with `Title`, which stands large on the page only where there is no bar):
   search, +, ⋮ with Check now; no bar of a place's own under it.
+- **The network's name** (kiwi-server 2.454, `network` and `node` in `GET /api/control/where`, `Controller.where`): Overview's title and the menu's
+  heading, the control node's name under it; no name, as before. Only while logged in, never on the lock screen, kept nowhere.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),

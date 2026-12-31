@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.AccountField
 import io.github.derlocke_ng.kiwi.core.AddChoices
 import io.github.derlocke_ng.kiwi.SessionViewModel
 import io.github.derlocke_ng.kiwi.core.Added
@@ -71,7 +72,7 @@ fun AddScreen(
     problem: Pair<Problem, String?>?,
     startAsController: Boolean,
     onRead: () -> Unit,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?, account: Map<String, String>) -> Unit,
     onDone: () -> Unit,
     /** Whether what was added for another phone is on the VPN yet, and asking it. */
     addedName: String = "",
@@ -79,12 +80,14 @@ fun AddScreen(
     onWatch: (String) -> Unit = {},
     /** The kind tapped in the + menu (phone, pc): its step first, the others one Back away. */
     startKind: String = "",
+    /** The account was made in a try before, the device was not. */
+    made: io.github.derlocke_ng.kiwi.core.AccountMade? = null,
 ) {
     LaunchedEffect(Unit) { onRead() }
     if (added != null) {
         // shown once: Back leaves it as Close does
         BackHandler { onDone() }
-        Given(added, onDone, addedName, onVpn, onWatch)
+        Given(added, onDone, addedName, onVpn, onWatch, made)
         return
     }
     var kind by rememberSaveable { mutableStateOf(startKind) }
@@ -116,7 +119,7 @@ fun AddScreen(
                 Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.ways.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
             }
-            else -> Details(c, if (kind == "pc") way else kind, startAsController, busy, problem, onAdd)
+            else -> Details(c, if (kind == "pc") way else kind, startAsController, busy, problem, made, onAdd)
         }
     }
 }
@@ -146,7 +149,8 @@ private fun Details(
     asController: Boolean,
     busy: Boolean,
     problem: Pair<Problem, String?>?,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
+    made: io.github.derlocke_ng.kiwi.core.AccountMade?,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?, account: Map<String, String>) -> Unit,
 ) {
     val mayManage = c.mayManage(kind)
     val mustManage = c.mustManage(kind)
@@ -171,7 +175,14 @@ private fun Details(
     val asked = if (controller) c.controller else c.device
     var person by rememberSaveable { mutableStateOf<String?>(null) }
     val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
+    // a new account: what it is asked, only while it is chosen; a controller's role right under the switch
+    val account = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.mapSaver({ it.toMap() }, { m -> androidx.compose.runtime.mutableStateMapOf<String, String>().apply { m.forEach { (k, v) -> put(k, v as String) } } })) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    // (once for each account made: the phone turned round takes nobody's later choice back)
+    var taken by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(made?.person) { if (made != null && made.person != taken) { taken = made.person; person = made.person; account.clear() } }
+    val beside = asked?.beside(whose.orEmpty(), controller).orEmpty()
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
+    beside.filter { it.name != AccountField.ROLE }.forEach { f -> OfAccount(f, account[f.name].orEmpty()) { account[f.name] = it } }
     if (kind != "managed") {
         ListItem(
             modifier = Modifier.turns(controller, enabled = mayManage && !mustManage, onChange = { manage = it }),
@@ -181,6 +192,7 @@ private fun Details(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
+    beside.filter { it.name == AccountField.ROLE }.forEach { f -> OfAccount(f, account[f.name].orEmpty()) { account[f.name] = it } }
     if (groups.isNotEmpty()) Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
     groups.forEach { g ->
         Row(Modifier.fillMaxWidth().clickable { chosen = g.name }, verticalAlignment = Alignment.CenterVertically) {
@@ -201,13 +213,54 @@ private fun Details(
             }
         }
     }
-    problem?.let { (p, detail) -> Trouble(p, detail) }
+    // (half of it was done: the control node's sentence says which, never "did not do it" over it)
+    problem?.let { (p, detail) -> if (made != null && detail == made.said) Text(detail, color = MaterialTheme.colorScheme.error) else Trouble(p, detail) }
+    if (made != null) ResetLink(made.person, made.resetLink)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
-        onClick = { onAdd(kind, name, group, controller, everything, whose) },
+        onClick = { onAdd(kind, name, group, controller, everything, whose, beside.associate { it.name to account[it.name].orEmpty() }) },
         // (asked for a controller and none can be: never a plain device in its place)
-        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && (group.isNotEmpty() || c.groups.isEmpty()) && (asked == null || asked.fits(whose.orEmpty())),
+        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && (group.isNotEmpty() || c.groups.isEmpty()) && (asked == null || asked.fits(whose.orEmpty())) &&
+            beside.all { it.fits(account[it.name].orEmpty()) },
     ) { Text(stringResource(R.string.add_do)) }
+}
+
+/** One field of a new account, in the control node's words. */
+@Composable
+private fun OfAccount(f: AccountField, value: String, onChange: (String) -> Unit) {
+    if (f.choices.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { ChoiceRow(f.label, "", f.choices, value, info = f.help, onChange = onChange) }
+        return
+    }
+    val account = f.name == AccountField.NAME
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(if (account) it.lowercase().trim() else it) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(f.label) },
+        placeholder = f.hint.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        supportingText = f.help.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        isError = value.isNotEmpty() && !f.fits(value),
+        singleLine = true,
+        keyboardOptions = if (account) KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false) else KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
+    )
+}
+
+/** A new account's reset link, given once: for its person, by Copy; the address itself is for nobody to read. */
+@Composable
+private fun ResetLink(person: String, link: String) {
+    if (link.isEmpty()) return
+    KeepOutOfScreenshots()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.add_reset, person), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.add_reset_what), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(onClick = { copy(context, "Kiwi", link) }) { Text(stringResource(R.string.copy_link)) }
+        }
+    }
 }
 
 /** Whose the new device is, in the control node's words: one of the accounts, or a name typed, those named before a tap away. */
@@ -235,7 +288,7 @@ private fun Whose(f: io.github.derlocke_ng.kiwi.core.PersonField, value: String,
 
 /** What Add gave, once: the code to scan or type; kept out of screenshots. */
 @Composable
-internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: SessionViewModel.OnVpn? = null, onWatch: (String) -> Unit = {}) {
+internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: SessionViewModel.OnVpn? = null, onWatch: (String) -> Unit = {}, made: io.github.derlocke_ng.kiwi.core.AccountMade? = null) {
     KeepOutOfScreenshots()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.add_given))
@@ -267,6 +320,8 @@ internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: S
                 }
             }
         }
+        // the account made with it, or in a try before it
+        ResetLink(added.person.ifEmpty { made?.person.orEmpty() }, added.resetLink.ifEmpty { made?.resetLink.orEmpty() })
         OutlinedButton(onClick = onDone) { Text(stringResource(R.string.close)) }
     }
 }

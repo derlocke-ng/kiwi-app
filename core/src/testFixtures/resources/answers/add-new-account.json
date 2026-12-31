@@ -1,0 +1,230 @@
+{
+ "kinds": [
+  {
+   "kind": "phone",
+   "title": "Smartphone",
+   "text": "VPN, or a controller"
+  },
+  {
+   "kind": "pc",
+   "title": "PC or laptop",
+   "text": "Desktop or VPN only"
+  }
+ ],
+ "pc_ways": [
+  {
+   "kind": "desktop",
+   "title": "Desktop",
+   "text": "Kiwi Agent; its person is admin"
+  },
+  {
+   "kind": "managed",
+   "title": "Managed desktop",
+   "text": "Kiwi Agent; logins from Accounts"
+  },
+  {
+   "kind": "vpn",
+   "title": "VPN only",
+   "text": "A WireGuard config"
+  }
+ ],
+ "groups": [
+  {
+   "name": "admins",
+   "says": "Every service and machine",
+   "admin": true,
+   "default": false
+  },
+  {
+   "name": "family",
+   "says": "The apps",
+   "admin": false,
+   "default": true
+  }
+ ],
+ "default_group": "family",
+ "vpn": true,
+ "new_account": true,
+ "roles": [
+  {
+   "value": "viewer",
+   "label": "Viewer"
+  },
+  {
+   "value": "operator",
+   "label": "Operator"
+  },
+  {
+   "value": "admin",
+   "label": "Admin"
+  },
+  {
+   "value": "tech",
+   "label": "Tech"
+  }
+ ],
+ "person": {
+  "device": [
+   {
+    "name": "person",
+    "label": "Person",
+    "help": "If this person leaves, this device is removed too.",
+    "required": false,
+    "default": "",
+    "type": "choice",
+    "choices": [
+     {
+      "value": "",
+      "label": "Nobody"
+     },
+     {
+      "value": "anna",
+      "label": "anna (Anna Berg)"
+     },
+     {
+      "value": "ben",
+      "label": "ben"
+     },
+     {
+      "value": "+",
+      "label": "New account…"
+     }
+    ]
+   },
+   {
+    "name": "new_account",
+    "label": "Account name",
+    "type": "text",
+    "pattern": "[a-z][a-z0-9_-]{1,31}",
+    "required": true,
+    "default": "",
+    "when": "new_account",
+    "placeholder": "carla"
+   },
+   {
+    "name": "display",
+    "label": "Display name",
+    "type": "text",
+    "help": "Leave Display name empty to use the account name.",
+    "required": false,
+    "default": "",
+    "when": "new_account",
+    "placeholder": "Carla Berg"
+   },
+   {
+    "name": "role",
+    "label": "Role",
+    "type": "choice",
+    "default": "",
+    "required": true,
+    "when": "new_controller",
+    "help": "Tech opens the terminal and KVM of managed desktops. On the control page Tech is a Viewer.",
+    "choices": [
+     {
+      "value": "",
+      "label": "Choose…"
+     },
+     {
+      "value": "viewer",
+      "label": "Viewer"
+     },
+     {
+      "value": "operator",
+      "label": "Operator"
+     },
+     {
+      "value": "admin",
+      "label": "Admin"
+     },
+     {
+      "value": "tech",
+      "label": "Tech"
+     }
+    ]
+   }
+  ],
+  "controller": [
+   {
+    "name": "person",
+    "label": "Person",
+    "help": "Activity names this person. If they leave, this controller is removed too.",
+    "required": true,
+    "default": "anna",
+    "type": "choice",
+    "choices": [
+     {
+      "value": "anna",
+      "label": "anna (Anna Berg)"
+     },
+     {
+      "value": "ben",
+      "label": "ben"
+     },
+     {
+      "value": "*",
+      "label": "Shared: whoever is logged in"
+     },
+     {
+      "value": "-",
+      "label": "Nobody: its own name"
+     },
+     {
+      "value": "+",
+      "label": "New account…"
+     }
+    ]
+   },
+   {
+    "name": "new_account",
+    "label": "Account name",
+    "type": "text",
+    "pattern": "[a-z][a-z0-9_-]{1,31}",
+    "required": true,
+    "default": "",
+    "when": "new_account",
+    "placeholder": "carla"
+   },
+   {
+    "name": "display",
+    "label": "Display name",
+    "type": "text",
+    "help": "Leave Display name empty to use the account name.",
+    "required": false,
+    "default": "",
+    "when": "new_account",
+    "placeholder": "Carla Berg"
+   },
+   {
+    "name": "role",
+    "label": "Role",
+    "type": "choice",
+    "default": "",
+    "required": true,
+    "when": "new_controller",
+    "help": "Tech opens the terminal and KVM of managed desktops. On the control page Tech is a Viewer.",
+    "choices": [
+     {
+      "value": "",
+      "label": "Choose…"
+     },
+     {
+      "value": "viewer",
+      "label": "Viewer"
+     },
+     {
+      "value": "operator",
+      "label": "Operator"
+     },
+     {
+      "value": "admin",
+      "label": "Admin"
+     },
+     {
+      "value": "tech",
+      "label": "Tech"
+     }
+    ]
+   }
+  ]
+ }
+}

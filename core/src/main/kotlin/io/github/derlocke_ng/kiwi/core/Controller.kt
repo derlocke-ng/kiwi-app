@@ -32,6 +32,12 @@ data class Membership(
 /** A join sent: the [membership], whether it [waits] for a yes, and this phone's key's [fingerprint] to compare. */
 data class Joined(val membership: Membership, val waits: Boolean, val fingerprint: String)
 
+/** What a person called the network, and the control node's full name to stand under it. */
+data class NetworkName(val name: String, val node: String)
+
+/** `GET /api/control/where`: the control node's own [lan] addresses; the network's [name], null while it has none. */
+data class ControlWhere(val lan: List<String>, val name: NetworkName?)
+
 object Controller {
     /**
      * The first half of joining: fetch the fleet's CA and check it against the invite. Nothing
@@ -109,12 +115,17 @@ object Controller {
 
     /**
      * Where the control node is also reached (kiwi-server 711): its static LAN addresses, for when the VPN's path
-     * fails at home; empty where it has none (DHCP), null where the control node does not say (older).
+     * fails at home; empty where it has none (DHCP), null where the control node does not say (older). With it the
+     * network's name, where a person gave it one (kiwi-server 2.454).
      */
-    fun lanOf(api: ControlApi): List<String>? {
+    fun where(api: ControlApi): ControlWhere? {
         val answer = api.call("GET", "/api/control/where")
         return when (answer.status) {
-            200 -> answer.json.texts("lan")
+            200 -> answer.json.let { j ->
+                fun line(key: String, most: Int) = j.text(key).orEmpty().filterNot { it.isISOControl() || it in "\u2028\u2029" }.trim().take(most)
+                val name = line("network", 40)
+                ControlWhere(j.texts("lan"), if (name.isEmpty()) null else NetworkName(name, line("node", 253)))
+            }
             401, 403 -> throw KiwiException(Problem.LoggedOut)
             else -> null
         }

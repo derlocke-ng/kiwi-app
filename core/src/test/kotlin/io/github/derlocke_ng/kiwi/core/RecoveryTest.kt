@@ -33,6 +33,21 @@ class RecoveryTest {
     }
 
     @Test
+    fun `a new password by the recovery key is an emergency login too, asked for its person where nobody knows it`() {
+        FakeControlNode().use { node ->
+            val api = ControlApi(node.url, node.ca.pem)
+            val asked = mutableListOf<String>()
+            Recovery.newPassword(api, node.recoveryKey, "a new password") { asked += it }
+            assertEquals(emptyList<String>(), asked)
+            node.emergencyOnly = true
+            Recovery.newPassword(api, node.recoveryKey, "a new password") { asked += it }
+            node.emergencyBy = "mira"
+            Recovery.newPassword(api, node.recoveryKey, "a new password") { asked += it }
+            assertEquals(listOf("e1"), asked)
+        }
+    }
+
+    @Test
     fun `an older control node takes the recovery key by its page's form`() {
         FakeControlNode().use { node ->
             node.recoverByForm = true

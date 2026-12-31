@@ -21,7 +21,7 @@ comes afterwards is in kiwi-server's guide
 2. Press *Download* to get the starter stick's file, and write it to the stick with
    EtchDroid.
 3. Put the stick and a network cable into the machine and switch it on. It
-   installs itself, which takes about 15 minutes. Then its screen shows a QR code
+   installs itself, which takes a while. Then its screen shows a QR code
    and a setup code.
 
 ## Answer its questions

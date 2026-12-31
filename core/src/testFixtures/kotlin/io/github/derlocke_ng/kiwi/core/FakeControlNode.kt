@@ -195,6 +195,10 @@ class FakeControlNode(
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
+    /** The network password is for emergencies only (kiwi-server 657): whom a login with it names, empty while nobody. */
+    var emergencyOnly = false
+    var emergencyBy = ""
+
     /** Whether `POST /api/store/open` is there (kiwi-server 626), and the network password it takes. */
     var storeOpens = false
     var pagePassword = "page-pw"
@@ -365,6 +369,9 @@ class FakeControlNode(
     /** What was sent to such a path last. */
     val bodies: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
+    /** What Kiwi said there that it can draw (`X-Kiwi-Can`). */
+    val saysItCan: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
+
     /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
     @Volatile
     var helloClosed = false
@@ -437,6 +444,9 @@ class FakeControlNode(
 
     /** When each device was first seen on the VPN (`GET /api/devices/<name>/seen`, kiwi-server 722): 0 not yet. */
     val seen = mutableMapOf<String, Long>()
+
+    /** The network's name a person gave it, "" for none; null: a control node from before 2.454 says nothing of it. */
+    @Volatile var networkName: String? = null
 
     /** The control node's static LAN addresses (`GET /api/control/where`, kiwi-server 711). */
     var controlLan = listOf("127.0.0.1")
@@ -584,7 +594,7 @@ class FakeControlNode(
                 if (no != null) x.send(400, "error" to no) else {
                     pagePassword = text("new").orEmpty()
                     storeLocked = false
-                    x.sendText(200, """{"changed": true}""")
+                    x.sendText(200, """{"changed": true${if (emergencyOnly) """, "emergency": {"id": "e1", "name": "$emergencyBy", "known": ${emergencyBy.isNotEmpty()}}""" else ""}}""")
                 }
                 return@createContext
             }
@@ -604,7 +614,7 @@ class FakeControlNode(
                 val over = it == "null" && x.requestURI.query == null
                 x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
             }
-            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; x.sendText(code, body); return@createContext }
+            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"
@@ -1298,10 +1308,17 @@ class FakeControlNode(
                         storeLocked == true && text("password") != pagePassword ->
                             x.send(403, "error" to "the password did not open it (or too many tries: wait ten minutes)")
                         else -> {
+                            val was = storeLocked == true
                             storeLocked = false
-                            x.sendText(200, """{"open": true}""")
+                            val login = if (emergencyOnly && was) """, "emergency": {"id": "e1", "name": "$emergencyBy", "known": ${emergencyBy.isNotEmpty()}${if (emergencyBy.isEmpty()) ", \"reason\": \"person-missing\"" else ""}}""" else ""
+                            x.sendText(200, """{"open": true$login}""")
                         }
                     }
+                }
+                "POST /api/emergency-logins/e1/name" -> when {
+                    text("person").isEmpty() -> x.sendText(409, """{"error": "Say who you are.", "reason": "person-missing"}""")
+                    emergencyBy.isNotEmpty() -> x.sendText(409, """{"error": "It has a name already.", "reason": "login-named"}""")
+                    else -> { emergencyBy = text("person"); x.sendText(200, """{"logins": []}""") }
                 }
                 "POST /api/store/recovery" -> {
                     recoveryAsked = raw
@@ -1357,7 +1374,7 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
-                        else -> x.sendText(200, buildJsonObject { put("name", "localhost"); put("lan", kotlinx.serialization.json.JsonArray(controlLan.map { JsonPrimitive(it) })) }.toString())
+                        else -> x.sendText(200, buildJsonObject { put("name", "localhost"); put("lan", kotlinx.serialization.json.JsonArray(controlLan.map { JsonPrimitive(it) })); networkName?.let { put("network", it); put("node", "papaya.home") } }.toString())
                     }
                 }
                 "GET /api/unlock/kit" -> {

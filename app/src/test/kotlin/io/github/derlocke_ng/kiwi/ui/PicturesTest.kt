@@ -307,6 +307,28 @@ class PicturesTest {
         }
     }
 
+    /** A network a person gave a name (kiwi-server 2.454): the menu's heading and Overview's title. */
+    @Test
+    fun namedMenu() = picture("network-name-menu", dark = true) {
+        androidx.compose.foundation.layout.Column {
+            TopBar("papaya.internal", back = false, onMenu = {}, bar = BarState().apply { title = "Overview"; sub = "checked 09:20" }, named = "Berg")
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                MenuPanel(null, "/activity", {}, io.github.derlocke_ng.kiwi.core.NetworkName("Berg", "papaya.internal")) {}
+            }
+        }
+    }
+
+    @Test
+    fun namedHome() = picture("network-name-home", dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("papaya.internal", back = false, onMenu = {}, bar = bar, named = "Berg")
+                PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
+            }
+        }
+    }
+
     @Test
     fun appHome() = picture("app-home", dark = true) {
         val bar = androidx.compose.runtime.remember { BarState() }
@@ -872,10 +894,10 @@ class PicturesTest {
     )
 
     @Test
-    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}) }
+    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _, _ -> }, {}) }
 
     @Test
-    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}) }
+    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _, _ -> }, {}) }
 
     private val annas = listOf("anna" to "anna (Anna Berg)", "bert" to "bert (Bert)", "carla" to "carla (Carla)")
 
@@ -887,10 +909,43 @@ class PicturesTest {
     )
 
     @Test
-    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _, _ -> }, {}, startKind = "phone") }
 
     @Test
-    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+
+    /** An account made with the device (kiwi-server 2.454), from the control node's own answer. */
+    private fun newAccount(name: String, controller: Boolean, made: io.github.derlocke_ng.kiwi.core.AccountMade? = null) = picture(name, dark = true) {
+        val said = javaClass.getResource("/answers/add-new-account.json")!!.readText()
+        val c = io.github.derlocke_ng.kiwi.core.Add.choicesOf(kotlinx.serialization.json.Json.parseToJsonElement(said) as kotlinx.serialization.json.JsonObject)
+        val chosen = if (made != null) c.with(made.person) else c.copy(device = c.device?.copy(default = "+"), controller = c.controller?.copy(default = "+"))
+        AddScreen(
+            Shown(value = chosen), null, false, made?.let { io.github.derlocke_ng.kiwi.core.Problem.Refused to it.said }, controller, {}, { _, _, _, _, _, _, _ -> }, {},
+            startKind = "phone", made = made,
+        )
+    }
+
+    @Test
+    fun addNewAccount() = newAccount("add-new-account", controller = false)
+
+    @Test
+    fun addNewAccountController() = newAccount("add-new-account-controller", controller = true)
+
+    @Test
+    fun addAccountMade() = newAccount(
+        "add-account-made", controller = true,
+        made = io.github.derlocke_ng.kiwi.core.AccountMade("The account carla was created. A device called carlas-phone exists already.", "carla", "https://id.net.home/ui/reset?token=made-up"),
+    )
+
+    @Test
+    fun addGivenAccount() = picture("add-given-account", dark = true) {
+        Given(
+            io.github.derlocke_ng.kiwi.core.Added(
+                "https://control.net.home/#join=made-up&as=carlas-phone", 1795000900L, "", "", "", false, person = "carla", resetLink = "https://id.net.home/ui/reset?token=made-up",
+            ),
+            {},
+        )
+    }
 
     private val machineForm = AddMachineForm(
         listOf(
@@ -1886,6 +1941,47 @@ class PicturesTest {
     @Test
     fun lockedWrong() = picture("locked-wrong", content = lockScreen(setOf(Lock.Password), lockSeen(io.github.derlocke_ng.kiwi.core.Phone.Finger.Off, left = 2), Problem.WrongPassword))
 
+    // the starter stick, asked from its screen's QR code
+    private val stickAsk = io.github.derlocke_ng.kiwi.core.Stick.Seen(
+        io.github.derlocke_ng.kiwi.core.Stick.Asks.Erase, "1",
+        listOf("nothing was installed yet: the one disk here is not empty.", "sda  500 GB  Samsung SSD 870: it holds Windows (NTFS).", "Installing Kiwi ERASES this disk and everything on it."), "",
+        listOf(io.github.derlocke_ng.kiwi.core.Stick.Disk(1, "sda  500 GB  Samsung SSD 870")), installs = false, locked = false,
+    )
+
+    private fun stick(name: String, state: StickState) = picture(name) { StickScreen(state, {}, {}, {}, {}) }
+
+    @Test
+    fun stickAsks() = stick("stick-1-asks", StickState("a1b2c3", stickAsk))
+
+    @Test
+    fun stickChoose() = stick(
+        "stick-2-choose",
+        StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Choose, message = listOf("2 disks here."), disks = listOf(
+            io.github.derlocke_ng.kiwi.core.Stick.Disk(1, "sda  500 GB  Samsung SSD 870", "Windows (NTFS)"), io.github.derlocke_ng.kiwi.core.Stick.Disk(2, "nvme0n1  1000 GB  WD Black SN770", "empty"),
+        ))),
+    )
+
+    @Test
+    fun stickPlain() = stick(
+        "stick-3-plain",
+        StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Plain, disks = emptyList(), message = listOf("this machine's disk cannot be encrypted: it has no TPM 2.0 chip that is switched on (in the firmware settings: TPM, fTPM or PTT)."))),
+    )
+
+    @Test
+    fun stickInstalls() = stick("stick-4-installs", StickState("a1b2c3", stickAsk.copy(asks = io.github.derlocke_ng.kiwi.core.Stick.Asks.Works, installs = true), started = true))
+
+    @Test
+    fun stickReady() = stick("stick-5-ready", StickState("a1b2c3", stickAsk, started = true, ready = true))
+
+    @Test
+    fun stickWrong() = stick("stick-6-wrong-code", StickState("a1b2c3", stickAsk, answered = io.github.derlocke_ng.kiwi.core.Stick.Answered.WrongCode))
+
+    @Test
+    fun stickLocked() = stick("stick-7-locked", StickState("a1b2c3", stickAsk, answered = io.github.derlocke_ng.kiwi.core.Stick.Answered.Locked))
+
+    @Test
+    fun stickNotFound() = stick("stick-8-not-found", StickState("a1b2c3", problem = Problem.StickNotFound))
+
     /** A new password, looked at while it is typed. */
     @Test
     fun passwordShown() = picture("password-shown") {
@@ -2182,6 +2278,13 @@ class PicturesTest {
             KeepLine(Keeping("export.csv"), {}, {})
             KeepLine(Keeping("Holiday 2026.zip", 118_000_000, 118_000_000, saved = android.net.Uri.parse("content://media/external/downloads/7"), type = "application/zip"), {}, {})
             KeepLine(Keeping("report.pdf", failed = io.github.derlocke_ng.kiwi.R.string.web_keep_untrusted), {}, {})
+        }
+    }
+
+    @Test
+    fun whoAreYou() = picture("who-are-you") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+            WhoAreYouForm("mira", {}, io.github.derlocke_ng.kiwi.SessionViewModel.EmergencyAsk("e1", problem = Problem.Refused, detail = "Say who you are."))
         }
     }
 }
