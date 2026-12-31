@@ -137,6 +137,9 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A recovery key nobody wrote down** (`recoveryOpen`): Kiwi ended while it showed a new network's; it is kept nowhere, so Home
   leads to a new one. Where one is shown it has its QR code and Print… (`RecoveryPaper`, the key itself and nothing beside it), where one is
   asked for it is scanned or typed (`RecoveryKeyField`; its own checksum says when a character is wrong).
+- **An emergency login belongs to a person** (kiwi-server 2.450, `emergencylogin.py`): where the network password is for emergencies only, opening the
+  store with it, or a new password by the recovery key, answers `emergency`; without a name in it (a phone that belongs to nobody) Kiwi asks
+  "Who are you?" (`nobodysLogin`, `nameEmergency` in core). Later is allowed: Overview keeps it, as the page.
 - **What comes from outside is bounded** (a scan, 20 Dec 2026): `Tunnel` takes so many clients at once, each with
   seconds to say where it wants to go (any app on the phone can knock there); a shared file is read by `SharedRead`,
   one at a time, given up after ten seconds; a linked network's CA counts for no domain of the Internet
