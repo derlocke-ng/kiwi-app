@@ -267,7 +267,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   One Add (`/api/add`, kiwi-server 563): the + on Home opens one menu of what can be added;
   Smartphone or PC asks what it is first, then its name, its Group (with what it may reach) and
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
-  with Withdraw. A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
+  with Withdraw. Without a master (no VPN, `groups` empty) no group is asked, a phone is a controller or nothing, and a desktop is
+  sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
   Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as
   kiwi-server gives it (`/api/machines/add`: kinds, ways, fields), sends each way where the page
@@ -327,7 +328,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   left out). `Places` in `core`, `PlaceView`/`PlaceScreen` draw it in libadwaita's look as the page does
   (groups with boxed lists, rows, tiles, tables, forms, sheets, a machine's hero and tabs); a button
   posts the page's own form with the controller's token (`POST /api/act` for a `do` not in `acts`), a
-  redirect to `/jobs/ID` is followed as the job. Kiwi's own stay: adding (its pages with steps),
+  redirect to `/jobs/ID` is followed as the job. The page on the screen follows every change (`followPlace`, at most every four
+  seconds), but not under what a person typed or switched in a form (`PlaceHands.typing`) or was just asked. Kiwi's own stay: adding (its pages with steps),
   Settings (until `pages` is drawn), the VPN, the lock, the service directory, Kiwi's cards above Home.
   A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
   opened from a tab has a back bar. One menu, the page's More: opened by More in the bottom bar and
