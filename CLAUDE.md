@@ -563,7 +563,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
 - **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
-  beside it a lost network restored from the phone (`trial.sh APK restore`), from its offsite storage (`restore-offsite`, `restore-webdav`) and from another machine (`restore-machine`), wrong passwords first and the connection cut;
+  beside it a lost network restored from the phone and its store opened by one tap once its admins have accounts (`trial.sh APK restore`), from its offsite storage (`restore-offsite`, `restore-webdav`) and from another machine (`restore-machine`), wrong passwords first and the connection cut;
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
   master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
