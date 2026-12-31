@@ -413,7 +413,10 @@ adds() {
   typed 0 "$1" || return 1; adb shell input keyevent 4; sleep 1
   [ -z "$2" ] || { U tap "This device may manage"; sleep 1; }
   # (kiwi-server 2.453 asks whose it is, once anybody was named in the network: then it has to be asked, and ben is a tap away)
-  if [ -n "$WHOSE" ]; then U has Person && U tap ben || { say "      nobody asks whose it is"; return 1; }; sleep 1; fi
+  # (a list where the network has the accounts app, a field with the names used so far where it has none)
+  if [ -n "$WHOSE" ]; then
+    U is ben || { U has "Choose…" && U tap "Choose…"; } || { U is Nobody && U tap Nobody; }; sleep 1; U is ben && U tap ben || { say "      ben is not offered as its person"; return 1; }; sleep 1
+  fi
   U shot "add-$1"; reach Add -1; until_seen "Shown once" 60 || return 1; U shot "add-$1-given"
 }
 # whether the control node has this person at the device, or the controller, called so
@@ -817,7 +820,7 @@ if [ "$2" = add ]; then
   U has "Open secret store" && store_after_update
   net places && page_on_vpn || harness "the control node got no place on the VPN"
   net ask POST /api/add '{"kind": "vpn", "name": "bens-laptop", "group": "family", "person": "ben"}' | head -1 | grep -q ^200 || harness "bens-laptop was not added"
-  WHOSE=$(net ask GET /api/add | grep -o '"suggestions"' | head -1)
+  WHOSE=$(net ask GET /api/add | grep -o '"ben"' | head -1)
   check "a phone added in Kiwi gets onto the VPN" adds_phone
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
