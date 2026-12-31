@@ -444,6 +444,11 @@ class SessionViewModel @JvmOverloads constructor(
             lanPrefs.edit().putString(now.membership.url, where.lan.joinToString(",")).apply()
             besideFor(now.membership)
         }
+        // whose this phone is, for the lock screen's "Logged in as": asked at every login, as another admin may have changed it meanwhile
+        viewModelScope.launch {
+            val me = runCatching { io { io.github.derlocke_ng.kiwi.core.Me.read(now.api) } }.getOrNull() ?: return@launch
+            if (stillIn(now)) belongsTo(me.name)
+        }
     }
 
     /** The part for the people who use a network: apart from the controller's. */
