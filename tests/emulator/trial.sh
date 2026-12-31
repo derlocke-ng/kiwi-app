@@ -610,7 +610,7 @@ restore() {
 }
 # the network is back, and this phone waits for its person
 back_again() {
-  local new=$1; until_seen "Waiting for an admin" 90 || return 1
+  local new=$1; RESTORED_PW=$new; until_seen "Waiting for an admin" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person
   # its page has no name yet: at the machine's address, by the certificate the phone compared, inside Kiwi (it left for the browser until 31 Dec 2026)
