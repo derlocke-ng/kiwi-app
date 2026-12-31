@@ -104,7 +104,9 @@ fun NoPersonScreen(
         }
     }
     Page {
-        Text(stringResource(R.string.person_wait), style = MaterialTheme.typography.headlineLarge)
+        // what it waits for: the phone is not in before it has a role
+        val title = if (person.isEmpty()) R.string.person_wait_for_admin else if (waits) R.string.person_wait_for_accounts else R.string.person_wait_for_role
+        Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
         Text(
             when {
                 person.isEmpty() -> stringResource(R.string.person_wait_what)

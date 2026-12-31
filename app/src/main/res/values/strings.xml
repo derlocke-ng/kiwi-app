@@ -757,7 +757,9 @@
     <string name="hoster_go">List its servers</string>
     <string name="problem_admin_only">Only an admin may do this.</string>
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
-    <string name="person_wait">You are in</string>
+    <string name="person_wait_for_admin">Waiting for an admin</string>
+    <string name="person_wait_for_role">Waiting for a role</string>
+    <string name="person_wait_for_accounts">Waiting for the accounts</string>
     <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
     <string name="person_wait_self">Have the network password? Then you can say it yourself.</string>
     <string name="person_wait_account">Or say it yourself: log in with your account or the recovery key.</string>

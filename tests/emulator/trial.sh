@@ -610,12 +610,12 @@ restore() {
 }
 # the network is back, and this phone waits for its person
 back_again() {
-  local new=$1; until_seen "You are in" 90 || return 1
+  local new=$1; until_seen "Waiting for an admin" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person
   # its page has no name yet: at the machine's address, by the certificate the phone compared, inside Kiwi (it left for the browser until 31 Dec 2026)
   U tap "Open control page"; page_says "Network password" 40 || { say "      its page does not open in Kiwi: $(U page | cut -c1-200)"; return 1; }
-  U tap "[Close]"; until_seen "You are in" 20 || return 1
+  U tap "[Close]"; until_seen "Waiting for an admin" 20 || return 1
   PW=$new net all_admins >/dev/null
   until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
