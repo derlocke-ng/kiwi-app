@@ -272,7 +272,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
   with Withdraw. Without a master (no VPN, `groups` empty) no group is asked, a phone is a controller or nothing, and a desktop is
   sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). Person may end with *New account…* (kiwi-server
-  2.454, given only to who asks with `?can=new-account`): its fields by their `when` (a controller's role right under the switch), sent instead of a
+  2.454, given only to who says `X-Kiwi-Can: new-account`, as Kiwi does with everything): its fields by their `when` (a controller's role right under the switch), sent instead of a
   person; the reset link comes this once, also with an error where the account was made and the device was not (`AccountMade`). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
   Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as

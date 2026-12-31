@@ -164,18 +164,14 @@ class PlacesTest {
             val form = """"place": {"key": "add-controller", "title": "Add controller", "parts": []}, "here": "/controllers/add", "acts": {}"""
             node.answerAs["/controllers/add"] = 200 to "{$form}"
             Places.read(api, "/controllers/add")
-            assertEquals("can=new-account", node.queries["/controllers/add"])
+            assertEquals("new-account", node.saysItCan["/controllers/add"])
             for (status in listOf(200, 409)) {
                 node.answerAs["/controllers/invite"] = status to """{$form, "error": "The account carla was created. The store is closed.", "shown_once": [{"title": "Reset link", "code": "https://id.x/ui/reset?token=t"}]}"""
                 val sent = Places.send(api, "/controllers/invite", listOf("person" to "+", "new_account" to "carla")) as Sent.Shown
                 assertEquals("https://id.x/ui/reset?token=t", sent.once.single().shown.value)
                 assertEquals(true to "The account carla was created. The store is closed.", sent.bad to sent.said)
             }
-            assertEquals("can=new-account", node.queries["/controllers/invite"])
-            // nobody else is told what this Kiwi can
-            node.answerAs["/accounts"] = 200 to "{$form}"
-            Places.read(api, "/accounts")
-            assertEquals("", node.queries["/accounts"])
+            assertEquals("new-account", node.saysItCan["/controllers/invite"])
         }
     }
 

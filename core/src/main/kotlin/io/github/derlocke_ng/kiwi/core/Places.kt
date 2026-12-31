@@ -74,14 +74,10 @@ object Places {
         path.startsWith("/") && !path.startsWith("//") && '\\' !in path && path.length <= 512 && path.none { it.isISOControl() }
 
     /** A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). */
-    /** The forms that ask whose a controller is: *New account…* is offered only to who says it knows its fields (kiwi-server 2.454). */
-    private fun knowing(path: String): String =
-        if (path.substringBefore('?') in setOf("/controllers/add", "/controllers/invite")) path + (if ('?' in path) "&" else "?") + "can=new-account" else path
-
     fun read(api: ControlApi, path: String): PlaceAnswer? {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
         // (`/access#tor`: the spot on the page is Kiwi's to scroll to, never asked)
-        val answer = api.call("GET", knowing(path.substringBefore('#')))
+        val answer = api.call("GET", path.substringBefore('#'))
         return when (answer.status) {
             200 -> of(answer.json) ?: throw KiwiException(Problem.OldControlNode)
             401, 403 -> throw KiwiException(Problem.LoggedOut)
@@ -144,7 +140,7 @@ object Places {
      */
     fun send(api: ControlApi, path: String, fields: List<Pair<String, String>>): Sent {
         if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
-        val answer = api.form(knowing(path), fields)
+        val answer = api.form(path, fields)
         SwitchWaits.of(answer)?.let { throw it }
         val to = answer.location?.let { loc -> loc.substringAfter("://", "").let { if (it.isEmpty()) loc else "/" + it.substringAfter('/', "") } }
         return when {

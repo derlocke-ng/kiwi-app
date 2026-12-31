@@ -132,7 +132,7 @@ data class InviteOut(val id: String, val forWhom: String, val by: String, val ma
 
 /** One Add for whatever comes into the network, as the control page has it (`/api/add`, `/api/invites`). */
 object Add {
-    fun choices(api: ControlApi): AddChoices = choicesOf(answered(api.call("GET", "/api/add?can=new-account")))
+    fun choices(api: ControlApi): AddChoices = choicesOf(answered(api.call("GET", "/api/add")))
 
     /** The control node's answer to `/api/add` read. */
     fun choicesOf(j: JsonObject): AddChoices {
