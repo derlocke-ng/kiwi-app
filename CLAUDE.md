@@ -40,6 +40,16 @@ do, from a phone. It is a front end for the network's control node, not a second
   tries are written down before they are looked at (`LockTries`), and nothing is ever erased. Every wrapped key has a Keystore key of its own,
   named in it; the old one goes only once the file is on the disk (`Vault.clean`). While locked the VPN goes on and off, no more. To log in, it opens the challenge from `POST /api/controller/hello` and gets a
   token back.
+- **Joining is logging in** (kiwi-server after 2.450.0, its `docs/design/controllers.md`; `LoginJoin` in core, `LoginJoinScreens`): a phone that knows the
+  network (left it: `known`; only uses it: `control` in the registry, "Manage this network") asks without a code (`POST /api/join` with `login`), its
+  person logs in on the network's own page in Kiwi's web view (`/join/ID`), and it is in, or waits for a yes. Asked with hello and the request's ID every
+  3 seconds. A name that is taken gives the next one, and the person's older phone goes only by their word (`OldPhoneDialog`). A cancel is looked after
+  (`cancel` says whether it was let in all the same), a request left by a Kiwi that ended is given up before the next (`login-asked`), and a login page
+  that lost its thread after a wrong password is begun anew (`lostThread`). An older control node: the invite, as before.
+- **A closed secret store opens with one tap** (`StoreTap`, the same kiwi-server) where the network's admins have accounts and no network password: the control
+  node's opening key comes encrypted to this phone's key; its purpose, the store and the number are checked, and only that key goes back, after a person's
+  tap. `can: ["store-open"]` in hello says that this Kiwi can.
+- **Words of an exception are never a sentence for a person**: `KiwiException.words` is the control node's own, `detail` is for Details.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
   names it by at least 32 hex digits of its SHA-256 (128 bits); the 8 of an older kiwi-server
@@ -87,7 +97,13 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`Unlocked.NotSafe`). `Watcher` asks too (`lookAtDials`): one note per address. No `allow` in the kit: nothing of this.
 - **The control page's address may change** (kiwi-server 2.433; `PageAddress` in core): `page` in hello's answer is followed once
   `/api/charge` answers there as `acting` with the network's CA, kept as `Membership.next` until then, and tried where the address
-  before is silent. What is kept by the address goes along (`addressMoved`): put a new such thing there.
+  before is silent. A phone that logged in nowhere between the change and the end of the former name heard none of it (the owner's own stood
+  outside for good, 30 Dec 2026): so `Watcher` asks `/api/charge` for its `url` too (`heard`, no login), and where the name kept is gone the names
+  the page may have by now are tried (`find`: `control.` and `control-spare.` under each domain above), each checked as the page itself, at the
+  LAN address as well. Not found: `Problem.AddressGone`, never "does not answer". What is kept by the address goes along (`PageMoved`): put a new
+  such thing there. The trial's part `renamed` renames the control page for real.
+- **A slot of a place is Kiwi's to draw** (`PlaceSlots`, `placeSlot` in `KiwiApp`): one it does not know is a row
+  that opens the page itself (left out until 30 Dec 2026, so that Logins… did nothing). Each is in one of `PlaceSlots`' lists; the trial (`net.py ways`) fails on a new one.
 - **What goes on right now is one line under the header bar** (`NowBar`; the owner, 19 Dec 2026): a planned restart
   (`down` in `/api/status`, `/api/watch` and the stream's event `down`, sent before the control node itself goes),
   neutral and never a notification; a machine that waits (the stream's `waiting`) and a control node silent though
@@ -140,12 +156,18 @@ do, from a phone. It is a front end for the network's control node, not a second
   `ControlApi.pastTheDoor`, for every question (`Problem.AdminOnly`, `OperatorOnly`); any other 401 or 403 locks Kiwi.
   `Me` reads `/api/me`: a phone whose person no admin has set yet waits and asks again.
   Updated to roles with its store closed, a control node knows nobody's role (kiwi-server 2.420): no role and `locked` in
-  `/healthz` show Open the secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
+  `/healthz` show Open secret store, and where `/api/store/open` is refused for the role the password goes to `/login`.
 - **The spare control node** (kiwi-server's `docs/design/control-twice.md`): the network has two names for it,
   `control.DOMAIN` and `control-spare.DOMAIN`. A replaced one refuses with 409 `not-in-charge`; `ControlApi.whereItIs`
   sends the request to the other name once, only ever to that one (`Spare.sentTo`), and all that follows goes there. The
   control node silent for 20 seconds, `Spare.look` asks the other name: it took over, or it can ("Use NAME…", with the
   network password, `TakeOverDialog`). Only a person starts it.
+- **The network password and the recovery key both lost** (kiwi-server 2.452, `CredentialReset` in core, `BothLostScreen`; the owner saw it on
+  30 Dec 2026): an admin's phone asks, a day passes or another admin device confirms, then that phone sets both. With the store closed the
+  control node says `closed`, and only then the phone's own controller key goes along, the one case in which it leaves the phone: `single` in
+  `ControlApi.call`, once for one tap, nothing repeats it, only to a control node its CA proves. A lost answer is asked after, never sent again.
+- **Somebody leaves** (kiwi-server 2.452, backlog 742): Offboard and Enable single sign-on are the page's places; `-` is Nobody, an empty value
+  Not theirs, a switch that is off is not sent, and one that goes `with` another stays on while that one is (`SheetState.turn`).
 - **A page that is no place is Kiwi's own screen** (23 Dec 2026): the control page leads to folds and to pages of HTML only, which Kiwi
   got as nothing at all or as "older than Kiwi". `openPlace` takes them: `/hosts/NAME#rebuild`, `#remove`, `#move` and `/hosts/NAME/move`
   (`machineOwn`), `/recover` (a forgotten network password, `Recovery` in core), `/controllers/recovery`, `/controllers/move`,
@@ -201,7 +223,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`restored` in `/api/machines`, kiwi-server 603): Home says so first, in the page's words, with
   Publish the restored network, asked first (`POST /api/restored/publish`).
   A closed secret store (after a reboot or an update; `locked` in `GET /healthz`) is said on Home,
-  Machines and Services, with Open the secret store: the network password asked in Kiwi
+  Machines and Services, with Open secret store: the network password asked in Kiwi
   (`POST /api/store/open`, kiwi-server 626; older: the page's login inside Kiwi). Opening it with the
   phone's own key, nothing typed, waits for kiwi-server's design.
 
@@ -245,7 +267,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   One Add (`/api/add`, kiwi-server 563): the + on Home opens one menu of what can be added;
   Smartphone or PC asks what it is first, then its name, its Group (with what it may reach) and
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
-  with Withdraw. A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
+  with Withdraw. Without a master (no VPN, `groups` empty) no group is asked, a phone is a controller or nothing, and a desktop is
+  sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
   Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as
   kiwi-server gives it (`/api/machines/add`: kinds, ways, fields), sends each way where the page
@@ -286,6 +309,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   node from before places Recovery opens as the page itself, in Kiwi. Who knows the page or Kiwi Server finds it here.
 - Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
   leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
+  A row with a switch turns by a tap anywhere on it (`Modifier.turns`, `SwitchRow.kt`), as in the phone's settings.
 - Without a network Kiwi starts with **Scan a QR code**, one camera for every code of a Kiwi network (`Scanned` in core,
   `ScanAny`): whoever was handed one need not know which way it belongs to. Under it the ways without a code: **Start a network** (the starter stick
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
@@ -304,7 +328,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   left out). `Places` in `core`, `PlaceView`/`PlaceScreen` draw it in libadwaita's look as the page does
   (groups with boxed lists, rows, tiles, tables, forms, sheets, a machine's hero and tabs); a button
   posts the page's own form with the controller's token (`POST /api/act` for a `do` not in `acts`), a
-  redirect to `/jobs/ID` is followed as the job. Kiwi's own stay: adding (its pages with steps),
+  redirect to `/jobs/ID` is followed as the job. The page on the screen follows every change (`followPlace`, at most every four
+  seconds), but not under what a person typed or switched in a form (`PlaceHands.typing`) or was just asked. Kiwi's own stay: adding (its pages with steps),
   Settings (until `pages` is drawn), the VPN, the lock, the service directory, Kiwi's cards above Home.
   A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
   opened from a tab has a back bar. One menu, the page's More: opened by More in the bottom bar and
@@ -532,7 +557,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

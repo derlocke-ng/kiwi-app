@@ -14,7 +14,7 @@ import io.github.derlocke_ng.kiwi.core.KitAllow
 import io.github.derlocke_ng.kiwi.core.KitMachine
 import io.github.derlocke_ng.kiwi.core.SshKey
 import io.github.derlocke_ng.kiwi.core.UnlockKit
-import io.github.derlocke_ng.kiwi.replaceWith
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import java.io.File
 import java.net.InetAddress
 
@@ -120,6 +120,11 @@ class BootPlaces(dir: File, private val sealer: Sealer = KeystoreSealer("kiwi-bo
     fun allow(): KitAllow? = runCatching { UnlockKit.allowFrom(sealer.open(file.readBytes()).decodeToString()) }.getOrNull()
 
     fun write(machines: List<KitMachine>, allow: KitAllow? = null) = file.replaceWith(sealer.seal(UnlockKit.where(machines, allow).toByteArray()))
+
+    /** Gone until the next [write]: another kit is taken. */
+    fun drop() {
+        file.delete()
+    }
 
     fun forget() {
         file.delete()

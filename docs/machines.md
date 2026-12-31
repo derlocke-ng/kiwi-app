@@ -130,6 +130,19 @@ in *Waiting for you*. *Review* opens a request: the name, what the person wrote,
 when they asked and what the account gets. *Accept* and *Deny* are only there, so
 nobody is accepted by a slip. Kiwi asks before *Deny*.
 
+## Somebody leaves
+
+Under *Accounts*, *Offboard…* in a person's menu ends their access to everything at once:
+their account, their controllers and VPN devices, and their sessions and keys in the apps.
+This needs kiwi-server 2.452.0 or newer.
+
+Kiwi first shows what ends. Under *Who takes over?* you choose for each app who gets
+their files, repositories or documents. With *Nobody* they stay with the disabled account.
+Under *Rotate* you choose which of the network's keys are made anew. *By hand* lists what
+only you can change. After *Offboard NAME* the same page shows how far each step is.
+
+An app that did not answer has *Retry* and *Skip*.
+
 ## Add something
 
 **+** adds a smartphone or PC, a machine, an app, an account, a linked network or
@@ -139,17 +152,3 @@ it out of screenshots.
 For a machine that is installed from a USB stick, Kiwi downloads its install media
 to the phone and checks the file. Write it with
 [EtchDroid](https://f-droid.org/packages/eu.depau.etchdroid/).
-
-## Open the secret store
-
-The secret store holds the network's keys and passwords, encrypted. After the
-control node restarts it can be closed, and Kiwi then says *The secret store is
-closed*. Press *Open the secret store* and type the network password.
-
-If nobody knows that password any more, press *Forgot the password?* there. Kiwi asks
-for the recovery key, which was shown when the network was made, and sets a new
-network password.
-
-Under *Controllers*, *New…* at the recovery key makes a new one: for one that is lost,
-or that somebody saw. Kiwi shows it once and asks for its last 8 characters. The old
-key then opens only the network backups made before.

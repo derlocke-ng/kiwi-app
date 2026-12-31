@@ -23,7 +23,9 @@ A link that leads elsewhere opens in your browser.
 ## What stays on the phone
 
 The phone's key for the network, its VPN config, and what you set. The keys are sealed by the Android
-Keystore. If Kiwi crashes, the error's text is kept to show you at the next start; it is sent nowhere.
+Keystore. The phone's key leaves it in one case, and only when you press the button: the network password and the
+recovery key are both lost, and the control node needs the key to open its closed secret store. It goes to your
+control node only, which does not keep it. If Kiwi crashes, the error's text is kept to show you at the next start; it is sent nowhere.
 Android's backup copies none of this. Removing the app removes it.
 
 Whoever runs the network sees the phone there as they see every device: its name, its VPN address, when

@@ -57,14 +57,23 @@ def all_admins():
 def front():
     """A certificate of the network's CA for the names of the page, for front.py."""
     from kiwiserver import certs
-    certs._ensure_names_cert("/fleet/secrets/ca", "front", ["control.papaya.home", "control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
+    # (/io/names: what the page is called by now, after `rename`)
+    pages = open("/io/names").read().split() if os.path.exists("/io/names") else ["control.papaya.home"]
+    certs._ensure_names_cert("/fleet/secrets/ca", "front", pages + ["control-spare.papaya.home", "status.papaya.home"], 90, 3650, None, False)
     os.makedirs("/io/tls", exist_ok=True)
     for name in ("fullchain.pem", "privkey.pem"):
         shutil.copy("/fleet/secrets/ca/hosts/front/" + name, "/io/tls/" + name)
 
 
+def nobody_seen():
+    """The list of the machines that reported once, empty: where it was missing the control node (2.450.0) has every machine in it as one that may have,
+    and a rotation would wait for those of this made-up network, which are never installed."""
+    json.dump({}, open("/fleet/control/agents-seen.json", "w"))
+
+
 def rotate(at=""):
     """A step of the CA's rotation as the page starts it, waited for, and the page's own certificate as it is after it."""
+    nobody_seen()
     who = token()
     status, said = call("POST", "/api/jobs", {"action": "rotate-ca", "hosts": [], "at": at}, who)
     if status != 200:
@@ -107,6 +116,35 @@ def written(change):
     open("/fleet/fleet.yaml.age", "wb").write(store.encrypt_bytes("/fleet/secrets.recipients", text))
 
 
+def rename(*names):
+    """The control page is called names[0] from the control node's next start on; its certificate has all of them."""
+    def change(fleet):
+        host = fleet["hosts"]["papaya"]
+        host.setdefault(host["role"], {}).setdefault("control", {})["control_hostname"] = names[0]
+    written(change)
+    open("/io/names", "w").write(" ".join(names))
+    shutil.rmtree("/fleet/secrets/ca/hosts/front", ignore_errors=True)
+    front()
+
+
+def reset(what=""):
+    """How the credential reset stands, as the other controller sees it; `stop`: that one stops it."""
+    who = token()
+    seen = call("GET", "/api/credential-reset", token=who)[1]
+    if what:
+        status, seen = call("POST", "/api/credential-reset/" + what, {"by": seen.get("by"), "at": seen.get("at")}, who)
+        if status != 200:
+            sys.exit("%s %s" % (status, seen))
+    print(seen.get("state"), seen.get("by", "-"))
+
+
+def recover(key, new):
+    """A new network password by a recovery key: exit 1 where the control node refuses that key."""
+    status, said = call("POST", "/api/recover", {"recovery": open(key).read().strip() if key.startswith("/") else key, "new": new, "again": new}, token())
+    print(status, said.get("error") or "")
+    sys.exit(status != 200)
+
+
 def second(a, b):
     """A second master in use beside the first, at the addresses of the two containers."""
     def change(fleet):
@@ -114,6 +152,26 @@ def second(a, b):
         fleet["hosts"]["cobbler-b"] = {"role": "master", "target": "debian", "disk": "auto", "master": {
             "vpn-client": {"vpn_provider": "riseup"}, "mesh_subnet": "10.163.0.0/16", "vpn-server": {"wg_host": b}}}
     written(change)
+
+
+def master_at(a):
+    """The one master at the address of its container."""
+    def change(fleet):
+        fleet["hosts"]["cobbler"]["master"]["vpn-server"]["wg_host"] = a
+    written(change)
+
+
+def places():
+    """The control node on the VPN, and the group of the phones' one-time places, as the applies of both machines leave them: here no
+    machine is ever applied, so the group's mark says that nobody has to take it any more."""
+    kiwi = [sys.executable, "-m", "kiwiserver"]
+    for more in (["enroll", "/fleet/fleet.yaml", "papaya"],
+                 ["access", "/fleet/fleet.yaml", "kiwi-join", "--new", "control.papaya", "--peers", "no", "--internet", "no", "--admin", "no"]):
+        r = subprocess.run(kiwi + more, capture_output=True, text=True, stdin=subprocess.DEVNULL, cwd="/fleet")
+        if r.returncode:
+            sys.exit("%s: %s" % (" ".join(more[::2]), (r.stderr or r.stdout)[-600:]))
+    json.dump({"made": 0}, open("/fleet/control/join-group.json", "w"))
+    written(lambda fleet: None)
 
 
 def backup():
@@ -145,8 +203,18 @@ def spare():
 
 
 # pages of the control page that are no place: Kiwi has a screen of its own for each (KiwiApp.kt, openPlace; PageScreens.kt, machineOwn)
-KIWIS_OWN = re.compile(r"/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
+KIWIS_OWN = re.compile(r"/credential-reset|/hosts/[a-z0-9-]+(\?[^#]*)?#(rebuild|remove|move)|/hosts/[a-z0-9-]+/(move|media)(\?.*)?|/recover|/controllers/(recovery|move)"
                        r"|/machines/add|/backups/[a-z0-9-]+|/jobs/.+|/hosts/[a-z0-9-]+/settings(\?.*)?|/login")
+
+
+# what a page leaves to each side to draw and Kiwi knows (PlaceSlots.kt has the same, a test holds them together)
+KIWI_SLOTS = set("picture details logins next-step sshca-sign use-code next notices said hoster documents extras ordered sentence switch progress".split())
+
+
+def slots_of(x):
+    if isinstance(x, dict):
+        return ([str(x.get("name"))] if x.get("kind") == "slot" else []) + [s for v in x.values() for s in slots_of(v)]
+    return [s for v in x for s in slots_of(v)] if isinstance(x, list) else []
 
 
 def ways():
@@ -177,6 +245,7 @@ def ways():
             if e.code == 406:
                 lost.append((to, where))
             continue
+        lost += [("the slot " + s, path) for s in slots_of(said) if s not in KIWI_SLOTS]
         for do, act in ((said.get("acts") if isinstance(said, dict) else None) or {}).items():
             on = (act or {}).get("href") or ""
             # (what + adds is Kiwi's own: PageScreens.kt, PAGE_ROUTES)
@@ -194,4 +263,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)

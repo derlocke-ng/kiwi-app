@@ -131,9 +131,10 @@ fun WhoScreen(access: Shown<AccessView>, name: String, busy: Boolean, exit: Stri
         Heading(R.string.may_reach_title)
         @Composable
         fun Toggle(title: Int, what: Int, on: Boolean, enabled: Boolean = true, set: (Boolean) -> Unit) = ListItem(
+            modifier = Modifier.turns(on, enabled = enabled && !busy, onChange = set),
             headlineContent = { Text(stringResource(title)) },
             supportingContent = { Text(stringResource(what)) },
-            trailingContent = { Switch(checked = on, onCheckedChange = set, enabled = enabled && !busy) },
+            trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = enabled && !busy) },
         )
         Toggle(R.string.reach_all, R.string.reach_all_what, reach.all) { reach = reach.copy(all = it) }
         if (!reach.all) {

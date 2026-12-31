@@ -6,4 +6,8 @@ RUN adduser -D -s /bin/bash core && sed -i "s|^core:!|core:*|" /etc/shadow && ec
  && mkdir -p /home/core/.ssh /home/user/docker/km-vpn-server && chown -R core /home/user /home/core
 # since 2.449.0 the control node asks the master which key its VPN server runs with, through podman: here the VPN server is this
 # container itself, so its podman runs what it is asked in place
-RUN printf '%s\n' '#!/bin/sh' 'case "$1" in' 'exec) shift 2; exec sudo "$@";;' 'ps) echo km-vpn-server;;' 'esac' > /usr/bin/podman && chmod 755 /usr/bin/podman
+RUN printf '%s\n' '#!/bin/sh' 'case "$1" in' 'exec) shift; [ "$1" = -i ] && shift; shift; exec sudo "$@";;' 'ps) echo km-vpn-server;;' 'esac' > /usr/bin/podman && chmod 755 /usr/bin/podman
+# a phone's one-time place on the VPN ends by a timer of the master's own: there is no systemd here, so its timers are taken and never due, and what
+# is started at once is run
+RUN printf '%s\n' '#!/bin/sh' 'for x; do case "$x" in *.service) unit=$x;; start) now=1;; esac; done' \
+  '[ -z "$now" ] || [ -z "$unit" ] || sh -c "$(sed -n s/^ExecStart=//p /etc/systemd/system/$unit)" >/dev/null 2>&1 &' 'exit 0' > /usr/bin/systemctl && chmod 755 /usr/bin/systemctl && mkdir -p /etc/systemd/system

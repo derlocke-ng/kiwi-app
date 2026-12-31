@@ -64,7 +64,11 @@ fun ControllersScreen(
     keys: io.github.derlocke_ng.kiwi.KeysShown = io.github.derlocke_ng.kiwi.KeysShown(),
     onSign: (key: String, days: Int) -> Unit = { _, _ -> },
     onRotateKeys: () -> Unit = {},
+    /** What of the one just removed is still somewhere, in the control node's words. */
+    warning: String? = null,
 ) {
+    // somebody who is no admin sees their own devices, and nothing of the network's keys
+    val own = view.value?.own == true
     var deletingOld by rememberSaveable { mutableStateOf(false) }
     if (deletingOld) ConfirmAction(R.string.store_delete_old_ask, onYes = { deletingOld = false; onDeleteOldStore() }, onNo = { deletingOld = false })
     val rows = view
@@ -77,7 +81,7 @@ fun ControllersScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Title(stringResource(R.string.controllers))
-                Text(stringResource(R.string.controllers_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (own) R.string.controllers_own_what else R.string.controllers_what), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Trouble(rows.problem, rows.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             // read for the first time: the big indicator, as F-Droid shows it
@@ -85,10 +89,25 @@ fun ControllersScreen(
                 BigLoading(Modifier.height(320.dp))
                 return@Column
             }
-            removed?.let {
+            // what a removed one left behind, for as long as it is there
+            val left = rows.value?.left.orEmpty()
+            if (left.isNotEmpty()) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                left.forEach { k ->
+                    Text(stringResource(R.string.removed_left, k.name), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.removed_left_in, k.machines.joinToString(", ")))
+                }
+                Text(stringResource(R.string.removed_left_then), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            removed?.takeIf { r -> left.none { it.name == r } }?.let {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.controller_removed, it), color = MaterialTheme.colorScheme.primary)
-                    OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys) + "…") }
+                    if (warning != null) {
+                        Text(stringResource(R.string.removed_left, it), color = MaterialTheme.colorScheme.error)
+                        Text(warning)
+                        Text(stringResource(R.string.removed_left_then), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(stringResource(if (own) R.string.notice_removed else R.string.controller_removed, it), color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (!own) OutlinedButton(onClick = onRotateKeys) { Text(stringResource(R.string.rotate_keys) + "…") }
                 }
             }
             rows.value?.rows?.forEach { c ->
@@ -98,7 +117,7 @@ fun ControllersScreen(
                     trailingContent = if (c.removable) {
                         {
                             RowMenu(
-                                listOf(stringResource(R.string.lost_or_stolen_menu) to onRotateKeys, stringResource(R.string.remove) + "…" to { removing = c.name }),
+                                listOfNotNull((stringResource(R.string.lost_or_stolen_menu) to onRotateKeys).takeUnless { own }, stringResource(R.string.remove) + "…" to { removing = c.name }),
                                 enabled = !busy && !rows.loading,
                             )
                         }
@@ -107,6 +126,7 @@ fun ControllersScreen(
                     },
                 )
             }
+            if (own) return@Column
             // the controller keys' kind, Rekey to hybrid…, the store from before the rekey: as the page's list
             store.value?.let { keys ->
                 ListItem(
@@ -457,6 +477,20 @@ private fun SshCaPart(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: 
             return@Column
         }
         Text(stringResource(R.string.sshca_fingerprint, ca.fingerprint), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        SshSignForm(keys, onSign)
+    }
+}
+
+/** An SSH key signed for some days, on the page of the controllers (its slot `sshca-sign`; what the CA is stands above it there). */
+@Composable
+internal fun SshSignPart(title: String, keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: String, days: Int) -> Unit) {
+    PageSection(title)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SshSignForm(keys, onSign) }
+}
+
+@Composable
+private fun SshSignForm(keys: io.github.derlocke_ng.kiwi.KeysShown, onSign: (key: String, days: Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         keys.certificate?.let { cert ->
             val context = androidx.compose.ui.platform.LocalContext.current
             Text(stringResource(R.string.sshca_signed, cert.days), color = MaterialTheme.colorScheme.primary)

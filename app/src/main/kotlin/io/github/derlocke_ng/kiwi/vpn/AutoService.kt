@@ -195,6 +195,8 @@ class BootReceiver : BroadcastReceiver() {
         Thread {
             // no fingerprint opens Kiwi after this until its password was given: what one opened goes from the phone now
             if (intent.action == Intent.ACTION_BOOT_COMPLETED) runCatching { io.github.derlocke_ng.kiwi.lock.phoneOf(context).restarted() }
+            // a phone in a network looks after it, also where Kiwi ended before it had begun to
+            runCatching { if (io.github.derlocke_ng.kiwi.lock.phoneOf(context).membership() != null) io.github.derlocke_ng.kiwi.unlock.Watcher.begin(context) }
             runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(SETTLE_MS) { vpn.settled.await() } } }
             done.finish()
         }.start()

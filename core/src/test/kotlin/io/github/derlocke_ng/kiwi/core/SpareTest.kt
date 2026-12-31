@@ -69,6 +69,18 @@ class SpareTest {
     }
 
     @Test
+    fun `the phone's own key does not go on to the other control node by itself`() = both { first, second, me ->
+        val api = Controller.login(me, key, lookup)
+        val at = "/api/credential-reset"
+        first.inTurn[at] = java.util.concurrent.ConcurrentLinkedQueue(
+            listOf(409 to """{"error": "closed", "closed": true}""", 409 to """{"error": "not-in-charge", "charge": "quince", "url": "${first.spareUrl()}"}"""),
+        )
+        assertEquals(Problem.NotInCharge, problem { CredentialReset.ask(api, key) })
+        assertEquals(1, first.came.count { key.secret in it.second })
+        assertTrue(second.came.none { it.first == at })
+    }
+
+    @Test
     fun `a login begins at the replaced one and ends at the other, its renewal too`() = both { first, second, me ->
         first.chargeAt = first.spareUrl()
         val api = Controller.login(me, key, lookup)

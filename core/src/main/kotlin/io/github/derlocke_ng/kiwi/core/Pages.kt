@@ -318,7 +318,7 @@ fun openStore(api: ControlApi, password: String, onNobody: (id: String) -> Unit 
     val answer = try {
         api.call("POST", "/api/store/open", JsonObject(mapOf("password" to JsonPrimitive(password))))
     } catch (e: KiwiException) {
-        if (e.problem != Problem.AdminOnly && e.problem != Problem.OperatorOnly) throw e
+        if (!e.problem.ofRole) throw e
         // in: sent on to the page; a wrong password: the login page once more
         if (api.form("/login", listOf("password" to password)).status in 300..399 && !storeClosed(api)) return true
         throw KiwiException(Problem.WrongPassword)

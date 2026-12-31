@@ -85,8 +85,21 @@ data class WireRotation(
     val devices: List<String>,
 )
 
-/** The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). */
-data class ControllersView(val rows: List<ControllerRow>, val rotation: Rotation?)
+/**
+ * The page's Controllers: the computers, and how far a replacing of keys has come (null: an older control node). [own]: only the
+ * devices of the person who asks, who is no admin.
+ */
+data class ControllersView(
+    val rows: List<ControllerRow>, val rotation: Rotation?, val own: Boolean = false,
+    /** The removed ones whose key is still in a boot system, as it stands now (kiwi-server 2.453); null: an older one does not say. */
+    val left: List<KeyLeft>? = null,
+)
+
+/** A removed controller [name] whose key is still in the boot systems of [machines]: it goes out when they are back. */
+data class KeyLeft(val name: String, val machines: List<String>)
+
+/** One removed: who is left, and what is not done yet in the control node's words ("Its key is still in node1's boot system."). */
+data class ControllerGone(val rows: List<ControllerRow>, val warning: String?, val left: List<KeyLeft>? = null)
 
 object Controllers {
     /** `GET /api/controllers` (kiwi-server pull requests 558 and 559 and newer). */
@@ -132,6 +145,8 @@ object Controllers {
                     },
                 )
             },
+            own = j.flag("own"),
+            left = left(j),
         )
     }
 
@@ -139,9 +154,10 @@ object Controllers {
      * `DELETE /api/controllers/{name}`: it gets nothing new from then on, as the page's Remove.
      * Never this phone itself: the control node refuses that too. Returns the list after.
      */
-    fun remove(api: ControlApi, name: String): List<ControllerRow> {
+    fun remove(api: ControlApi, name: String): ControllerGone {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
-        return rows(answered(api.call("DELETE", "/api/controllers/$name")))
+        val j = answered(api.call("DELETE", "/api/controllers/$name"))
+        return ControllerGone(rows(j), j.text("warning")?.takeIf { it.isNotEmpty() }, left(j))
     }
 
     /** The CA's kinds, as the page offers them: (key, name, one line). */
@@ -152,6 +168,10 @@ object Controllers {
         Triple("ed25519", "Ed25519", "No browser takes it: for curl and the network's own tools only"),
     )
 
+    private fun left(j: kotlinx.serialization.json.JsonObject): List<KeyLeft>? = if ("unlock_keys_left" !in j) null else j.objects("unlock_keys_left").mapNotNull { k ->
+        k.text("controller")?.takeIf { it.isNotEmpty() }?.let { KeyLeft(it, k.texts("machines")) }
+    }
+
     private fun rows(j: kotlinx.serialization.json.JsonObject) = j.objects("controllers").mapNotNull { c ->
         val name = c.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         ControllerRow(name, c.text("words").orEmpty(), c.flag("me"), c.flag("removable"))
@@ -159,7 +179,8 @@ object Controllers {
 
     private fun answered(answer: Answer) = when (answer.status) {
         200 -> answer.json
-        401, 403 -> throw KiwiException(Problem.LoggedOut)
+        // (a sentence is a refusal of this one thing; an ended login says a word at most)
+        401, 403 -> throw answer.text("error")?.takeIf { answer.status == 403 && ' ' in it.trim() }?.let { KiwiException(Problem.Refused, said = it) } ?: KiwiException(Problem.LoggedOut)
         404, 405 -> if (answer.text("error") == null) throw KiwiException(Problem.OldControlNode) else throw KiwiException(Problem.Refused, said = answer.text("error"))
         else -> throw KiwiException(Problem.Refused, said = answer.text("error"))
     }

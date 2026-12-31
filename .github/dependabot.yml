@@ -1,0 +1,14 @@
+# The actions of others are fixed to a commit (ActionsOfOthersTest): once a month one pull request proposes the newer ones.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      # from version 6 on its cache is no free software any more and has terms of use of its own: Kiwi is built with free software only
+      - dependency-name: "gradle/actions*"
+        versions: [">=6"]

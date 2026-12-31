@@ -71,7 +71,7 @@ fun AddScreen(
     problem: Pair<Problem, String?>?,
     startAsController: Boolean,
     onRead: () -> Unit,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
     onDone: () -> Unit,
     /** Whether what was added for another phone is on the VPN yet, and asking it. */
     addedName: String = "",
@@ -87,11 +87,20 @@ fun AddScreen(
         Given(added, onDone, addedName, onVpn, onWatch)
         return
     }
-    var kind by rememberSaveable { mutableStateOf(startKind.ifEmpty { if (startAsController) "phone" else "" }) }
+    var kind by rememberSaveable { mutableStateOf(startKind) }
     var way by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = kind.isNotEmpty()) { if (way.isNotEmpty()) way = "" else kind = "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(stringResource(R.string.add_title))
+        Title(
+            stringResource(
+                when {
+                    startAsController -> R.string.add_title_controller
+                    kind == "phone" -> R.string.add_title_phone
+                    kind == "pc" -> R.string.add_title_pc
+                    else -> R.string.add_title
+                },
+            ),
+        )
         Trouble(choices.problem, choices.detail)
         if (choices.loading && choices.value == null) {
             BigLoading(Modifier.padding(top = 48.dp))
@@ -105,7 +114,7 @@ fun AddScreen(
             }
             kind == "pc" && way.isEmpty() -> {
                 Text(stringResource(R.string.add_how), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                c.pcWays.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
+                c.ways.forEach { k -> Choice(k.title, k.text) { way = k.kind } }
             }
             else -> Details(c, if (kind == "pc") way else kind, startAsController, busy, problem, onAdd)
         }
@@ -125,7 +134,11 @@ private fun Choice(title: String, text: String, onClick: () -> Unit) {
     }
 }
 
-/** Its name, its group, a controller or not; the traffic only where it is a computer's own VPN. */
+/**
+ * A device: its name, whose it is, whether it may manage the network (a controller, from the start: the owner, 30 Dec 2026), and its group.
+ * A controller stands in a group that opens the admin pages: the switch chooses one, it is never off because of the group. The traffic is
+ * asked only where it is a computer's own VPN.
+ */
 @Composable
 private fun Details(
     c: AddChoices,
@@ -133,15 +146,17 @@ private fun Details(
     asController: Boolean,
     busy: Boolean,
     problem: Pair<Problem, String?>?,
-    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean) -> Unit,
+    onAdd: (kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf(c.groups.firstOrNull { asController && it.admin }?.name ?: c.defaultGroup.ifEmpty { c.groups.firstOrNull()?.name.orEmpty() }) }
-    val admin = c.groups.firstOrNull { it.name == group }?.admin == true
+    val mayManage = c.mayManage(kind)
+    val mustManage = c.mustManage(kind)
     var manage by rememberSaveable { mutableStateOf(asController) }
+    val controller = (manage || mustManage) && mayManage
+    val groups = if (controller) c.controllerGroups else c.groups
+    var name by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableStateOf("") }
+    val group = chosen.takeIf { n -> groups.any { it.name == n } } ?: if (controller) c.ownGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() } else c.defaultGroup.ifEmpty { groups.firstOrNull()?.name.orEmpty() }
     var everything by rememberSaveable { mutableStateOf(true) }
-    // a controller is so only in a group that opens the admin pages; a desktop with the agent is none
-    val mayManage = admin && kind in setOf("phone", "vpn")
     OutlinedTextField(
         value = name,
         onValueChange = { name = it.lowercase() },
@@ -152,23 +167,29 @@ private fun Details(
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
     )
-    Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
-    c.groups.forEach { g ->
-        Row(Modifier.fillMaxWidth().clickable { group = g.name }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = g.name == group, onClick = { group = g.name })
+    // whose it is, as the page's form asks: a controller's is another question than a device's
+    val asked = if (controller) c.controller else c.device
+    var person by rememberSaveable { mutableStateOf<String?>(null) }
+    val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
+    if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
+    if (kind != "managed") {
+        ListItem(
+            modifier = Modifier.turns(controller, enabled = mayManage && !mustManage, onChange = { manage = it }),
+            headlineContent = { Text(stringResource(R.string.add_controller)) },
+            supportingContent = { Text(stringResource(if (!mayManage) R.string.add_controller_needs else if (mustManage) R.string.add_controller_only else R.string.add_controller_what)) },
+            trailingContent = { Switch(checked = controller, onCheckedChange = null, enabled = mayManage && !mustManage) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    if (groups.isNotEmpty()) Text(stringResource(R.string.add_group), fontWeight = FontWeight.SemiBold)
+    groups.forEach { g ->
+        Row(Modifier.fillMaxWidth().clickable { chosen = g.name }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = g.name == group, onClick = { chosen = g.name })
             Column {
                 Text(g.name)
                 if (g.says.isNotEmpty()) Text(g.says, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
-    }
-    if (kind in setOf("phone", "vpn")) {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.add_controller)) },
-            supportingContent = { Text(stringResource(if (mayManage) R.string.add_controller_what else R.string.add_controller_needs)) },
-            trailingContent = { Switch(checked = manage && mayManage, onCheckedChange = { manage = it }, enabled = mayManage) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
     }
     // a phone's traffic is Kiwi's to decide (everything); a computer's own VPN is asked
     if (kind == "vpn") {
@@ -183,9 +204,33 @@ private fun Details(
     problem?.let { (p, detail) -> Trouble(p, detail) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
-        onClick = { onAdd(kind, name, group, manage && mayManage, everything) },
-        enabled = !busy && isDeviceName(name) && !name.endsWith("-join") && group.isNotEmpty(),
+        onClick = { onAdd(kind, name, group, controller, everything, whose) },
+        // (asked for a controller and none can be: never a plain device in its place)
+        enabled = !busy && (mayManage || !asController) && isDeviceName(name) && !name.endsWith("-join") && (group.isNotEmpty() || c.groups.isEmpty()) && (asked == null || asked.fits(whose.orEmpty())),
     ) { Text(stringResource(R.string.add_do)) }
+}
+
+/** Whose the new device is, in the control node's words: one of the accounts, or a name typed, those named before a tap away. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Whose(f: io.github.derlocke_ng.kiwi.core.PersonField, value: String, onChange: (String) -> Unit) {
+    if (f.choices.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { ChoiceRow(f.label, "", f.choices, value, info = f.help, onChange = onChange) }
+        return
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.lowercase()) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(f.label) },
+        supportingText = f.help.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        isError = !f.fits(value),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+    )
+    if (f.suggestions.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        f.suggestions.forEach { n -> androidx.compose.material3.FilterChip(selected = n == value, onClick = { onChange(n) }, label = { Text(n) }) }
+    }
 }
 
 /** What Add gave, once: the code to scan or type; kept out of screenshots. */
@@ -216,6 +261,10 @@ internal fun Given(added: Added, onDone: () -> Unit, name: String = "", onVpn: S
             added.joinCode.isNotEmpty() -> {
                 Text(stringResource(R.string.add_enrol_how))
                 Card(Modifier.fillMaxWidth()) { Text(added.joinCode, Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineSmall) }
+                if (added.invite.isNotEmpty()) {
+                    Text(stringResource(R.string.add_invite_how), fontWeight = FontWeight.SemiBold)
+                    Qr(added.invite)
+                }
             }
         }
         OutlinedButton(onClick = onDone) { Text(stringResource(R.string.close)) }

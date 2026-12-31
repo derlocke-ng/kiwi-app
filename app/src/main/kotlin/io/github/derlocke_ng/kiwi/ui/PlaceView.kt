@@ -118,7 +118,16 @@ internal data class PlaceHands(
     val pick: (doing: String, value: String) -> Unit = { doing, value -> doIt(doing.replace("%s", value), emptyList(), null) },
     /** Whether a row's `go` opens a place (its chevron): a path, or a `do` whose act is one (`card-drive:…`). */
     val leads: (String) -> Boolean = { it.startsWith("/") },
+    /** One more form a person has changed something in (1), or one less (-1): the page is not read again under it. */
+    val typing: (Int) -> Unit = {},
 )
+
+/** Tells the page while this form [holds] what a person typed or switched. */
+@Composable
+private fun Holding(hands: PlaceHands, holds: Boolean) = androidx.compose.runtime.DisposableEffect(holds) {
+    if (holds) hands.typing(1)
+    onDispose { if (holds) hands.typing(-1) }
+}
 
 /** The parts of a place, in their order. */
 @Composable
@@ -274,8 +283,8 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
     }
     Row(
         Modifier.fillMaxWidth().then(if (folded != null) Modifier.clickable(onClick = onFold) else Modifier)
-            // a button that has a colour of its own ends where the list under it ends; one that is only text has its own air
-            .padding(start = Side, end = if (buttons.isEmpty() || buttons.last().s("style") == "flat") 8.dp else Side, top = 20.dp, bottom = 8.dp),
+            // a button ends where the list under it ends; an ⓘ alone has its own air
+            .padding(start = Side, end = if (buttons.isEmpty() || p.objs("menu").isNotEmpty()) 8.dp else Side, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -283,7 +292,12 @@ private fun GroupHead(p: JsonObject, hands: PlaceHands, folded: Boolean? = null,
             if (desc.isNotEmpty()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         InfoMark(p.s("info"))
-        buttons.forEach { AdwButton(it, hands, small = true) }
+        buttons.forEachIndexed { i, b ->
+            if (i > 0) Spacer(Modifier.width(8.dp))
+            AdwButton(b, hands, small = true)
+        }
+        // what a whole group has (a linked network's End link…)
+        if (p.objs("menu").isNotEmpty()) AdwMenu(p.objs("menu"), hands, title)
         if (folded != null) Icon(if (folded) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, contentDescription = null)
     }
 }
@@ -298,7 +312,7 @@ internal fun BoxedList(modifier: Modifier = Modifier, content: @Composable () ->
 }
 
 @Composable
-private fun RowLine() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+internal fun RowLine() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
 @Composable
 private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = null) {
@@ -327,9 +341,16 @@ internal class Anchor(val name: String, val at: (y: Float) -> Unit)
 
 internal val LocalAnchor = androidx.compose.runtime.staticCompositionLocalOf<Anchor?> { null }
 
-private fun Modifier.anchored(name: String, anchor: Anchor?): Modifier =
-    if (anchor == null || name.isEmpty() || name != anchor.name) this
-    else onGloballyPositioned { anchor.at(it.positionInRoot().y) }
+/** Where it stands is kept too: asked for again (its button tapped a second time) nothing moves, so nothing would say it. */
+@Composable
+internal fun Modifier.anchored(name: String, anchor: Anchor?): Modifier {
+    if (name.isEmpty()) return this
+    val here = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    androidx.compose.runtime.LaunchedEffect(anchor) {
+        if (name == anchor?.name) here[0]?.takeIf { it.isAttached }?.let { anchor.at(it.positionInRoot().y) }
+    }
+    return onGloballyPositioned { here[0] = it; if (name == anchor?.name) anchor.at(it.positionInRoot().y) }
+}
 
 /** A row the page would leave out: a button row, or a row that is only its action, where the page has no way; a hidden field. */
 private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
@@ -390,6 +411,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     val beside = buttons.singleOrNull()?.takeIf {
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
     }
+    // pills and a value both, with the buttons on a line of their own: they stand there too, or they leave the words no room (a login's kind and who has it)
+    val below = buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
+    val whose: @Composable () -> Unit = {
+        (r["pills"] as? JsonArray)?.forEach { pill ->
+            (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
+        }
+    }
     Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
@@ -417,11 +445,9 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             // the end of the row: its bars, pills and tag, its value, its switch, its ⓘ and ⋮, then where it leads
             // (the bars only on a wide screen, as the page: on a phone they leave the name no room)
             (r["spark"] as? JsonArray)?.takeIf { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 1150 }?.let { Spark(it.filterIsInstance<JsonObject>()) }
-            (r["pills"] as? JsonArray)?.forEach { pill ->
-                (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
-            }
+            if (!below) whose()
             if (r.s("tag").isNotEmpty()) { AdwPill(r.s("tag"), "acc"); Spacer(Modifier.width(4.dp)) }
-            if (r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (!below && r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             r.o("switch")?.let { sw ->
                 val doing = sw.s("do")
                 if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), askOf(sw)) }, enabled = !hands.busy)
@@ -446,7 +472,13 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             }
         }
         // its buttons under its words, at the end, as the page on a phone
-        if (buttons.isNotEmpty() && beside == null) {
+        if (below) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                whose()
+                Text(r.s("value"), Modifier.weight(1f).padding(start = 4.dp, end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons.forEach { AdwButton(it, hands, small = true) } }
+            }
+        } else if (buttons.isNotEmpty() && beside == null) {
             FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 buttons.forEach { AdwButton(it, hands, small = true) }
             }
@@ -620,6 +652,7 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
     val doing = p.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
     val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), f.s("value")) } } }
+    Holding(hands, p.objs("fields").any { values[it.s("name")].orEmpty() != it.s("value") })
     // a field that takes a file (another network's link file): read as the share sheet's are, bounded and not on the screen's thread
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -638,12 +671,12 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
             if (i > 0) RowLine()
             val name = f.s("name")
             when (f.s("kind")) {
-                "check" -> Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                "check" -> Row(Modifier.fillMaxWidth().turns(values[name] == "1" || values[name] == "true") { values[name] = if (it) "1" else "" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(f.s("label"))
                         if (f.s("hint").isNotEmpty()) Text(f.s("hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = { values[name] = if (it) "1" else "" })
+                    Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = null)
                 }
                 "choice" -> ChoiceRow(f.s("label"), "", f.a("options").mapNotNull { o -> (o as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }, values[name].orEmpty()) { values[name] = it }
                 else -> Column {
@@ -719,6 +752,14 @@ internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, St
 /** What is typed or switched in a sheet, by each field's name, beside what it was. */
 internal class SheetState(val values: SnapshotStateMap<String, String>, val was: Map<String, String>, val multi: SnapshotStateMap<String, Set<String>>, val clear: SnapshotStateMap<String, Boolean>) {
     val changed: Int get() = values.count { (k, v) -> was[k] != v } + clear.count { it.value }
+
+    /** The switch [f] turned. One that goes `with` another is on whenever that one is, and one it `ties` comes on with it (ui.tied): as on the page. */
+    fun turn(f: JsonObject, on: Boolean) {
+        val with = f.s("with")
+        values[f.s("name")] = if (on || with.isNotEmpty() && values[with] == "yes") "yes" else ""
+        val ties = f.s("ties")
+        if (on && ties in values) values[ties] = "yes"
+    }
 }
 
 private fun fieldValue(f: JsonObject): String = when (val v = f["value"]) {
@@ -743,6 +784,8 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             mutableStateMapOf(),
         )
     }
+    val lists = remember(state) { state.multi.toMap() }
+    Holding(hands, state.changed > 0 || state.multi.toMap() != lists)
     p.objs("parts").forEach { part ->
         when (part.s("kind")) {
             "group" -> PlaceGroup(part, hands, state)
@@ -780,14 +823,14 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
     Column(Modifier.fillMaxWidth()) {
         when (f.s("kind")) {
             "hidden" -> return
-            "switch" -> Row(Modifier.fillMaxWidth().clickable { sheet.values[name] = if (sheet.values[name] == "yes") "" else "yes" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            "switch" -> Row(Modifier.fillMaxWidth().turns(sheet.values[name] == "yes") { sheet.turn(f, it) }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title)
                     if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (f.b("set")) AdwPill(stringResource(R.string.set_here), "dim")
                 InfoMark(f.s("help"))
-                Switch(checked = sheet.values[name] == "yes", onCheckedChange = { sheet.values[name] = if (it) "yes" else "" })
+                Switch(checked = sheet.values[name] == "yes", onCheckedChange = null)
             }
             "choice" -> ChoiceRow(title, r.s("sub"), f.objs("options").map { it.s("value") to it.s("label") }, sheet.values[name].orEmpty(), info = f.s("help")) { sheet.values[name] = it }
             "multi" -> {
@@ -795,12 +838,12 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
                 f.objs("options").forEach { o ->
                     val v = o.s("value")
                     val on = v in sheet.multi[name].orEmpty()
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().turns(on) { sheet.multi[name] = if (it) sheet.multi[name].orEmpty() + v else sheet.multi[name].orEmpty() - v }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(o.s("label"))
                             if (o.s("sub").isNotEmpty()) Text(o.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = on, onCheckedChange = { sheet.multi[name] = if (it) sheet.multi[name].orEmpty() + v else sheet.multi[name].orEmpty() - v })
+                        Switch(checked = on, onCheckedChange = null)
                     }
                 }
             }

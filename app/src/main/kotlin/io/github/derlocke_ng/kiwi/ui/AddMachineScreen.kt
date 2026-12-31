@@ -74,7 +74,7 @@ fun AddMachineScreen(
     hoster: HosterSignIn?,
     onRead: () -> Unit,
     onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>, checks: Map<String, Boolean>) -> Unit,
-    onHoster: (provider: String) -> Unit,
+    onHoster: (provider: String, keys: Map<String, String>) -> Unit,
     onStep: (StepAction, String) -> Unit,
     onPage: (String) -> Unit,
     onMachine: (String) -> Unit,
@@ -151,7 +151,7 @@ private fun WayForm(
     problem: Pair<Problem, String?>?,
     hoster: HosterSignIn?,
     onAdd: (kind: String, way: AddWay, fields: Map<String, String>, apps: Map<String, List<String>>, checks: Map<String, Boolean>) -> Unit,
-    onHoster: (String) -> Unit,
+    onHoster: (String, Map<String, String>) -> Unit,
 ) {
     // a password is never kept with the screen's state; the rest starts as the page's defaults
     val values = remember(way) { mutableStateMapOf<String, String>().apply { way.fields.forEach { if (it.type != "apps" || it.default.isNotEmpty()) put(it.name, it.default) } } }
@@ -185,7 +185,7 @@ private fun WayForm(
 /** One field of the page's form, by its type. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, apps: io.github.derlocke_ng.kiwi.core.AppCatalogue, appFields: List<String>, provider: String, onHoster: (String) -> Unit) {
+private fun Field(field: FormField, values: MutableMap<String, String>, wrong: String?, busy: Boolean, hoster: HosterSignIn?, apps: io.github.derlocke_ng.kiwi.core.AppCatalogue, appFields: List<String>, provider: String, onHoster: (String, Map<String, String>) -> Unit) {
     val value = values[field.name].orEmpty()
     when (field.type) {
         "choice" -> Column {
@@ -203,9 +203,10 @@ private fun Field(field: FormField, values: MutableMap<String, String>, wrong: S
             }
         }
         "check" -> ListItem(
+            modifier = Modifier.turns(value == "true" || value == "1" || value == "on", enabled = !busy, onChange = { values[field.name] = if (it) "true" else "" }),
             headlineContent = { Text(field.label) },
             supportingContent = (wrong ?: field.help.takeIf { it.isNotEmpty() })?.let { { Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else Color.Unspecified) } },
-            trailingContent = { Switch(checked = value == "true" || value == "1" || value == "on", onCheckedChange = { values[field.name] = if (it) "true" else "" }, enabled = !busy) },
+            trailingContent = { Switch(checked = value == "true" || value == "1" || value == "on", onCheckedChange = null, enabled = !busy) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         "apps" -> if (apps.groups.isNotEmpty()) {
@@ -226,7 +227,7 @@ private fun Field(field: FormField, values: MutableMap<String, String>, wrong: S
         "sign-in" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Label(field, wrong)
             if (hoster == null || hoster.state == "failed") {
-                OutlinedButton(onClick = { onHoster(provider) }, enabled = !busy && provider.isNotEmpty()) { Text(stringResource(R.string.first_hoster)) }
+                HosterAsk(field.keys, enabled = !busy && provider.isNotEmpty()) { onHoster(provider, it) }
                 if (hoster?.error?.isNotEmpty() == true) Text(hoster.error, color = MaterialTheme.colorScheme.error)
             } else if (hoster.state != "listed") {
                 if (hoster.userCode.isNotEmpty()) Text(stringResource(R.string.first_hoster_code, hoster.userCode), fontFamily = FontFamily.Monospace)
@@ -287,4 +288,32 @@ fun PickMachine(seen: io.github.derlocke_ng.kiwi.Seen, onPick: (String) -> Unit)
             Choice(m.name, m.hostname) { onPick(m.name) }
         }
     }
+}
+
+/**
+ * The sign-in at a hosting provider: its page opens in the browser, or, where it has none for that, the [keys] it asks for are typed
+ * here. They go once to the control node, are in no saved state, and gone from the fields as they are sent.
+ */
+@Composable
+internal fun HosterAsk(keys: List<io.github.derlocke_ng.kiwi.core.HosterKey>, enabled: Boolean, onGo: (Map<String, String>) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val typed = remember(keys) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    if (keys.any { it.secret }) KeepOutOfScreenshots()
+    keys.forEach { k ->
+        OutlinedTextField(
+            value = typed[k.key].orEmpty(),
+            onValueChange = { typed[k.key] = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(k.title) },
+            supportingText = shortHelp(k.help).first.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+            trailingIcon = shortHelp(k.help).second.takeIf { it.isNotEmpty() }?.let { { InfoMark(it) } },
+            enabled = enabled,
+            singleLine = true,
+            visualTransformation = if (k.secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (k.secret) KeyboardType.Password else KeyboardType.Ascii),
+        )
+    }
+    OutlinedButton(
+        onClick = { val all = typed.toMap(); typed.clear(); onGo(all) },
+        enabled = enabled && keys.all { typed[it.key].orEmpty().isNotBlank() },
+    ) { Text(stringResource(if (keys.isEmpty()) R.string.first_hoster else R.string.hoster_go)) }
 }

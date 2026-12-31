@@ -2,6 +2,9 @@ package io.github.derlocke_ng.kiwi.core
 
 /** Something the owner should read: the message is short and says what to do. */
 class KiwiException(val problem: Problem, cause: Throwable? = null, private val said: String? = null) : Exception(problem.name, cause) {
+    /** The control node's own sentence alone, for a person to read; null where it said none (never an exception's words, as [detail] has them). */
+    val words: String? get() = said?.takeIf { it.isNotEmpty() }?.take(300)
+
     /**
      * What the system said, for the problems of the connection: the error and what it came from,
      * as it is. Not for the owner to understand, but to tell someone who can. Or what the control
@@ -48,6 +51,9 @@ enum class Problem {
 
     /** Nothing answers at the control node's address. */
     NoAnswer,
+
+    /** The network knows the control page by another name now, which this phone could not find ([PageAddress.find]). */
+    AddressGone,
 
     /** Something answers, but the connection could not be secured: the certificate is not the fleet's, or not for this name. */
     NotTrusted,
@@ -126,6 +132,9 @@ enum class Problem {
 
     /** The same, where an operator may as well. */
     OperatorOnly,
+
+    /** Nobody's role can be read while the secret store is closed (kiwi-server after 2.450.0: `closed` beside `role`): it is opened first. */
+    StoreClosed,
 
     /** No admin has said yet whose phone this is: until then it may do nothing. */
     NoPerson,
@@ -232,3 +241,6 @@ enum class Problem {
     /** The wrapped key cannot be opened any more (the screen lock was removed, a new fingerprint added), or was never kept. */
     KeyLost,
 }
+
+/** A refusal for this phone's role, or for what is not known of it: its login goes on. */
+val Problem.ofRole: Boolean get() = this == Problem.AdminOnly || this == Problem.OperatorOnly || this == Problem.StoreClosed

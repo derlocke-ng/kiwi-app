@@ -19,8 +19,24 @@ data class FormField(
     val placeholder: String,
     val suggestions: List<String>,
     val advanced: Boolean,
+    /** What a hosting provider is signed in with, where it has no page for it: typed, sent once and kept nowhere here. */
+    val keys: List<HosterKey> = emptyList(),
 ) {
     override fun toString(): String = "FormField($name)"
+}
+
+/** One thing a hosting provider asks for (an API key, its secret, a customer number). */
+data class HosterKey(val key: String, val title: String, val secret: Boolean, val help: String) {
+    companion object {
+        fun of(list: List<JsonObject>): List<HosterKey> = list.mapNotNull { k ->
+            // (what does not say that it is no secret is one)
+            k.text("key")?.takeIf { it.isNotEmpty() }?.let { HosterKey(it, k.text("title").orEmpty().ifEmpty { it }, (k["secret"] as? JsonPrimitive)?.content != "false", k.text("help").orEmpty()) }
+        }
+
+        /** The body of a sign-in: the keys typed, or none where the provider has a page. */
+        fun body(typed: Map<String, String>): Map<String, kotlinx.serialization.json.JsonElement> =
+            if (typed.isEmpty()) emptyMap() else mapOf("keys" to JsonObject(typed.mapValues { JsonPrimitive(it.value.trim()) }))
+    }
 }
 
 /** A way a kind of machine comes in (from a stick, already running, at netcup…), with its form. */
@@ -96,6 +112,7 @@ object Provision {
             placeholder = f.text("placeholder").orEmpty(),
             suggestions = f.texts("suggestions"),
             advanced = f.flag("advanced"),
+            keys = HosterKey.of(f.objects("keys")),
         )
     }
 
@@ -151,9 +168,9 @@ object Provision {
     }
 
     /** Sign in at a hoster for a running network: where to sign in, the code to type there. */
-    fun hosterLogin(api: ControlApi, provider: String): HosterSignIn {
+    fun hosterLogin(api: ControlApi, provider: String, keys: Map<String, String> = emptyMap()): HosterSignIn {
         if (!isControllerName(provider)) throw KiwiException(Problem.BadName)
-        return signIn(answered(api.call("POST", "/api/hosters/$provider/login", JsonObject(emptyMap()))))
+        return signIn(answered(api.call("POST", "/api/hosters/$provider/login", JsonObject(HosterKey.body(keys)), once = true)))
     }
 
     /** How that sign-in goes. The answer does not say its [handle] again: it stays the one asked with, for the next look and for the machine. */

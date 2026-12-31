@@ -41,6 +41,7 @@ class WatcherTest {
     @After
     fun asEver() {
         Watcher.sealer = { KeystoreSealer("kiwi-watch") }
+        Watcher.names = java.net.InetAddress::getAllByName
     }
 
     private fun joined(node: FakeControlNode): Membership {
@@ -133,5 +134,65 @@ class WatcherTest {
         node.close()
         look()
         assertTrue(Watcher.has(app, me))
+    }
+
+    private fun kept() = Phone(File(app.filesDir, "controller.json"), FakeVault()).membership()!!
+
+    /** A phone that joined at `control.kiwi.test`; the control node [block] gets has the name `control.test` only. */
+    private fun renamed(block: (new: FakeControlNode, me: Membership) -> Unit) {
+        val ca = io.github.derlocke_ng.kiwi.core.TestCa()
+        FakeControlNode(ca, tls = ca.serverContext("control.test")).use { new ->
+            FakeControlNode(ca).use { first ->
+                val (me, key) = Phone(File(app.filesDir, "controller.json"), FakeVault()).join(first.newInvite(), "pixel")
+                val old = me.copy(url = "https://control.kiwi.test:${new.port}")
+                Phone(File(app.filesDir, "controller.json"), FakeVault()).moved(old)
+                new.controllers["pixel"] = key.public
+                new.watchTokens["watch-1"] = "pixel"
+                Watcher.keep(app, old, "watch-1")
+                block(new, old)
+            }
+        }
+    }
+
+    @Test
+    fun `a closed Kiwi follows the control page to its new name, though the former one is gone`() = renamed { new, me ->
+        app.getSharedPreferences("control-lan", android.content.Context.MODE_PRIVATE).edit().putString(me.url, "192.0.2.7").commit()
+        Watcher.names = { if (it == "control.test") arrayOf(java.net.InetAddress.getByName("127.0.0.1")) else throw java.net.UnknownHostException(it) }
+        new.waiting = waits("quince")
+        look()
+        val now = "https://control.test:${new.port}"
+        assertEquals(now, kept().url)
+        // what is kept by the address went along, and the same look goes on there
+        assertEquals(listOf("quince waits for unlock"), titles())
+        assertEquals("192.0.2.7", app.getSharedPreferences("control-lan", android.content.Context.MODE_PRIVATE).getString(now, null))
+        assertTrue(Watcher.has(app, kept()))
+        // and stays there
+        look()
+        assertEquals(now, kept().url)
+    }
+
+    @Test
+    fun `a Kiwi put away before it had a token still follows its network, and tells nobody anything`() = renamed { new, _ ->
+        val jobs = app.getSystemService(JobScheduler::class.java)
+        Watcher.forget(app)
+        assertTrue(jobs.allPendingJobs.isEmpty())
+        // after a restart of the phone or an update of Kiwi too
+        Watcher.begin(app)
+        assertEquals(listOf(true), jobs.allPendingJobs.map { it.isPeriodic })
+        Watcher.names = { if (it == "control.test") arrayOf(java.net.InetAddress.getByName("127.0.0.1")) else throw java.net.UnknownHostException(it) }
+        new.waiting = waits("quince")
+        look()
+        assertEquals("https://control.test:${new.port}", kept().url)
+        assertEquals(emptyList<String>(), titles())
+        assertFalse("GET /api/watch" in new.requests)
+        assertTrue("it goes on looking", jobs.allPendingJobs.any { it.isPeriodic })
+    }
+
+    @Test
+    fun `nothing found leaves the address as it was`() = renamed { _, me ->
+        Watcher.names = { throw java.net.UnknownHostException(it) }
+        look()
+        assertEquals(me.url, kept().url)
+        assertTrue(Watcher.has(app, kept()))
     }
 }
