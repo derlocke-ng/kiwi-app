@@ -213,7 +213,8 @@ private fun Details(
             }
         }
     }
-    problem?.let { (p, detail) -> Trouble(p, detail) }
+    // (half of it was done: the control node's sentence says which, never "did not do it" over it)
+    problem?.let { (p, detail) -> if (made != null && detail == made.said) Text(detail, color = MaterialTheme.colorScheme.error) else Trouble(p, detail) }
     if (made != null) ResetLink(made.person, made.resetLink)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     Button(
