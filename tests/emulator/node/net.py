@@ -167,17 +167,18 @@ def kiwi(*argv):
         sys.exit("%s: %s" % (argv[0], (r.stderr or r.stdout)[-600:]))
 
 
-def group():
-    """The group of the phones' one-time places, as the applies of both machines leave it: here no machine is ever applied, so the group's
-    mark says that nobody has to take it any more. For the control node's next start: beside a running one, its own next save undid it."""
-    kiwi("access", "/fleet/fleet.yaml", "kiwi-join", "--new", "control.papaya", "--peers", "no", "--internet", "no", "--admin", "no")
-    json.dump({"made": 0}, open("/fleet/control/join-group.json", "w"))
-    written(lambda fleet: None)
-
-
 def places():
-    """The control node's machine on the VPN, as its apply leaves it."""
+    """The control node on the VPN, and the group of the phones' one-time places, as the applies of both machines leave them: here no
+    machine is ever applied, so the group's mark says that nobody has to take it any more."""
     kiwi("enroll", "/fleet/fleet.yaml", "papaya")
+    json.dump({"made": 0}, open("/fleet/control/join-group.json", "w"))
+    for _ in range(4):
+        # (the control node runs beside this, and where it reads its files anew in this moment, the group is gone again: once in many runs)
+        if "kiwi-join" not in open("/fleet/fleet.yaml").read():
+            kiwi("access", "/fleet/fleet.yaml", "kiwi-join", "--new", "control.papaya", "--peers", "no", "--internet", "no", "--admin", "no")
+            written(lambda fleet: None)
+        time.sleep(5)
+    sys.exit("kiwi-join" not in open("/fleet/fleet.yaml").read())
 
 
 def backup():
@@ -290,4 +291,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "group": group, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

@@ -912,16 +912,13 @@ if [ "$2" = add ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
-  masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1
-  # (written while that control node is about to go: beside one that stays, its own next save took the group away again, 31 Dec 2026)
-  net group || harness "no group for the phones' one-time places"
-  node $NEW && net login >/dev/null; master_named; sleep 12
+  masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   U has "Open secret store" && store_after_update
-  $P exec kiwi-node grep -q kiwi-join /fleet/fleet.yaml || harness "the group for the phones' one-time places is gone"
   net places && page_on_vpn || harness "the control node got no place on the VPN"
   net ask POST /api/add '{"kind": "vpn", "name": "bens-laptop", "group": "family", "person": "ben"}' | head -1 | grep -q ^200 || harness "bens-laptop was not added"
   WHOSE=$(net ask GET /api/add | grep -o '"ben"' | head -1)
   check "a phone added in Kiwi gets onto the VPN" adds_phone
+  $P exec kiwi-node grep -q kiwi-join /fleet/fleet.yaml || harness "the group for the phones' one-time places is gone"
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
   ended
