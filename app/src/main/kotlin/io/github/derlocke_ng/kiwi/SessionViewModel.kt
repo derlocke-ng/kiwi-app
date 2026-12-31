@@ -3507,7 +3507,7 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         reading = true
-        if (quiet) changes++
+        if (quiet) changeCount++
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
         // (a control node found without places the last time is asked again after each login: it may be newer by now)
@@ -3728,7 +3728,7 @@ class SessionViewModel @JvmOverloads constructor(
         private set
 
     /** Counts what changed on the control node (its stream, a job's end): the page on the screen is read again then, as the control page does. */
-    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+    var changeCount by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
     /** The page on the screen after a change. Nobody asked for it: a failure keeps what is shown. */
