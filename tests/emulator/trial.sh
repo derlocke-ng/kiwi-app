@@ -552,6 +552,19 @@ forgotten_password() {
   PW=$new; net login | grep -q '/login' && return 1 || return 0
 }
 
+# the network password for emergencies only: opening the store with it is an emergency login, and this phone belongs to nobody yet
+who_are_you() {
+  net ask POST /api/controllers/password '{"emergency_only": true}' | head -1 | grep -q ^200 || { say "HARNESS Emergency only did not go on"; return 1; }
+  net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
+  until_seen "Open secret store" 60 || return 1
+  U tap "Open secret store"; sleep 2; typed 0 "$PW" || return 1; U tap Open
+  until_seen "Who are you?" 60 && U shot who-are-you || return 1
+  typed 0 mira || return 1; adb shell input keyevent 4; sleep 1; U has "Who are you?" && U tap Next
+  gone_from "Who are you?" 40 && gone_from "The secret store is closed" 40 || return 1
+  net ask GET /api/emergency-logins | grep -q '"name": *"mira"' || { say "      the login has no name: $(net ask GET /api/emergency-logins | cut -c1-300)"; return 1; }
+  net ask POST /api/controllers/password '{"emergency_only": false}' | head -1 | grep -q ^200
+}
+
 # a phone with a screen lock, just opened with it, and Kiwi at the new first machine, asking where the lost network's backup is
 at_first_machine() {
   adb install "$1" >/dev/null && adb push -q "$W/io/network.tar" /sdcard/Download/fleet-papaya.tar || return 1
@@ -893,6 +906,8 @@ keyboard
 check "a new recovery key" new_recovery_key
 check "a forgotten network password" forgotten_password
 U has "New network password" && U tap Cancel
+check "whose an emergency login was" who_are_you
+U has "Who are you?" && U tap Later
 check "the spare control node takes over" takeover
 check "the VPN is back after an update of Kiwi" updated "$1"
 check "the VPN is back after a restart of the phone" restarted
