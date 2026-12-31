@@ -96,8 +96,14 @@ the same name, for example this phone from before, choose another name.
 
 A restored network changes no machine until you press *Publish network* on Overview.
 The backup also brings back controllers that you removed after it was made, for example
-a lost phone. Kiwi lists them before it publishes: untick those. If the network has accounts, Kiwi first asks you to say on the control
-page whose phone this is; the network password opens that page.
+a lost phone. Kiwi lists them before it publishes: untick those. 
+
+If the network has accounts, somebody first has to say whose phone this is. Press *Open
+control page*. The page opens inside Kiwi. Log in with the network password. Where admins
+log in with accounts, use yours, or while the accounts app is not back yet: *Can't log
+in?*, then *Recovery key*. Under *Controllers*, open this phone's menu and set its person.
+The phone then waits for the role of that account: up to ten minutes after the accounts
+app is back.
 
 ## Finish on Overview
 

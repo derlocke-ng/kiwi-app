@@ -401,7 +401,9 @@ network: a user is no controller, has no key and never asks the control node's A
   owner, 20 Dec 2026): nothing is kept before. Everything after is checked against it.
 - **Pages open inside the app** (`Web` in `ui`, a web view), the admin's services too: the
   phone does not know the network's CA, so the app checks a page's certificate against it and
-  the name itself, and only for names of the network. Any other page goes to the browser.
+  the name itself, and only for names of the network. Any other page goes to the browser. A first machine's page has no name yet:
+  it opens in Kiwi too, at its address, by the certificate the phone compared (`pinnedAt`, `isPinned`; 31 Dec 2026).
+  Android's web view has no passkeys for a private domain: Kiwi hears that a page asked for one (`WebPasskey`) and says so.
   The web view finds addresses with the phone's resolver, which has the same trouble as the
   app had: so the network's names go through `Tunnel` in `core`, a `CONNECT` proxy on the
   phone itself that finds them with `Lookup` and passes the secured bytes along untouched.

@@ -28,6 +28,9 @@ checking and may need it.
 
 A link that leads out of your network opens in your browser.
 
+A passkey does not work on a page inside Kiwi. When a page asks for one, Kiwi says so and
+offers *Open in the browser*.
+
 ## Get an account
 
 Many services ask for a login. *Sign up* opens the network's page where you ask
