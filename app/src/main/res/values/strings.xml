@@ -1034,6 +1034,7 @@
     <string name="restore_address">Machine\'s address</string>
     <string name="restore_address_what">203.0.113.40, or with its SSH port 203.0.113.40:2222</string>
     <string name="restore_network_password">Network password, as it was last</string>
+    <string name="restore_network_password_what">Leave it empty if admins log in with accounts.</string>
     <string name="restore_password_stays">The network password stays as it was.</string>
     <string name="restore_offsite">Offsite storage</string>
     <string name="restore_offsite_what">Every machine is gone.</string>

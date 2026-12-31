@@ -187,6 +187,27 @@ def offsite():
     open("/io/offsite.age", "wb").write(mod.for_offsite("/fleet", open("/io/network.tar", "rb").read()))
 
 
+def copy_login():
+    """What a machine that keeps network backups gets of the control node: kiwi-server's own script and the line that lets a first machine in
+    with the recovery key and the network password, for net.sh to run there."""
+    from kiwiserver import copylogin, store
+    line = copylogin.pair(store.copy_key_from(open("/io/recovery.key").read()), os.environ["PW"])[1]
+
+    def there(_target, script, lines):
+        open("/io/copy-login.sh", "w").write(script)
+        open("/io/copy-login.lines", "wb").write(lines)
+    copylogin.install(None, None, line, runner=there)
+
+
+def applied(name):
+    """The control page's machine applied with the page's name, as far as the names go: noted by kiwi-server's own function. Said is which
+    former names it goes on serving, because a device may know no other."""
+    from kiwiserver import config, fleetstate, names
+    fleet = config.Fleet.load("/fleet/fleet.yaml")
+    fleetstate.change("/fleet", lambda state: names.applied(state, fleet, name))
+    print(*names.former(fleet, name))
+
+
 def spare():
     """The spare's copy of the network, laid where kiwi-server puts it: its own functions, only SSH is left out."""
     from kiwiserver import charge, spare as mod
@@ -263,4 +284,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

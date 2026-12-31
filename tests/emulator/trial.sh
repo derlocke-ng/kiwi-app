@@ -2,7 +2,8 @@
 # trial.sh APK [restore]: Kiwi tried on the running emulator (adb) against a released kiwi-server: joined, the control node
 # updated with its store closed, one address with two masters while one dies, split tunnel, and the spare's takeover.
 # With "restore" only this instead: the network is lost, and comes back from its network backup on a new first machine; with
-# "restore-offsite" from its offsite storage, which that machine asks itself, and the phone's connection breaks meanwhile.
+# "restore-offsite" (SFTP) and "restore-webdav" from its offsite storage, with "restore-machine" from another machine of it: that first
+# machine asks there itself, after a wrong password and a wrong recovery key, and the phone's connection breaks meanwhile.
 # With "faults1" (silent, slow) or "faults2" (busy, refuses the phone, shows another CA): every screen meanwhile (faults.txt).
 # With "rotate": the network's CA rotated while Kiwi is closed, once seen by its background look and once missed as a whole.
 # With "rekey": a master's WireGuard key rotated while Kiwi is out of sight, its VPN on; with "rekey-missed" away from home
@@ -311,6 +312,20 @@ typed_by_hand() {
   U has "Password or PIN" || { say "      Kiwi is not locked any more"; return 1; }
   U edit 0 "$LOCK"; U tap Unlock; until_seen "Setup steps" 60
 }
+# Kiwi stopped as in the phone's settings: not even its background look runs until it is opened, and there is no VPN in this part of the trial
+stopped() { adb shell input keyevent 3; sleep 1; adb shell am force-stop $PKG; sleep 1; [ -z "$(adb shell pidof $PKG)" ] || { say "HARNESS Kiwi does not stop"; return 1; }; }
+twice_gone() {
+  stopped && renamed_to page.papaya.home page.papaya.home && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5
+}
+# which former names are served is kiwi-server's own word: the one this phone logged in at has to be among them after the second change too
+twice_kept() {
+  local served; net applied control.papaya.home >/dev/null; stopped || return 1
+  renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home || return 1; net applied page.papaya.home >/dev/null
+  renamed_to "other.papaya.home control.papaya.home" other.papaya.home control.papaya.home || return 1; served=$(net applied other.papaya.home)
+  say "      after two changes kiwi-server still serves: $served"
+  [[ " $served " = *" control.papaya.home "* ]] || { say "      not the one the phone knows"; return 1; }
+  renamed_to "other.papaya.home $served" other.papaya.home $served && opened && until_seen "Setup steps" 60 && page_is other.papaya.home 10
+}
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
 announced() {
@@ -599,23 +614,61 @@ back_again() {
   until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
 }
-# from the offsite storage: its host key compared with the storage's own, and the phone without any network for a while in the middle
-restore_offsite() {
-  local new code storage; new=$(openssl rand -hex 7); code=$(setup_code); storage=$2; echo "::add-mask::$new"; echo "::add-mask::$(cat "$W/io/recovery.key")"
-  at_first_machine "$1" || return 1
-  U tap "Offsite storage"; until_seen "Offsite URL" 30 || return 1
-  local i=0 what; for what in "$code" "sftp://$STORE/kiwi" u1 "$storage"; do typed $i "$what" || return 1; adb shell input keyevent 4; sleep 1; i=$((i + 1)); done
-  adb shell input swipe 540 1450 540 450 300; sleep 1; U tap Type; sleep 1
-  # (the fields further up may be off the screen now: the key's is the last one)
-  typed -1 "$(cat "$W/io/recovery.key")" || return 1; adb shell input keyevent 4; sleep 1; reach Next
-  until_seen "Same server?" 40 && U shot restore-host-key && U has "$(host_key)" || return 1
-  say "      the storage's own host key is the one Kiwi shows"
-  U tap Same; sleep 2; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
-  reach "Restore network"; sleep 4; adb shell "svc wifi disable; svc data disable"
+# the phone without any network for a while, while the machine restores: Kiwi asks on, and is in
+cut_off_meanwhile() {
+  sleep 3; adb shell "svc wifi disable; svc data disable"
   until_seen "Connection lost" 40 || { adb shell "svc wifi enable; svc data enable"; return 1; }
   U shot restore-cut; sleep 5; adb shell "svc wifi enable; svc data enable"
   say "      the phone lost its network while the machine restored, and has it again"
-  back_again "$new"
+}
+# another recovery key of the same kind, as typed from the wrong paper
+wrong_key() { local k; k=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(open('/io/recovery.key').read().startswith('AGE-SECRET-KEY-PQ'))[0])"); echo "::add-mask::$k" >&2; echo "$k"; }
+# the recovery key: the last field of the form, folded away again once one is in
+key_typed() { adb shell input swipe 540 1450 540 450 300; sleep 1; U tap "$1" -1; sleep 1; typed -1 "$2" || return 1; adb shell input keyevent 4; sleep 1; }
+# ("[at the top]": the form's first fields may be off the screen)
+to_top() { adb shell input swipe 540 700 540 1700 300; sleep 1; }
+# from the offsite storage, over SFTP (its host key compared with the storage's own) or WebDAV: a wrong password of the storage and a wrong
+# recovery key are told apart, then the right ones, and the phone without any network in the middle
+restore_offsite() {
+  local new code storage=$2 url=$3 key; new=$(openssl rand -hex 7); code=$(setup_code); key=$(cat "$W/io/recovery.key"); echo "::add-mask::$new"; echo "::add-mask::$key"
+  at_first_machine "$1" || return 1
+  U tap "Offsite storage"; until_seen "Offsite URL" 30 || return 1
+  local i=0 what; for what in "$code" "$url" u1 not-the-password; do typed $i "$what" || return 1; adb shell input keyevent 4; sleep 1; i=$((i + 1)); done
+  key_typed Type "$(wrong_key)" || return 1; reach Next
+  if [[ "$url" = sftp:* ]]; then
+    until_seen "Same server?" 40 && U shot restore-host-key && U has "$(host_key)" || return 1
+    # (nobody logged in there yet, whatever was typed)
+    $P exec kiwi-store sh -c 'grep -c "assword" /sshd.log' | grep -qx 0 || { say "      a login was tried before the host key was compared"; return 1; }
+    say "      the storage's own host key is the one Kiwi shows, and no password went there yet"
+    U tap Same; sleep 2
+  fi
+  until_seen "New network password" 20; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Restore network"; until_seen "does not take that user name and password" 60 && U shot restore-wrong-login || return 1
+  say "      a wrong password of the storage: said"
+  to_top; typed 3 "$storage" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 2
+  reach "Restore network"; until_seen "does not open the network backup" 60 && U shot restore-wrong-key || return 1
+  say "      a wrong recovery key: said"
+  key_typed Change "$key" || return 1; reach Next; sleep 2
+  reach "Restore network"; cut_off_meanwhile && back_again "$new"
+}
+# from another machine of the network, which its recovery key lets in together with the last network password, and with neither alone
+restore_machine() {
+  local code key; code=$(setup_code); key=$(cat "$W/io/recovery.key"); echo "::add-mask::$key"
+  at_first_machine "$1" || return 1
+  U tap "Another machine"; until_seen "Machine's address" 30 || return 1
+  typed 0 "$code" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$STORE" || return 1; adb shell input keyevent 4; sleep 1
+  key_typed Type "$key" || return 1; U shot restore-machine; reach Next; sleep 2
+  reach "Restore network"; until_seen "Type the last network password too" 60 && U shot restore-machine-password || return 1
+  say "      the recovery key alone: the machine asks for the network password too"
+  to_top; typed 2 not-the-password || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 2
+  reach "Restore network"; until_seen "does not let this recovery key and this password in" 60 || return 1
+  say "      a wrong network password: said"
+  to_top; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1; key_typed Change "$(wrong_key)" || return 1; reach Next; sleep 2
+  reach "Restore network"; until_seen "does not let this recovery key and this password in" 60 || return 1
+  say "      a wrong recovery key: said"
+  key_typed Change "$key" || return 1; reach Next; sleep 2
+  # (the network password stays: it is the one that opens the page afterwards)
+  reach "Restore network"; cut_off_meanwhile && back_again "$PW"
 }
 # the controller laptop-2 is in the backup, and is left out as one that was removed since
 restored_publish() { U tap Overview; sleep 2; reach "Publish network"; sleep 2; U tap laptop-2; sleep 1; U shot restore-publish; U tap Publish; gone_from "Restored from a network backup" 40 && U shot restore-published && ! net ask GET /api/me >/dev/null 2>&1; }
@@ -799,6 +852,8 @@ if [ "$2" = renamed ]; then
   check "a closed Kiwi finds the page where the former name is gone" finds_it
   check "a name nobody could guess: Kiwi says that the address is not known" nowhere
   check "typed by hand: a wrong address is refused, the right one taken" typed_by_hand
+  check "stopped while the name changed twice, both former ones gone: unlocking is enough" twice_gone
+  check "stopped while the name changed twice, its own still served: unlocking is enough" twice_kept
   ended
 fi
 if [ "$2" = both-lost ]; then
@@ -881,7 +936,18 @@ if [ "$2" = restore-offsite ]; then
   storage=$(openssl rand -hex 7); echo "::add-mask::$storage"
   # (the storage's copy is made while the network still stands)
   lan_names && net backup && offsite "$storage" && lost || exit 1
-  check "a lost network comes back from its offsite storage" restore_offsite "$1" "$storage"
+  check "a lost network comes back from its offsite storage" restore_offsite "$1" "$storage" "sftp://$STORE/kiwi"
+  ended
+fi
+if [ "$2" = restore-webdav ]; then
+  storage=$(openssl rand -hex 7); echo "::add-mask::$storage"
+  lan_names && net backup && offsite_dav "$storage" && lost || exit 1
+  check "a lost network comes back from its offsite storage over WebDAV" restore_offsite "$1" "$storage" "https://dav.trial/kiwi"
+  ended
+fi
+if [ "$2" = restore-machine ]; then
+  lan_names && net backup && keeps_backup && lost || exit 1
+  check "a lost network comes back from another machine of it" restore_machine "$1"
   ended
 fi
 lan_names || exit 1

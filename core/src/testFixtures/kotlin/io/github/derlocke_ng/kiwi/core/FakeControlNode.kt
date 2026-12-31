@@ -439,6 +439,9 @@ class FakeControlNode(
     var restoreCut: Int? = null
     private var looksLeft = 0
 
+    /** The lost network's admins logged in with accounts: its machines let the recovery key in alone. */
+    var restoreAccounts = false
+
     /** Whether the setup code can be asked by itself (`POST /api/setup/code`); an older starter cannot. */
     var setupCodeAsked = true
 
@@ -1044,7 +1047,7 @@ class FakeControlNode(
                         sftp && !text("fingerprint").startsWith("SHA256:right") -> no("offsite-host-key", "Another host key: nothing was sent there.")
                         way == "offsite" && text("password") != text("again") -> no("password", "The two passwords are not the same.")
                         way == "offsite" && text("offsite_password") != "storage" -> no("offsite-login", "The offsite host refuses this login.")
-                        way == "fetch" && text("password") != "a long password" -> no("copy-login-refused", "Recovery key and password do not fit together.")
+                        way == "fetch" && (if ("password" in body) text("password") != "a long password" else !restoreAccounts) -> no("copy-login-refused", "Recovery key and password do not fit together.")
                         text("recovery") != "AGE-SECRET-KEY-1RIGHT" -> no("copy-key-wrong", "That recovery key does not open this network backup.")
                         name in controllers -> no("controller-name", "The network has a controller named $name already: take another name.")
                         key.startsWith("age1pq1") != restoreHybrid -> no("controller-key", "The network's keys are of the other kind.")

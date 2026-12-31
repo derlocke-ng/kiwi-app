@@ -56,7 +56,7 @@ network backup from one of three places:
 
 | Where the backup is | What else you need |
 |---|---|
-| **Another machine** of the network that still runs | its address, and the network password as it was last |
+| **Another machine** of the network that still runs | its address, and the network password as it was last (none if admins log in with accounts) |
 | **Offsite storage** | its address, user name and password |
 | **A file** on the phone or a USB stick (`fleet-….tar`) | nothing |
 
