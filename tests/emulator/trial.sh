@@ -645,8 +645,8 @@ restore_offsite() {
     U tap Same; sleep 2
   fi
   until_seen "New network password" 20; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
-  # (kiwi-server 2.454.0 says "Connection closed" to a wrong password over SFTP: its own fault, found here on 31 Dec 2026)
-  what="does not take that user name and password"; [[ "$url $NEW" = "sftp:"*" 2.454.0" ]] && what="Connection closed"
+  # (kiwi-server before 2.456.0 says "Connection closed" to a wrong password over SFTP: its own fault, found here on 31 Dec 2026)
+  what="does not take that user name and password"; [[ "$url $NEW" = "sftp:"*" 2.45"[45].* ]] && what="Connection closed"
   reach "Restore network"; until_seen "$what" 60 && U shot restore-wrong-login || return 1
   say "      a wrong password of the storage: \"$what\""
   to_top; typed 3 "$storage" || return 1; adb shell input keyevent 4; sleep 1; next_page; sleep 2
