@@ -1459,6 +1459,7 @@
     <string name="recovery_open">The recovery key is not written down</string>
     <string name="recovery_open_what">Kiwi was closed while it showed the key. Make a new one and write it down.</string>
     <string name="recovery_open_new">New recovery key</string>
+    <string name="place_slow">The control node is still putting this page together.</string>
     <string name="place_silent">This page opens as soon as the control node answers.</string>
     <string name="phone_vpn_what">Do this before Set it up: the control page then opens on the VPN only.</string>
     <string name="phone_vpn_anyway">This phone is not on the VPN: you could lock yourself out. Go on?</string>
