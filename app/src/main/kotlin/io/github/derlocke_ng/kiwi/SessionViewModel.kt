@@ -3979,8 +3979,10 @@ class SessionViewModel @JvmOverloads constructor(
         storeOpening = true
         viewModelScope.launch {
             try {
-                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, now.membership.store, now.key) }
+                val store = now.membership.store.ifEmpty { io { io.github.derlocke_ng.kiwi.core.StoreTap.idOf(now.api).also { phone.storeIs(it) } } }
+                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, store, now.key) }
                 if (!stillIn(now)) return@launch
+                (session as? Session.In)?.let { session = it.copy(membership = it.membership.copy(store = store)) }
                 storeClosed = false
                 notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.store_opened))
                 refresh()

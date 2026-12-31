@@ -192,6 +192,11 @@ class FakeControlNode(
     var placeDevices: String? = null
     val formsSent = mutableListOf<String>()
 
+    companion object {
+        /** The id of its secret store (`GET /api/ca`), which the opening key it hands out names too. */
+        const val STORE = "0123456789abcdef"
+    }
+
     /** Whether the secret store is closed (`locked` in `GET /healthz`); null: a /healthz without it. */
     var storeLocked: Boolean? = false
 
@@ -214,7 +219,7 @@ class FakeControlNode(
 
     /** Set: this one does not open the store, and this is the answer (403). */
     var tapRefused: String? = null
-    var tapText: (gen: String) -> String = { "kiwi-store-open\nstore\n$it\n${"a".repeat(64)}\n" }
+    var tapText: (gen: String) -> String = { "kiwi-store-open\n$STORE\n$it\n${"a".repeat(64)}\n" }
     val tapSent = mutableListOf<String>()
 
     /** The bodies of the sign-ins at a hosting provider. */
@@ -667,7 +672,7 @@ class FakeControlNode(
                     if (shownCa == null) {
                         x.send(404, "error" to "no CA yet")
                     } else {
-                        x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", "0123456789abcdef"); put("pq", combined) }.toString())
+                        x.sendText(200, buildJsonObject { put("ca", shownCa); put("store", STORE); put("pq", combined) }.toString())
                     }
                 "POST /api/join" -> {
                     if (loginJoins && loginJoinId.isNotEmpty() && loginJoinOne && Regex("\"login\": *true") in raw) {

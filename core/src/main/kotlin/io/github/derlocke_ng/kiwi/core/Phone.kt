@@ -335,6 +335,14 @@ class Phone(
         }
     }
 
+    /** The network's store is [id], where this phone kept none ([StoreTap.idOf]); nothing else changes. */
+    fun storeIs(id: String) {
+        synchronized(WRITING) {
+            val kept = read() ?: return
+            if (kept.membership.store.isEmpty()) write(kept.with(membership = kept.membership.copy(store = id)))
+        }
+    }
+
     /** The control page's address moved, found by the background look: only that changes, and only where it is still [url]. False: it was not. */
     fun pageMoved(url: String, to: Membership): Boolean = synchronized(WRITING) {
         val kept = read() ?: return false

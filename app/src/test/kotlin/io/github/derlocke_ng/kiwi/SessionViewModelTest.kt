@@ -120,6 +120,26 @@ class SessionViewModelTest {
         }
     }
 
+    /** It joined by no invite, so it kept no id of the store: until 31 Dec 2026 its tap ended in "The secret store did not open." */
+    @Test
+    fun `a phone that made or restored its network opens the closed store with one tap`() {
+        FakeControlNode().use { node ->
+            val vault = FakeVault()
+            val phone = Phone(File(app.filesDir, "controller.json"), vault)
+            val (me, key) = phone.join(node.newInvite(), "pixel")
+            phone.keep(me.copy(store = ""), key)
+            node.storeLocked = true
+            node.tapFor = key.public
+            val model = SessionViewModel(app, SavedStateHandle(), vault).also { m -> until("the lock screen") { m.session is Session.Locked } }
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("the closed store") { model.storeClosed && model.storeWay == io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key }
+            model.askStore(true)
+            until("the store open") { !model.storeClosed && !model.storeOpening }
+            assertEquals(1, node.tapSent.size)
+            assertEquals(FakeControlNode.STORE, phone.membership()!!.store)
+        }
+    }
+
     @Test
     fun `the lock screen says whose the phone is, by the last login`() {
         FakeControlNode().use { node ->

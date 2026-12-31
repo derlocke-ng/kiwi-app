@@ -48,7 +48,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   that lost its thread after a wrong password is begun anew (`lostThread`). An older control node: the invite, as before.
 - **A closed secret store opens with one tap** (`StoreTap`, the same kiwi-server) where the network's admins have accounts and no network password: the control
   node's opening key comes encrypted to this phone's key; its purpose, the store and the number are checked, and only that key goes back, after a person's
-  tap. `can: ["store-open"]` in hello says that this Kiwi can.
+  tap. `can: ["store-open"]` in hello says that this Kiwi can. A phone that made or restored its network keeps no id of the store: it asks at the tap.
 - **Words of an exception are never a sentence for a person**: `KiwiException.words` is the control node's own, `detail` is for Details.
 - **It reaches the control node over the network's VPN** (WireGuard) and checks the certificate
   against the network's CA (`GET /api/ca`). Joining, that CA is taken only if the invite's code
