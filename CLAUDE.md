@@ -308,6 +308,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   node from before places Recovery opens as the page itself, in Kiwi. Who knows the page or Kiwi Server finds it here.
 - Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
   leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
+  A row with a switch turns by a tap anywhere on it (`Modifier.turns`, `SwitchRow.kt`), as in the phone's settings.
 - Without a network Kiwi starts with **Scan a QR code**, one camera for every code of a Kiwi network (`Scanned` in core,
   `ScanAny`): whoever was handed one need not know which way it belongs to. Under it the ways without a code: **Start a network** (the starter stick
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
@@ -554,7 +555,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 
