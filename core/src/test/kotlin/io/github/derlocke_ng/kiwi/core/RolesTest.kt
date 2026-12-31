@@ -41,8 +41,8 @@ class RolesTest {
             node.me = """{"role": "operator", "may": ["jobs", "updates"]}"""
             assertEquals(Me("operator", setOf("jobs", "updates")), Me.read(api))
             // restored, its accounts not asked yet: whose it is and no role, and no network password would do on the page
-            node.me = """{"role": null, "may": [], "name": "pixel", "person": "mira", "login": {"by": "controller", "name": "mira"}, "account_login": true, "password": {"taken": false, "why": ""}}"""
-            assertEquals(Me(null, emptySet(), "mira", "mira", true), Me.read(api))
+            node.me = """{"role": null, "may": [], "name": "pixel", "person": "mira", "login": {"by": "controller", "name": "mira"}, "account_login": true, "password": {"taken": false, "why": ""}, "waits": "accounts"}"""
+            assertEquals(Me(null, emptySet(), "mira", "mira", byAccount = true, waitsForAccounts = true), Me.read(api))
             node.me = """{"role": null, "may": [], "name": "pixel", "person": "", "login": {"by": "controller", "name": "pixel"}, "account_login": false, "password": {"taken": true, "why": "daily"}}"""
             assertEquals(Me(null, emptySet(), "pixel", "", false), Me.read(api))
         }

@@ -102,8 +102,8 @@ If the network has accounts, somebody first has to say whose phone this is. Pres
 control page*. The page opens inside Kiwi. Log in with the network password. Where admins
 log in with accounts, use yours, or while the accounts app is not back yet: *Can't log
 in?*, then *Recovery key*. Under *Controllers*, open this phone's menu and set its person.
-The phone then waits for the role of that account: up to ten minutes after the accounts
-app is back.
+The phone may still wait for the accounts app to say which role that account has: up to
+ten minutes after that app is back.
 
 ## Finish on Overview
 

@@ -86,30 +86,43 @@ fun JoinAskDialog(
 
 /**
  * Joined and allowed, and no admin has said yet whose phone this is: nothing else to see until then. [onOpenStore]: the
- * secret store is closed, so the control node cannot know whose it is; the network password opens it. [person]: somebody said whose
- * it is, and the control node knows no role of theirs (yet): after a restore it asks the accounts first. [byAccount]: no network password there.
+ * secret store is closed, so the control node cannot know whose it is; the network password opens it. [person]: that was said, and
+ * the account has no role here; [waits]: the accounts app was not back yet to say which, and there is nothing to do but wait.
+ * [byAccount]: the control page takes no network password.
  */
 @Composable
-fun NoPersonScreen(name: String, onOpenStore: (() -> Unit)? = null, onSetIt: () -> Unit = {}, person: String = "", byAccount: Boolean = false, onLock: () -> Unit) {
+fun NoPersonScreen(
+    name: String, onOpenStore: (() -> Unit)? = null, onSetIt: () -> Unit = {}, person: String = "", byAccount: Boolean = false, waits: Boolean = false, onLock: () -> Unit,
+) {
+    val lock = @Composable { OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) } }
     if (onOpenStore != null) {
         return Page {
             Text(stringResource(R.string.store_closed_title), style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.store_closed_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onOpenStore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.store_closed_open)) }
-            OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) }
+            lock()
         }
     }
     Page {
         Text(stringResource(R.string.person_wait), style = MaterialTheme.typography.headlineLarge)
         Text(
-            if (person.isEmpty()) stringResource(R.string.person_wait_what) else stringResource(R.string.person_wait_role, person),
+            when {
+                person.isEmpty() -> stringResource(R.string.person_wait_what)
+                waits -> stringResource(R.string.person_wait_accounts, person)
+                else -> stringResource(R.string.person_wait_role, person)
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(stringResource(R.string.this_phone_is, name))
         androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-        // a network just restored has no other admin at hand: its network password is one, or the recovery key
-        Text(stringResource(if (person.isNotEmpty()) R.string.person_wait_none else if (byAccount) R.string.person_wait_account else R.string.person_wait_self), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onSetIt, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.person_wait_page)) }
-        OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) }
+        if (waits && person.isNotEmpty()) {
+            Text(stringResource(R.string.person_wait_goes_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            // a network just restored has no other admin at hand: its network password is one, or the recovery key
+            val how = if (person.isNotEmpty()) R.string.person_wait_none else if (byAccount) R.string.person_wait_account else R.string.person_wait_self
+            Text(stringResource(how), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onSetIt, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.person_wait_page)) }
+        }
+        lock()
     }
 }

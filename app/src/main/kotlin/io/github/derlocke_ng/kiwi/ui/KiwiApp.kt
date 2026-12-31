@@ -344,7 +344,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 var page by remember { mutableStateOf<String?>(null) }
                 NoPersonScreen(
                     session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null, { page = session.membership.url + "/controllers" },
-                    person = model.noPersonMe?.person.orEmpty(), byAccount = model.noPersonMe?.byAccount == true,
+                    person = model.noPersonMe?.person.orEmpty(), byAccount = model.noPersonMe?.byAccount == true, waits = model.noPersonMe?.waitsForAccounts == true,
                 ) { model.lock() }
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
