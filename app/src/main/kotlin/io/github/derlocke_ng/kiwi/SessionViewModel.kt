@@ -432,11 +432,16 @@ class SessionViewModel @JvmOverloads constructor(
         lookup.beside.set(host, lanPrefs.getString(membership.url, "").orEmpty().split(',').filter { it.isNotBlank() })
     }
 
+    /** What a person called the network (kiwi-server 2.454): shown only while logged in, kept nowhere. */
+    var networkName: io.github.derlocke_ng.kiwi.core.NetworkName? by mutableStateOf(null)
+        private set
+
     /** After a login: where the control node says it is on its LAN, kept for the next time the VPN's path fails. */
     private fun lookAtLan(now: Session.In) {
         viewModelScope.launch {
-            val lan = runCatching { io { io.github.derlocke_ng.kiwi.core.Controller.lanOf(now.api) } }.getOrNull() ?: return@launch
-            lanPrefs.edit().putString(now.membership.url, lan.joinToString(",")).apply()
+            val where = runCatching { io { io.github.derlocke_ng.kiwi.core.Controller.where(now.api) } }.getOrNull() ?: return@launch
+            if (stillIn(now)) networkName = where.name
+            lanPrefs.edit().putString(now.membership.url, where.lan.joinToString(",")).apply()
             besideFor(now.membership)
         }
     }
@@ -1594,6 +1599,8 @@ class SessionViewModel @JvmOverloads constructor(
                     readSettings(host)
                     saved = done
                     if (done.error == null) notice = Notice(if (done.job != null) Notice.What.SavedApplying else Notice.What.Saved)
+                    // (the network's name may be among them)
+                    if (host == null) lookAtLan(now)
                     done.job?.let { startedHere(it); toJob(it) }
                     // what was typed stays, greyed, until the form is read again: gone at once, it looked lost. Then it goes, a
                     // password too, also where the form reads back the same
@@ -4696,6 +4703,7 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     private fun forgetWhatWasRead() {
+        networkName = null
         emergency = null
         oldPhone = null
         oldPhoneLeft = null

@@ -343,6 +343,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`TopBar`): the kiwi (the menu) or back, the shown screen's title and line and its buttons (`ScreenBar`; a screen of
   Kiwi's own says its title with `Title`, which stands large on the page only where there is no bar):
   search, +, ⋮ with Check now; no bar of a place's own under it.
+- **The network's name** (kiwi-server 2.454, `network` and `node` in `GET /api/control/where`, `Controller.where`): Overview's title and the menu's
+  heading, the control node's name under it; no name, as before. Only while logged in, never on the lock screen, kept nowhere.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can
   you just copy the webui?"), from kiwi-server 612: `GET /api/home` (its first sentence, the tiles,
   Services down, Problems with the page's buttons, the network map, the Network card, Shortcuts),

@@ -474,6 +474,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     back = sub,
                     onMenu = { menuOpen = !menuOpen },
                     bar = bar,
+                    // Overview is the network itself: its name is its title
+                    named = model.networkName?.name.takeIf { current?.route == Destination.Home.route },
                 )
                 NowBar(
                     down = model.downNow(),
@@ -1450,7 +1452,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             }
             // the page's menu, over the screen and above the bottom bar, as the page's More opens it
             if (menuOpen) {
-                MenuPanel(model.menuAreas, herePath, onClose = { menuOpen = false }) { to ->
+                MenuPanel(model.menuAreas, herePath, onClose = { menuOpen = false }, name = model.networkName) { to ->
                     menuOpen = false
                     goArea = to
                 }
@@ -1569,7 +1571,7 @@ internal fun rememberOnLocalNetwork(): (then: () -> Unit) -> Unit {
  * says nothing.
  */
 @Composable
-internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: BarState = BarState()) {
+internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: BarState = BarState(), named: String? = null) {
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
@@ -1587,7 +1589,7 @@ internal fun TopBar(network: String, back: Boolean, onMenu: () -> Unit, bar: Bar
             }
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    bar.shown ?: if (back) "" else stringResource(R.string.app_name),
+                    named ?: bar.shown ?: if (back) "" else stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -1623,7 +1625,7 @@ internal fun everyArea(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?):
  * (else Kiwi's copy), then this phone's own. [here] is marked; a tap beside it closes it.
  */
 @Composable
-internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, onGo: (String) -> Unit) {
+internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, here: String, onClose: () -> Unit, name: io.github.derlocke_ng.kiwi.core.NetworkName? = null, onGo: (String) -> Unit) {
     val list = everyArea(areas)
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
         Surface(
@@ -1634,6 +1636,11 @@ internal fun MenuPanel(areas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>?, 
             shadowElevation = 8.dp,
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
+                // as at the top of the page's sidebar
+                if (name != null) Column(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                    Text(name.name, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (name.node.isNotEmpty()) Text(name.node, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
                 // two beside each other: every area in sight at once, none below an edge nobody scrolls to
                 val groups = list.map { it.group }.distinct()
                 groups.forEach { group ->

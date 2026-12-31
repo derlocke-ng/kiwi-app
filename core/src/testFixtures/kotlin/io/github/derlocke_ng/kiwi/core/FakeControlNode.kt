@@ -445,6 +445,9 @@ class FakeControlNode(
     /** When each device was first seen on the VPN (`GET /api/devices/<name>/seen`, kiwi-server 722): 0 not yet. */
     val seen = mutableMapOf<String, Long>()
 
+    /** The network's name a person gave it, "" for none; null: a control node from before 2.454 says nothing of it. */
+    @Volatile var networkName: String? = null
+
     /** The control node's static LAN addresses (`GET /api/control/where`, kiwi-server 711). */
     var controlLan = listOf("127.0.0.1")
 
@@ -1371,7 +1374,7 @@ class FakeControlNode(
                     when {
                         old -> x.sendText(404, """{"detail": "Not Found"}""")
                         who == null -> x.send(401, "error" to "who?")
-                        else -> x.sendText(200, buildJsonObject { put("name", "localhost"); put("lan", kotlinx.serialization.json.JsonArray(controlLan.map { JsonPrimitive(it) })) }.toString())
+                        else -> x.sendText(200, buildJsonObject { put("name", "localhost"); put("lan", kotlinx.serialization.json.JsonArray(controlLan.map { JsonPrimitive(it) })); networkName?.let { put("network", it); put("node", "papaya.home") } }.toString())
                     }
                 }
                 "GET /api/unlock/kit" -> {

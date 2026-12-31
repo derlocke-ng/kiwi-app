@@ -307,6 +307,28 @@ class PicturesTest {
         }
     }
 
+    /** A network a person gave a name (kiwi-server 2.454): the menu's heading and Overview's title. */
+    @Test
+    fun namedMenu() = picture("network-name-menu", dark = true) {
+        androidx.compose.foundation.layout.Column {
+            TopBar("papaya.internal", back = false, onMenu = {}, bar = BarState().apply { title = "Overview"; sub = "checked 09:20" }, named = "Berg")
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                MenuPanel(null, "/activity", {}, io.github.derlocke_ng.kiwi.core.NetworkName("Berg", "papaya.internal")) {}
+            }
+        }
+    }
+
+    @Test
+    fun namedHome() = picture("network-name-home", dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("papaya.internal", back = false, onMenu = {}, bar = bar, named = "Berg")
+                PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
+            }
+        }
+    }
+
     @Test
     fun appHome() = picture("app-home", dark = true) {
         val bar = androidx.compose.runtime.remember { BarState() }
