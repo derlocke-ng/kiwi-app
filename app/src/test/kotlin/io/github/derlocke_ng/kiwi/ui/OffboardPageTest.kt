@@ -63,6 +63,7 @@ class OffboardPageTest {
         show("offboard_going")
         assertEquals(emptyList<String>(), followed)
         changes++
+        compose.waitForIdle()      // (the change is on the screen first, then the wait begins)
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals(listOf("/accounts/offboard/carla"), followed)
@@ -73,6 +74,7 @@ class OffboardPageTest {
         show("offboard")
         choose("Files (Nextcloud)", "anna")
         changes++
+        compose.waitForIdle()      // (the change is on the screen first, then the wait begins)
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals(emptyList<String>(), followed)
