@@ -759,6 +759,7 @@
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
     <string name="person_wait_for_admin">Waiting for an admin</string>
     <string name="person_wait_for_role">Waiting for a role</string>
+    <string name="person_wait_for_store">Waiting for the secret store</string>
     <string name="person_wait_for_accounts">Waiting for the accounts</string>
     <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
     <string name="person_wait_self">Have the network password? Then you can say it yourself.</string>
@@ -766,6 +767,8 @@
     <string name="person_wait_role">It belongs to %1$s, an account without a role here.</string>
     <string name="person_wait_none">An admin gives it a role, under Accounts.</string>
     <string name="person_wait_accounts">It belongs to %1$s. The accounts app does not answer yet.</string>
+    <string name="person_wait_store">It belongs to %1$s. The secret store is closed after a restart.</string>
+    <string name="person_wait_goes_on_store">As soon as an admin opens it, Kiwi goes on by itself.</string>
     <string name="person_wait_goes_on">As soon as it does, Kiwi goes on by itself.</string>
     <string name="person_wait_page">Open control page</string>
     <string name="problem_no_person">Waits for an admin to say whose phone this is.</string>

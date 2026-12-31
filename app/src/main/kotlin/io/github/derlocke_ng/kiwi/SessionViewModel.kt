@@ -3979,8 +3979,10 @@ class SessionViewModel @JvmOverloads constructor(
         storeOpening = true
         viewModelScope.launch {
             try {
-                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, now.membership.store, now.key) }
+                val store = now.membership.store.ifEmpty { io { io.github.derlocke_ng.kiwi.core.StoreTap.idOf(now.api).also { phone.storeIs(it) } } }
+                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, store, now.key) }
                 if (!stillIn(now)) return@launch
+                (session as? Session.In)?.let { session = it.copy(membership = it.membership.copy(store = store)) }
                 storeClosed = false
                 notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.store_opened))
                 refresh()
@@ -5436,6 +5438,12 @@ class SessionViewModel @JvmOverloads constructor(
             awayForget()
         } catch (e: KiwiException) {
             val at = session as? Session.Away ?: return
+            if (e.problem == Problem.NotTrusted && me.pin != null) {
+                // the first machine answers again, with another certificate (it started anew): compared where Kiwi offers it, on the lock screen
+                session = Session.Locked(me, at.locks, problem = e.told(), detail = e.detail)
+                awayForget()
+                return
+            }
             session = at.copy(problem = e.told(), detail = e.detail)
         }
     }

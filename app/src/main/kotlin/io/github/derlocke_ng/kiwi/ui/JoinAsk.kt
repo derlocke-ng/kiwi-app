@@ -87,12 +87,13 @@ fun JoinAskDialog(
 /**
  * Joined and allowed, and no admin has said yet whose phone this is: nothing else to see until then. [onOpenStore]: the
  * secret store is closed, so the control node cannot know whose it is; the network password opens it. [person]: that was said, and
- * the account has no role here; [waits]: the accounts app was not back yet to say which, and there is nothing to do but wait.
+ * the account has no role here; [waits]: for what the control node could not ask which role it is yet, and there is nothing to do but wait
+ * (what a newer control node says there reads as the accounts: never as a role that is missing).
  * [byAccount]: the control page takes no network password.
  */
 @Composable
 fun NoPersonScreen(
-    name: String, onOpenStore: (() -> Unit)? = null, onSetIt: () -> Unit = {}, person: String = "", byAccount: Boolean = false, waits: Boolean = false, onLock: () -> Unit,
+    name: String, onOpenStore: (() -> Unit)? = null, onSetIt: () -> Unit = {}, person: String = "", byAccount: Boolean = false, waits: String = "", onLock: () -> Unit,
 ) {
     val lock = @Composable { OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lock_now)) } }
     if (onOpenStore != null) {
@@ -105,20 +106,21 @@ fun NoPersonScreen(
     }
     Page {
         // what it waits for: the phone is not in before it has a role
-        val title = if (person.isEmpty()) R.string.person_wait_for_admin else if (waits) R.string.person_wait_for_accounts else R.string.person_wait_for_role
+        val title = if (person.isEmpty()) R.string.person_wait_for_admin else if (waits == "store") R.string.person_wait_for_store else if (waits.isNotEmpty()) R.string.person_wait_for_accounts else R.string.person_wait_for_role
         Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
         Text(
             when {
                 person.isEmpty() -> stringResource(R.string.person_wait_what)
-                waits -> stringResource(R.string.person_wait_accounts, person)
+                waits == "store" -> stringResource(R.string.person_wait_store, person)
+                waits.isNotEmpty() -> stringResource(R.string.person_wait_accounts, person)
                 else -> stringResource(R.string.person_wait_role, person)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(stringResource(R.string.this_phone_is, name))
         androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (waits && person.isNotEmpty()) {
-            Text(stringResource(R.string.person_wait_goes_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (waits.isNotEmpty() && person.isNotEmpty()) {
+            Text(stringResource(if (waits == "store") R.string.person_wait_goes_on_store else R.string.person_wait_goes_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             // a network just restored has no other admin at hand: its network password is one, or the recovery key
             val how = if (person.isNotEmpty()) R.string.person_wait_none else if (byAccount) R.string.person_wait_account else R.string.person_wait_self

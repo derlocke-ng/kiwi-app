@@ -342,9 +342,11 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             if (model.noPerson) {
                 // whoever may log in there says it on the control page, in Kiwi: also at a first machine, whose page has no name yet
                 var page by remember { mutableStateOf<String?>(null) }
+                val waits = model.noPersonMe?.waits.orEmpty()
                 NoPersonScreen(
-                    session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null, { page = session.membership.url + "/controllers" },
-                    person = model.noPersonMe?.person.orEmpty(), byAccount = model.noPersonMe?.byAccount == true, waits = model.noPersonMe?.waitsForAccounts == true,
+                    // (a phone that waits for its role opens no store: somebody else does)
+                    session.membership.name, if (model.storeClosed && waits.isEmpty()) ({ model.askStore(true) }) else null, { page = session.membership.url + "/controllers" },
+                    person = model.noPersonMe?.person.orEmpty(), byAccount = model.noPersonMe?.byAccount == true, waits = waits,
                 ) { model.lock() }
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })

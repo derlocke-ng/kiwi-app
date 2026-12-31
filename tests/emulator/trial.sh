@@ -241,7 +241,7 @@ back_after() {
   if U has "Password or PIN"; then U edit 0 "$LOCK"; U tap Unlock; sleep 8; fi
   U is Close && U tap Close
   U tap Overview -1; sleep 10
-  local fine=0; ! U has "does not answer" && ! U has "certificate" && U has "Overview" || fine=1
+  local fine=0; ! U has "control node does not answer" && ! U has "certificate" && U has "Overview" || fine=1
   seen "$1-back" Overview
   return $fine
 }
@@ -610,7 +610,7 @@ restore() {
 }
 # the network is back, and this phone waits for its person
 back_again() {
-  local new=$1; until_seen "Waiting for an admin" 90 || return 1
+  local new=$1; RESTORED_PW=$new; until_seen "Waiting for an admin" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
   say "      the network is back, and Kiwi waits for its person"; U shot restore-person
   # its page has no name yet: at the machine's address, by the certificate the phone compared, inside Kiwi (it left for the browser until 31 Dec 2026)
@@ -620,6 +620,24 @@ back_again() {
   until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
 }
+# the network this phone restored has accounts by now and its control node restarted: one tap opens the store with the phone's own key. Until
+# 31 Dec 2026 a phone that made or restored its network had no id of the store, and refused what it was handed.
+one_tap() {
+  local at='import json, ssl, urllib.request as u; print(json.load(u.urlopen("https://127.0.0.1:8743/healthz", context=ssl._create_unverified_context()))["locked"])'
+  accounts_now mira || { say "HARNESS the network did not change to accounts"; return 1; }
+  [ "$($P exec kiwi-node python3 -c "$at")" = True ] || { say "HARNESS its store is not closed"; return 1; }
+  # (a first machine makes its page's certificate anew at each start: compared once more, right after an unlock)
+  adb shell am force-stop $PKG; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen Unlock 40 || return 1
+  U tap Unlock -1; pin_given; until_seen "Compare its certificate again" 40 || return 1
+  U tap "Compare its certificate again"; until_seen "Is it this machine?" 20 && U is Same || return 1
+  U tap Same -1; sleep 4; U has "Open secret store" || { U is Unlock && { U tap Unlock -1; pin_given; }; }
+  until_seen "Open secret store" 60 && U shot tap-closed || return 1
+  U tap "Open secret store"; gone_from "The secret store is closed" 40; U shot tap-open
+  [ "$($P exec kiwi-node python3 -c "$at")" = False ] || { say "      the store is closed still"; return 1; }
+  say "      the store is open, by this phone's own key"
+}
+# the phone's own screen lock asked for: its PIN
+pin_given() { sleep 3; U has PIN && adb shell "input text 1234; input keyevent 66"; sleep 4; }
 # the phone without any network for a while, while the machine restores: Kiwi asks on, and is in
 cut_off_meanwhile() {
   sleep 3; adb shell "svc wifi disable; svc data disable"
@@ -900,6 +918,7 @@ if [ "$2" = add ]; then
   net ask POST /api/add '{"kind": "vpn", "name": "bens-laptop", "group": "family", "person": "ben"}' | head -1 | grep -q ^200 || harness "bens-laptop was not added"
   WHOSE=$(net ask GET /api/add | grep -o '"ben"' | head -1)
   check "a phone added in Kiwi gets onto the VPN" adds_phone
+  $P exec kiwi-node grep -q kiwi-join /fleet/fleet.yaml || harness "the group for the phones' one-time places is gone"
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
   ended
@@ -940,6 +959,7 @@ if [ "$2" = restore ]; then
   lan_names && lost || exit 1
   check "a lost network comes back from its backup" restore "$1"
   [ $bad = 0 ] && check "the restored network is published" restored_publish
+  [ $bad = 0 ] && check "one tap opens its store once its admins have accounts" one_tap
   ended
 fi
 if [ "$2" = restore-offsite ]; then

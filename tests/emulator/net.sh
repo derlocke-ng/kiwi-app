@@ -168,6 +168,12 @@ keeps_backup() {
       sh /io/copy-login.sh < /io/copy-login.lines && sed -i "2i sleep 8" /usr/local/sbin/kiwi-last-copy && /usr/sbin/sshd'
 }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
+# the control node's machine restarted, and its admins have accounts meanwhile (node/accounts.py), this phone PERSON's: its store is closed
+accounts_now() {
+  $P stop -t 5 kiwi-node >/dev/null
+  $P run --rm --network none --security-opt label=disable -e PW="$RESTORED_PW" -v "$W/fleet:/fleet" -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/accounts.py "$1" || return 1
+  $P start kiwi-node >/dev/null && wait_page kiwi-node https://127.0.0.1:8743
+}
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
 down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
 

@@ -37,6 +37,12 @@ object StoreTap {
         return if (taken == "false") Way.Others else Way.Password
     }
 
+    /** The store's id, as joining asks for it: a phone that made or restored its network joined by no invite, and kept none. */
+    fun idOf(api: ControlApi): String {
+        val answer = api.call("GET", "/api/ca")
+        return answer.text("store")?.takeIf { answer.status == 200 && it.isNotEmpty() } ?: throw KiwiException(Problem.BadAnswer)
+    }
+
     /** Only ever after a person's tap. [store]: the store this phone joined; what is meant for another purpose or network is not answered. */
     fun open(api: ControlApi, store: String, key: AgeKey) {
         val answer = api.call("GET", "/api/store/open")

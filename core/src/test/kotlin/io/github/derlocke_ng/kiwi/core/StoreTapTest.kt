@@ -17,7 +17,7 @@ class StoreTapTest {
             node.tapFor = key.public
             assertEquals(StoreTap.Way.Key, StoreTap.way(api))
             assertTrue(node.tapSent.isEmpty())
-            StoreTap.open(api, "store", key)
+            StoreTap.open(api, FakeControlNode.STORE, key)
             assertFalse(storeClosed(api))
             assertEquals(1, node.tapSent.size)
             assertFalse(key.secret in node.tapSent.single() || "kiwi-store-open" in node.tapSent.single())
@@ -31,15 +31,19 @@ class StoreTapTest {
             val key = AgeKey.new()
             node.tapFor = key.public
             val a = "a".repeat(64)
-            for (text in listOf<(String) -> String>({ "token-of-a-login" }, { "kiwi-other\nstore\n$it\n$a\n" }, { "kiwi-store-open\nanother\n$it\n$a\n" },
-                { "kiwi-store-open\nstore\n${it.reversed()}\n$a\n" }, { "kiwi-store-open\nstore\n$it\nshort\n" }, { "kiwi-store-open\nstore\n$it\n$a\nmore\n" })) {
+            for (text in listOf<(String) -> String>({ "token-of-a-login" }, { "kiwi-other\n${FakeControlNode.STORE}\n$it\n$a\n" }, { "kiwi-store-open\nanother\n$it\n$a\n" },
+                { "kiwi-store-open\n${FakeControlNode.STORE}\n${it.reversed()}\n$a\n" }, { "kiwi-store-open\n${FakeControlNode.STORE}\n$it\nshort\n" }, { "kiwi-store-open\n${FakeControlNode.STORE}\n$it\n$a\nmore\n" })) {
                 node.tapText = text
-                assertEquals(Problem.BadAnswer, assertThrows(KiwiException::class.java) { StoreTap.open(api, "store", key) }.problem)
+                assertEquals(Problem.BadAnswer, assertThrows(KiwiException::class.java) { StoreTap.open(api, FakeControlNode.STORE, key) }.problem)
             }
             assertTrue(node.tapSent.isEmpty())
+            node.tapText = { "kiwi-store-open\n${FakeControlNode.STORE}\n$it\n$a\n" }
+            // a phone that knows no store answers nothing: it asks for the store's id first
+            assertEquals(Problem.BadAnswer, assertThrows(KiwiException::class.java) { StoreTap.open(api, "", key) }.problem)
+            assertEquals(FakeControlNode.STORE, StoreTap.idOf(api))
             // another phone's key opens nothing here
             node.tapFor = AgeKey.new().public
-            assertEquals(Problem.WrongKey, assertThrows(KiwiException::class.java) { StoreTap.open(api, "store", key) }.problem)
+            assertEquals(Problem.WrongKey, assertThrows(KiwiException::class.java) { StoreTap.open(api, FakeControlNode.STORE, key) }.problem)
         }
     }
 

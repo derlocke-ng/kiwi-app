@@ -161,17 +161,24 @@ def master_at(a):
     written(change)
 
 
+def kiwi(*argv):
+    r = subprocess.run([sys.executable, "-m", "kiwiserver", *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL, cwd="/fleet")
+    if r.returncode:
+        sys.exit("%s: %s" % (argv[0], (r.stderr or r.stdout)[-600:]))
+
+
 def places():
     """The control node on the VPN, and the group of the phones' one-time places, as the applies of both machines leave them: here no
     machine is ever applied, so the group's mark says that nobody has to take it any more."""
-    kiwi = [sys.executable, "-m", "kiwiserver"]
-    for more in (["enroll", "/fleet/fleet.yaml", "papaya"],
-                 ["access", "/fleet/fleet.yaml", "kiwi-join", "--new", "control.papaya", "--peers", "no", "--internet", "no", "--admin", "no"]):
-        r = subprocess.run(kiwi + more, capture_output=True, text=True, stdin=subprocess.DEVNULL, cwd="/fleet")
-        if r.returncode:
-            sys.exit("%s: %s" % (" ".join(more[::2]), (r.stderr or r.stdout)[-600:]))
+    kiwi("enroll", "/fleet/fleet.yaml", "papaya")
     json.dump({"made": 0}, open("/fleet/control/join-group.json", "w"))
-    written(lambda fleet: None)
+    for _ in range(4):
+        # (the control node runs beside this, and where it reads its files anew in this moment, the group is gone again: once in many runs)
+        if "kiwi-join" not in open("/fleet/fleet.yaml").read():
+            kiwi("access", "/fleet/fleet.yaml", "kiwi-join", "--new", "control.papaya", "--peers", "no", "--internet", "no", "--admin", "no")
+            written(lambda fleet: None)
+        time.sleep(5)
+    sys.exit("kiwi-join" not in open("/fleet/fleet.yaml").read())
 
 
 def backup():
