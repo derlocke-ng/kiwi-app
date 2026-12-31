@@ -203,9 +203,10 @@ private fun Field(field: FormField, values: MutableMap<String, String>, wrong: S
             }
         }
         "check" -> ListItem(
+            modifier = Modifier.turns(value == "true" || value == "1" || value == "on", enabled = !busy, onChange = { values[field.name] = if (it) "true" else "" }),
             headlineContent = { Text(field.label) },
             supportingContent = (wrong ?: field.help.takeIf { it.isNotEmpty() })?.let { { Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else Color.Unspecified) } },
-            trailingContent = { Switch(checked = value == "true" || value == "1" || value == "on", onCheckedChange = { values[field.name] = if (it) "true" else "" }, enabled = !busy) },
+            trailingContent = { Switch(checked = value == "true" || value == "1" || value == "on", onCheckedChange = null, enabled = !busy) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         "apps" -> if (apps.groups.isNotEmpty()) {

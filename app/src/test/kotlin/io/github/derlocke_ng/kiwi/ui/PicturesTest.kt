@@ -872,10 +872,25 @@ class PicturesTest {
     )
 
     @Test
-    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _ -> }, {}) }
+    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}) }
 
     @Test
-    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _ -> }, {}) }
+    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}) }
+
+    private val annas = listOf("anna" to "anna (Anna Berg)", "bert" to "bert (Bert)", "carla" to "carla (Carla)")
+
+    /** Whose the new device is (kiwi-server 2.453): a device in one form, what manages the network in another. */
+    private fun whose(what: String, required: Boolean, choices: List<Pair<String, String>>, picked: String) = io.github.derlocke_ng.kiwi.core.PersonField("Person", what, required, picked, choices)
+    private val people = addChoices.copy(
+        device = whose("If this person leaves, this device is removed too.", false, listOf("" to "Nobody") + annas, "carla"),
+        controller = whose("Activity names this person. If they leave, this controller is removed too.", true, annas, "anna"),
+    )
+
+    @Test
+    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+
+    @Test
+    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
 
     private val machineForm = AddMachineForm(
         listOf(
@@ -1002,6 +1017,15 @@ class PicturesTest {
         ControllersScreen(
             Shown(value = ControllersView(listOf(ControllerRow("pixel-10", "Phone", true, false), ControllerRow("laptop", "Kiwi Server", false, true)), null, own = true)),
             "pixel-9", false, {}, {}, warning = "Its key is still in node1's boot system.",
+        )
+    }
+
+    /** What a removed one left behind, for as long as the control node says so (kiwi-server 2.453). */
+    @Test
+    fun controllersKeyLeft() = picture("controllers-key-left", dark = true) {
+        ControllersScreen(
+            Shown(value = ControllersView(listOf(ControllerRow("pixel-10", "Phone", true, false), ControllerRow("laptop", "Kiwi Server", false, true)), null,
+                left = listOf(io.github.derlocke_ng.kiwi.core.KeyLeft("pixel-9", listOf("node1", "node2"))))), null, false, {}, {},
         )
     }
 

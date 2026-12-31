@@ -267,7 +267,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   One Add (`/api/add`, kiwi-server 563): the + on Home opens one menu of what can be added;
   Smartphone or PC asks what it is first, then its name, its Group (with what it may reach) and
   Controller; what comes back is shown once. Controllers lists the invites out (`/api/invites`)
-  with Withdraw. A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
+  with Withdraw. Without a master (no VPN, `groups` empty) no group is asked, a phone is a controller or nothing, and a desktop is
+  sent with `vpn: false` (until 31 Dec 2026 nothing at all could be added there). A machine's rarer actions (Apply again, Reboot, Power off, the MTU) are in its ⋮.
 
   Provisioning (kiwi-server 577): + → Machine runs the control page's Add a machine form as
   kiwi-server gives it (`/api/machines/add`: kinds, ways, fields), sends each way where the page
@@ -308,6 +309,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   node from before places Recovery opens as the page itself, in Kiwi. Who knows the page or Kiwi Server finds it here.
 - Actions look like buttons (filled, tonal or outlined), never like plain text; a row that
   leads on has its chevron, one that opens outside its arrow out; a fold has its chevron.
+  A row with a switch turns by a tap anywhere on it (`Modifier.turns`, `SwitchRow.kt`), as in the phone's settings.
 - Without a network Kiwi starts with **Scan a QR code**, one camera for every code of a Kiwi network (`Scanned` in core,
   `ScanAny`): whoever was handed one need not know which way it belongs to. Under it the ways without a code: **Start a network** (the starter stick
   on a mini PC, its questions on its page, then this phone as controller; kiwi-server's
@@ -326,7 +328,8 @@ do, from a phone. It is a front end for the network's control node, not a second
   left out). `Places` in `core`, `PlaceView`/`PlaceScreen` draw it in libadwaita's look as the page does
   (groups with boxed lists, rows, tiles, tables, forms, sheets, a machine's hero and tabs); a button
   posts the page's own form with the controller's token (`POST /api/act` for a `do` not in `acts`), a
-  redirect to `/jobs/ID` is followed as the job. Kiwi's own stay: adding (its pages with steps),
+  redirect to `/jobs/ID` is followed as the job. The page on the screen follows every change (`followPlace`, at most every four
+  seconds), but not under what a person typed or switched in a form (`PlaceHands.typing`) or was just asked. Kiwi's own stay: adding (its pages with steps),
   Settings (until `pages` is drawn), the VPN, the lock, the service directory, Kiwi's cards above Home.
   A control node from before: Kiwi's screens below. A tab always opens at its start; every screen
   opened from a tab has a back bar. One menu, the page's More: opened by More in the bottom bar and
@@ -554,7 +557,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

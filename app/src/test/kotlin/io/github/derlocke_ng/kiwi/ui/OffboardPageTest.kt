@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Act
+import io.github.derlocke_ng.kiwi.core.ControlApi
+import io.github.derlocke_ng.kiwi.core.FakeControlNode
 import io.github.derlocke_ng.kiwi.core.Places
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,17 +28,26 @@ import org.robolectric.annotation.Config
 /** Somebody leaves the network, and who takes over what is theirs (kiwi-server 2.452, backlog 742): the control page's own places, and what Kiwi sends of them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h2400dp-420dpi")
+@org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
 class OffboardPageTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** What the control node answers to what is sent; null: nothing yet. */
+    private var answers: io.github.derlocke_ng.kiwi.core.Sent? = null
+    private val replaced = mutableListOf<String>()
     private val sent = mutableListOf<Pair<Act.Send, Map<String, String>>>()
 
-    private fun show(name: String, change: (String) -> String = { it }) {
+    private var changes by androidx.compose.runtime.mutableIntStateOf(0)
+    private val followed = mutableListOf<String>()
+
+    private fun show(name: String, busy: Boolean = false, change: (String) -> String = { it }) {
         val page = Json.parseToJsonElement(change(javaClass.getResource("/places/$name.json")!!.readText())) as JsonObject
         val answer = Places.of(page)!!
-        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, _ -> sent += act to typed.toMap() }, {}, {}, {}, {})
-        compose.setContent { PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways) }
+        compose.setContent {
+            val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, then -> sent += act to typed.toMap(); answers?.let(then) }, {}, { replaced += it }, {}, {}, busy = busy, changes = changes, follow = { followed += it })
+            PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways)
+        }
         compose.waitForIdle()
     }
 
@@ -42,6 +55,40 @@ class OffboardPageTest {
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.onAllNodesWithText(option).onLast().performClick()
         compose.waitForIdle()
+    }
+
+    /** It said "waiting" long after the job was through (31 Dec 2026). */
+    @Test
+    fun `a page is read again when something changed, also one with a form nobody touched`() {
+        show("offboard_going")
+        assertEquals(emptyList<String>(), followed)
+        changes++
+        compose.waitForIdle()      // (the change is on the screen first, then the wait begins)
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(listOf("/accounts/offboard/carla"), followed)
+    }
+
+    @Test
+    fun `a form stays as it is once something is chosen in it`() {
+        show("offboard")
+        choose("Files (Nextcloud)", "anna")
+        changes++
+        compose.waitForIdle()      // (the change is on the screen first, then the wait begins)
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), followed)
+    }
+
+    /** Some of what is pressed asks an app first: twenty seconds with nothing but a grey button (31 Dec 2026). */
+    @Test
+    fun `what was pressed is on its way, and a line at the top says so`() {
+        val line = androidx.compose.ui.test.hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)
+        compose.mainClock.autoAdvance = false
+        show("offboard", busy = true)
+        compose.onAllNodes(line).assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(700)
+        compose.onAllNodes(line).assertCountEquals(1)
     }
 
     @Test
@@ -93,6 +140,31 @@ class OffboardPageTest {
         compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
         val typed = sent.single().second
         assertEquals(listOf("anna", "bert", "carla"), listOf("join:anna", "join:bert", "join:office").map { typed[it] })
+    }
+
+    /** Kiwi stood on the form as if nothing had happened (31 Dec 2026, tried with real apps): the control node answers with Accounts itself, no redirect. */
+    @Test
+    fun `answered with the area above, Kiwi goes there`() {
+        FakeControlNode().use { node ->
+            node.answerAs["/accounts/sign-on/papaya/paperless"] = 200 to """{"place": {"key": "accounts", "title": "Accounts", "parts": []}, "said": "", "here": "/", "acts": {}}"""
+            answers = Places.send(ControlApi(node.url, node.ca.pem), "/accounts/sign-on/papaya/paperless", emptyList())
+        }
+        show("sign_on")
+        compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("/accounts"), replaced)
+    }
+
+    @Test
+    fun `answered with its own page, Kiwi stays`() {
+        FakeControlNode().use { node ->
+            node.answerAs["/x"] = 200 to """{"place": {"key": "account-sign-on", "title": "Own users", "back": {"to": "/accounts", "label": "Accounts"}, "parts": []}, "said": "", "here": "/", "acts": {}}"""
+            answers = Places.send(ControlApi(node.url, node.ca.pem), "/x", emptyList())
+        }
+        show("sign_on")
+        compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), replaced)
     }
 
     @Test

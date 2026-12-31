@@ -245,8 +245,9 @@ private fun InstallForm(
         }
         wrong["disk_key"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         ListItem(
+            modifier = Modifier.turns(dhcp, onChange = { dhcp = it }),
             headlineContent = { Text(stringResource(R.string.desktop_dhcp)) },
-            trailingContent = { Switch(checked = dhcp, onCheckedChange = { dhcp = it }) },
+            trailingContent = { Switch(checked = dhcp, onCheckedChange = null) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         if (!dhcp) {
@@ -255,8 +256,9 @@ private fun InstallForm(
             Line(R.string.desktop_dns, dns, null) { dns = it }
         }
         ListItem(
+            modifier = Modifier.turns(wifi, onChange = { wifi = it }),
             headlineContent = { Text(stringResource(R.string.desktop_wifi)) },
-            trailingContent = { Switch(checked = wifi, onCheckedChange = { wifi = it }) },
+            trailingContent = { Switch(checked = wifi, onCheckedChange = null) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         if (wifi) {

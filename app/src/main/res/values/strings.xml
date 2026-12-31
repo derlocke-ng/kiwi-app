@@ -789,6 +789,7 @@
     <string name="notes_more_what">Also when a restart is done. Off: only when you are needed.</string>
     <string name="notice_removed">%1$s was removed.</string>
     <string name="removed_left">%1$s is not out of every machine yet.</string>
+    <string name="removed_left_in">Its key is still in the boot system of %1$s.</string>
     <string name="removed_left_then">It goes out when that machine is back. Activity says so.</string>
     <string name="notice_withdrawn">The invite is revoked.</string>
     <string name="notice_deleted">Deleted.</string>
@@ -1045,12 +1046,16 @@
     <string name="add_title">Add</string>
     <string name="add_what">What is it?</string>
     <string name="add_how">How is it looked after?</string>
+    <string name="add_title_phone">Add smartphone</string>
+    <string name="add_title_pc">Add PC</string>
+    <string name="add_title_controller">Add controller</string>
     <string name="add_name">Name</string>
     <string name="add_name_what">Small letters, digits and hyphens.</string>
     <string name="add_group">Group</string>
     <string name="add_controller">Controller</string>
-    <string name="add_controller_what">May manage the network.</string>
-    <string name="add_controller_needs">Only in a group with admin services.</string>
+    <string name="add_controller_what">This device may manage your network.</string>
+    <string name="add_controller_only">No VPN yet: a phone joins on your Wi-Fi, as a controller.</string>
+    <string name="add_controller_needs">No group opens the admin services.</string>
     <string name="add_traffic">VPN traffic</string>
     <string name="add_do">Add</string>
     <string name="add_given">Shown once</string>
@@ -1455,6 +1460,7 @@
     <string name="recovery_open">The recovery key is not written down</string>
     <string name="recovery_open_what">Kiwi was closed while it showed the key. Make a new one and write it down.</string>
     <string name="recovery_open_new">New recovery key</string>
+    <string name="place_slow">The control node is still putting this page together.</string>
     <string name="place_silent">This page opens as soon as the control node answers.</string>
     <string name="phone_vpn_what">Do this before Set it up: the control page then opens on the VPN only.</string>
     <string name="phone_vpn_anyway">This phone is not on the VPN: you could lock yourself out. Go on?</string>

@@ -88,9 +88,10 @@ private fun PartnerCard(p: Partner, busy: Boolean, onShared: (String) -> Unit, o
                 )
             }
             ListItem(
+                modifier = Modifier.turns(exit, enabled = !busy, onChange = { exit = it }),
                 headlineContent = { Text(stringResource(R.string.linked_exit, p.name)) },
                 supportingContent = { Text(stringResource(R.string.linked_exit_what)) },
-                trailingContent = { Switch(checked = exit, onCheckedChange = { exit = it }, enabled = !busy) },
+                trailingContent = { Switch(checked = exit, onCheckedChange = null, enabled = !busy) },
                 colors = plain,
             )
             if (exit) {
@@ -102,9 +103,10 @@ private fun PartnerCard(p: Partner, busy: Boolean, onShared: (String) -> Unit, o
                 )
             }
             ListItem(
+                modifier = Modifier.turns(internet, enabled = !busy, onChange = { internet = it }),
                 headlineContent = { Text(stringResource(R.string.linked_internet, p.name)) },
                 supportingContent = { Text(stringResource(R.string.linked_internet_what)) },
-                trailingContent = { Switch(checked = internet, onCheckedChange = { internet = it }, enabled = !busy) },
+                trailingContent = { Switch(checked = internet, onCheckedChange = null, enabled = !busy) },
                 colors = plain,
             )
             Button(onClick = { onSave(now) }, enabled = !busy && now != p, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.save)) }

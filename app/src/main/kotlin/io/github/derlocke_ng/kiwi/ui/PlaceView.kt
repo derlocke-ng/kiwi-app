@@ -118,7 +118,16 @@ internal data class PlaceHands(
     val pick: (doing: String, value: String) -> Unit = { doing, value -> doIt(doing.replace("%s", value), emptyList(), null) },
     /** Whether a row's `go` opens a place (its chevron): a path, or a `do` whose act is one (`card-drive:…`). */
     val leads: (String) -> Boolean = { it.startsWith("/") },
+    /** One more form a person has changed something in (1), or one less (-1): the page is not read again under it. */
+    val typing: (Int) -> Unit = {},
 )
+
+/** Tells the page while this form [holds] what a person typed or switched. */
+@Composable
+private fun Holding(hands: PlaceHands, holds: Boolean) = androidx.compose.runtime.DisposableEffect(holds) {
+    if (holds) hands.typing(1)
+    onDispose { if (holds) hands.typing(-1) }
+}
 
 /** The parts of a place, in their order. */
 @Composable
@@ -643,6 +652,7 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
     val doing = p.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
     val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), f.s("value")) } } }
+    Holding(hands, p.objs("fields").any { values[it.s("name")].orEmpty() != it.s("value") })
     // a field that takes a file (another network's link file): read as the share sheet's are, bounded and not on the screen's thread
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -661,12 +671,12 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
             if (i > 0) RowLine()
             val name = f.s("name")
             when (f.s("kind")) {
-                "check" -> Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                "check" -> Row(Modifier.fillMaxWidth().turns(values[name] == "1" || values[name] == "true") { values[name] = if (it) "1" else "" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(f.s("label"))
                         if (f.s("hint").isNotEmpty()) Text(f.s("hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = { values[name] = if (it) "1" else "" })
+                    Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = null)
                 }
                 "choice" -> ChoiceRow(f.s("label"), "", f.a("options").mapNotNull { o -> (o as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }, values[name].orEmpty()) { values[name] = it }
                 else -> Column {
@@ -774,6 +784,8 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             mutableStateMapOf(),
         )
     }
+    val lists = remember(state) { state.multi.toMap() }
+    Holding(hands, state.changed > 0 || state.multi.toMap() != lists)
     p.objs("parts").forEach { part ->
         when (part.s("kind")) {
             "group" -> PlaceGroup(part, hands, state)
@@ -811,14 +823,14 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
     Column(Modifier.fillMaxWidth()) {
         when (f.s("kind")) {
             "hidden" -> return
-            "switch" -> Row(Modifier.fillMaxWidth().clickable { sheet.turn(f, sheet.values[name] != "yes") }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            "switch" -> Row(Modifier.fillMaxWidth().turns(sheet.values[name] == "yes") { sheet.turn(f, it) }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title)
                     if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (f.b("set")) AdwPill(stringResource(R.string.set_here), "dim")
                 InfoMark(f.s("help"))
-                Switch(checked = sheet.values[name] == "yes", onCheckedChange = { sheet.turn(f, it) })
+                Switch(checked = sheet.values[name] == "yes", onCheckedChange = null)
             }
             "choice" -> ChoiceRow(title, r.s("sub"), f.objs("options").map { it.s("value") to it.s("label") }, sheet.values[name].orEmpty(), info = f.s("help")) { sheet.values[name] = it }
             "multi" -> {
@@ -826,12 +838,12 @@ private fun FieldRow(r: JsonObject, f: JsonObject, hands: PlaceHands, sheet: She
                 f.objs("options").forEach { o ->
                     val v = o.s("value")
                     val on = v in sheet.multi[name].orEmpty()
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().turns(on) { sheet.multi[name] = if (it) sheet.multi[name].orEmpty() + v else sheet.multi[name].orEmpty() - v }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(o.s("label"))
                             if (o.s("sub").isNotEmpty()) Text(o.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = on, onCheckedChange = { sheet.multi[name] = if (it) sheet.multi[name].orEmpty() + v else sheet.multi[name].orEmpty() - v })
+                        Switch(checked = on, onCheckedChange = null)
                     }
                 }
             }

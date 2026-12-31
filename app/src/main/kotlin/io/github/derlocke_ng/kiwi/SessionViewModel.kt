@@ -686,17 +686,19 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
-    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean) {
+    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) {
         val now = session as? Session.In ?: return
         if (adding) return
         adding = true
         addProblem = null
         viewModelScope.launch {
             try {
-                val got = io { Add.add(now.api, kind, name, group, manage, everything) }
+                // (without a master there is no VPN to put it on, and nothing to wait for on it)
+                val vpn = addChoices.value?.vpn != false
+                val got = io { Add.add(now.api, kind, name, group, manage, everything, person, vpn) }
                 if (stillIn(now)) {
                     added = got
-                    addedName = name
+                    addedName = if (vpn) name else ""
                     if (got.link.isNotEmpty() || got.invite.isNotEmpty()) invited()
                 }
             } catch (e: KiwiException) {
@@ -1191,7 +1193,13 @@ class SessionViewModel @JvmOverloads constructor(
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
-            if (stillIn(now)) controllers = read
+            if (!stillIn(now)) return@launch
+            controllers = read
+            // it says itself what is left, and until when: its word, in place of the one of the removal
+            if (read.value?.left != null) {
+                controllerWarning = null
+                controllerRemoved = null
+            }
         }
     }
 
@@ -1206,9 +1214,9 @@ class SessionViewModel @JvmOverloads constructor(
                 val gone = io { Controllers.remove(now.api, name) }
                 if (stillIn(now)) {
                     controllerRemoved = name
-                    controllerWarning = gone.warning
+                    controllerWarning = gone.warning.takeIf { gone.left == null }
                 }
-                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true))
+                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true, gone.left))
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -3499,6 +3507,7 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         reading = true
+        if (quiet) changeCount++
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
         // (a control node found without places the last time is asked again after each login: it may be newer by now)
@@ -3506,10 +3515,14 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 val read = io {
+                    // (before anything is asked: a Kiwi put away now still follows its network)
+                    runCatching { io.github.derlocke_ng.kiwi.unlock.Watcher.begin(getApplication()) }
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
                 if (!stillIn(now)) return@launch
+                // before all the rest is read: whoever joins and puts the phone away at once is told of what waits all the same (30 Dec 2026)
+                lookAtWatch(now)
                 seen = read
                 seenAt = System.currentTimeMillis()
                 nowDown(now, read.look?.down.orEmpty().withControl())
@@ -3525,7 +3538,6 @@ class SessionViewModel @JvmOverloads constructor(
                 pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
-                lookAtWatch(now)
                 lookAtJoins()
                 watchChanges()
             } catch (e: KiwiException) {
@@ -3714,6 +3726,20 @@ class SessionViewModel @JvmOverloads constructor(
     /** Something of a place being sent now: its buttons wait. */
     var placeBusy by mutableStateOf(false)
         private set
+
+    /** Counts what changed on the control node (its stream, a job's end): the page on the screen is read again then, as the control page does. */
+    var changeCount by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** The page on the screen after a change. Nobody asked for it: a failure keeps what is shown. */
+    fun followPlace(path: String) {
+        val now = session as? Session.In ?: return
+        if (path == "/" || placeShown[path]?.let { it.value == null || it.loading } != false) return      // (Overview is read with every change already)
+        viewModelScope.launch {
+            val read = runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) } }.getOrNull() ?: return@launch
+            if (stillIn(now) && read.place != null && read.once.isEmpty() && placeShown[path]?.loading == false) placeShown[path] = Shown(value = read)
+        }
+    }
 
     fun readPlace(path: String, quiet: Boolean = false) {
         val now = session as? Session.In ?: return

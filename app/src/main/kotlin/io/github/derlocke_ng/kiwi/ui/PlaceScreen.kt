@@ -53,6 +53,9 @@ internal class PlaceWays(
     val fetchFile: (Act.Fetch) -> Unit = {},
     /** The control page itself at a path, for what Kiwi does not draw ([PlaceSlots.onThePage]). */
     val page: (path: String) -> Unit = {},
+    /** Counts what changed on the control node; [follow] reads the page on the screen again then, quietly. */
+    val changes: Int = 0,
+    val follow: (path: String) -> Unit = {},
 )
 
 /**
@@ -132,7 +135,10 @@ internal fun PlaceScreen(
                                     is Sent.Job -> ways.job(sent.id)
                                     is Sent.Place -> if (sent.to.substringBefore('#') == path || savedFrom(sent.to, path, sent.said)) onRead() else ways.replace(sent.to)
                                     // a short word of what was done goes by at the foot (the view model's notice); the rest stands here
-                                    is Sent.Said -> said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
+                                    // answered with the area above this page (Enable single sign-on: Accounts), not with this page: there, as a browser is
+                                    is Sent.Said -> if (!sent.bad && sent.area.isNotEmpty() && sent.area != place?.s("key") && place?.o("back")?.s("to").orEmpty().startsWith("/")) {
+                                        ways.replace(place?.o("back")?.s("to").orEmpty())
+                                    } else said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
                                     is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to false }
                                 }
                             }
@@ -165,12 +171,25 @@ internal fun PlaceScreen(
             dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    // it stood there as it was when it was opened: "waiting", long after the job was through (31 Dec 2026). At most every four seconds, as the control page
+    val since = remember(path) { ways.changes }
+    var followed by remember(path) { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // what a person typed or switched stays under their fingers
+    var typing by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val still = asking != null || ways.busy || typing > 0
+    LaunchedEffect(path, ways.changes, still) {
+        if (ways.changes == since || still) return@LaunchedEffect
+        kotlinx.coroutines.delay((followed + 4_000 - android.os.SystemClock.uptimeMillis()).coerceAtLeast(500))
+        followed = android.os.SystemClock.uptimeMillis()
+        ways.follow(path)
+    }
     val hands = PlaceHands(
         // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
         has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
         slot = { name, part -> if (PlaceSlots.onThePage(name)) OnThePage(name, part.s("title")) { ways.page(path) } else slot(name, part) },
         busy = ways.busy,
+        typing = { typing += it },
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )
@@ -185,6 +204,13 @@ internal fun PlaceScreen(
         val scroll = rememberScrollState()
         // what is said after a button stands at the top: brought into sight from further down
         LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
+        // the same address became another page (Offboard NAME is under way now): from its top, where how far it is stands
+        val title = place?.s("title").orEmpty()
+        var before by remember(path) { mutableStateOf("") }
+        LaunchedEffect(title) {
+            if (before.isNotEmpty() && title.isNotEmpty() && before != title) scroll.scrollTo(0)
+            if (title.isNotEmpty()) before = title
+        }
         // an address with `#…` (Services' "Onion services" leads to /access#tor): brought into sight once, as the page's browser does
         var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         var found by remember(path, spot, jumps) { mutableStateOf(false) }
@@ -212,7 +238,16 @@ internal fun PlaceScreen(
                 )
             }
             if (place == null) {
-                if (shown?.loading != false && shown?.problem == null) BigLoading(Modifier.padding(top = 120.dp))
+                if (shown?.loading != false && shown?.problem == null) {
+                    BigLoading(Modifier.padding(top = 120.dp))
+                    // some pages ask the apps first, which takes them ten seconds and more
+                    var slow by remember(path) { mutableStateOf(false) }
+                    LaunchedEffect(path) { kotlinx.coroutines.delay(3_000); slow = true }
+                    if (slow) Text(
+                        stringResource(R.string.place_slow), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
                 // the line under the header bar says why; this page was not read before
                 if (LocalSilent.current && shown?.problem?.silence() != null) {
                     Text(
@@ -229,6 +264,10 @@ internal fun PlaceScreen(
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
         }
         }
+        // what was pressed is on its way: some of it asks an app first, twenty seconds with nothing but a grey button (31 Dec 2026)
+        var busy by remember { mutableStateOf(false) }
+        LaunchedEffect(ways.busy) { if (ways.busy) kotlinx.coroutines.delay(500); busy = ways.busy }
+        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.TopCenter))
     }
 }
 

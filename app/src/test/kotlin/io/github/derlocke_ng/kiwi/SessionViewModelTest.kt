@@ -270,6 +270,26 @@ class SessionViewModelTest {
     @Test
     fun `the phone from before goes by its person's word`() = oldPhoneSays(null, "pixel-9")
 
+    @Test
+    fun `the looks of a closed Kiwi begin with a login, and need no answer of the control node`() {
+        val jobs = app.getSystemService(android.app.job.JobScheduler::class.java)
+        val looks = { jobs.allPendingJobs.any { it.isPeriodic && it.intervalMillis == 15 * 60_000L } }
+        assertTrue(jobs.allPendingJobs.isEmpty())
+        val node = FakeControlNode()
+        val model = open(node)
+        until("the looks") { looks() }
+        // it falls silent, and the looks are gone (Android dropped them): the next reading begins them, whatever becomes of it
+        node.close()
+        jobs.cancelAll()
+        until("the looks again") { model.refresh(); looks() }
+    }
+
+    @Test
+    fun `the watch token is asked for with the first reading`() = FakeControlNode().use { node ->
+        open(node)
+        until("the token asked for") { "POST /api/watch" in node.requests }
+    }
+
     /** Logged in, and asked about pixel-9, which stands on the control node. */
     private fun oldPhoneAsked(node: FakeControlNode): SessionViewModel {
         node.loginJoins = true
@@ -311,6 +331,15 @@ class SessionViewModelTest {
         model.readControllers()
         until("read again") { !model.controllers.loading }
         assertEquals("laptop-7" to "Its key is still in node1's boot system.", model.controllerRemoved to model.controllerWarning)
+        // a newer control node says itself what is left, and when nothing is
+        node.keysLeft = """[{"controller": "laptop-7", "machines": ["node1"]}]"""
+        model.readControllers()
+        until("its word") { model.controllers.value?.left?.map { it.name } == listOf("laptop-7") }
+        assertEquals(null to null, model.controllerRemoved to model.controllerWarning)
+        node.keysLeft = "[]"
+        until("free") { !model.controllers.loading }
+        model.readControllers()
+        until("all out") { model.controllers.value?.left?.isEmpty() == true }
     }
 
     @Test

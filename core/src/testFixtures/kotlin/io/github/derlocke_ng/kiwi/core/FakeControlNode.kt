@@ -347,6 +347,9 @@ class FakeControlNode(
     /** The one who asks is no admin: their own devices only (`own`). And what a removal leaves behind (`warning`). */
     var controllersOwn = false
     var removeWarning: String? = null
+
+    /** What the list says of keys still in a boot system (kiwi-server 2.453), as JSON; null: an older one. */
+    var keysLeft: String? = null
     var loginJoinAs = ""
 
     val held = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -1613,6 +1616,7 @@ class FakeControlNode(
                             ),
                         )
                         if (controllersOwn && name.isEmpty()) put("own", true)
+                        if (name.isEmpty()) keysLeft?.let { put("unlock_keys_left", Json.parseToJsonElement(it)) }
                         if (name.isNotEmpty()) removeWarning?.let { put("warning", it) }
                         if (name.isNotEmpty()) put("removed", name) else if (!controllersOwn) rotation?.let { put("rotation", Json.parseToJsonElement(it)) }
                     }.toString()

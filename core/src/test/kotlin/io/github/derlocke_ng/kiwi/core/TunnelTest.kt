@@ -3,6 +3,7 @@ package io.github.derlocke_ng.kiwi.core
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,7 +138,36 @@ class TunnelTest {
         val tunnel = Tunnel(lookup) { _, _ -> true }
         val port = tunnel.port
         tunnel.close()
-        assertThrows(IOException::class.java) { Socket("127.0.0.1", port).use { it.getInputStream().read() } }
+        // (what is said ends a connection the system itself forgot half made: see below)
+        assertThrows(IOException::class.java) { Socket("127.0.0.1", port).use { it.getOutputStream().write(1); it.getInputStream().read() } }
+    }
+
+    /**
+     * As a web view does: it says something first. Who only listens may wait for ever, whatever is done here: one connection in a hundred
+     * made while a door closes is dropped by Linux without a word (plain Java too; 31 Dec 2026, a test that waited for half an hour).
+     */
+    @Test
+    fun `whoever knocks while it closes is let go`() {
+        repeat(400) { round ->
+            val tunnel = Tunnel(lookup) { _, _ -> true }
+            val port = tunnel.port
+            val waits = java.util.concurrent.atomic.AtomicBoolean()
+            val knocks = List(4) {
+                kotlin.concurrent.thread {
+                    try {
+                        // (the system can give a socket the very port it knocks at: then it speaks to itself)
+                        Socket("127.0.0.1", port).use { if (it.localPort != port) { it.soTimeout = 2_000; it.getOutputStream().write(1); it.getInputStream().read() } }
+                    } catch (e: java.net.SocketTimeoutException) {
+                        waits.set(true)
+                    } catch (e: IOException) {
+                        // refused, or ended: both are fine
+                    }
+                }
+            }
+            tunnel.close()
+            knocks.forEach { it.join() }
+            assertFalse("round $round: somebody still waits", waits.get())
+        }
     }
 
     /** Whether the tunnel ends [knock] by itself within [ms]. */
