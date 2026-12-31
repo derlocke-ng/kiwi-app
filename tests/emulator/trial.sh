@@ -429,7 +429,8 @@ adds_controller() {
 one_code() {
   local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | grep -oE 'join=[^" ]+' | head -1)
   case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN: $(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | tr -d "\n" | cut -c1-160)"; return 1;; esac
-  adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; return 1; }
+  say "      the one-time place: $($P exec kiwi-node grep -E "^(Address|DNS|AllowedIPs|Endpoint)" /fleet/secrets/devices/evas-phone-join.conf | tr '\n' ' ')"
+  adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; say "      asked at the master: $($P exec kiwi-a tail -200 /dns | grep -c "query.*control.papaya.home") times; its peers: $($P exec kiwi-a wg show wg0 latest-handshakes | awk '{print ($2 > 0) ? "met" : "never"}' | tr "\n" " ")"; return 1; }
   U shot one-code; local b=$SECONDS e=0
   through || { say "      in, and nothing goes through its VPN"; e=1; }
   on_master evas-phone || { say "      the master does not have its own place"; e=1; }
@@ -805,7 +806,7 @@ if [ "$2" = add ]; then
   U has "Open secret store" && store_after_update
   masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   U has "Open secret store" && store_after_update
-  net places || harness "the control node got no place on the VPN"
+  net places && page_on_vpn || harness "the control node got no place on the VPN"
   check "a phone added in Kiwi gets onto the VPN" adds_phone
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
