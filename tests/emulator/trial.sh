@@ -412,10 +412,17 @@ adds() {
   U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; U tap Smartphone; until_seen "Small letters" 30 || return 1
   typed 0 "$1" || return 1; adb shell input keyevent 4; sleep 1
   [ -z "$2" ] || { U tap "This device may manage"; sleep 1; }
+  # (kiwi-server 2.453 asks whose it is, once anybody was named in the network: then it has to be asked, and ben is a tap away)
+  if [ -n "$WHOSE" ]; then U has Person && U tap ben || { say "      nobody asks whose it is"; return 1; }; sleep 1; fi
   U shot "add-$1"; reach Add -1; until_seen "Shown once" 60 || return 1; U shot "add-$1-given"
 }
+# whether the control node has this person at the device, or the controller, called so
+whose() { net ask GET "$1" | sed '1s/^[0-9]* //' | python3 -c 'import json,sys
+def rows(x): return [x] * ("name" in x) + [r for v in x.values() for r in rows(v)] if isinstance(x, dict) else [r for v in x for r in rows(v)] if isinstance(x, list) else []
+r = [x for x in rows(json.load(sys.stdin)) if x["name"] == sys.argv[1]]; print("      whose it is:", sys.argv[1], [x.get("person") for x in r]); sys.exit(not any(x.get("person") == "ben" for x in r))' "$2" | tee -a "$W/report.txt"; return "${PIPESTATUS[2]}"; }
 adds_phone() {
   adds annas-phone && U has "Waiting for annas-phone on the VPN" || return 1
+  [ -z "$WHOSE" ] || whose /api/devices annas-phone || return 1
   on_master annas-phone || { say "      the master does not let annas-phone in"; return 1; }
   other_phone annas-phone || { say "HARNESS annas-phone's config does not lead to the master"; return 1; }
   until_seen "annas-phone is on the VPN" 90 || return 1; U shot add-there; reach Close -1; sleep 3; ! U has "Shown once"
@@ -427,11 +434,13 @@ adds_controller() {
 }
 # a phone that has nothing but its one QR code, somewhere else: the control node is reached through the one-time place only
 one_code() {
-  local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | grep -oE 'join=[^" ]+' | head -1)
+  local e=0
+  local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true, "person": "ben"}' | grep -oE 'join=[^" ]+' | head -1)
   case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN: $(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | tr -d "\n" | cut -c1-160)"; return 1;; esac
   say "      the one-time place: $($P exec kiwi-node grep -E "^(Address|DNS|AllowedIPs|Endpoint)" /fleet/secrets/devices/evas-phone-join.conf | tr '\n' ' ')"
   adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; say "      asked at the master: $($P exec kiwi-a tail -200 /dns | grep -c "query.*control.papaya.home") times; its peers: $($P exec kiwi-a wg show wg0 latest-handshakes | awk '{print ($2 > 0) ? "met" : "never"}' | tr "\n" " ")"; return 1; }
-  U shot one-code; local b=$SECONDS e=0
+  [ -z "$WHOSE" ] || whose /api/controllers evas-phone || e=1
+  U shot one-code; local b=$SECONDS
   through || { say "      in, and nothing goes through its VPN"; e=1; }
   on_master evas-phone || { say "      the master does not have its own place"; e=1; }
   while on_master evas-phone-join; do [ $((SECONDS - b)) -gt 240 ] && { say "      its one-time place is still there after $((SECONDS - b)) s"; e=1; break; }; sleep 5; done
@@ -807,6 +816,8 @@ if [ "$2" = add ]; then
   masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   U has "Open secret store" && store_after_update
   net places && page_on_vpn || harness "the control node got no place on the VPN"
+  net ask POST /api/add '{"kind": "vpn", "name": "bens-laptop", "group": "family", "person": "ben"}' | head -1 | grep -q ^200 || harness "bens-laptop was not added"
+  WHOSE=$(net ask GET /api/add | grep -o '"suggestions"' | head -1)
   check "a phone added in Kiwi gets onto the VPN" adds_phone
   check "a controller's one QR code made in Kiwi" adds_controller
   check "away from home, a new phone joins by its one QR code" one_code "$1"
