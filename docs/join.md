@@ -90,7 +90,7 @@ somebody has to say yes: you on another of your devices, or another admin. Kiwi 
 who, and a key of four groups. Compare it with the one on the other device before you
 press *Allow* there. If you have no such device, *Use the recovery key*.
 
-A passkey may not work on the login page inside Kiwi. Press *Log in on another
+A passkey does not work on the login page inside Kiwi. Press *Log in on another
 device* then, and follow the three steps on the screen.
 
 If you had a phone of the same name, the new one gets a number after its name, and

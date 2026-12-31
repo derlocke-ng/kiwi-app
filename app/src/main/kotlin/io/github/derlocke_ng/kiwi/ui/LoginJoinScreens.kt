@@ -111,7 +111,8 @@ fun LoginJoinScreen(
             var been by remember(state.page) { mutableStateOf(false) }
             val host = android.net.Uri.parse(at).host.orEmpty()
             var round by remember(state.page) { mutableStateOf(0) }
-            LoginPageFrame(host, onCancel, onElsewhere.takeUnless { been && !host.startsWith("id.") }) {
+            var noPasskey by remember(state.page) { mutableStateOf(false) }
+            LoginPageFrame(host, onCancel, onElsewhere.takeUnless { been && !host.startsWith("id.") }, noPasskey) {
                 androidx.compose.runtime.key(round) { Web(
                     state.page, "", caPem, listOf("*." + state.network), ours, lookup, bar = false,
                     onAt = {
@@ -120,7 +121,7 @@ fun LoginJoinScreen(
                             at = it
                             if (android.net.Uri.parse(it).host.orEmpty().startsWith("id.")) been = true
                         }
-                    }, onClose = onCancel,
+                    }, onPasskey = { noPasskey = true }, onClose = onCancel,
                 ) }
             }
         }
@@ -178,11 +179,11 @@ fun LoginJoinStart(state: LoginJoinState, model: String, screenLock: Boolean, on
 
 /**
  * The network's own login page inside Kiwi ([page]): the phone's browser does not know the network's CA. Close ends the join,
- * at any time: an account without a role never comes back from its login. A passkey may not work in here ([onOther]; null once
- * somebody is logged in).
+ * at any time: an account without a role never comes back from its login. A passkey does not work in here ([onOther]; null once
+ * somebody is logged in): once the page asked for one ([noPasskey]), that is said, and the way that works is the button to press.
  */
 @Composable
-fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, page: @Composable () -> Unit) {
+fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, noPasskey: Boolean = false, page: @Composable () -> Unit) {
     KeepOutOfScreenshots()
     Surface(Modifier.fillMaxSize()) {
         // (not squeezed by the keyboard: the page lifts itself to the field typed in, Web)
@@ -197,7 +198,13 @@ fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, pa
             Box(Modifier.weight(1f).fillMaxWidth()) { page() }
             if (onOther != null) {
                 HorizontalDivider()
-                OutlinedButton(onClick = onOther, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Text(stringResource(R.string.login_join_other)) }
+                val wide = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                if (noPasskey) {
+                    Text(stringResource(R.string.passkey_not_here), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                    Button(onClick = onOther, modifier = wide) { Text(stringResource(R.string.login_join_other)) }
+                } else {
+                    OutlinedButton(onClick = onOther, modifier = wide) { Text(stringResource(R.string.login_join_other)) }
+                }
             }
         }
     }

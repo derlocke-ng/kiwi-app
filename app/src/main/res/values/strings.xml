@@ -561,6 +561,7 @@
     <string name="details_apps">Apps</string>
     <string name="more">More</string>
     <string name="reload">Refresh</string>
+    <string name="passkey_not_here">A passkey does not work inside Kiwi.</string>
     <string name="in_browser">Open in the browser</string>
     <string name="page_fails">This page does not open here.</string>
     <string name="web_keeping">Saving in Downloads…</string>
