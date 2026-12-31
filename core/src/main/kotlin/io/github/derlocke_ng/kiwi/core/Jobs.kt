@@ -70,6 +70,7 @@ object Jobs {
             waits = waitsOf(j),
             said = j.text("said").orEmpty(),
             error = j.text("error").orEmpty(),
+            goesOn = (j["goes_on"] as? JsonPrimitive)?.content == "true",
         )
     }
 

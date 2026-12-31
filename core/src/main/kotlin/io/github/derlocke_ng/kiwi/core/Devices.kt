@@ -117,12 +117,15 @@ object Devices {
         return info(answered(api.call("GET", "/api/devices/$name")))
     }
 
-    /** As [get]; null where the control node says that it has no device of that name: it was removed there. */
+    /** As [get]; null where the control node says that it has no device of that name: it was removed there. Thrown where it cannot know. */
     fun find(api: ControlApi, name: String): DeviceInfo? {
         if (!isDeviceName(name)) throw KiwiException(Problem.BadName)
         val answer = api.call("GET", "/api/devices/$name")
         // (a 404 without its word is a control node older than the question)
-        return if (answer.status == 404 && answer.text("error") != null) null else info(answered(answer))
+        if (answer.status != 404 || answer.text("error") == null) return info(answered(answer))
+        // with its secret store closed the control node knows no device at all, and says so of every one (kiwi-server up to 2.451.0): no removed phone
+        if (storeClosed(api)) throw KiwiException(Problem.Refused, said = answer.text("error"))
+        return null
     }
 
     /**

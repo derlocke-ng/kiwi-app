@@ -15,7 +15,8 @@ control node.
 | [Open your services](services.md) | everyone | the service directory, signing up, game servers |
 | [When something does not work](troubleshooting.md) | everyone | what Kiwi says, and what to do about it |
 | [Start a new network](start-a-network.md) | who runs a network | the first machine, set up from the phone |
-| [Look after the machines](machines.md) | who runs a network | states, applying changes, updates, backups, adding |
+| [Look after the machines](machines.md) | who runs a network | states, applying changes, updates, backups, adding, somebody leaves |
+| [The secret store and its password](secret-store.md) | who runs a network | opening it, a lost network password or recovery key |
 | [Unlock a machine from the phone](unlock.md) | who runs a network | a disk that waits while the control node is down |
 | [App lock](lock.md) | who runs a network | what opens Kiwi, and how the phone's key is kept |
 | [A lost or new phone](lost-phone.md) | who runs a network | taking a phone off, moving to another one |

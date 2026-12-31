@@ -49,6 +49,28 @@ class AddTest {
         }
     }
 
+    /** Nothing at all could be added there (31 Dec 2026, tried with a network of one machine): no group, and Kiwi wanted one. */
+    @Test
+    fun `without a master there is no VPN and no group, and devices come in all the same`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            node.answerAs["/api/add"] = 200 to """{"kinds": [], "pc_ways": [{"kind": "desktop"}, {"kind": "managed"}, {"kind": "vpn"}], "groups": [], "default_group": "", "vpn": false}"""
+            val alone = Add.choices(api)
+            assertEquals(listOf("desktop", "managed"), alone.ways.map { it.kind })
+            assertEquals(listOf(true, true, false), listOf("phone", "desktop", "managed").map { alone.mayManage(it) })
+            assertEquals(listOf(true, false), listOf("phone", "desktop").map { alone.mustManage(it) })
+            node.answerAs.remove("/api/add")
+            Add.add(api, "desktop", "annas-laptop", "", manage = true, vpn = false)
+            assertEquals("false", (node.added.last()["vpn"] as JsonPrimitive).content)
+            Add.add(api, "desktop", "annas-laptop", "family", manage = false)
+            assertFalse("vpn" in node.added.last())
+            val with = Add.choices(api)
+            assertEquals(listOf("desktop", "managed", "vpn"), with.ways.map { it.kind })
+            assertFalse(with.mustManage("phone"))
+            assertFalse(with.copy(groups = with.groups.filterNot { it.admin }).mayManage("phone"))
+        }
+    }
+
     @Test
     fun `a master that was not told of the new device is said in the control node's words`() {
         FakeControlNode().use { node ->
@@ -62,6 +84,47 @@ class AddTest {
             assertEquals(node.untold, Devices.added(api, "laptop", "family").said)
             // a desktop's code has no VPN of its own yet: nothing to say
             assertEquals("", Add.add(api, "desktop", "annas-laptop", "family", manage = false).said)
+        }
+    }
+
+    @Test
+    fun `whose a new device is, as the control node asks it`() {
+        FakeControlNode().use { node ->
+            val api = loggedIn(node)
+            // an older control node, and one that asks nobody
+            assertEquals(null to null, Add.choices(api).let { it.device to it.controller })
+            Add.add(api, "desktop", "annas-laptop", "family", manage = false)
+            assertFalse("person" in node.added.last())
+            fun offers(person: String) = """{"kinds": [], "pc_ways": [], "groups": [], "default_group": "", "vpn": true, "person": $person}"""
+            node.answerAs["/api/add"] = 200 to offers("""{"device": [], "controller": []}""")
+            assertEquals(null, Add.choices(api).device)
+            // with accounts: a choice, and a controller has to be somebody's
+            node.answerAs["/api/add"] = 200 to offers(
+                """{"device": [{"name": "person", "label": "Person", "help": "Offboard… removes the device with this person.", "required": false, "default": "", "type": "choice",
+                    "choices": [{"value": "", "label": "Nobody"}, {"value": "anna", "label": "anna (Anna Berg)"}]}],
+                  "controller": [{"name": "person", "label": "Person", "help": "", "required": true, "default": "", "type": "choice",
+                    "choices": [{"value": "", "label": "Choose…"}, {"value": "anna", "label": "anna"}, {"value": "*", "label": "Shared: whoever is logged in"}]}]}""",
+            )
+            val with = Add.choices(api)
+            assertEquals(listOf("" to "Nobody", "anna" to "anna (Anna Berg)"), with.device!!.choices)
+            assertTrue(with.device!!.fits(""))
+            assertFalse(with.device!!.fits("*"))
+            assertFalse("somebody has to be chosen", with.controller!!.fits(""))
+            assertTrue(with.controller!!.fits("*"))
+            node.answerAs["/api/add"] = 200 to """{"kinds": [], "pc_ways": [], "groups": [{"name": "a", "admin": null}, {"name": "b", "admin": false}, {"name": "c", "admin": true}], "default_group": "", "vpn": true}"""
+            assertEquals(listOf(true, false, false) to listOf(false, false, true), Add.choices(api).groups.let { g -> g.map { it.unknown } to g.map { it.admin } })
+            // without: a name typed, those named before offered
+            node.answerAs["/api/add"] = 200 to offers(
+                """{"device": [{"name": "person", "label": "Person", "help": "", "required": false, "default": "", "type": "text", "pattern": "[a-z0-9][a-z0-9._-]{0,63}", "suggestions": ["carla"]}],
+                  "controller": [{"name": "person", "type": "of a kind to come"}]}""",
+            )
+            val typed = Add.choices(api)
+            assertEquals(listOf("carla"), typed.device!!.suggestions)
+            assertEquals(listOf(true, true, false), listOf("", "eva-2", "Eva !").map { typed.device!!.fits(it) })
+            assertEquals("a field this Kiwi does not know is not asked", null, typed.controller)
+            node.answerAs.remove("/api/add")
+            Add.add(api, "phone", "annas-phone", "family", manage = false, person = "anna")
+            assertEquals("anna", (node.added.last()["person"] as JsonPrimitive).content)
         }
     }
 

@@ -36,8 +36,8 @@ class KeptCleanTest {
         fun made(dir: File, name: String, ago: Long) = File(dir, name).apply { writeText("x"); setLastModified(now - ago) }
         val half = made(files, "controller.json.new", 120_000)
         val kept = made(files, "controller.json", 120_000)
-        val writing = made(files, "vpn.bin.new", 1_000)
-        val page = made(cache, "save.part", 120_000)
+        val writing = made(files, "vpn.bin.new", -1_000)
+        val page = made(cache, "save.part", 1_000)
         sweep(files, cache, now)
         assertEquals(listOf(false, true, true, false), listOf(half, kept, writing, page).map { it.exists() })
     }

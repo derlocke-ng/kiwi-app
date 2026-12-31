@@ -25,7 +25,8 @@ class KiwiApplication : Application() {
             android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
         }
         // what a Kiwi that was ended in the middle of a write left lying: a page's file on its way, half a kept one
-        Thread { runCatching { sweep(filesDir, cacheDir) } }.start()
+        val begun = System.currentTimeMillis()
+        Thread { runCatching { sweep(filesDir, cacheDir, begun) } }.start()
         PhoneClock.steady = SystemClock::elapsedRealtime
         // Android's own network time (13 and newer): there without the VPN, and with a clock set by hand
         if (Build.VERSION.SDK_INT >= 33) PhoneClock.network = { runCatching { SystemClock.currentNetworkTimeClock().millis() }.getOrNull() }
@@ -42,8 +43,8 @@ class KiwiApplication : Application() {
     }
 }
 
-/** Half-written files of a Kiwi that was ended meanwhile; one a minute old at most may be this Kiwi's own, and stays. */
-internal fun sweep(files: java.io.File, cache: java.io.File, now: Long = System.currentTimeMillis()) {
+/** Half-written files of a Kiwi that was ended meanwhile: all from before this one had [begun]; what is newer is its own. */
+internal fun sweep(files: java.io.File, cache: java.io.File, begun: Long) {
     val left: List<java.io.File> = files.listFiles().orEmpty().filter { it.name.endsWith(".new") } + java.io.File(cache, "save.part")
-    left.filter { it.isFile && now - it.lastModified() > 60_000 }.forEach { it.delete() }
+    left.filter { it.isFile && it.lastModified() < begun }.forEach { it.delete() }
 }

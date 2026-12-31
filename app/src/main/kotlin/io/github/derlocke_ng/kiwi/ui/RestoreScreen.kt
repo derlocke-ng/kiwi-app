@@ -230,7 +230,7 @@ private fun ChosenBackup(backup: NetworkBackup?, wrong: String?, enabled: Boolea
 /** What opens an older backup: its own passphrase. */
 @Composable
 private fun BackupPassphrase(opens: String, wrong: String?, enabled: Boolean, onOpens: (String) -> Unit) {
-    PasswordField(opens, stringResource(R.string.restore_passphrase), enabled, onOpens)
+    PasswordField(opens, stringResource(R.string.restore_passphrase), enabled, onChange = onOpens)
     Text(
         wrong ?: stringResource(R.string.restore_passphrase_what),
         color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

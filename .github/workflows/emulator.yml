@@ -21,14 +21,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [network, restore, restore-offsite, lock, lock-update, behind, faults1, faults2, rotate, rekey, rekey-missed, linked]
+        part: [network, restore, restore-offsite, lock, lock-update, behind, faults1, faults2, rotate, rekey, rekey-missed, linked, renamed, kit, by-login, both-lost, add]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       - run: ./gradlew assembleDebug
       # the Kiwi before the lock was rebuilt, signed with this runner's own test key as the other is, so one updates the other
       - if: matrix.part == 'lock-update'
@@ -41,7 +41,7 @@ jobs:
         run: |
           ./gradlew --stop >/dev/null || true
           tests/emulator/run.sh ${{ matrix.part }} app/build/outputs/apk/debug/app-debug.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()   # also where the time ran out: what it saw until then
         with:
           name: emulator${{ matrix.part != 'network' && format('-{0}', matrix.part) || '' }}

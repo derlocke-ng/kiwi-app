@@ -43,6 +43,26 @@ class AfterTheTrialTest {
 
     private val secure get() = compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
 
+    /** The network password's dialog has a window of its own: in the first picture anyone takes of it, it is black too. */
+    @Test
+    fun aDialogWithASecretIsKeptOutOfScreenshotsItself() {
+        var shown by mutableStateOf(true)
+        compose.setContent { if (shown) androidx.compose.ui.window.Dialog(onDismissRequest = {}) { KeepOutOfScreenshots(); androidx.compose.material3.Text("secret") } }
+        compose.waitForIdle()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
+        assertTrue(dialog.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        assertTrue(secure)
+        shown = false
+        compose.waitForIdle()
+        assertFalse(secure)
+    }
+
+    @Test
+    fun aLoginPageIsOne() {
+        for (yes in listOf("https://control.papaya.home/login", "https://id.papaya.home/ui/login?next=/", "https://media.papaya.home/web/login/")) assertTrue(yes, asksForLogin(yes))
+        for (no in listOf("https://control.papaya.home/hosts/login-server", "https://media.papaya.home/", "https://a.papaya.home/?go=/login", "not a page")) assertFalse(no, asksForLogin(no))
+    }
+
     @Test
     fun theVpnIsSaidNotAsked() {
         var vpn: VpnSeen? by mutableStateOf(VpnSeen(has = true, on = true))

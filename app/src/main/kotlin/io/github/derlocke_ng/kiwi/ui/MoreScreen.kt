@@ -82,15 +82,17 @@ fun MoreScreen(
         )
         AppLockGroup(state, can, onSetLock, autoLock, onAutoLock, onSetScreenLock, onLock)
         ListItem(
+            modifier = Modifier.turns(noShots, onChange = onNoShots),
             headlineContent = { Text(stringResource(R.string.no_screenshots)) },
             supportingContent = { Text(stringResource(R.string.no_screenshots_what)) },
-            trailingContent = { Switch(checked = noShots, onCheckedChange = onNoShots) },
+            trailingContent = { Switch(checked = noShots, onCheckedChange = null) },
         )
         AreaGroup(R.string.notifications)
         ListItem(
+            modifier = Modifier.turns(moreNotes, onChange = onMoreNotes),
             headlineContent = { Text(stringResource(R.string.notes_more)) },
             supportingContent = { Text(stringResource(R.string.notes_more_what)) },
-            trailingContent = { Switch(checked = moreNotes, onCheckedChange = onMoreNotes) },
+            trailingContent = { Switch(checked = moreNotes, onCheckedChange = null) },
         )
         ListItem(
             headlineContent = { Text(stringResource(R.string.about)) },

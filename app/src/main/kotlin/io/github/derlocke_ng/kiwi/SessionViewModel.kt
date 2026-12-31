@@ -84,6 +84,7 @@ import io.github.derlocke_ng.kiwi.core.SwitchWaits
 import io.github.derlocke_ng.kiwi.core.SetupRefused
 import io.github.derlocke_ng.kiwi.core.FirstRun
 import io.github.derlocke_ng.kiwi.core.HosterSignIn
+import io.github.derlocke_ng.kiwi.core.ofRole
 import io.github.derlocke_ng.kiwi.core.Made
 import io.github.derlocke_ng.kiwi.core.SetupForm
 import io.github.derlocke_ng.kiwi.core.Starter
@@ -330,6 +331,9 @@ class SessionViewModel @JvmOverloads constructor(
         /** The control page starting anew may refuse this phone so often before its word counts. */
         const val RESTORE_REFUSED = 12
         const val JOIN_ASK_EVERY_S = 3
+
+        /** How often a phone that joins by login asks where that stands. */
+        const val LOGIN_ASK_EVERY_MS = 2_000L
         const val APP_LOG = 100
         const val PERSON_ASK_MS = 5_000L
         /** The first machine and the hoster's sign-in, kept in the saved state while the first run goes on. */
@@ -358,6 +362,13 @@ class SessionViewModel @JvmOverloads constructor(
         /** While the control node is silent: whether it answers again, asked this often; and the boot systems looked at. */
         private const val BACK_EVERY_MS = 4_000L
         private const val SILENT_EVERY_MS = 3_000L
+
+        /** How often a page that is silent at its address is looked for at the names it may have by now. */
+        private const val ELSEWHERE_EVERY_MS = 60_000L
+
+        /** The phone's own way to an address, but in a test. */
+        @Volatile
+        internal var names: (String) -> Array<java.net.InetAddress> = java.net.InetAddress::getAllByName
         private const val SLOW_S = 20L
         private const val BUSY_AGAIN_MS = 60_000L
 
@@ -404,7 +415,7 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     /** Finds the addresses of the network's names, for the app's connections and the pages inside it. */
-    val lookup = Lookup(servers = ::dnsServers)
+    val lookup = Lookup(own = { names(it) }, servers = ::dnsServers)
     private val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(app, vault, lookup)
 
     // the control node at its LAN address when the VPN's path fails (kiwi-server 711): kept per network, its
@@ -678,17 +689,19 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
-    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean) {
+    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) {
         val now = session as? Session.In ?: return
         if (adding) return
         adding = true
         addProblem = null
         viewModelScope.launch {
             try {
-                val got = io { Add.add(now.api, kind, name, group, manage, everything) }
+                // (without a master there is no VPN to put it on, and nothing to wait for on it)
+                val vpn = addChoices.value?.vpn != false
+                val got = io { Add.add(now.api, kind, name, group, manage, everything, person, vpn) }
                 if (stillIn(now)) {
                     added = got
-                    addedName = name
+                    addedName = if (vpn) name else ""
                     if (got.link.isNotEmpty() || got.invite.isNotEmpty()) invited()
                 }
             } catch (e: KiwiException) {
@@ -843,12 +856,12 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     /** Sign in at the hoster; its page opens in the browser; its servers are listed when it is done. */
-    fun machineHosterLogin(provider: String, open: (String) -> Unit) {
+    fun machineHosterLogin(provider: String, keys: Map<String, String> = emptyMap(), open: (String) -> Unit) {
         val now = session as? Session.In ?: return
         if (machineHosterFollow?.isActive == true) return
         machineHosterFollow = viewModelScope.launch {
             try {
-                var signIn = io { Provision.hosterLogin(now.api, provider) }
+                var signIn = io { Provision.hosterLogin(now.api, provider, keys) }
                 machineHoster = signIn
                 if (signIn.url.isNotEmpty()) open(signIn.url)
                 repeat(300) {
@@ -1167,18 +1180,29 @@ class SessionViewModel @JvmOverloads constructor(
     var controllerRemoved: String? by mutableStateOf(null)
         private set
 
+    /** What of the one just removed is still somewhere, in the control node's words. */
+    var controllerWarning: String? by mutableStateOf(null)
+        private set
+
     fun readControllers() {
         val now = session as? Session.In ?: return
         if (controllers.loading) return
         controllers = controllers.copy(loading = true, problem = null, detail = null)
-        controllerRemoved = null
+        // (one that is still in a boot system stays said: nothing here hears when it is out)
+        if (controllerWarning == null) controllerRemoved = null
         viewModelScope.launch {
             val read = try {
                 Shown(value = io { Controllers.read(now.api) })
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
-            if (stillIn(now)) controllers = read
+            if (!stillIn(now)) return@launch
+            controllers = read
+            // it says itself what is left, and until when: its word, in place of the one of the removal
+            if (read.value?.left != null) {
+                controllerWarning = null
+                controllerRemoved = null
+            }
         }
     }
 
@@ -1187,11 +1211,15 @@ class SessionViewModel @JvmOverloads constructor(
         if (controllers.loading) return
         controllers = controllers.copy(loading = true, problem = null, detail = null)
         controllerRemoved = null
+        controllerWarning = null
         viewModelScope.launch {
             val read = try {
-                val rows = io { Controllers.remove(now.api, name) }
-                if (stillIn(now)) controllerRemoved = name
-                Shown(value = ControllersView(rows, controllers.value?.rotation))
+                val gone = io { Controllers.remove(now.api, name) }
+                if (stillIn(now)) {
+                    controllerRemoved = name
+                    controllerWarning = gone.warning.takeIf { gone.left == null }
+                }
+                Shown(value = ControllersView(gone.rows, controllers.value?.rotation, controllers.value?.own == true, gone.left))
             } catch (e: KiwiException) {
                 if (loggedOut(now, e)) Shown() else controllers.copy(loading = false, problem = e.told(), detail = e.detail)
             }
@@ -1485,15 +1513,22 @@ class SessionViewModel @JvmOverloads constructor(
     /** A page's address that only shows something once (`/api/hosts/NAME/luks-password`): asked, shown, and Kiwi stays where it is. */
     fun peekOnce(path: String) {
         val now = session as? Session.In ?: return
+        // (each asking is a line in the audit log: a second tap while the first is under way is none)
+        if (peeking) return
+        peeking = true
         viewModelScope.launch {
             try {
                 val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }
                 if (stillIn(now)) read?.once?.let { showOnce(it) }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e) && stillIn(now)) startProblem = e.told() to e.detail
+            } finally {
+                peeking = false
             }
         }
     }
+
+    private var peeking = false
 
     /** The settings of the machine (or of every machine) whose screen is open. */
     var settings: Shown<SettingsForm> by mutableStateOf(Shown())
@@ -2854,13 +2889,13 @@ class SessionViewModel @JvmOverloads constructor(
     /** Sign in at the hoster for the master; the page there is opened in the browser, and its account's servers listed. */
     private var hosterFollow: kotlinx.coroutines.Job? = null
 
-    fun firstRunHoster(code: String, hoster: String, open: (url: String) -> Unit) {
+    fun firstRunHoster(code: String, hoster: String, keys: Map<String, String> = emptyMap(), open: (url: String) -> Unit) {
         val api = starterApi() ?: return
         if (firstRun.busy || hosterFollow?.isActive == true) return
         firstRun = firstRun.copy(busy = true, problem = null)
         hosterFollow = viewModelScope.launch {
             try {
-                val signIn = io { FirstRun.hoster(api, code, hoster) }
+                val signIn = io { FirstRun.hoster(api, code, hoster, keys) }
                 firstRun = firstRun.copy(busy = false, hoster = signIn)
                 restore[SAVED_HOSTER] = signIn.handle
                 if (signIn.url.isNotEmpty()) open(signIn.url)
@@ -3250,7 +3285,11 @@ class SessionViewModel @JvmOverloads constructor(
                     // what a Kiwi before this kept: several ways in, one from here on
                     runCatching { phone.settle(key, lock) }
                     val locks = phone.locks()
-                    val here = now.copy(locks = locks)
+                    // the look of a closed Kiwi may have found the page's new address since this lock screen came up
+                    val me = phone.membership()?.takeIf { it.name == now.membership.name && it.store == now.membership.store } ?: now.membership
+                    if (me.url != now.membership.url) besideFor(me)
+                    elsewhereAsked = 0L
+                    val here = now.copy(locks = locks, membership = me)
                     // a control node that says nothing for a while: the machines that wait are shown meanwhile
                     silent = viewModelScope.launch { delay(SILENT_AFTER_MS); awayMeanwhile(here, key, turn) }
                     // a rekey whose end is not known: its new key opened now, while the lock is open (every lock has it)
@@ -3263,12 +3302,13 @@ class SessionViewModel @JvmOverloads constructor(
                         null
                     }
                     val inside: Session = try {
-                        Session.In(now.membership, loginHere(now.membership, key), key, locks)
+                        Session.In(me, loginHere(me, key), key, locks)
                     } catch (e: KiwiException) {
                         // done meanwhile: the control node knows only the new key, and the session holds that one
-                        rekeyed?.let { k -> runCatching { Session.In(now.membership, loginHere(now.membership, k), k, locks) }.getOrNull() }
+                        rekeyed?.let { k -> runCatching { Session.In(me, loginHere(me, k), k, locks) }.getOrNull() }
                             // the first machine's page may have moved onto the VPN since: there, with the network's CA
-                            ?: movedLogin(now.membership, key, locks)
+                            ?: movedLogin(me, key, locks, lost = e.problem in SILENT || e.problem == Problem.NotTrusted)
+                            ?: (if (addressGone(me, e)) throw KiwiException(Problem.AddressGone, e) else null)
                             // the control node does not answer: what the phone can open itself (it may be the one that waits)
                             ?: awayWith(here, key, e) ?: throw shut?.takeIf { e.problem == Problem.WrongKey || e.problem == Problem.LoggedOut || e.problem == Problem.UnknownController } ?: e
                     }
@@ -3387,12 +3427,37 @@ class SessionViewModel @JvmOverloads constructor(
         return api
     }
 
-    /** The membership at the first machine's page, moved to where it went ([Membership.next]): logged in there, kept. Blocks. */
-    private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>): Session.In? {
-        val to = me.next ?: return null
+    /** [me] at the name its page has by now ([PageAddress.find]); looked for once a minute at most, as it takes some seconds. Blocks. */
+    private fun elsewhere(me: Membership): Membership? {
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (me.next == null && elsewhereAsked != 0L && at - elsewhereAsked < ELSEWHERE_EVERY_MS) return null
+        elsewhereAsked = at
+        return PageAddress.find(me, lookup)
+    }
+
+    @Volatile
+    private var elsewhereAsked = 0L
+
+    /** Whether [e] says that the page is not where [me] has it, rather than nothing at all: another certificate of the network, or no such name. Blocks. */
+    private fun addressGone(me: Membership, e: KiwiException): Boolean {
+        if (me.pin != null) return false
+        if (e.problem == Problem.NotTrusted) return generateSequence(e.cause) { it.cause }.take(5).any { it is javax.net.ssl.SSLPeerUnverifiedException }
+        if (e.problem !in SILENT) return false
+        // only where the network's own name server is asked: any other knows none of its names
+        val vpn = getApplication<KiwiApplication>().vpn.seen
+        val on = vpn.on && !vpn.quiet || vpn.where == io.github.derlocke_ng.kiwi.core.Where.Site
+        return on && lookup.gone(runCatching { java.net.URI(me.url).host }.getOrNull() ?: return false)
+    }
+
+    /**
+     * The membership where the page went: a first machine's onto the VPN ([Membership.next]), or the network's to another name, the one said
+     * before or, with [lost] (it does not answer at the one kept), one it may have by now: logged in there, kept. Blocks.
+     */
+    private fun movedLogin(me: Membership, key: AgeKey, locks: Set<Lock>, lost: Boolean): Session.In? {
         if (me.caPem.isBlank()) return null
         // (the page's new name: only where the control node in charge answers there)
-        val moved = if (me.pin != null) Membership(to, me.name, me.store, me.caPem) else PageAddress.since(me, lookup) ?: return null
+        val moved = if (me.pin != null) Membership(me.next ?: return null, me.name, me.store, me.caPem)
+        else (if (lost) elsewhere(me) else PageAddress.since(me, lookup)) ?: return null
         val api = try {
             loginHere(moved, key)
         } catch (e: KiwiException) {
@@ -3403,17 +3468,31 @@ class SessionViewModel @JvmOverloads constructor(
         return Session.In(moved, api, key, locks)
     }
 
-    /** The first machine's certificate changed (its page restarted): its start, to compare with its screen again. */
+    /**
+     * The first machine's certificate changed (its page restarted): its start, to compare with its screen again. Asked of whoever
+     * just opened Kiwi's lock ([unlock] got as far as the certificate), and of nobody later: whoever finds the locked phone could
+     * have it trust another machine.
+     */
     var repin: String? by mutableStateOf(null)
         private set
     private var repinSum: ByteArray? = null
 
+    /** Kiwi is left: the question goes, and comes again with the next unlock. */
+    private fun repinLeft() {
+        repin = null
+        repinSum = null
+        (session as? Session.Locked)?.takeIf { !it.busy && it.membership.pin != null && it.problem == Problem.NotTrusted }?.let {
+            session = it.copy(problem = null, detail = null)
+        }
+    }
+
     fun repinLook() {
         val now = session as? Session.Locked ?: return
-        if (now.membership.pin == null) return
+        if (now.membership.pin == null || now.problem != Problem.NotTrusted) return
         viewModelScope.launch {
             try {
                 val sum = io { ControlApi(now.membership.url, null).certificateSha256() }
+                if (session !== now) return@launch
                 repinSum = sum
                 repin = sum.take(8).joinToString(":") { "%02X".format(it) }
             } catch (e: KiwiException) {
@@ -3427,7 +3506,7 @@ class SessionViewModel @JvmOverloads constructor(
         val sum = repinSum
         repin = null
         repinSum = null
-        if (!same || now == null || sum == null) return
+        if (!same || now == null || sum == null || now.problem != Problem.NotTrusted) return
         val me = now.membership.copy(pin = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sum))
         viewModelScope.launch {
             runCatching { io { phone.moved(me) } }
@@ -3502,6 +3581,7 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         reading = true
+        if (quiet) changeCount++
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
         // (a control node found without places the last time is asked again after each login: it may be newer by now)
@@ -3509,10 +3589,14 @@ class SessionViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 val read = io {
+                    // (before anything is asked: a Kiwi put away now still follows its network)
+                    runCatching { io.github.derlocke_ng.kiwi.unlock.Watcher.begin(getApplication()) }
                     // the machines first: a control node too old for the app says so here
                     Seen(network = Reading.network(now.api), look = Reading.look(now.api))
                 }
                 if (!stillIn(now)) return@launch
+                // before all the rest is read: whoever joins and puts the phone away at once is told of what waits all the same (30 Dec 2026)
+                lookAtWatch(now)
                 seen = read
                 seenAt = System.currentTimeMillis()
                 nowDown(now, read.look?.down.orEmpty().withControl())
@@ -3528,7 +3612,6 @@ class SessionViewModel @JvmOverloads constructor(
                 pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
-                lookAtWatch(now)
                 lookAtJoins()
                 watchChanges()
             } catch (e: KiwiException) {
@@ -3542,7 +3625,7 @@ class SessionViewModel @JvmOverloads constructor(
                     return@launch
                 }
                 if (e.problem in SILENT) silent(now)
-                if (e.problem == Problem.AdminOnly || e.problem == Problem.OperatorOnly) forWhom(now)
+                if (e.problem.ofRole) forWhom(now)
                 if (!loggedOut(now, e) && !quiet) seen = seen.copy(loading = false, problem = e.told(), detail = e.detail)
             } finally {
                 reading = false
@@ -3663,12 +3746,8 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** What is kept by the control page's address goes along to its new one. Blocks. */
     private fun addressMoved(from: Membership, to: Membership) {
-        lanPrefs.getString(from.url, null)?.let { lanPrefs.edit().putString(to.url, it).remove(from.url).apply() }
-        if (placesKept.contains(from.url)) placesKept.edit().putBoolean(to.url, placesKept.getBoolean(from.url, false)).remove(from.url).apply()
+        PageMoved.keep(getApplication(), from, to)
         besideFor(to)
-        io.github.derlocke_ng.kiwi.unlock.Watcher.moved(getApplication(), from, to)
-        val (was, host) = listOf(from, to).map { Uri.parse(it.url).host.orEmpty() }
-        if (was.isNotEmpty() && host.isNotEmpty()) getApplication<KiwiApplication>().vpn.homeMoved(was, host)
     }
 
     /** Home and Services as the control page shows them on a phone (`/api/home`, `/api/services`); null from an older control node. */
@@ -3685,6 +3764,7 @@ class SessionViewModel @JvmOverloads constructor(
         // not known: as before (a card that is wrong is worse than none)
         val closed = runCatching { io { io.github.derlocke_ng.kiwi.core.storeClosed(now.api) } }.getOrDefault(false)
         if (stillIn(now)) storeClosed = closed
+        if (closed) lookAtStoreWay(now)
     }
 
     /**
@@ -3720,6 +3800,20 @@ class SessionViewModel @JvmOverloads constructor(
     /** Something of a place being sent now: its buttons wait. */
     var placeBusy by mutableStateOf(false)
         private set
+
+    /** Counts what changed on the control node (its stream, a job's end): the page on the screen is read again then, as the control page does. */
+    var changeCount by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** The page on the screen after a change. Nobody asked for it: a failure keeps what is shown. */
+    fun followPlace(path: String) {
+        val now = session as? Session.In ?: return
+        if (path == "/" || placeShown[path]?.let { it.value == null || it.loading } != false) return      // (Overview is read with every change already)
+        viewModelScope.launch {
+            val read = runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) } }.getOrNull() ?: return@launch
+            if (stillIn(now) && read.place != null && read.once.isEmpty() && placeShown[path]?.loading == false) placeShown[path] = Shown(value = read)
+        }
+    }
 
     fun readPlace(path: String, quiet: Boolean = false) {
         val now = session as? Session.In ?: return
@@ -3830,8 +3924,38 @@ class SessionViewModel @JvmOverloads constructor(
         private set
 
     fun askStore(asking: Boolean) {
-        storeAsking = asking
         storeProblem = null
+        if (asking && storeWay == io.github.derlocke_ng.kiwi.core.StoreTap.Way.Key) return openStoreByKey()
+        storeAsking = asking
+    }
+
+    /** What opens the closed store from this phone: its own key, the network password, or neither. */
+    var storeWay: io.github.derlocke_ng.kiwi.core.StoreTap.Way by mutableStateOf(io.github.derlocke_ng.kiwi.core.StoreTap.Way.Password)
+        private set
+
+    private suspend fun lookAtStoreWay(now: Session.In) {
+        val way = runCatching { io { io.github.derlocke_ng.kiwi.core.StoreTap.way(now.api) } }.getOrNull() ?: return
+        if (stillIn(now)) storeWay = way
+    }
+
+    /** The owner's tap: nothing is asked, Kiwi's lock was just passed. */
+    private fun openStoreByKey() {
+        val now = session as? Session.In ?: return
+        if (storeOpening) return
+        storeOpening = true
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.StoreTap.open(now.api, now.membership.store, now.key) }
+                if (!stillIn(now)) return@launch
+                storeClosed = false
+                notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.store_opened))
+                refresh()
+            } catch (e: KiwiException) {
+                if (stillIn(now)) notice = Notice(Notice.What.Said, id = e.words ?: getApplication<Application>().getString(R.string.store_not_opened))
+            } finally {
+                storeOpening = false
+            }
+        }
     }
 
     /**
@@ -3934,6 +4058,82 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    // ---- the network password and the recovery key both lost (core's CredentialReset) ----
+
+    /** How the credential reset stands. */
+    var reset: Shown<io.github.derlocke_ng.kiwi.core.ResetSeen> by mutableStateOf(Shown())
+        private set
+
+    /** The new recovery key while both are set: "key" shown, "both" (perhaps in place), "done". In memory only while its screen is open. */
+    var bothLost: RekeyShown by mutableStateOf(RekeyShown())
+        private set
+
+    fun readReset() = resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.read(it) ?: throw KiwiException(Problem.OldControlNode) }
+
+    fun askReset() {
+        val own = (session as? Session.In)?.key ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.ask(it, own) }
+    }
+
+    fun confirmReset() {
+        val seen = reset.value ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.confirm(it, seen) }
+    }
+
+    fun stopReset() {
+        val seen = reset.value ?: return
+        resetDo { io.github.derlocke_ng.kiwi.core.CredentialReset.stop(it, seen) }
+    }
+
+    private fun resetDo(step: (ControlApi) -> io.github.derlocke_ng.kiwi.core.ResetSeen) {
+        val now = session as? Session.In ?: return
+        if (reset.loading) return
+        reset = reset.copy(loading = true, problem = null, detail = null)
+        viewModelScope.launch {
+            val shown = try {
+                Shown(value = io { step(now.api) })
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                reset.copy(loading = false, problem = e.told(), detail = e.detail)
+            }
+            if (stillIn(now)) reset = shown
+        }
+    }
+
+    fun bothLostShowKey() {
+        // its kind is the store's: not known, no key is made
+        val kind = storeKeys.value ?: return
+        if (session !is Session.In || bothLost.busy) return
+        bothLost = RekeyShown(step = "key", recovery = AgeKey.new(combined = kind.combined).secret)
+    }
+
+    fun bothLostClosed() {
+        bothLost = RekeyShown()
+        reset = Shown()
+    }
+
+    fun bothLostFinish(typed: String, password: String) {
+        val now = session as? Session.In ?: return
+        val secret = bothLost.recovery ?: return
+        if (bothLost.busy || !Rekey.typedRight(secret, typed)) return
+        bothLost = bothLost.copy(busy = true, said = null, problem = null)
+        viewModelScope.launch {
+            val shown = try {
+                when (val end = io { io.github.derlocke_ng.kiwi.core.CredentialReset.finish(now.api, password, AgeKey.of(secret), now.key, reset.value?.at ?: 0) }) {
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.Done -> RekeyShown(step = "done")
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.Both -> RekeyShown(step = "both", said = end.said)
+                    is io.github.derlocke_ng.kiwi.core.Recovery.End.NotDone -> bothLost.copy(busy = false, said = end.said)
+                    // no answer: they may be in place
+                    io.github.derlocke_ng.kiwi.core.Recovery.End.NotKnown -> RekeyShown(step = "both")
+                }
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                bothLost.copy(busy = false, problem = e.told(), said = e.detail)
+            }
+            if (stillIn(now) && bothLost.recovery == secret) bothLost = shown
+        }
+    }
+
     /** The control node has no `/api/home`: Kiwi's own Home and Services, as before. */
     private var noPages = false
 
@@ -3953,6 +4153,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     private suspend fun readApplying(now: Session.In) {
         if (noApplying) return
+        val stood = applying != null
         val shown = applying?.job.orEmpty()
         val answer = try {
             io { io.github.derlocke_ng.kiwi.core.Applyings.ask(now.api, shown) }
@@ -3967,8 +4168,9 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         applying = answer.bar?.takeUnless { it.level == "bad" && it.job in jobsOpened }
-        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself
-        if (answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
+        // ended well: the page's one word at the foot, unless Kiwi told that job's end itself. Asked with nothing shown before, the
+        // control node says "The machines took the change" all the same (it takes it for the end of a bar): no word then
+        if (stood && answer.toast.isNotEmpty() && shown !in jobsTold && shown !in mine) notice = Notice(Notice.What.Said, id = answer.toast)
         if (shown.isNotEmpty()) jobsTold += shown
         // asked again every 3 seconds while it runs, as the page does
         if (applying?.level == "run" && applyingLoop?.isActive != true) {
@@ -4070,8 +4272,8 @@ class SessionViewModel @JvmOverloads constructor(
      */
     private suspend fun followMove(now: Session.In): Boolean {
         val me = now.membership
-        if (me.next == null) return false
-        val got = runCatching { io { movedLogin(me, now.key, now.locks) } }.getOrNull() ?: return false
+        if (me.next == null && me.pin != null) return false
+        val got = runCatching { io { movedLogin(me, now.key, now.locks, lost = true) } }.getOrNull() ?: return false
         if (session != now) return true
         session = got
         // read again from the new place once this read has ended
@@ -4137,6 +4339,7 @@ class SessionViewModel @JvmOverloads constructor(
 
     fun foreground(on: Boolean) {
         inFront = on
+        if (!on) repinLeft()
         getApplication<KiwiApplication>().lockAway = ::lockAway
         getApplication<KiwiApplication>().screenOff = { if (autoLock == 0) lock(Session.Why.Idle) }
         // (locked already, nothing is left to wait for)
@@ -4452,6 +4655,9 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     private fun forgetWhatWasRead() {
+        oldPhone = null
+        oldPhoneLeft = null
+        controllerWarning = null
         // what was shown once and what opens keys goes with the login: the recovery key, a certificate, Kiwi's password
         rekey = RekeyShown()
         takeOver = null
@@ -4492,6 +4698,8 @@ class SessionViewModel @JvmOverloads constructor(
         storeProblem = null
         forgotten = RekeyShown()
         newRecovery = RekeyShown()
+        bothLost = RekeyShown()
+        reset = Shown()
         overview = null
         table = Shown()
         tableQuery = ""
@@ -4781,7 +4989,11 @@ class SessionViewModel @JvmOverloads constructor(
                     }
                 }
                 val kept = kits.read()?.first?.takeIf { it.sum == state.sum && it.forKey == now.key.public }
-                val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also { kits.write(it, state.ready + state.waits) }
+                val kit = kept ?: io.github.derlocke_ng.kiwi.core.UnlockKit.fetch(now.api, now.key).also {
+                    // the old places first: a Kiwi that ends between the two never looks at addresses of the kit before
+                    bootPlaces.drop()
+                    kits.write(it, state.ready + state.waits)
+                }
                 // where the boot systems answer, without a password: for the look while Kiwi is locked
                 if (kept == null || bootPlaces.read().isEmpty()) io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, now.key).let { bootPlaces.write(it.machines, it.allow) }
             }
@@ -4953,8 +5165,13 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {
-        // the kit opened in memory, its passwords dropped with it at the end of this
-        val machines = io { kits.read()?.first?.takeIf { it.forKey == key.public }?.let { io.github.derlocke_ng.kiwi.core.UnlockKit.open(it, key).machines }.orEmpty() }
+        // asked every few seconds: where they answer is kept beside the kit without a password (BootPlaces), so the kit stays shut.
+        // Where that is not there, the kit opened in memory, its passwords dropped with it at the end of this
+        val machines = io {
+            kits.read()?.first?.takeIf { it.forKey == key.public }?.let { kit ->
+                bootPlaces.read().ifEmpty { io.github.derlocke_ng.kiwi.core.UnlockKit.open(kit, key).machines }
+            }.orEmpty()
+        }
         val lan = boot.lan()
         // one just opened boots on: its boot system is gone, and knocking at it opens connections for nothing (20 Dec 2026)
         return coroutineScope {
@@ -5081,23 +5298,64 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The control page's address typed by hand on the lock screen, where Kiwi did not find it: null while none is asked for. */
+    data class AddressAsked(val busy: Boolean = false, val wrong: Boolean = false)
+
+    var addressAsked: AddressAsked? by mutableStateOf(null)
+        private set
+
+    fun askAddress(asking: Boolean) {
+        if (addressAsked?.busy != true) addressAsked = if (asking && session is Session.Locked) AddressAsked() else null
+    }
+
+    /**
+     * [text] taken as the control page's address where the control node in charge answers there with a certificate of this network's CA. No lock is asked
+     * for: nothing is trusted here that was not before, and Kiwi stays locked.
+     */
+    fun takeAddress(text: String) {
+        val now = session as? Session.Locked ?: return
+        if (addressAsked == null || addressAsked?.busy == true) return
+        val to = PageAddress.typed(text)
+        addressAsked = AddressAsked(busy = to != null, wrong = to == null)
+        if (to == null) return
+        viewModelScope.launch {
+            val me = now.membership
+            val moved = io {
+                me.copy(url = to, next = null).takeIf { PageAddress.answers(to, me, lookup) && (to == me.url || phone.pageMoved(me.url, it)) }?.also { addressMoved(me, it) }
+            }
+            if (moved == null) {
+                addressAsked = AddressAsked(wrong = true)
+                return@launch
+            }
+            addressAsked = null
+            (session as? Session.Locked)?.let { session = it.copy(membership = moved, problem = null, detail = null) }
+        }
+    }
+
+    /** The page has another name by now, and the phone is in there. */
+    private suspend fun awayMoved(now: Session.Away, lost: Boolean): Boolean {
+        val got = runCatching { io { movedLogin(now.membership, now.key, now.locks, lost) } }.getOrNull() ?: return false
+        if (session !is Session.Away) return false
+        session = got
+        silentSince = null
+        refresh()
+        awayForget()
+        return true
+    }
+
     /** Log in again with the key in memory, once the control node answers at all. */
     private suspend fun tryBack() {
         val now = session as? Session.Away ?: return
         // still unlocking: that login goes on by itself
         if (now.busy) return
         if (now.membership.next != null) {
-            val got = runCatching { io { movedLogin(now.membership, now.key, now.locks) } }.getOrNull()
-            if (got != null && session is Session.Away) {
-                session = got
-                silentSince = null
-                refresh()
-                awayForget()
-                return
-            }
+            if (awayMoved(now, lost = false)) return
         }
         val me = now.membership
-        if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) return
+        if (!io { ControlApi(me.now().url, me.caPem.ifBlank { null }, null, lookup, pin = me.pinBytes).answers() } && !lookAtSpare(me.now())) {
+            awayMoved(now, lost = true)
+            return
+        }
         try {
             val api = io { loginHere(me, now.key) }
             if (session !is Session.Away) return
@@ -5289,8 +5547,8 @@ class SessionViewModel @JvmOverloads constructor(
                     if (silentSince == null) silentSince = from
                     // the page got the new name by now that it said before, and the one before is gone
                     val me = (session as? Session.In)?.membership ?: break
-                    if (me.next != null) {
-                        val to = io { PageAddress.since(me, lookup) }
+                    if (me.pin == null) {
+                        val to = io { elsewhere(me) }
                         if (to != null && stillIn(now)) {
                             goTo(now, to)
                             continue
@@ -5348,9 +5606,271 @@ class SessionViewModel @JvmOverloads constructor(
         forgetWhatWasRead()
     }
 
+    /**
+     * The network this phone just left, or lost its key for: its address and its CA, trusted since it joined. There its person may
+     * log in again without any code. In the screen's saved state only: whoever leaves for good leaves nothing on the disk.
+     */
+    var known: io.github.derlocke_ng.kiwi.core.Fleet? by mutableStateOf(
+        restore.get<ArrayList<String>>("known")?.takeIf { it.size == 3 }?.let { io.github.derlocke_ng.kiwi.core.Fleet(it[0], it[1], it[2]) },
+    )
+        private set
+
+    private fun knows(me: Membership?) {
+        // (a first machine by its own certificate has no CA to go by yet)
+        known = me?.takeIf { it.pin == null }?.let { io.github.derlocke_ng.kiwi.core.Fleet(it.url, it.caPem, it.store) }
+        restore["known"] = known?.let { arrayListOf(it.url, it.caPem, it.store) }
+    }
+
+    /** Joining by the person's login ([LoginJoin]), whichever step it is at; null where it is not begun. */
+    var loginJoin: io.github.derlocke_ng.kiwi.ui.LoginJoinState? by mutableStateOf(null)
+        private set
+    private var loginWaiting: Phone.LoginWaiting? = null
+
+    /** The request that is out, by the network's address: its ID ends it, and nothing else can be done with it from here. */
+    private val loginAsked by lazy { getApplication<Application>().getSharedPreferences("login-asked", android.content.Context.MODE_PRIVATE) }
+    private var loginWatch: kotlinx.coroutines.Job? = null
+
+    private fun loginStart(problem: KiwiException? = null) = known?.let {
+        val host = android.net.Uri.parse(it.url).host.orEmpty()
+        io.github.derlocke_ng.kiwi.ui.LoginJoinState(host.substringAfter('.', host), problem = problem?.told(), detail = problem?.detail)
+    }
+
+    /** Shown where the network is known; the invite and its QR code stay a tap away. */
+    fun loginOffer() {
+        if (loginJoin == null) loginJoin = loginStart()
+    }
+
+    /** From a network this phone only uses: its CA is known, and the registry names the control page. */
+    fun loginFromVisit() {
+        val visit = (session as? Session.Visiting)?.visit ?: return
+        val page = offered.value?.controlPage?.takeIf { it.isNotEmpty() } ?: return
+        known = io.github.derlocke_ng.kiwi.core.Fleet(page, visit.caPem, "")
+        loginJoin = loginStart()
+    }
+
+    /** By the invite, as before: chosen, or the control node knows no other way. */
+    fun loginLeave() {
+        loginCancel()
+        loginJoin = null
+        knows(null)
+    }
+
+    fun loginAsk(name: String, password: String?) {
+        val network = known ?: return
+        val now = loginJoin?.takeIf { !it.busy } ?: return
+        loginJoin = now.copy(busy = true, problem = null, detail = null)
+        loginWatch = viewModelScope.launch {
+            val waiting = try {
+                io {
+                    // Kiwi ended in the middle of one before (closed, or its web view failed): that one goes first
+                    loginAsked.getString(network.url, null)?.let { io.github.derlocke_ng.kiwi.core.LoginJoin.giveUp(network, it, lookup) }
+                    phone.askLogin(network, name, password).also { loginAsked.edit().putString(network.url, it.asked.id).apply() }
+                }
+            } catch (e: KiwiException) {
+                if (e.problem == Problem.OldControlNode && session is Session.Visiting) {
+                    loginJoin = loginStart()?.copy(said = getApplication<Application>().getString(R.string.login_needs_invite))
+                } else if (e.problem == Problem.OldControlNode) {
+                    // it takes an invite only: on with that, and nothing went wrong
+                    loginJoin = null
+                    knows(null)
+                } else {
+                    loginJoin = loginStart(e)
+                }
+                return@launch
+            }
+            loginWaiting = waiting
+            loginJoin = loginStart()?.copy(step = io.github.derlocke_ng.kiwi.ui.LoginStep.Page, page = waiting.asked.page, fingerprint = waiting.asked.fingerprint)
+            loginLook(waiting)
+        }
+    }
+
+    /** Asked every few seconds where it stands, until it is in or over. */
+    private suspend fun loginLook(waiting: Phone.LoginWaiting) {
+        while (loginWaiting === waiting) {
+            val stands = try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.look(waiting.asked, lookup) }
+            } catch (e: KiwiException) {
+                // silent for a moment (the login goes on in the page): asked again
+                if (e.problem !in SILENT) {
+                    loginEnded(waiting) { loginStart(e) }
+                    return
+                }
+                null
+            }
+            if (loginWaiting !== waiting) return
+            if (stands?.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.In) {
+                loginIn(waiting, stands)
+                return
+            }
+            if (stands != null) loginShow(waiting, stands)
+            if (loginWaiting !== waiting) return
+            delay(LOGIN_ASK_EVERY_MS)
+        }
+    }
+
+    private suspend fun loginShow(waiting: Phone.LoginWaiting, stands: io.github.derlocke_ng.kiwi.core.LoginJoin.Stands) {
+        val now = loginJoin ?: return
+        val to = when (stands.state) {
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Login -> io.github.derlocke_ng.kiwi.ui.LoginStep.Page
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Elsewhere -> io.github.derlocke_ng.kiwi.ui.LoginStep.Elsewhere
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Yes -> io.github.derlocke_ng.kiwi.ui.LoginStep.Waits
+            io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed -> io.github.derlocke_ng.kiwi.ui.LoginStep.Closed
+            else -> {
+                loginEnded(waiting) {
+                    now.copy(
+                        step = io.github.derlocke_ng.kiwi.ui.LoginStep.Refused, busy = false,
+                        refused = when {
+                            stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Over -> io.github.derlocke_ng.kiwi.ui.LoginRefused.Over
+                            stands.reason == io.github.derlocke_ng.kiwi.core.LoginJoin.Reason.NoRole -> io.github.derlocke_ng.kiwi.ui.LoginRefused.NoRole
+                            stands.reason == io.github.derlocke_ng.kiwi.core.LoginJoin.Reason.Blocked -> io.github.derlocke_ng.kiwi.ui.LoginRefused.Blocked
+                            else -> io.github.derlocke_ng.kiwi.ui.LoginRefused.NotAllowed
+                        },
+                    )
+                }
+                return
+            }
+        }
+        // (the recovery key is being typed: not taken from under the fingers)
+        val step = if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery) now.step else to
+        if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page && step != now.step) io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+        loginUnder = to
+        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed)
+    }
+
+    /** What stands under the recovery key's screen. */
+    private var loginUnder = io.github.derlocke_ng.kiwi.ui.LoginStep.Page
+
+    private fun loginEnded(waiting: Phone.LoginWaiting, shown: () -> io.github.derlocke_ng.kiwi.ui.LoginJoinState?) {
+        if (loginWaiting !== waiting) return
+        loginWaiting = null
+        loginAsked.edit().clear().apply()
+        io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+        loginJoin = shown()
+    }
+
+    /** This person's phone of the asked name, still in beside the new one: whether it goes is asked once ([oldPhoneAnswered]). */
+    var oldPhone: io.github.derlocke_ng.kiwi.core.LoginJoin.Yours? by mutableStateOf(null)
+        private set
+
+    /** It was removed, and what of it is still somewhere, in the control node's words: stands until it is closed. */
+    var oldPhoneLeft: Pair<String, String>? by mutableStateOf(null)
+        private set
+
+    fun oldPhoneLeftClosed() {
+        oldPhoneLeft = null
+    }
+
+    fun oldPhoneAnswered(remove: Boolean) {
+        val old = oldPhone ?: return
+        oldPhone = null
+        val now = session as? Session.In ?: return
+        if (!remove) return
+        // its end is said right here: asked on whichever screen the login ended, not on Controllers
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val said = try {
+                val gone = io { Controllers.remove(now.api, old.name) }
+                gone.warning?.let {
+                    if (stillIn(now)) oldPhoneLeft = old.name to it
+                    return@launch
+                }
+                Notice(Notice.What.Removed, id = old.name)
+            } catch (e: KiwiException) {
+                if (loggedOut(now, e)) return@launch
+                // the answer is lost, not what was done: looked at, and never sent again
+                val lost = e.problem == Problem.NoAnswer
+                if (lost && runCatching { io { Controllers.read(now.api) }.rows.none { it.name == old.name } }.getOrDefault(false)) Notice(Notice.What.Removed, id = old.name)
+                else if (lost) Notice(Notice.What.Said, id = app.getString(R.string.old_phone_unknown, old.name))
+                else Notice(Notice.What.Said, id = e.words ?: app.getString(if (e.problem.ofRole) R.string.old_phone_admin else R.string.old_phone_stays, old.name))
+            }
+            if (stillIn(now)) notice = said
+        }
+    }
+
+    private suspend fun loginIn(waiting: Phone.LoginWaiting, stands: io.github.derlocke_ng.kiwi.core.LoginJoin.Stands) {
+        val (me, locks) = try {
+            io { phone.keepLogin(waiting, stands.name) to phone.locks() }
+        } catch (e: KiwiException) {
+            loginEnded(waiting) { loginStart(e) }
+            return
+        }
+        loginEnded(waiting) { null }
+        knows(null)
+        // it manages the network it used until now: the service directory is under More
+        if (session is Session.Visiting) {
+            runCatching { io { visitor.leave() } }
+            offered = Shown()
+        }
+        triedByItself = true
+        session = try {
+            Session.In(me, io { loginHere(me, waiting.key) }, waiting.key, locks)
+        } catch (e: KiwiException) {
+            Session.Locked(me, locks, problem = e.told(), detail = e.detail)
+        }
+        if (session is Session.In) {
+            notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in))
+            oldPhone = stands.yours?.takeIf { it.name != me.name }
+            refresh()
+        }
+    }
+
+    /** Log in on another device: from now on this phone stands there for whoever is logged in. */
+    fun loginElsewhere() {
+        val waiting = loginWaiting ?: return
+        viewModelScope.launch {
+            try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.elsewhere(waiting.asked, lookup) }
+            } catch (e: KiwiException) {
+                notice = Notice(Notice.What.Said, id = e.words ?: getApplication<Application>().getString(R.string.login_not_sent))
+            }
+        }
+    }
+
+    fun loginRecovery(open: Boolean) {
+        loginJoin = loginJoin?.copy(step = if (open) io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery else loginUnder, said = null)
+    }
+
+    fun loginRecoveryKey(key: String) {
+        val waiting = loginWaiting ?: return
+        loginJoin = loginJoin?.copy(busy = true, said = null)
+        viewModelScope.launch {
+            val said = try {
+                io { io.github.derlocke_ng.kiwi.core.LoginJoin.recovery(waiting.asked, key, lookup) }
+                null
+            } catch (e: KiwiException) {
+                e.words ?: getApplication<Application>().getString(R.string.login_not_sent)
+            }
+            loginJoin = loginJoin?.copy(busy = false, said = said, step = if (said == null) loginUnder else io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery)
+        }
+    }
+
+    fun loginCancel() {
+        val waiting = loginWaiting
+        loginWatch?.cancel()
+        if (loginJoin != null) {
+            io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
+            loginJoin = loginStart()?.copy(busy = waiting != null)
+        }
+        if (waiting == null) return
+        loginWatch = viewModelScope.launch {
+            val inAlready = io { io.github.derlocke_ng.kiwi.core.LoginJoin.cancel(waiting.asked, waiting.key, lookup) }
+            if (loginWaiting !== waiting) return@launch
+            if (inAlready) {
+                // let in a moment before: it is in, and says so. Leaving is under More, as for any phone that is in
+                loginIn(waiting, io.github.derlocke_ng.kiwi.core.LoginJoin.Stands(io.github.derlocke_ng.kiwi.core.LoginJoin.State.In))
+                if (session is Session.In) notice = Notice(Notice.What.Said, id = getApplication<Application>().getString(R.string.login_in_already))
+            } else {
+                loginWaiting = null
+                loginAsked.edit().clear().apply()
+                loginJoin = loginJoin?.copy(busy = false)
+            }
+        }
+    }
+
     /** Leave the fleet on this phone: back to the join screen. */
     fun forget() {
         recoveryOpenIs(false)
+        knows((session as? Session.Locked)?.membership ?: (session as? Session.In)?.membership ?: (session as? Session.Away)?.membership)
         viewModelScope.launch {
             runCatching { io { phone.forget() } }
             runCatching { io { kits.forget(); bootPlaces.forget(); unlockLog.forget(); unlockPrefs.edit().clear().apply(); lanPrefs.edit().clear().apply() } }

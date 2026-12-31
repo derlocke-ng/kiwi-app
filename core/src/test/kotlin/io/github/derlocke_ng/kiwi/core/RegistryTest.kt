@@ -38,6 +38,18 @@ class RegistryTest {
     }
 
     @Test
+    fun `the control page is taken only where it is a name of the network`() {
+        FakeControlNode().use { node ->
+            fun page(control: String): String {
+                node.registry = """{"kind": "kiwi-registry", "network": "Kiwi", "domain": "papaya.home", "status": "${node.url}/", "services": []$control}"""
+                return visitor().registry(Visit(node.url, node.ca.pem)).controlPage
+            }
+            assertEquals("https://control.papaya.home", page(""", "control": "https://control.papaya.home/""""))
+            for (no in listOf("", """, "control": """"", """, "control": "https://control.example.com/"""", """, "control": "http://control.papaya.home/"""", """, "control": "https://control.papaya.home.example.com/"""")) assertEquals(no, "", page(no))
+        }
+    }
+
+    @Test
     fun `the QR code's mark decides, and another network behind the same name is refused`() {
         FakeControlNode().use { node ->
             node.registry = registry

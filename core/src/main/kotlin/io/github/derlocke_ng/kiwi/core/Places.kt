@@ -53,6 +53,10 @@ sealed interface Sent {
     /** The next place, [to], and the control node's one sentence of what was done ([said]; kiwi-server 1067, empty from an older one). */
     data class Place(val to: String, val said: String = "") : Sent
     data class Said(val text: String, val bad: Boolean) : Sent {
+        /** The key of the area the answer is, where it is one and no page beneath it: Accounts in answer to a form of a page of its own (no redirect there). */
+        var area: String = ""
+            internal set
+
         /** One short sentence of what was done: it goes by at the foot. What went wrong, or is longer, stays on the place. */
         val passing: Boolean get() = !bad && text.isNotEmpty() && text.length <= 120 && '\n' !in text
     }
@@ -151,7 +155,7 @@ object Places {
             answer.status == 401 || answer.status == 403 && answer.text("error") == null -> throw KiwiException(Problem.LoggedOut)
             // the place again with why nothing was done (Back up now without a machine): no "Done"
             answer.status in 200..299 && !answer.text("error").isNullOrEmpty() -> Sent.Said(answer.text("error").orEmpty(), true)
-            answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false) }
+            answer.status in 200..299 -> of(answer.json)?.let { if (it.once.isNotEmpty()) Sent.Shown(it.once, it.said) else Sent.Said(it.said, false).apply { area = it.place?.takeIf { p -> p["back"] !is JsonObject }?.str("key").orEmpty() } }
                 ?: Sent.Said(answer.text("said").orEmpty(), false)
             else -> Sent.Said(answer.text("error") ?: of(answer.json)?.said.orEmpty(), true)
         }

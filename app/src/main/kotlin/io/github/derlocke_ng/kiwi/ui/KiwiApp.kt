@@ -105,7 +105,7 @@ import io.github.derlocke_ng.kiwi.vpn.VpnSeen
 fun KiwiApp(model: SessionViewModel) {
     // the phone's VPN belongs to neither part: it is reached from the start, from the lock and from either
     val vpn = (LocalContext.current.applicationContext as? KiwiApplication)?.vpn
-    CompositionLocalProvider(LocalVpnSeen provides vpn?.seen) { Kiwi(model, vpn) }
+    CompositionLocalProvider(LocalVpnSeen provides vpn?.seen, LocalStoreWay provides model.storeWay) { Kiwi(model, vpn) }
 }
 
 @Composable
@@ -148,6 +148,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             var firstCode by rememberSaveable { mutableStateOf("") }
             // a kiwi:// link handed to the app: straight to Join as controller, with it filled in
             if (model.offeredLink != null && way != "run") way = "run"
+            // "Join as controller again" on the lock: straight to it
+            LaunchedEffect(model.known) { if (model.known != null && way.isEmpty()) way = "run" }
             // a join that still waited when Kiwi was opened again: its screen, not the start
             if (session.step == io.github.derlocke_ng.kiwi.JoinStep.Waits && way != "run") way = "run"
             BackHandler(enabled = way.isNotEmpty() && !session.busy) { way = ""; model.startOver() }
@@ -159,7 +161,11 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                     session, { name -> onLocalNetwork { model.find(name) } }, model.around, { onLocalNetwork { model.lookAround() } },
                     found = model.foundNetwork, onSame = model::foundSame,
                 )
-                "run" -> {
+                // the network is known here: its person logs in, without any code
+                "run" -> if (model.known != null && model.offeredLink == null) {
+                    LaunchedEffect(Unit) { model.loginOffer() }
+                    LoginJoinHere(model, onLocalNetwork = { onLocalNetwork(it) }, onScan = model::loginLeave)
+                } else {
                     // a phone's one code joins through a one-time VPN: the phone asks first whether Kiwi may be its VPN. The join
                     // waits in the model, which outlives a new activity (dark mode at night); after Kiwi's process ended, the form is
                     // there again to join from
@@ -218,7 +224,7 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                             onAt = { text -> onLocalNetwork { io.github.derlocke_ng.kiwi.core.Stick.code(text)?.let(model::stickAt) ?: model.firstRunAt(text) } },
                             onSame = model::firstRunSame,
                             onMake = { code, answers, password, name, apps -> model.firstRunMake(code, answers, password, name, null, apps) },
-                            onHoster = { code, hoster -> model.firstRunHoster(code, hoster, browse) },
+                            onHoster = { code, hoster, keys -> model.firstRunHoster(code, hoster, keys, browse) },
                             onDone = model::firstRunDone,
                             onAgain = { asking = false; restoring = false; model.firstRunAgain() },
                             onCode = model::firstRunCode,
@@ -254,7 +260,11 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 }
             }
         }
-        is Session.Visiting -> {
+        is Session.Visiting -> if (model.loginJoin != null) {
+            // this phone is to manage the network it uses: its person logs in
+            BackHandler { model.loginLeave() }
+            LoginJoinHere(model, onLocalNetwork = { onLocalNetwork(it) }, onScan = null)
+        } else {
             LaunchedEffect(session.visit) { if (model.offered.value == null) onLocalNetwork { model.readRegistry() } }
             var open by remember { mutableStateOf<Pair<String, String>?>(null) }
             Box(Modifier.fillMaxSize()) {
@@ -269,6 +279,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                         model.leave()
                     },
                     onVpn = { vpnOpen = true },
+                    onManage = model::loginFromVisit,
+                    vpnOn = vpn?.seen?.on == true,
                 )
                 open?.let { (url, title) ->
                     val linked = model.offered.value?.linkedCas.orEmpty()
@@ -296,6 +308,9 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 onWaited = model::lookAtLockAgain,
                 repin = model.repin,
                 onRepinLook = { onLocalNetwork { model.repinLook() } },
+                address = model.addressAsked,
+                onAskAddress = model::askAddress,
+                onAddress = { typed -> onLocalNetwork { model.takeAddress(typed) } },
                 onRepinSame = model::repinSame,
             )
         }
@@ -558,7 +573,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     onForgot = { model.askForgotten(true) },
                 )
             }
-            if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
+            if (model.forgotten.step.isNotEmpty()) {
+                ForgottenPasswordDialog(model.forgotten, model::newPassword, onNoKey = {
+                    model.askForgotten(false)
+                    model.askStore(false)
+                    navController.navigate("${Destination.More.route}/both-lost") { launchSingleTop = true }
+                }) { model.askForgotten(false) }
+            }
+            model.oldPhone?.let { OldPhoneDialog(it, model::oldPhoneAnswered) }
+            model.oldPhoneLeft?.let { (name, what) -> OldPhoneLeftDialog(name, what, model::oldPhoneLeftClosed) }
             // the control page's places, drawn as the page draws them (kiwi-server 632); Kiwi's own screens
             // stay for what the phone does better: adding (a page with its steps), its VPN, its lock, Settings
             val placeRoute = { path: String -> "place?to=" + Uri.encode(path) }
@@ -582,6 +605,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     own is MachineOwn.Move -> navController.navigate(own.route)
                     // pages of the control page that are no place: Kiwi has them itself
                     asked == "/recover" -> model.askForgotten(true)
+                    asked == "/credential-reset" -> navController.navigate("${Destination.More.route}/both-lost") { launchSingleTop = true }
                     asked == "/controllers/recovery" -> navController.navigate("${Destination.More.route}/recovery-key")
                     asked == "/controllers/move" -> navController.navigate("${Destination.More.route}/rekey")
                     // the status page, for everyone on the network (HTML only): Kiwi's Service directory reads the same
@@ -655,8 +679,11 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 },
                 openUri = { inApp.openUri(it) },
+                page = openPage,
                 job = toJob,
                 busy = model.placeBusy,
+                changes = model.changeCount,
+                follow = model::followPlace,
                 fetch = { name -> model.fetchMedia(name) },
                 fetchFile = model::fetchFile,
                 save = { path ->
@@ -676,6 +703,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
                         ?.let { MachineDetails(it) }
+                    "logins" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?.removePrefix("/api/hosts/")?.removeSuffix("/logins")?.takeIf { io.github.derlocke_ng.kiwi.core.isControllerName(it) }
+                        ?.let { machine -> LoginsPart(machine, model.logins?.takeIf { it.first == machine }?.second) { show -> if (show) model.showLogins(machine) else model.hideLogins() } }
+                    "next-step" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.substringAfter("machine=", "")
+                        ?.let { machine -> model.steps.filter { it.machine == machine } }?.takeIf { it.isNotEmpty() }
+                        ?.let { SetupSteps(it, { a, at -> model.runStep(a, at, toJob) }, openStep, title = part.s("title").ifEmpty { null }) }
+                    "sshca-sign" -> {
+                        LaunchedEffect(Unit) { model.readSshCa() }
+                        SshSignPart(part.s("title").ifEmpty { stringResource(R.string.sshca) }, model.keys, model::signSshKey)
+                    }
+                    "use-code" -> PlaceSlots.useLink(model.placeShown["/devices/use"]?.value)?.let { Qr(it) }
                 }
             }
             // the page's places, as this control node was found to serve them (now or at the last login); not known
@@ -901,7 +939,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         model.machineForm, model.machineAdded, model.adding, model.machineWrong, model.machineProblem, model.machineHoster,
                         onRead = model::readMachineForm,
                         onAdd = { kind, way, fields, apps, checks -> model.addMachine(kind, way, fields, apps, checks) },
-                        onHoster = { provider -> model.machineHosterLogin(provider) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
+                        onHoster = { provider, keys -> model.machineHosterLogin(provider, keys) { url -> runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
                         onStep = { a, at -> model.runStep(a, at, toJob) },
                         onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
@@ -933,6 +971,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onArea = { to -> navController.popBackStack(); openPlace(to) },
                         pageFound = model.pageFound,
                         onFindOnPage = model::findOnPage,
+                        waits = model.waitingNow(),
                         onFound = { f ->
                             when (val act = f.act) {
                                 is io.github.derlocke_ng.kiwi.core.Act.Open -> { navController.popBackStack(); openPlace(act.to) }
@@ -1095,6 +1134,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         keys = model.keys,
                         onSign = model::signSshKey,
                         onRotateKeys = { navController.navigate("${Destination.More.route}/controllers/lost") },
+                        warning = model.controllerWarning,
                     )
                 }
                 composable("${Destination.More.route}/controllers/lost") {
@@ -1285,6 +1325,19 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.newRecoveryClosed() } }
                     androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }
                     NewRecoveryScreen(model.newRecovery, model.storeKeys, model::newRecoveryShow, model::newRecoveryTake) { navController.popIfOn(entry) }
+                }
+                composable("${Destination.More.route}/both-lost") { entry ->
+                    // the recovery key goes from memory when the screen is left
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.bothLostClosed() } }
+                    // (the store opened from here, or the wait over: looked at again)
+                    LaunchedEffect(model.storeClosed) {
+                        if (model.storeKeys.value == null) model.readStore()
+                        while (true) { model.readReset(); kotlinx.coroutines.delay(60_000) }
+                    }
+                    BothLostScreen(
+                        model.reset, model.bothLost,
+                        BothLostWays(model::askReset, model::confirmReset, model::stopReset, model::bothLostShowKey, model::bothLostFinish) { navController.popIfOn(entry) },
+                    )
                 }
                 composable("${Destination.More.route}/rekey") { entry ->
                     androidx.compose.runtime.LaunchedEffect(Unit) { if (model.storeKeys.value == null) model.readStore() }
@@ -1648,4 +1701,23 @@ internal fun machineKind(entry: String): String = when (entry) {
 private fun setScreenLock(context: android.content.Context) {
     runCatching { context.startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+}
+
+/** Joining by the person's login, whichever step it is at: from the lock's "Join as controller again", or a network this phone uses. */
+@Composable
+private fun LoginJoinHere(model: SessionViewModel, onLocalNetwork: (() -> Unit) -> Unit, onScan: (() -> Unit)?) {
+    val here = LocalContext.current
+    // looked at again when the owner comes back from the phone's settings
+    var screenLock by remember { mutableStateOf(model.can(Lock.ScreenLock)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        screenLock = model.can(Lock.ScreenLock)
+        onPauseOrDispose { }
+    }
+    model.loginJoin?.let { login ->
+        LoginJoinScreen(
+            login, model.known?.caPem.orEmpty(), model.lookup, Build.MODEL, screenLock, { setScreenLock(here) }, onScan = onScan,
+            onLogin = { name, password -> onLocalNetwork { model.loginAsk(name, password) } },
+            onElsewhere = model::loginElsewhere, onRecovery = model::loginRecovery, onKey = model::loginRecoveryKey, onCancel = model::loginCancel,
+        )
+    }
 }

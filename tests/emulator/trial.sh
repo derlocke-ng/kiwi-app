@@ -10,6 +10,8 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
+# With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
+# With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -32,23 +34,64 @@ menu() { U tap More; sleep 2; U has "$1" || { adb shell input swipe 540 1300 540
 # Kiwi may show notes: Android's question comes once the network is read, over whatever is looked at by then
 quiet_notes() { [ "$(adb shell getprop ro.build.version.sdk)" -lt 33 ] || adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS; }
 
+# join APK [LINK SECONDS]: with an invite, or with this code, which brings the VPN along
 join() {
   adb install "$1" >/dev/null || return 1
   quiet_notes
-  local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
-  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://control.papaya.home/#$link' io.github.derlocke_ng.kiwi" >/dev/null
+  local link=$2; [ -n "$link" ] || link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
+  adb shell "am start -a android.intent.action.VIEW -d 'kiwi://${JOINS_AT:-control.papaya.home}/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
   # (what opens Kiwi is chosen first)
   U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
   # (the second field comes with the first one's letters)
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Join as controller" -1; sleep 6
-  until_seen "Setup steps" 40
+  # (Android asks for its yes to the VPN first)
+  [ -z "$2" ] || { until_seen "Connection request" 30 && U tap OK; }
+  until_seen "Setup steps" "${3:-40}"
+}
+
+# pressed once more where it did not answer, as a person would; why it did not is said
+found_by_name() {
+  local i; for i in 1 2 3; do U tap Find -1; until_seen "Is it this network?" 25 && return 0
+    U tap Details; sleep 1; say "      not found ($i): $(U ls | grep -iE "exception|unable|timed|refused|resolve|failed" | head -2 | cut -c1-200 | tr '\n' ' ')"; adb shell "ping -c1 -W2 status.papaya.home" 2>&1 | head -1 | sed 's/^/      /' | tee -a "$W/report.txt"; U tap Details; done; return 1
+}
+# no invite and no code: the network is found by its status name, and its CA's mark compared, before anything of it is kept
+uses() {
+  adb install "$1" >/dev/null || return 1
+  quiet_notes; adb shell monkey -p io.github.derlocke_ng.kiwi -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  until_seen "Use a network" 40 || return 1; U tap "Use a network"; sleep 2
+  typed -1 status.papaya.home || return 1; adb shell input keyevent 4; sleep 1; found_by_name || return 1
+  # (the mark is of the CA's file as it stands, as the control page shows it)
+  local mark; mark=$($P exec kiwi-node sha256sum /fleet/secrets/ca/kiwiCA.pem | cut -c1-8)
+  U shot login-compare; U ls | tr -d ' ' | grep -qi "$mark" || { say "      the code shown is not the CA's ($mark)"; return 1; }
+  U tap Same; until_seen "Manage this network" 40 || reach "Manage this network"
+}
+# (without accounts the network password on the page is the login, and the yes)
+joins_by_login() {
+  U has "Name of this phone" || reach "Manage this network"; until_seen "Name of this phone" 20 || return 1
+  U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
+  U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Log in with account" -1; until_seen "Network password" 40 || return 1; U shot login-page
+  say "      the page: $(U page | cut -c1-160)"
+  U edit -1 not-the-password; adb shell input keyevent 66; page_says "Wrong password" 30 || { say "      a wrong password is not told: $(U page | cut -c1-200)"; return 1; }
+  # (the screen's reading has the page's field again a little later than the page)
+  local b=$SECONDS; until U ls | grep -q EditText; do [ $((SECONDS - b)) -gt 40 ] && { say "      the page says so, and its field cannot be read on the screen"; return 1; }; adb shell input swipe 540 900 540 800 100; sleep 2; done
+  joined && { say "      a wrong password let it in"; return 1; }
+  U edit -1 "$PW"; adb shell input keyevent 66; until_seen "Setup steps" 60 && U shot login-in && joined
+}
+page_says() { local b=$SECONDS; until U page | grep -qF "$1"; do [ $((SECONDS - b)) -gt "$2" ] && return 1; sleep 1; done; }
+# the phone's name among the controllers, as the other one sees them (*Not me* is an account's: without accounts nobody stands behind a login)
+joined() { JOINED=$(net ask GET /api/controllers | sed 1s/^...// | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin)["controllers"] if x.get("removable")))'); [ -n "$JOINED" ]; }
+put_out() {
+  net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || { say "      the control node did not remove $JOINED"; return 1; }
+  local b=$SECONDS; while U has "Setup steps"; do [ $((SECONDS - b)) -gt 90 ] && return 1; adb shell input swipe 540 700 540 1500 200; sleep 5; done
+  sleep 2; U shot login-out; until_seen "Join as controller again" 30
 }
 
 store_after_update() {
-  until_seen "Open the secret store" 60 || return 1
-  U shot store-closed; U tap "Open the secret store"; sleep 2; U edit 0 "$PW"; U shot store-password; U tap Open
+  until_seen "Open secret store" 60 || return 1
+  U shot store-closed; U tap "Open secret store"; sleep 2; U edit 0 "$PW"; U shot store-password; U tap Open
   gone_from "The secret store is closed" 40 && until_seen "Setup steps" 30
 }
 
@@ -224,6 +267,12 @@ kept_cas() { adb shell run-as $PKG cat files/controller.json | grep -o 'BEGIN CE
 kept_sum() { adb shell run-as $PKG cat files/controller.json | md5sum; }
 look_now() { adb shell cmd jobscheduler run -f $PKG 1 >/dev/null; }
 due() { adb shell dumpsys jobscheduler $PKG | grep -q 'PERIODIC: interval=+15m'; }
+# its looks begin by themselves after the login, once Kiwi has read what it shows: how long that took is said, half a minute at most. (Closed before that, a slow
+# phone had none: 30 Dec 2026, one run on a machine with 4 threads)
+looks_begin() {
+  local b=$SECONDS; until due; do [ $((SECONDS - b)) -gt 30 ] && { say "      none after 30 s; the control node gave its token: $($P exec kiwi-node grep -c 'watch token made' /fleet/control/audit.jsonl)"; return 1; }; sleep 1; done
+  say "      begun $((SECONDS - b)) s after the first screen"
+}
 # the overlap begins: the next look learns both, nobody opening Kiwi. Android has it run once in every 15 minutes, so two
 # may lie half an hour apart: BY_ITSELF=1 waits for that, else it is asked for at once
 learns() {
@@ -240,6 +289,28 @@ follows() {
 }
 opened() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; until_seen "Password or PIN" 40 && U edit 0 "$LOCK" && U tap Unlock; }
 opens() { opened && until_seen "Setup steps" 40 && U shot rotate-after && ! U has certificate; }
+# renamed: the control page gets another name (the owner's phone stood outside for good, 30 Dec 2026)
+kept_page() { adb shell run-as $PKG cat files/controller.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'; }
+page_is() { local b=$SECONDS; until [ "$(kept_page)" = "https://$1" ]; do [ $((SECONDS - b)) -gt "${2:-60}" ] && { say "      kept: $(kept_page)"; return 1; }; sleep 2; done; say "      at its new name after $((SECONDS - b)) s"; }
+was_off() { closed && renamed_to control.papaya.home control.papaya.home && opened && until_seen "Setup steps" 60 && page_is control.papaya.home 5; }
+# Kiwi's look may come while the control node cannot say its page's address (its store closed, or just opened: found on 30 Dec 2026, when one run in five
+# missed it): nothing is lost by that, and the next look goes along. Android has it come within 15 minutes
+goes_along() {
+  closed && LATER=1 renamed_to "page.papaya.home control.papaya.home" page.papaya.home control.papaya.home && look_now || return 1
+  sleep 20; [ "$(kept_page)" = https://control.papaya.home ] && due || { say "      after a look at a closed control node: $(kept_page), $(due && echo still || echo no longer) looking"; return 1; }
+  net login >/dev/null && named page.papaya.home && look_now && page_is page.papaya.home
+}
+finds_it() { closed && renamed_to control.papaya.home control.papaya.home && look_now && page_is control.papaya.home; }
+nowhere() { closed && renamed_to "control.papaya.home other.papaya.home" other.papaya.home && opened && until_seen "address is not known any more" 60 && U shot address-gone && U has "Join as controller again"; }
+# typed by hand then: another machine of the network at the address, or none, is refused and changes nothing; the right one is taken, and a person unlocks as ever
+typed_by_hand() {
+  U tap "Type the new address"; sleep 2; U has "Use it" && U has Cancel || { say "      the question has no buttons"; return 1; }; U shot address-asked
+  typed -1 nowhere.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap "Use it"; until_seen "does not answer there" 40 || return 1
+  [ "$(kept_page)" = https://control.papaya.home ] || { say "      a wrong one was kept: $(kept_page)"; return 1; }
+  typed -1 other.papaya.home || return 1; adb shell input keyevent 4; sleep 1; U tap "Use it"; page_is other.papaya.home 40 || return 1
+  U has "Password or PIN" || { say "      Kiwi is not locked any more"; return 1; }
+  U edit 0 "$LOCK"; U tap Unlock; until_seen "Setup steps" 60
+}
 # a master's WireGuard key, rotated by the control node's own jobs: the first master alone, so nothing takes over; Kiwi out
 # of sight with its VPN on
 announced() {
@@ -254,6 +325,18 @@ switched() {
   net wireguard switch || { say "HARNESS the control node did not switch the master's key"; return 1; }; until_new || return 1
   local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt "$1" ] && return 1; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after the switch"
+}
+# every master silent and the control node just started, its store closed: it knows no device then, and Kiwi must not take that for a removed phone. Then
+# the store open and the phone really gone: now Kiwi has to say it, or the first half proved nothing
+closed_store_vpn() {
+  local m b
+  kiwi_opens; sleep 4; U has "Password or PIN" && { U edit 0 "$LOCK"; U tap Unlock; sleep 6; }
+  # (the VPN's page may be open still, and its title is no entry of the menu)
+  U tap Overview -1; sleep 2; menu VPN; for m in a b; do $P exec kiwi-$m ip link set wg0 down; done; net ask POST /api/store/close '{}' >/dev/null
+  until_seen "No master answers" 260 || { say "      the masters' silence is not said"; return 1; }
+  b=$SECONDS; while [ $((SECONDS - b)) -lt 130 ]; do U has "Removed from the VPN" && { say "      removed, says Kiwi of a closed store"; return 1; }; sleep 5; done
+  U shot vpn-store-closed; net login >/dev/null; rm -f "$W/io/device.json" 2>/dev/null || $P exec kiwi-node rm -f /io/device.json
+  b=$SECONDS; until_seen "Removed from the VPN" 150 || { say "HARNESS a phone really removed is not said either"; return 1; }; say "      really removed: said after $((SECONDS - b)) s"
 }
 # away from home the only master takes a new key before the phone heard of it: the VPN leads nowhere, and nothing out there can
 # tell it. Coming home with Kiwi open and waiting, it reaches the control node over the Wi-Fi, past that VPN, and follows.
@@ -304,6 +387,71 @@ machine_menu() {
   U tap Cancel; sleep 1
 }
 
+# Logins… on a machine's Services shows them there, twice, each password behind its Show (the button did nothing until 30 Dec 2026)
+machine_logins() {
+  # (the service has the same name above, among what can be opened: its note is only in the list of logins)
+  local note="asks for the password only" what="Showing them is logged"
+  U tap Machines; sleep 4; U tap cobbler; sleep 4; U tap Services 0; sleep 3
+  # kiwi-server 2.452: a page of their own, each password asked for by its button, shown once
+  if ! U has "$what"; then
+    reach "Logins…" && until_seen "Show password" 20 || { say "      Logins… shows none"; return 1; }
+    U tap "Show password" && until_seen "Copy" 15 && U has "cobbler: DNS server (Pi-hole)" || { say "      Show password shows none"; return 1; }
+    U tap Close; sleep 2; ! U has "Copy" && U has "Show password" || { say "      the password stays"; return 1; }
+    adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+  fi
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… shows none"; return 1; }
+  U has "••••••••" || { say "      a password is not hidden"; return 1; }
+  U tap Show; sleep 1; ! U has "••••••••" || { say "      Show does not show it"; return 1; }
+  U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
+  reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
+  adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+}
+
+# + → Smartphone NAME [controller], as a person adds one; what is given is shown once
+adds() {
+  U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; U tap Smartphone; until_seen "Small letters" 30 || return 1
+  typed 0 "$1" || return 1; adb shell input keyevent 4; sleep 1
+  [ -z "$2" ] || { U tap "This device may manage"; sleep 1; }
+  # (kiwi-server 2.453 asks whose it is, once anybody was named in the network: then it has to be asked, and ben is a tap away)
+  # (a list where the network has the accounts app, a field with the names used so far where it has none)
+  if [ -n "$WHOSE" ]; then
+    U is ben || { U has "Choose…" && U tap "Choose…"; } || { U is Nobody && U tap Nobody; }; sleep 1; U is ben && U tap ben || { say "      ben is not offered as its person"; return 1; }; sleep 1
+  fi
+  U shot "add-$1"; reach Add -1; until_seen "Shown once" 60 || return 1; U shot "add-$1-given"
+}
+# whether the control node has this person at the device, or the controller, called so
+whose() { net ask GET "$1" | sed '1s/^[0-9]* //' | python3 -c 'import json,sys
+def rows(x): return [x] * ("name" in x) + [r for v in x.values() for r in rows(v)] if isinstance(x, dict) else [r for v in x for r in rows(v)] if isinstance(x, list) else []
+r = [x for x in rows(json.load(sys.stdin)) if x["name"] == sys.argv[1]]; print("      whose it is:", sys.argv[1], [x.get("person") for x in r]); sys.exit(not any(x.get("person") == "ben" for x in r))' "$2" | tee -a "$W/report.txt"; return "${PIPESTATUS[2]}"; }
+adds_phone() {
+  adds annas-phone && U has "Waiting for annas-phone on the VPN" || return 1
+  [ -z "$WHOSE" ] || whose /api/devices annas-phone || return 1
+  on_master annas-phone || { say "      the master does not let annas-phone in"; return 1; }
+  other_phone annas-phone || { say "HARNESS annas-phone's config does not lead to the master"; return 1; }
+  until_seen "annas-phone is on the VPN" 90 || return 1; U shot add-there; reach Close -1; sleep 3; ! U has "Shown once"
+}
+adds_controller() {
+  adds bens-phone controller && U has "Join as controller, and scan this" || return 1
+  on_master bens-phone-join || { say "      the master does not let bens-phone-join in"; return 1; }
+  reach Close -1; sleep 3; ! U has "Shown once"
+}
+# a phone that has nothing but its one QR code, somewhere else: the control node is reached through the one-time place only
+one_code() {
+  local e=0
+  local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true, "person": "ben"}' | grep -oE 'join=[^" ]+' | head -1)
+  case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN: $(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | tr -d "\n" | cut -c1-160)"; return 1;; esac
+  say "      the one-time place: $($P exec kiwi-node grep -E "^(Address|DNS|AllowedIPs|Endpoint)" /fleet/secrets/devices/evas-phone-join.conf | tr '\n' ' ')"
+  adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; say "      asked at the master: $($P exec kiwi-a tail -200 /dns | grep -c "query.*control.papaya.home") times; its peers: $($P exec kiwi-a wg show wg0 latest-handshakes | awk '{print ($2 > 0) ? "met" : "never"}' | tr "\n" " ")"; return 1; }
+  [ -z "$WHOSE" ] || whose /api/controllers evas-phone || e=1
+  U shot one-code; local b=$SECONDS
+  through || { say "      in, and nothing goes through its VPN"; e=1; }
+  on_master evas-phone || { say "      the master does not have its own place"; e=1; }
+  while on_master evas-phone-join; do [ $((SECONDS - b)) -gt 240 ] && { say "      its one-time place is still there after $((SECONDS - b)) s"; e=1; break; }; sleep 5; done
+  say "      the one-time place looked for until $((SECONDS - b)) s after the join"
+  through || { say "      nothing goes through its VPN once the one-time place is gone"; e=1; }
+  home; return $e
+}
+
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
 new_recovery_key() {
   menu Controllers; reach "New…"; sleep 2; reach "Show the new recovery key"; sleep 2
@@ -312,6 +460,64 @@ new_recovery_key() {
   adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
   typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; reach "Replace key" -1
   until_seen "opens with the new recovery key" 40 && U shot recovery-new-done
+}
+# the network password and the recovery key both lost: this phone asks for new ones and sets them. Its 24 hours pass by a clock of their own (start.py)
+reset_asks() {
+  U has "Ask for new ones…" || { menu Controllers; reach "Ask…"; until_seen "Ask for new ones…" 30 || return 1; }
+  U shot reset-ask; U tap "Ask for new ones…"; sleep 1; net reset | grep -q "^none" || { say "      asked before the question was answered"; return 1; }
+  U tap Yes; until_seen "This phone asked for new ones" 30 && net reset | tee -a "$W/report.txt" | grep -q "^waiting" && U shot reset-waits
+}
+reset_stopped() {
+  # (a controller that has been an admin's for less than 7 days cannot end the wait)
+  net reset confirm >/dev/null 2>&1 && { say "      a new controller confirmed it"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
+}
+# with the store closed nobody has a password to open it: asking works all the same, by the phone's own key, and leaves it closed
+reset_closed() {
+  net ask POST /api/store/close '{}' >/dev/null; until_seen "This phone sends its key to open it" 90 || return 1
+  U shot reset-closed; reset_asks || return 1; store_closed || { say "      asking opened the store"; return 1; }
+  net reset stop | grep -q "^none" && until_seen "Ask for new ones…" 90
+}
+store_closed() { net ask GET /healthz | grep -q '"locked": *true'; }
+# another admin's controller of long standing confirms it: ready at once
+reset_confirmed() {
+  echo 950400 > "$W/io/ahead"; sleep 3; reset_asks || return 1; U has "Ready. Set both" && return 1
+  net reset confirm | grep -q "^ready" || { say "      not confirmed: $(net reset confirm 2>&1 | tail -1)"; return 1; }
+  until_seen "Ready. Set both anew now" 90 && net reset stop | grep -q "^none"
+}
+reset_waited() { reset_asks || return 1; sleep 65; U has "Ready. Set both" && { say "      ready without waiting"; return 1; }; echo 86460 > "$W/io/ahead"; until_seen "Ready. Set both anew now" 150; }
+reset_sets() {
+  U tap "Show the new recovery key"; sleep 2; RECOVERY=$(U ls | grep -oE "AGE-SECRET-KEY-[A-Z0-9 -]+" | head -1 | tr -d ' '); [ -n "$RECOVERY" ] || return 1; echo "::add-mask::$RECOVERY"
+  OLDPW=$PW; PW=$(openssl rand -hex 8); echo "::add-mask::$PW"
+  adb shell input swipe 540 1450 540 450 300; adb shell input swipe 540 1450 540 450 300; sleep 1
+  typed 0 "${RECOVERY: -8}" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$PW" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1
+  store_closed || { say "      the store is open already: this says nothing about a closed one"; return 1; }
+  reach "Set both" -1; until_seen "are in place" 90 && U shot reset-done && { ! store_closed || { say "      both are set, and the store is still closed"; return 1; }; }
+}
+# (`net` logs in with $PW, the container's own copy of it: given anew)
+old_refused() {
+  PW=$OLDPW net login 2>/dev/null | grep -q '/login' || { say "      the old password still opens the control page"; return 1; }
+  net recover /io/recovery.key "$(openssl rand -hex 8)" >/dev/null && { say "      the old recovery key still counts"; return 1; }
+  net login | grep -q '/login' && { say "      the new password does not open it"; return 1; }
+  PW2=$(openssl rand -hex 8); echo "::add-mask::$PW2"; net recover "$RECOVERY" "$PW2" >/dev/null || { say "      the new recovery key does not count"; return 1; }
+  U tap Close; sleep 2; U tap Overview -1; until_seen "Setup steps" 40
+}
+# the control node itself is what waits at boot: Kiwi sends its LUKS password from the kit it keeps, on the Wi-Fi, and to that machine's own key only
+kit_fetched() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do grep -q "unlock kit fetched" "$W/fleet/control/audit.jsonl" 2>/dev/null || $P exec kiwi-node grep -q "unlock kit fetched" /fleet/control/audit.jsonl && return 0; sleep 5; done; return 1; }
+control_waits() { closed && $P stop -t 1 kiwi-node >/dev/null && opened && until_seen "papaya" 90 && until_seen "Unlock disk" 60; }
+unlocked_there() {
+  boot_waits || return 1
+  control_waits || { say "      Kiwi does not say that it waits"; return 1; }
+  U shot kit-waits; [ -z "$($P exec kiwi-boot cat /asked 2>/dev/null)" ] || { say "      asked before anybody pressed Unlock disk"; return 1; }
+  U tap "Unlock disk" -1; local b=$SECONDS; until $P exec kiwi-boot test -e /opened; do [ $((SECONDS - b)) -gt 40 ] && { say "      not opened: $($P exec kiwi-boot cat /asked 2>&1 | tail -1)"; return 1; }; sleep 1; done
+  say "      opened $((SECONDS - b)) s after the tap, by the command '$($P exec kiwi-boot cat /asked)'"; until_seen "Opened" 30; U shot kit-opened; return 0
+}
+kit_back() { node $NEW && net login >/dev/null && until_seen "Setup steps" 90; }
+# another machine at that address: its key is not the one on record, and it gets nothing
+another_key() {
+  $P exec kiwi-boot sh -c 'rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null' && boot_waits || return 1
+  closed && $P stop -t 1 kiwi-node >/dev/null && opened && until_seen "another SSH host key" 90 || { say "      not said"; U has "Unlock disk" && U tap "Unlock disk" -1; sleep 8; $P exec kiwi-boot test -e /asked && return 1; until_seen "another SSH host key" 20 || return 1; }
+  U shot kit-other-key; ! $P exec kiwi-boot test -e /asked
 }
 # with the keyboard open, where a form's Save stands: seen, not judged (which field is first differs with the network's settings)
 keyboard() {
@@ -337,8 +543,8 @@ for x in sys.stdin:
 }
 forgotten_password() {
   net ask POST /api/store/close '{}' >/dev/null; U tap Overview; sleep 2
-  until_seen "Open the secret store" 60 || return 1
-  U tap "Open the secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
+  until_seen "Open secret store" 60 || return 1
+  U tap "Open secret store"; sleep 2; U tap "Forgot the password?"; sleep 2
   local new; new=$(openssl rand -hex 7); echo "::add-mask::$new"
   typed 0 "$RECOVERY" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
   U tap "Set password"; sleep 3
@@ -406,7 +612,7 @@ adb shell settings put global hide_error_dialogs 1       # the launcher of a bus
 if [[ "$2" = faults? ]]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   # ten minutes each: in two halves, so each ends well inside the job's time
   if [ "$2" = faults1 ]; then faults silent slow; else faults busy refused wrongca; fi
   ended
@@ -489,7 +695,14 @@ no_picture() {
 }
 # what any app gets to paste: the text of a new message
 box() { U ls | grep EditText | tail -1; }
-message() { adb shell am start -a android.intent.action.SENDTO -d sms:5550100 >/dev/null 2>&1; sleep 4; U has "security and privacy" && { U tap OK; sleep 3; }; adb shell input tap $(box | sed 's/^(\([0-9]*\), \([0-9]*\)).*/\1 \2/'); sleep 1; }
+# (Android's note on an old app comes when it likes, over the box: taken away until the box is free, twice in a row)
+message() {
+  local i free=0; adb shell am start -a android.intent.action.SENDTO -d sms:5550100 >/dev/null 2>&1
+  for i in $(seq 15); do
+    sleep 1; if U has "security and privacy"; then free=0; U tap OK; elif [ -n "$(box)" ]; then free=$((free + 1)); [ $free = 2 ] && break; fi
+  done
+  adb shell input tap $(box | sed 's/^(\([0-9]*\), \([0-9]*\)).*/\1 \2/'); sleep 1
+}
 pasted() { message; adb shell input keyevent 279; sleep 2; box | cut -d"'" -f2; adb shell input keyevent $(printf '67 %.0s' $(seq 150)) >/dev/null; }
 invite_copied() { menu Controllers; U tap "Add controller"; until_seen "Copy link" 30 || return 1; U tap "Copy link"; sleep 1; }
 secret_goes() {
@@ -535,7 +748,8 @@ fi
 if [ "$2" = behind ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
+  check "a machine's logins, where Logins… leads" machine_logins
   check "recent apps show nothing of Kiwi" no_picture
   check "what Kiwi copied goes as it locks" secret_goes
   check "what another app copied stays" others_stay
@@ -544,7 +758,7 @@ fi
 if [ "$2" = lock ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   check "wrong tries wait, and the right one opens" wrong_tries
   check "a fingerprint opens Kiwi" with_finger
   check "after a restart the password first, then the finger" phone_restarts
@@ -555,27 +769,83 @@ fi
 if [ "$2" = rotate ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
-  check "Kiwi looks every 15 minutes" due
+  U has "Open secret store" && store_after_update
+  check "Kiwi looks every 15 minutes" looks_begin
   check "a new CA learnt while Kiwi is closed" learns
   check "the rotation's end followed while Kiwi is closed" follows
   check "Kiwi opens after the rotation" opens
   check "a rotation missed as a whole is said, with the way back" missed
   ended
 fi
+if [ "$2" = renamed ]; then
+  JOINS_AT=control.fig.papaya.home; renamed_to $JOINS_AT $JOINS_AT || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "the page's name changed while the phone was off: unlocking is enough" was_off
+  check "a closed Kiwi goes along while the former name still answers" goes_along
+  check "a closed Kiwi finds the page where the former name is gone" finds_it
+  check "a name nobody could guess: Kiwi says that the address is not known" nowhere
+  check "typed by hand: a wrong address is refused, the right one taken" typed_by_hand
+  ended
+fi
+if [ "$2" = both-lost ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "the phone asks for a new password and recovery key" reset_asks
+  check "another controller stops it, and the phone sees that" reset_stopped
+  check "with the secret store closed it asks all the same, by its own key" reset_closed
+  check "asked again, it is ready after its 24 hours and not before" reset_waited
+  check "the phone sets both, and opens the closed store with it" reset_sets
+  check "the old ones are refused, the new ones count" old_refused
+  check "another admin confirms, and it is ready at once" reset_confirmed
+  ended
+fi
+if [ "$2" = kit ]; then
+  export BOOTPW; BOOTPW=$(openssl rand -hex 12); echo "::add-mask::$BOOTPW"; export W
+  lan_names && boot_system || { say "HARNESS no boot system"; exit 1; }
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  check "Kiwi fetches the unlock kit after its login" kit_fetched
+  check "the control node waits at boot: unlocked from the phone" unlocked_there
+  check "it is back, and Kiwi in" kit_back
+  check "another key at that address: no password sent" another_key
+  ended
+fi
+if [ "$2" = add ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
+  U has "Open secret store" && store_after_update
+  net places && page_on_vpn || harness "the control node got no place on the VPN"
+  net ask POST /api/add '{"kind": "vpn", "name": "bens-laptop", "group": "family", "person": "ben"}' | head -1 | grep -q ^200 || harness "bens-laptop was not added"
+  WHOSE=$(net ask GET /api/add | grep -o '"ben"' | head -1)
+  check "a phone added in Kiwi gets onto the VPN" adds_phone
+  check "a controller's one QR code made in Kiwi" adds_controller
+  check "away from home, a new phone joins by its one QR code" one_code "$1"
+  ended
+fi
 if [ "$2" = linked ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
   ended
 fi
+if [ "$2" = by-login ]; then
+  lan_names && node $NEW && net login >/dev/null || exit 1
+  check "a new phone uses the network, found by a name" uses "$1"
+  check "it joins by a login: a wrong password refused, the right one enough" joins_by_login
+  check "another device removes it, and the phone is out and says so" put_out
+  ended
+fi
 if [[ "$2" = rekey* ]]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
-  U has "Open the secret store" && store_after_update
+  U has "Open secret store" && store_after_update
   masters && real_master && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   check "the phone on the VPN of both masters" vpn_on
   if [ "$2" = rekey-missed ]; then
@@ -585,6 +855,7 @@ if [[ "$2" = rekey* ]]; then
   fi
   check "a master's new key heard of, out of sight" announced
   check "the new key taken by itself" switched 420
+  check "a closed store is no removed phone" closed_store_vpn
   ended
 fi
 if [ "$2" = restore ]; then

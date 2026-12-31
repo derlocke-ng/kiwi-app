@@ -24,12 +24,13 @@ import io.github.derlocke_ng.kiwi.core.ControlApi
 import io.github.derlocke_ng.kiwi.core.KiwiException
 import io.github.derlocke_ng.kiwi.core.Lookup
 import io.github.derlocke_ng.kiwi.core.Membership
+import io.github.derlocke_ng.kiwi.core.PageAddress
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
 import io.github.derlocke_ng.kiwi.core.Restart
 import io.github.derlocke_ng.kiwi.core.Watch
+import io.github.derlocke_ng.kiwi.core.replaceWith
 import io.github.derlocke_ng.kiwi.lock.KeystoreVault
-import io.github.derlocke_ng.kiwi.replaceWith
 import io.github.derlocke_ng.kiwi.vpn.KiwiVpn
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -109,6 +110,15 @@ object Watcher {
         schedule(context)
     }
 
+    /**
+     * The looks begun, whether or not there is a token yet: without one a look still follows the network's CA and the page's address, by which
+     * a phone comes back at all. Only a login can ask for a token, as the phone's key is behind Kiwi's lock. Whoever joined and put the phone
+     * away within seconds had no look until Kiwi was opened again (30 Dec 2026).
+     */
+    fun begin(context: Context) {
+        context.getSystemService(JobScheduler::class.java)?.let { every(it, ComponentName(context, WatchJob::class.java)) }
+    }
+
     /** The control page is at another address: the watch token goes along. */
     fun moved(context: Context, from: Membership, to: Membership) {
         val store = WatchStore(context)
@@ -138,6 +148,11 @@ object Watcher {
     private fun schedule(context: Context) {
         val jobs = context.getSystemService(JobScheduler::class.java) ?: return
         val service = ComponentName(context, WatchJob::class.java)
+        every(jobs, service)
+        jobs.schedule(JobInfo.Builder(NOW, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
+    }
+
+    private fun every(jobs: JobScheduler, service: ComponentName) {
         if (jobs.getPendingJob(EVERY) == null) {
             jobs.schedule(
                 JobInfo.Builder(EVERY, service)
@@ -147,31 +162,58 @@ object Watcher {
                     .build(),
             )
         }
-        jobs.schedule(JobInfo.Builder(NOW, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
     }
+
+    /** The page is silent at the address kept: looked for at the names it may have by now, and the phone goes there. An open Kiwi does that itself. */
+    private fun foundElsewhere(context: Context, phone: io.github.derlocke_ng.kiwi.core.Phone, me: Membership, lookup: Lookup): Boolean {
+        if (inFront) return false
+        val to = PageAddress.find(me, lookup) ?: return false
+        if (!phone.pageMoved(me.url, to)) return false
+        io.github.derlocke_ng.kiwi.PageMoved.keep(context, me, to)
+        return true
+    }
+
+    /** The same look, at the page's new address: once, whatever is there. */
+    private fun again(context: Context) {
+        if (!moving) try {
+            moving = true
+            look(context)
+        } finally {
+            moving = false
+        }
+    }
+
+    @Volatile
+    private var moving = false
+
+    /** The phone's own way to an address, but in a test. */
+    @Volatile
+    internal var names: (String) -> Array<java.net.InetAddress> = java.net.InetAddress::getAllByName
 
     /** One look: which machines wait, a note for each new wait, the notes of waits that ended taken away. Blocks. */
     internal fun look(context: Context) {
         val store = WatchStore(context)
-        val (url, token) = store.read() ?: return
+        val kept = store.read()
         val phone = io.github.derlocke_ng.kiwi.lock.phoneOf(context)
-        val membership = phone.membership()
-        // (what cannot be read at this moment is no phone that left its network)
-        if (membership == null && phone.unread()) return
-        if (membership == null || membership.url != url) {
+        // (what cannot be read at this moment is no phone that left its network, nor one that could be read again a moment later)
+        val membership = phone.membership() ?: if (phone.unread()) return else phone.membership()
+        if (membership == null || kept != null && membership.url != kept.first) {
             forget(context)
             return
         }
-        val lookup = Lookup(servers = { dnsServers(context) })
+        val url = membership.url
+        val lookup = Lookup(own = { names(it) }, servers = { dnsServers(context) })
         lookup.beside.sockets = LanSockets(context, lookup.beside)
         val host = runCatching { java.net.URI(url).host }.getOrNull()
         if (host != null) {
             val lan = context.getSharedPreferences("control-lan", Context.MODE_PRIVATE).getString(url, "").orEmpty()
             lookup.beside.set(host, lan.split(',').filter { it.isNotBlank() })
         }
-        val api = ControlApi(url, membership.caPem, token, lookup, pin = membership.pinBytes)
+        val api = ControlApi(url, membership.caPem, kept?.second, lookup, pin = membership.pinBytes)
         // asked with little patience first: a control node that is down costs no long waits
         if (!api.answers()) {
+            // the page may have another name by now, and the one kept here be gone (the owner's phone stood outside, 30 Dec 2026)
+            if (foundElsewhere(context, phone, membership, lookup)) return again(context)
             lookAtBoots(context, (context.applicationContext as? KiwiApplication)?.vpn)
             return
         }
@@ -186,11 +228,25 @@ object Watcher {
                 }
             }
         }
+        // the page's address, heard while the one before still answers: whoever does not open Kiwi for weeks is not left behind
+        if (!inFront) {
+            val me = phone.membership()?.takeIf { it.url == url } ?: return
+            PageAddress.heard(me, lookup)?.let { to ->
+                if (phone.pageMoved(url, to) && to.url != url) {
+                    io.github.derlocke_ng.kiwi.PageMoved.keep(context, me, to)
+                    return again(context)
+                }
+            }
+        }
+        // who waits is told to a token only
+        if (kept == null) return
         // this phone's VPN by its device name: a master's key rotation followed while Kiwi is closed (backlog 33)
         val vpn = (context.applicationContext as? KiwiApplication)?.vpn
         val looked = try {
             Watch.look(api, vpn?.let { runBlocking { it.deviceName() } }.orEmpty())
         } catch (e: KiwiException) {
+            // (another certificate: the address leads to another machine of the network since)
+            if (e.problem == Problem.NotTrusted && foundElsewhere(context, phone, membership, lookup)) return again(context)
             if (e.problem !in setOf(Problem.NoAnswer, Problem.NoName, Problem.BlankAddress)) throw e
             lookAtBoots(context, vpn)
             return

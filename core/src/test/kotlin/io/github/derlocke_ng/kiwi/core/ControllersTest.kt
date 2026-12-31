@@ -29,7 +29,7 @@ class ControllersTest {
             assertEquals(listOf(false, false, true, false), rows.map { it.me })
             assertEquals(listOf(false, false, false, true), rows.map { it.removable })
 
-            val after = Controllers.remove(api, "laptop")
+            val after = Controllers.remove(api, "laptop").rows
             assertEquals(listOf("control", "recovery", "phone"), after.map { it.name })
             assertFalse("laptop" in node.controllers)
             node.rotation = null
@@ -42,6 +42,48 @@ class ControllersTest {
             assertEquals(Problem.Refused, problem { Controllers.remove(api, "gone") }.problem)
             assertEquals(Problem.BadName, problem { Controllers.remove(api, "../x") }.problem)
         }
+    }
+
+    @Test
+    fun `whoever is no admin sees their own, and what a removed one leaves behind is said`() {
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.controllers["pixel-9"] = AgeKey.new().public
+            node.tokens["t"] = "pixel"
+            val api = ControlApi(node.url, node.ca.pem, token = "t")
+            assertFalse(Controllers.read(api).own)
+            node.controllersOwn = true
+            assertEquals(true to listOf("pixel", "pixel-9"), Controllers.read(api).let { it.own to it.rows.map { r -> r.name } })
+            node.removeWarning = "Its key is still in node1's boot system."
+            val gone = Controllers.remove(api, "pixel-9")
+            assertEquals(listOf("pixel") to "Its key is still in node1's boot system.", gone.rows.map { it.name } to gone.warning)
+            // an older control node does not say it later; a newer one says it until it is out
+            assertEquals(null, Controllers.read(api).left)
+            node.keysLeft = """[{"controller": "pixel-9", "machines": ["node1", "node2"]}]"""
+            assertEquals(listOf(KeyLeft("pixel-9", listOf("node1", "node2"))), Controllers.read(api).left)
+            node.keysLeft = "[]"
+            assertEquals(emptyList<KeyLeft>(), Controllers.read(api).left)
+        }
+    }
+
+    @Test
+    fun `a refusal in words is no ended login, and only the control node's words are for people`() {
+        FakeControlNode().use { node ->
+            node.controllers["pixel"] = AgeKey.new().public
+            node.controllers["pixel-9"] = AgeKey.new().public
+            node.tokens["t"] = "pixel"
+            val api = ControlApi(node.url, node.ca.pem, token = "t")
+            fun refused(answer: String): KiwiException {
+                node.removeRefused = answer
+                return assertThrows(KiwiException::class.java) { Controllers.remove(api, "pixel-9") }
+            }
+            val said = refused("""{"error": "pixel-9 joined with an invite."}""")
+            assertEquals(Problem.Refused to "pixel-9 joined with an invite.", said.problem to said.words)
+            assertEquals(Problem.AdminOnly to null, refused("""{"error": "role", "needs": "admin"}""").let { it.problem to it.words })
+            assertEquals(Problem.LoggedOut, refused("""{"error": "refused"}""").problem)
+        }
+        // what a connection says is for Details, never for a line
+        assertEquals(null, KiwiException(Problem.NoAnswer, java.io.IOException("Connection reset")).words)
     }
 
     @Test
