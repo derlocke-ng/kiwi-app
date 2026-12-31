@@ -689,7 +689,7 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
-    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?) {
+    fun add(kind: String, name: String, group: String, manage: Boolean, everything: Boolean, person: String?, account: Map<String, String> = emptyMap()) {
         val now = session as? Session.In ?: return
         if (adding) return
         adding = true
@@ -698,11 +698,18 @@ class SessionViewModel @JvmOverloads constructor(
             try {
                 // (without a master there is no VPN to put it on, and nothing to wait for on it)
                 val vpn = addChoices.value?.vpn != false
-                val got = io { Add.add(now.api, kind, name, group, manage, everything, person, vpn) }
+                val got = io { Add.add(now.api, kind, name, group, manage, everything, person, vpn, account) }
                 if (stillIn(now)) {
                     added = got
                     addedName = if (vpn) name else ""
                     if (got.link.isNotEmpty() || got.invite.isNotEmpty()) invited()
+                }
+            } catch (e: io.github.derlocke_ng.kiwi.core.AccountMade) {
+                // its reset link is given this once: it stays until this Add is through, whatever comes after
+                if (stillIn(now)) {
+                    accountMade = e
+                    addChoices = addChoices.copy(value = addChoices.value?.with(e.person))
+                    addProblem = Problem.Refused to e.said
                 }
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) addProblem = e.told() to e.detail
@@ -712,9 +719,14 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The account was made and the device was not: whose the next try is, and the link that sets its password. */
+    var accountMade: io.github.derlocke_ng.kiwi.core.AccountMade? by mutableStateOf(null)
+        private set
+
     /** What Add gave is seen: it goes (a code or a config is shown once). */
     fun addedSeen() {
         added = null
+        accountMade = null
         stopOnVpn()
     }
 
@@ -4756,6 +4768,7 @@ class SessionViewModel @JvmOverloads constructor(
         steps = emptyList()
         addChoices = Shown()
         added = null
+        accountMade = null
         invites = Shown()
         movesRead?.cancel()
         moves = null

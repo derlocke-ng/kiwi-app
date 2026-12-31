@@ -325,7 +325,7 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
     // once, out of screenshots and kept in no place, instead of the page that puts it into itself
     val secret = p.s("secret").takeIf { it.startsWith("/api/") }
     val hands = if (secret == null) hands else hands.copy(has = { true }, doIt = { _, _, _ -> hands.doIt(SECRET + secret, emptyList(), null) })
-    val rows = p.objs("rows").filter { rowShown(it, hands) }
+    val rows = p.objs("rows").filter { r -> rowShown(r, hands) && (sheet == null || r.o("field")?.let(sheet::shows) != false) }
     if (rows.isEmpty() || (fold && folded)) return@Column
     BoxedList {
         rows.forEachIndexed { i, r ->
@@ -753,6 +753,16 @@ internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, St
 internal class SheetState(val values: SnapshotStateMap<String, String>, val was: Map<String, String>, val multi: SnapshotStateMap<String, Set<String>>, val clear: SnapshotStateMap<String, Boolean>) {
     val changed: Int get() = values.count { (k, v) -> was[k] != v } + clear.count { it.value }
 
+    /** Whether [f] is asked now: a new account's fields only while *New account…* is chosen, its role only for a controller (kiwi-server 2.454, `when`). */
+    fun shows(f: JsonObject): Boolean = when (f.s("when")) {
+        "new_account" -> values["person"] == io.github.derlocke_ng.kiwi.core.PersonField.NEW
+        "new_controller" -> values["person"] == io.github.derlocke_ng.kiwi.core.PersonField.NEW && values["manage"].let { it == null || it == "yes" }
+        else -> true
+    }
+
+    /** Something that has to be said is not said yet: the page's browser does not send it either. */
+    fun lacks(fields: List<JsonObject>): Boolean = fields.any { it.b("required") && shows(it) && values[it.s("name")].isNullOrBlank() }
+
     /** The switch [f] turned. One that goes `with` another is on whenever that one is, and one it `ties` comes on with it (ui.tied): as on the page. */
     fun turn(f: JsonObject, on: Boolean) {
         val with = f.s("with")
@@ -793,7 +803,7 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
         }
     }
     val typed = {
-        fields.flatMap { f ->
+        fields.filter(state::shows).flatMap { f ->
             val name = f.s("post").ifEmpty { "f:" + f.s("name") }
             val v = state.values[f.s("name")].orEmpty()
             when (f.s("kind")) {
@@ -811,7 +821,8 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             if (state.changed > 0) stringResource(R.string.sheet_changed, state.changed) else p.s("note"),
             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        p.objs("buttons").forEach { b -> AdwButton(b, hands, typed = { typed() + ("then" to if (b.s("do").startsWith("settings-apply")) "apply" else "") }) }
+        val ready = if (state.lacks(fields)) hands.copy(busy = true) else hands
+        p.objs("buttons").forEach { b -> AdwButton(b, ready, typed = { typed() + ("then" to if (b.s("do").startsWith("settings-apply")) "apply" else "") }) }
     }
 }
 

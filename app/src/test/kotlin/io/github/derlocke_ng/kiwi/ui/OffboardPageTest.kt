@@ -187,4 +187,18 @@ class OffboardPageTest {
         compose.onAllNodesWithText("Service secrets").assertCountEquals(1)
         compose.onAllNodesWithText("Rotate").onFirst().assertExists()
     }
+
+    /** Add controller, the page's own form (kiwi-server 2.454): a new account's fields only while one is chosen, and never sent empty. */
+    @Test
+    fun `the page's Add controller asks for a new account only when one is chosen`() {
+        show("add_controller")
+        compose.onAllNodesWithText("Account name").assertCountEquals(0)
+        compose.onNodeWithText("Make invite").performScrollTo().performClick()
+        assertEquals(mapOf("person" to "anna", "then" to ""), sent.last().second)
+        choose("Person", "New account…")
+        compose.onNodeWithText("Account name").assertExists()
+        compose.onNodeWithText("Role").assertExists()
+        compose.onNodeWithText("Make invite").performScrollTo().performClick()
+        assertEquals("nothing goes without its name and role", 1, sent.size)
+    }
 }

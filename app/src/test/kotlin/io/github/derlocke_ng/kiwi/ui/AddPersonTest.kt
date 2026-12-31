@@ -33,13 +33,14 @@ class AddPersonTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val accounts = mutableListOf<Map<String, String>>()
     private val sent = mutableListOf<Triple<Boolean, String?, String>>()
     private val device = PersonField("Person", "Offboard… removes the device with this person.", false, "", listOf("" to "Nobody", "anna" to "anna (Anna Berg)", "bert" to "bert"))
     private val controller = PersonField("Person", "", true, "", listOf("" to "Choose…", "anna" to "anna", "*" to "Shared: whoever is logged in"))
 
     private fun show(device: PersonField?, controller: PersonField?, asController: Boolean = false, groups: List<AddGroup> = listOf(AddGroup("admins", "", true, false), AddGroup("family", "", false, true)), vpn: Boolean = true, kind: String = "phone") {
         val c = AddChoices(listOf(AddKind("phone", "Smartphone", "")), emptyList(), groups, if (vpn) "family" else "", vpn, device, controller)
-        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person -> sent += Triple(manage, person, group) }, {}, startKind = kind) }
+        compose.setContent { AddScreen(Shown(value = c), null, false, null, asController, {}, { _, _, group, manage, _, person, account -> sent += Triple(manage, person, group); accounts += account }, {}, startKind = kind) }
         compose.onNode(hasText("Name", substring = true) and hasSetTextAction()).performTextInput("annas-phone")
     }
 
@@ -62,6 +63,31 @@ class AddPersonTest {
         compose.onNode(isToggleable()).performScrollTo().performClick()
         add.performScrollTo().performClick()
         assertEquals("back in the usual group", Triple(false, "anna", "family"), sent.last())
+    }
+
+    /** kiwi-server 2.454: an account made with the device, its role asked right under the switch, and only for a controller. */
+    @Test
+    fun `New account opens its fields, and a controller's asks the role`() {
+        val name = io.github.derlocke_ng.kiwi.core.AccountField("new_account", "Account name", "", "carla", true, pattern = "[a-z][a-z0-9_-]{1,31}")
+        val shown = io.github.derlocke_ng.kiwi.core.AccountField("display", "Display name", "Leave Display name empty to use the account name.", "Carla Berg", false)
+        val role = io.github.derlocke_ng.kiwi.core.AccountField("role", "Role", "", "", true, listOf("" to "Pick one…", "viewer" to "Viewer", "admin" to "Admin"), ofController = true)
+        val plus = "+" to "New account…"
+        show(device.copy(choices = device.choices + plus, account = listOf(name, shown, role)), controller.copy(choices = controller.choices + plus, account = listOf(name, shown, role)))
+        compose.onAllNodesWithText("Account name").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        compose.onNodeWithText("Nobody").performScrollTo().performClick()
+        compose.onAllNodesWithText("New account…").onLast().performClick()
+        add.performScrollTo().assertIsNotEnabled()
+        compose.onNode(hasText("Account name") and hasSetTextAction()).performScrollTo().performTextInput("carla")
+        compose.onAllNodesWithText("Role").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(Triple(false, "+", "family"), sent.last())
+        assertEquals(mapOf("new_account" to "carla", "display" to ""), accounts.last())
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        add.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Pick one…").performScrollTo().performClick()
+        compose.onAllNodesWithText("Viewer").onLast().performClick()
+        add.performScrollTo().assertIsEnabled().performClick()
+        assertEquals(mapOf("new_account" to "carla", "display" to "", "role" to "viewer"), accounts.last())
     }
 
     @Test

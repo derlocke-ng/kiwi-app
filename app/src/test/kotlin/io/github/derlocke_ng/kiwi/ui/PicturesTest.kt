@@ -872,10 +872,10 @@ class PicturesTest {
     )
 
     @Test
-    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}) }
+    fun add() = picture("add") { AddScreen(Shown(value = addChoices), null, false, null, false, {}, { _, _, _, _, _, _, _ -> }, {}) }
 
     @Test
-    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}) }
+    fun addController() = picture("add-controller") { AddScreen(Shown(value = addChoices), null, false, null, true, {}, { _, _, _, _, _, _, _ -> }, {}) }
 
     private val annas = listOf("anna" to "anna (Anna Berg)", "bert" to "bert (Bert)", "carla" to "carla (Carla)")
 
@@ -887,10 +887,43 @@ class PicturesTest {
     )
 
     @Test
-    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+    fun addPerson() = picture("add-person", dark = true) { AddScreen(Shown(value = people), null, false, null, false, {}, { _, _, _, _, _, _, _ -> }, {}, startKind = "phone") }
 
     @Test
-    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+    fun addPersonController() = picture("add-person-controller", dark = true) { AddScreen(Shown(value = people), null, false, null, true, {}, { _, _, _, _, _, _, _ -> }, {}, startKind = "phone") }
+
+    /** An account made with the device (kiwi-server 2.454), from the control node's own answer. */
+    private fun newAccount(name: String, controller: Boolean, made: io.github.derlocke_ng.kiwi.core.AccountMade? = null) = picture(name, dark = true) {
+        val said = javaClass.getResource("/answers/add-new-account.json")!!.readText()
+        val c = io.github.derlocke_ng.kiwi.core.Add.choicesOf(kotlinx.serialization.json.Json.parseToJsonElement(said) as kotlinx.serialization.json.JsonObject)
+        val chosen = if (made != null) c.with(made.person) else c.copy(device = c.device?.copy(default = "+"), controller = c.controller?.copy(default = "+"))
+        AddScreen(
+            Shown(value = chosen), null, false, made?.let { io.github.derlocke_ng.kiwi.core.Problem.Refused to it.said }, controller, {}, { _, _, _, _, _, _, _ -> }, {},
+            startKind = "phone", made = made,
+        )
+    }
+
+    @Test
+    fun addNewAccount() = newAccount("add-new-account", controller = false)
+
+    @Test
+    fun addNewAccountController() = newAccount("add-new-account-controller", controller = true)
+
+    @Test
+    fun addAccountMade() = newAccount(
+        "add-account-made", controller = true,
+        made = io.github.derlocke_ng.kiwi.core.AccountMade("The account carla was created. A device called carlas-phone exists already.", "carla", "https://id.net.home/ui/reset?token=made-up"),
+    )
+
+    @Test
+    fun addGivenAccount() = picture("add-given-account", dark = true) {
+        Given(
+            io.github.derlocke_ng.kiwi.core.Added(
+                "https://control.net.home/#join=made-up&as=carlas-phone", 1795000900L, "", "", "", false, person = "carla", resetLink = "https://id.net.home/ui/reset?token=made-up",
+            ),
+            {},
+        )
+    }
 
     private val machineForm = AddMachineForm(
         listOf(
@@ -924,7 +957,7 @@ class PicturesTest {
         DesktopScreen(
             "annas-laptop",
             Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "all", true, "", "", "", "home", true, "", "network", listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
-            emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
+            emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _, _ -> }, {}, {}, {},
             computer = Computer("annas-laptop", "on", 1795000000L, "Fedora 43", "0.9", true, ""),
             onOrder = {}, onRemove = {}, firstTab = 1,
         )
@@ -933,7 +966,7 @@ class PicturesTest {
     @Test
     fun desktopOverview() = picture("desktop-overview") {
         DesktopScreen(
-            "annas-laptop", null, emptyMap(), MediaInfo("ready", 2_400_000_000, "iso", "annas-laptop.iso", "ab"), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
+            "annas-laptop", null, emptyMap(), MediaInfo("ready", 2_400_000_000, "iso", "annas-laptop.iso", "ab"), null, false, {}, { _, _, _, _, _, _, _ -> }, {}, {}, {},
             computer = Computer("annas-laptop", "on", 1795000000L, "Fedora 43", "0.9", true, ""),
             onOrder = {}, onRemove = {},
         )

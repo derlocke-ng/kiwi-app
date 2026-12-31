@@ -1078,6 +1078,8 @@
     <string name="add_group">Group</string>
     <string name="add_controller">Controller</string>
     <string name="add_controller_what">This device may manage your network.</string>
+    <string name="add_reset">%1$s\'s reset link</string>
+    <string name="add_reset_what">It sets their password or a passkey. Shown only now.</string>
     <string name="add_controller_only">No VPN yet: a phone joins on your Wi-Fi, as a controller.</string>
     <string name="add_controller_needs">No group opens the admin services.</string>
     <string name="add_traffic">VPN traffic</string>
