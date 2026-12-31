@@ -10,6 +10,7 @@ import io.github.derlocke_ng.kiwi.core.FakeVault
 import io.github.derlocke_ng.kiwi.core.Lock
 import io.github.derlocke_ng.kiwi.core.Phone
 import io.github.derlocke_ng.kiwi.core.Problem
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +31,12 @@ import kotlin.concurrent.thread
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class SessionViewModelTest {
     private val app: KiwiApplication = ApplicationProvider.getApplicationContext()
+
+    /** Whether Kiwi is on the screen is one for the whole process: the next test's background looks run only where it is not. */
+    @After
+    fun putAway() {
+        io.github.derlocke_ng.kiwi.unlock.Watcher.inFront = false
+    }
 
     /** Waits for what goes on beside the screen's thread; the waits Kiwi makes itself pass at once. */
     private fun until(what: String, there: () -> Boolean) {
