@@ -625,7 +625,9 @@ cut_off_meanwhile() {
 wrong_key() { local k; k=$($P exec kiwi-node python3 -c "from kiwiserver import store; print(store.keygen(open('/io/recovery.key').read().startswith('AGE-SECRET-KEY-PQ'))[0])"); echo "::add-mask::$k" >&2; echo "$k"; }
 # the recovery key: the last field of the form, folded away again once one is in
 key_typed() { adb shell input swipe 540 1450 540 450 300; sleep 1; U tap "$1" -1; sleep 1; typed -1 "$2" || return 1; adb shell input keyevent 4; sleep 1; }
-# ("[at the top]": the form's first fields may be off the screen)
+# (the whole word only: "Next" is in "Nextcloud" too, one of the examples in this form)
+next_page() { local i; for i in 1 2 3 4; do U is Next && { U tap Next; return; }; adb shell input swipe 540 1450 540 450 300; sleep 1; done; say "      no Next on the screen"; return 1; }
+# (the form's first fields may be off the screen)
 to_top() { adb shell input swipe 540 700 540 1700 300; sleep 1; }
 # from the offsite storage, over SFTP (its host key compared with the storage's own) or WebDAV: a wrong password of the storage and a wrong
 # recovery key are told apart, then the right ones, and the phone without any network in the middle
@@ -634,7 +636,7 @@ restore_offsite() {
   at_first_machine "$1" || return 1
   U tap "Offsite storage"; until_seen "Offsite URL" 30 || return 1
   local i=0 what; for what in "$code" "$url" u1 not-the-password; do typed $i "$what" || return 1; adb shell input keyevent 4; sleep 1; i=$((i + 1)); done
-  key_typed Type "$(wrong_key)" || return 1; reach Next
+  key_typed Type "$(wrong_key)" || return 1; next_page
   if [[ "$url" = sftp:* ]]; then
     until_seen "Same server?" 40 && U shot restore-host-key && U has "$(host_key)" || return 1
     # (nobody logged in there yet, whatever was typed)
@@ -643,12 +645,14 @@ restore_offsite() {
     U tap Same; sleep 2
   fi
   until_seen "New network password" 20; typed 1 "$new" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$new" || return 1; adb shell input keyevent 4; sleep 1
-  reach "Restore network"; until_seen "does not take that user name and password" 60 && U shot restore-wrong-login || return 1
-  say "      a wrong password of the storage: said"
-  to_top; typed 3 "$storage" || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 2
+  # (kiwi-server 2.454.0 says "Connection closed" to a wrong password over SFTP: its own fault, found here on 31 Dec 2026)
+  what="does not take that user name and password"; [[ "$url $NEW" = "sftp:"*" 2.454.0" ]] && what="Connection closed"
+  reach "Restore network"; until_seen "$what" 60 && U shot restore-wrong-login || return 1
+  say "      a wrong password of the storage: \"$what\""
+  to_top; typed 3 "$storage" || return 1; adb shell input keyevent 4; sleep 1; next_page; sleep 2
   reach "Restore network"; until_seen "does not open the network backup" 60 && U shot restore-wrong-key || return 1
   say "      a wrong recovery key: said"
-  key_typed Change "$key" || return 1; reach Next; sleep 2
+  key_typed Change "$key" || return 1; next_page; sleep 2
   reach "Restore network"; cut_off_meanwhile && back_again "$new"
 }
 # from another machine of the network, which its recovery key lets in together with the last network password, and with neither alone
@@ -657,16 +661,16 @@ restore_machine() {
   at_first_machine "$1" || return 1
   U tap "Another machine"; until_seen "Machine's address" 30 || return 1
   typed 0 "$code" || return 1; adb shell input keyevent 4; sleep 1; typed 1 "$STORE" || return 1; adb shell input keyevent 4; sleep 1
-  key_typed Type "$key" || return 1; U shot restore-machine; reach Next; sleep 2
+  key_typed Type "$key" || return 1; U shot restore-machine; next_page; sleep 2
   reach "Restore network"; until_seen "Type the last network password too" 60 && U shot restore-machine-password || return 1
   say "      the recovery key alone: the machine asks for the network password too"
-  to_top; typed 2 not-the-password || return 1; adb shell input keyevent 4; sleep 1; reach Next; sleep 2
+  to_top; typed 2 not-the-password || return 1; adb shell input keyevent 4; sleep 1; next_page; sleep 2
   reach "Restore network"; until_seen "does not let this recovery key and this password in" 60 || return 1
   say "      a wrong network password: said"
-  to_top; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1; key_typed Change "$(wrong_key)" || return 1; reach Next; sleep 2
+  to_top; typed 2 "$PW" || return 1; adb shell input keyevent 4; sleep 1; key_typed Change "$(wrong_key)" || return 1; next_page; sleep 2
   reach "Restore network"; until_seen "does not let this recovery key and this password in" 60 || return 1
   say "      a wrong recovery key: said"
-  key_typed Change "$key" || return 1; reach Next; sleep 2
+  key_typed Change "$key" || return 1; next_page; sleep 2
   # (the network password stays: it is the one that opens the page afterwards)
   reach "Restore network"; cut_off_meanwhile && back_again "$PW"
 }

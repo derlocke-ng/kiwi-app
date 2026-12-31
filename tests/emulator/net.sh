@@ -149,7 +149,7 @@ offsite() {
   net offsite && $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -v "$W/io:/io:ro" kiwi-trial-master sleep 36000 >/dev/null &&
     $P exec -e STORAGE="$1" kiwi-store sh -c 'adduser -D u1 && echo "u1:$STORAGE" | chpasswd && install -d -o u1 /home/u1/kiwi/network && install -o u1 /io/offsite.age /home/u1/kiwi/network/20261229T000000Z.age &&
       printf "#!/bin/sh\nsleep 6\nexec /usr/lib/ssh/sftp-server\n" > /slow && chmod 755 /slow &&
-      printf "Port 22\nPasswordAuthentication yes\nSubsystem sftp /slow\n" > /sshd.conf && : > /sshd.log && /usr/sbin/sshd -f /sshd.conf -E /sshd.log'
+      printf "Port 22\nPasswordAuthentication yes\nPerSourcePenalties no\nSubsystem sftp /slow\n" > /sshd.conf && : > /sshd.log && /usr/sbin/sshd -f /sshd.conf -E /sshd.log'
 }
 # the same storage over WebDAV
 offsite_dav() {
@@ -164,7 +164,7 @@ offsite_dav() {
 # one machine of the lost network still runs and keeps its newest network backup, which kiwi-server's own script hands out, eight seconds late
 keeps_backup() {
   net copy_login && $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -v "$W/io:/io:ro" kiwi-trial-master sleep 36000 >/dev/null &&
-    $P exec kiwi-store sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; install -d -m 700 /var/lib/kiwi-server/backups && cp /io/network.tar /var/lib/kiwi-server/backups/fleet-papaya.tar &&
+    $P exec kiwi-store sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; mkdir -p /usr/local/sbin; install -d -m 700 /var/lib/kiwi-server/backups && cp /io/network.tar /var/lib/kiwi-server/backups/fleet-papaya.tar &&
       sh /io/copy-login.sh < /io/copy-login.lines && sed -i "2i sleep 8" /usr/local/sbin/kiwi-last-copy && /usr/sbin/sshd'
 }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
