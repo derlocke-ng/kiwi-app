@@ -340,16 +340,12 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
             val key = session.membership.url
             if (keptFor != key) { keptFor?.let { kept.removeState(it) }; keptFor = key }
             if (model.noPerson) {
-                val context = LocalContext.current
-                // whoever has the network password says it on the control page: in Kiwi, or before the page moved in the browser
+                // whoever may log in there says it on the control page, in Kiwi: also at a first machine, whose page has no name yet
                 var page by remember { mutableStateOf<String?>(null) }
-                val controllers = session.membership.url + "/controllers"
-                val setIt = {
-                    if (session.membership.pin == null) page = controllers
-                    else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(controllers)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Unit
-                }
-                NoPersonScreen(session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null, setIt) { model.lock() }
+                NoPersonScreen(
+                    session.membership.name, if (model.storeClosed) ({ model.askStore(true) }) else null, { page = session.membership.url + "/controllers" },
+                    person = model.noPersonMe?.person.orEmpty(), byAccount = model.noPersonMe?.byAccount == true, waits = model.noPersonMe?.waitsForAccounts == true,
+                ) { model.lock() }
                 if (model.storeAsking) {
                     StorePasswordDialog(model.storeOpening, model.storeProblem, onOpen = { model.openStore(it) {} }, onDismiss = { model.askStore(false) }, onForgot = { model.askForgotten(true) })
                 }
@@ -357,7 +353,8 @@ private fun Kiwi(model: SessionViewModel, vpn: KiwiVpn?) {
                 if (model.forgotten.step.isNotEmpty()) ForgottenPasswordDialog(model.forgotten, model::newPassword) { model.askForgotten(false) }
                 page?.let { url ->
                     val host = Uri.parse(url).host.orEmpty().lowercase()
-                    Web(url, host.substringBefore('.'), session.membership.caPem, listOf(host), { it.lowercase() == host }, model.lookup) { page = null }
+                    val pinned = session.membership.pinnedAt()
+                    Web(url, if (pinned != null) "" else host.substringBefore('.'), session.membership.caPem, if (pinned != null) emptyList() else listOf(host), { it.lowercase() == host }, model.lookup, pinned = pinned) { page = null }
                 }
             } else kept.SaveableStateProvider(key) { Fleet(session, model, vpn) }
         }
@@ -543,12 +540,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             }
             val toJob = { id: String -> navController.navigate("job/$id") }
             // a page of the control node, inside the app
-            val openPage = { path: String ->
-                val page = session.membership.url.trimEnd('/') + path
-                // the first machine's own certificate is not of the network's CA: its pages go to the browser
-                if (session.membership.pin != null) runCatching { browser.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else inApp.openUri(page)
-                Unit
-            }
+            val openPage = { path: String -> inApp.openUri(session.membership.url.trimEnd('/') + path) }
             // where the page's own links lead: Kiwi's screen for it where there is one, else the page itself
             val toPage = { to: String ->
                 val route = kiwiRoute(to)
@@ -1467,14 +1459,17 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             model.offered.value?.names.orEmpty().filterNot { it.startsWith("*.") }
         val linked = model.offered.value?.linkedCas.orEmpty()
         val names = listOfNotNull("*.$domain".takeIf { domain.isNotEmpty() }) + outside + linked.map { "*." + it.first }
+        // a first machine's page before it has a name: at its address, by its own certificate
+        val pinned = session.membership.pinnedAt()
         Web(
             url = url,
-            title = host.substringBefore('.'),
+            title = if (host == pinned?.first) "" else host.substringBefore('.'),
             caPem = session.membership.caPem,
             names = names,
-            ofNetwork = { name -> name.lowercase().let { (domain.isNotEmpty() && it.endsWith(".$domain")) || it in outside } },
+            ofNetwork = { name -> name.lowercase().let { (domain.isNotEmpty() && it.endsWith(".$domain")) || it in outside || it == pinned?.first } },
             lookup = model.lookup,
             others = linked,
+            pinned = pinned,
         ) {
             open = null
             if (openingStore) {
@@ -1485,6 +1480,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
     }
     }
 }
+
+/** Where a first machine is reached before its page has a name, and the certificate it was joined by; null: the page has its name. */
+private fun io.github.derlocke_ng.kiwi.core.Membership.pinnedAt(): Pair<String, ByteArray>? =
+    pinBytes?.let { pin -> Uri.parse(url).host?.lowercase()?.let { it to pin } }
 
 /** One short vibration: what was waited for is there, also for who looked away. Without a vibrator, nothing. */
 private fun vibrateOnce(context: android.content.Context) {

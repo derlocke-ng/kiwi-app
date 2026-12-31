@@ -78,6 +78,7 @@ import io.github.derlocke_ng.kiwi.core.PageFile
 import io.github.derlocke_ng.kiwi.core.PageNames
 import io.github.derlocke_ng.kiwi.core.Tunnel
 import io.github.derlocke_ng.kiwi.core.isOfFleet
+import io.github.derlocke_ng.kiwi.core.isPinned
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
@@ -106,9 +107,13 @@ fun Web(
     lookup: Lookup,
     /** Linked networks' CAs, each only for its own domain: (domain, CA). */
     others: List<Pair<String, String>> = emptyList(),
+    /** A first machine before its page has a name: the host it is reached at, and the one certificate it shows ([isPinned]). */
+    pinned: Pair<String, ByteArray>? = null,
     /** Off where the page stands in a frame of its own ([LoginPageFrame]): its address is nobody's to copy. */
     bar: Boolean = true,
     onAt: (url: String) -> Unit = {},
+    /** The page asked for a passkey, which no web view has; null: said at the page's foot. */
+    onPasskey: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -122,6 +127,8 @@ fun Web(
     var untrusted by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var tunnel by remember { mutableStateOf<Tunnel?>(null) }
+    var noPasskey by remember { mutableStateOf(false) }
+    val askedForPasskey by rememberUpdatedState(onPasskey ?: { noPasskey = true })
     if (asksForLogin(at)) KeepOutOfScreenshots()
 
     // a file the page offers to keep, on its way into Downloads; the page closed, it is given up
@@ -130,7 +137,7 @@ fun Web(
     val pageNames = remember { PageNames({ h -> isOfNetwork(h) }, { linked.map { it.first } }) }
     val trustedChain: (String, List<X509Certificate>) -> Boolean = { host, chain ->
         val name = host.lowercase().trimEnd('.')
-        (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
+        if (pinned != null && name == pinned.first) isPinned(pinned.second, chain[0]) else (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
             linked.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, chain, host) }
     }
     val keepScope = rememberCoroutineScope()
@@ -153,7 +160,8 @@ fun Web(
             ofNetwork = pageNames::has,
             onProgress = { progress = it },
             page = { at },
-            onPage = { at = it; failed = null; untrusted = false; onAt(it) },
+            onPage = { at = it; failed = null; untrusted = false; noPasskey = false; onAt(it) },
+            onPasskey = { askedForPasskey() },
             onFailed = { what, notTrusted ->
                 // with what the tunnel found in the way, where it was the tunnel that did not get there
                 val inTheWay = if (notTrusted) null else tunnel?.trouble(Uri.parse(at).host.orEmpty())
@@ -319,6 +327,7 @@ fun Web(
                 }
             }
             }
+            if (noPasskey) PasskeyLine(onBrowser = { noPasskey = false; context.openOutside(at) }, onClose = { noPasskey = false })
             keeping?.let { k ->
                 KeepLine(
                     k,
@@ -348,6 +357,7 @@ private fun newWebView(
     onProgress: (Int) -> Unit,
     page: () -> String,
     onPage: (String) -> Unit,
+    onPasskey: () -> Unit,
     onFailed: (what: String, notTrusted: Boolean) -> Unit,
     onFiles: (ValueCallback<Array<Uri>>) -> Unit,
     onKeep: (url: String, agent: String?, disposition: String, type: String, bridge: KeepBridge, view: WebView) -> Unit,
@@ -412,6 +422,7 @@ private fun newWebView(
     }
     // what a page offers to keep is fetched by Kiwi, into Downloads: the browser does not know the network's CA
     letPagesCopy(ofNetwork)
+    hearsPasskeys(ofNetwork, onPasskey)
     val bridge = KeepBridge()
     addJavascriptInterface(bridge, KEEP_BRIDGE)
     setDownloadListener { from, agent, disposition, type, _ -> onKeep(from, agent, disposition.orEmpty(), type.orEmpty(), bridge, this) }

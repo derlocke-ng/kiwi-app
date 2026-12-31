@@ -121,6 +121,19 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `the lock screen says whose the phone is, by the last login`() {
+        FakeControlNode().use { node ->
+            node.me = """{"role": "admin", "may": [], "name": "pixel", "person": "mira", "login": {"by": "controller", "name": "mira", "emergency": false}}"""
+            val model = open(node)
+            until("whose it is") { model.whose == "mira" }
+            model.lock()
+            node.me = """{"role": "admin", "may": [], "name": "pixel", "person": "omar", "login": {"by": "controller", "name": "omar", "emergency": false}}"""
+            model.unlock(Lock.ScreenLock, afterAsking = true)
+            until("whose it is now") { model.whose == "omar" }
+        }
+    }
+
+    @Test
     fun `a copied password leaves the clipboard as Kiwi locks, whatever else was copied stays`() {
         FakeControlNode().use { node ->
             val model = open(node)

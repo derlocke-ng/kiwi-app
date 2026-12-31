@@ -13,6 +13,8 @@ wait_page() { for _ in $(seq 60); do $P exec "$1" python3 -c "import ssl,urllib.
 node() {
   $P rm -f kiwi-node >/dev/null 2>&1
   local more=(-e KIWI_CONTROL_HOST=papaya); [ "$2" = first ] && more=(-e KIWI_STARTER=1)
+  # (the storage over WebDAV has a certificate of a CA everybody knows: here one that this machine alone knows)
+  [ -f "$W/io/tls-dav/ca.pem" ] && more+=(--add-host dav.trial:$STORE -e SSL_CERT_FILE=/io/tls-dav/ca.pem)
   $P run -d --name kiwi-node --network kiwi-trial --ip $N --security-opt label=disable "${more[@]}" -v "$W/fleet:/fleet" -v "$W/fleet2:/fleet2" -v "$W/io:/io" \
     --entrypoint python3 $IMAGE:$1 /io/start.py serve /fleet/fleet.yaml --listen 0.0.0.0:8740 --https 0.0.0.0:8743 --wait >/dev/null
   wait_page kiwi-node https://127.0.0.1:8743 || return 1
@@ -147,7 +149,23 @@ offsite() {
   net offsite && $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -v "$W/io:/io:ro" kiwi-trial-master sleep 36000 >/dev/null &&
     $P exec -e STORAGE="$1" kiwi-store sh -c 'adduser -D u1 && echo "u1:$STORAGE" | chpasswd && install -d -o u1 /home/u1/kiwi/network && install -o u1 /io/offsite.age /home/u1/kiwi/network/20261229T000000Z.age &&
       printf "#!/bin/sh\nsleep 6\nexec /usr/lib/ssh/sftp-server\n" > /slow && chmod 755 /slow &&
-      printf "Port 22\nPasswordAuthentication yes\nSubsystem sftp /slow\n" > /sshd.conf && /usr/sbin/sshd -f /sshd.conf'
+      printf "Port 22\nPasswordAuthentication yes\nPerSourcePenalties no\nSubsystem sftp /slow\n" > /sshd.conf && : > /sshd.log && /usr/sbin/sshd -f /sshd.conf -E /sshd.log'
+}
+# the same storage over WebDAV
+offsite_dav() {
+  local d="$W/io/tls-dav"; mkdir -p "$d" && net offsite || return 1
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Storage CA" -addext keyUsage=critical,keyCertSign,cRLSign -keyout "$d/ca.key" -out "$d/ca.pem" 2>/dev/null
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=dav.trial" -keyout "$d/privkey.pem" -out "$d/r.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:dav.trial' > "$d/ext"
+  openssl x509 -req -in "$d/r.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 30 -extfile "$d/ext" -out "$d/leaf.pem" 2>/dev/null
+  cat "$d/leaf.pem" "$d/ca.pem" > "$d/fullchain.pem"
+  $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -e STORAGE="$1" -v "$W/io:/io:ro" --entrypoint python3 $IMAGE:$NEW /io/dav.py /io/tls-dav >/dev/null
+}
+# one machine of the lost network still runs and keeps its newest network backup, which kiwi-server's own script hands out, eight seconds late
+keeps_backup() {
+  net copy_login && $P run -d --name kiwi-store --network kiwi-trial --ip $STORE --security-opt label=disable -v "$W/io:/io:ro" kiwi-trial-master sleep 36000 >/dev/null &&
+    $P exec kiwi-store sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; mkdir -p /usr/local/sbin; install -d -m 700 /var/lib/kiwi-server/backups && cp /io/network.tar /var/lib/kiwi-server/backups/fleet-papaya.tar &&
+      sh /io/copy-login.sh < /io/copy-login.lines && sed -i "2i sleep 8" /usr/local/sbin/kiwi-last-copy && /usr/sbin/sshd'
 }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }

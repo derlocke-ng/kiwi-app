@@ -1192,6 +1192,9 @@ class PicturesTest {
     fun loginPage() = picture("login-2-page") { LoginPageFrame("id.papaya.home", {}, {}) {} }
 
     @Test
+    fun loginPasskey() = picture("login-2-passkey") { LoginPageFrame("id.papaya.home", {}, {}, noPasskey = true) {} }
+
+    @Test
     fun loginAdd() = picture("login-3-add") { LoginPageFrame("control.papaya.home", {}, null) {} }
 
     @Test
@@ -1236,6 +1239,15 @@ class PicturesTest {
     // joined, and no admin has said yet whose phone it is (roles)
     @Test
     fun noPerson() = picture("no-person") { NoPersonScreen("pixel-b") {} }
+
+    @Test
+    fun noPersonAccounts() = picture("no-person-accounts") { NoPersonScreen("pixel-b", byAccount = true) {} }
+
+    @Test
+    fun noPersonRole() = picture("no-person-role") { NoPersonScreen("pixel-b", person = "mira", byAccount = true) {} }
+
+    @Test
+    fun noPersonWaits() = picture("no-person-waits") { NoPersonScreen("pixel-b", person = "mira", byAccount = true, waits = true) {} }
 
     // updated to roles with its store closed: the network password first
     @Test

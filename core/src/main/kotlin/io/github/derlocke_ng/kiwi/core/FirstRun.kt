@@ -273,7 +273,7 @@ object FirstRun {
         val answer = when (from) {
             is BackupAt.Machine -> api.call(
                 "POST", "/api/setup/fetch",
-                jsonOf("code" to code.trim(), "machine" to from.address.trim(), "recovery" to Recovery.tidy(recovery), "password" to from.password, *me),
+                jsonOf("code" to code.trim(), "machine" to from.address.trim(), "recovery" to Recovery.tidy(recovery), *listOfNotNull(from.password.ifEmpty { null }?.let { "password" to it }).toTypedArray(), *me),
                 readSeconds = FETCH_SECONDS,
             )
             is BackupAt.Offsite -> api.call(
@@ -376,7 +376,7 @@ class PhoneKeys(val classic: AgeKey = AgeKey.new(), val combined: AgeKey = AgeKe
 
 /** Where a lost network's backup is, when no file of it is on this phone. */
 sealed interface BackupAt {
-    /** Another machine of the network at [address] (`203.0.113.40`, `203.0.113.40:2222`); [password]: the network's as it was last, which stays. */
+    /** Another machine of the network at [address] (`203.0.113.40`, `203.0.113.40:2222`); [password]: the network's as it was last, which stays; empty where its admins log in with accounts. */
     class Machine(val address: String, val password: String) : BackupAt
 
     /** The offsite storage (`https://…` for WebDAV, `sftp://host:port/path`) with its login; the network gets [newPassword]. */

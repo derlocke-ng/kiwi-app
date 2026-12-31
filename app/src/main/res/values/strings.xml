@@ -561,6 +561,7 @@
     <string name="details_apps">Apps</string>
     <string name="more">More</string>
     <string name="reload">Refresh</string>
+    <string name="passkey_not_here">A passkey does not work inside Kiwi.</string>
     <string name="in_browser">Open in the browser</string>
     <string name="page_fails">This page does not open here.</string>
     <string name="web_keeping">Saving in Downloads…</string>
@@ -756,9 +757,16 @@
     <string name="hoster_go">List its servers</string>
     <string name="problem_admin_only">Only an admin may do this.</string>
     <string name="problem_operator_only">Only an operator or an admin may do this.</string>
-    <string name="person_wait">You are in</string>
+    <string name="person_wait_for_admin">Waiting for an admin</string>
+    <string name="person_wait_for_role">Waiting for a role</string>
+    <string name="person_wait_for_accounts">Waiting for the accounts</string>
     <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
     <string name="person_wait_self">Have the network password? Then you can say it yourself.</string>
+    <string name="person_wait_account">Or say it yourself: log in with your account or the recovery key.</string>
+    <string name="person_wait_role">It belongs to %1$s, an account without a role here.</string>
+    <string name="person_wait_none">An admin gives it a role, under Accounts.</string>
+    <string name="person_wait_accounts">It belongs to %1$s. The accounts app does not answer yet.</string>
+    <string name="person_wait_goes_on">As soon as it does, Kiwi goes on by itself.</string>
     <string name="person_wait_page">Open control page</string>
     <string name="problem_no_person">Waits for an admin to say whose phone this is.</string>
     <string name="problem_other_key">The control node names another controller key. Nothing joined.</string>
@@ -1034,6 +1042,7 @@
     <string name="restore_address">Machine\'s address</string>
     <string name="restore_address_what">203.0.113.40, or with its SSH port 203.0.113.40:2222</string>
     <string name="restore_network_password">Network password, as it was last</string>
+    <string name="restore_network_password_what">Leave it empty if admins log in with accounts.</string>
     <string name="restore_password_stays">The network password stays as it was.</string>
     <string name="restore_offsite">Offsite storage</string>
     <string name="restore_offsite_what">Every machine is gone.</string>

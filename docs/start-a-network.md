@@ -56,7 +56,7 @@ network backup from one of three places:
 
 | Where the backup is | What else you need |
 |---|---|
-| **Another machine** of the network that still runs | its address, and the network password as it was last |
+| **Another machine** of the network that still runs | its address, and the network password as it was last (none if admins log in with accounts) |
 | **Offsite storage** | its address, user name and password |
 | **A file** on the phone or a USB stick (`fleet-….tar`) | nothing |
 
@@ -96,8 +96,14 @@ the same name, for example this phone from before, choose another name.
 
 A restored network changes no machine until you press *Publish network* on Overview.
 The backup also brings back controllers that you removed after it was made, for example
-a lost phone. Kiwi lists them before it publishes: untick those. If the network has accounts, Kiwi first asks you to say on the control
-page whose phone this is; the network password opens that page.
+a lost phone. Kiwi lists them before it publishes: untick those. 
+
+If the network has accounts, somebody first has to say whose phone this is. Press *Open
+control page*. The page opens inside Kiwi. Log in with the network password. Where admins
+log in with accounts, use yours, or while the accounts app is not back yet: *Can't log
+in?*, then *Recovery key*. Under *Controllers*, open this phone's menu and set its person.
+The phone may still wait for the accounts app to say which role that account has: up to
+ten minutes after that app is back.
 
 ## Finish on Overview
 

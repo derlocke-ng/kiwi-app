@@ -214,6 +214,20 @@ class FirstRunTest {
     private fun pinned(node: FakeControlNode) = Starter(node.url, ControlApi(node.url, null).certificateSha256()).let { it to ControlApi(it.url, null, pin = it.pin) }
 
     @Test
+    fun `a network whose admins have accounts comes back by its recovery key alone`() {
+        FakeControlNode().use { node ->
+            val (_, api) = pinned(node)
+            fun from(password: String) = FirstRun.restoreFrom(api, "abcd-1234", BackupAt.Machine("203.0.113.40", password), "AGE-SECRET-KEY-1RIGHT", "pixel", PhoneKeys())
+            // with a network password only, the machine asks for that too
+            assertEquals("copy-login-refused", assertThrows(RestoreRefused::class.java) { from("") }.reason)
+            node.restoreAccounts = true
+            assertEquals("pixel", from("").controller)
+            // none typed is none sent: an empty one is a wrong one
+            assertFalse("password" in node.fetches.last().second)
+        }
+    }
+
+    @Test
     fun `a network comes back from another machine of it`() {
         FakeControlNode().use { node ->
             val (_, api) = pinned(node)

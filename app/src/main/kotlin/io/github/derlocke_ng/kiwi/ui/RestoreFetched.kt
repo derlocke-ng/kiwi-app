@@ -120,7 +120,7 @@ internal fun RestoreFetched(
                 PasswordField(password, stringResource(R.string.restore_offsite_password), !state.busy) { password = it }
             } else {
                 Plain(where, R.string.restore_address, wrong(OF_THE_MACHINE), !state.busy, R.string.restore_address_what, KeyboardType.Uri) { where = it }
-                PasswordField(password, stringResource(R.string.restore_network_password), !state.busy) { password = it }
+                PasswordField(password, stringResource(R.string.restore_network_password), !state.busy, stringResource(R.string.restore_network_password_what)) { password = it }
             }
             val said = wrong(setOf("offsite-login", "copy-login-refused")) ?: if (offsite) null else state.wrong["password"]
             if (said != null) Text(said, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -135,7 +135,7 @@ internal fun RestoreFetched(
                 )
             } else {
                 PhoneName(name, state.wrong["controller-name"], !state.busy) { name = it }
-                Text(stringResource(R.string.restore_password_stays), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (password.isNotEmpty()) Text(stringResource(R.string.restore_password_stays), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if ("unsigned-copy" in state.wrong) {
@@ -172,7 +172,7 @@ internal fun RestoreFetched(
                             if (from is BackupAt.Offsite && from.unconfirmed) onFrom(code, from, opens, name) else page = 1
                         }
                     },
-                    enabled = !state.busy && code.isNotBlank() && where.isNotBlank() && password.isNotEmpty() && (!offsite || user.isNotBlank()) && Recovery.looksRight(opens),
+                    enabled = !state.busy && code.isNotBlank() && where.isNotBlank() && (!offsite || user.isNotBlank() && password.isNotEmpty()) && Recovery.looksRight(opens),
                 ) { Text(stringResource(R.string.next)) }
             } else {
                 Button(

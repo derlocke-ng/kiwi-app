@@ -401,7 +401,9 @@ network: a user is no controller, has no key and never asks the control node's A
   owner, 20 Dec 2026): nothing is kept before. Everything after is checked against it.
 - **Pages open inside the app** (`Web` in `ui`, a web view), the admin's services too: the
   phone does not know the network's CA, so the app checks a page's certificate against it and
-  the name itself, and only for names of the network. Any other page goes to the browser.
+  the name itself, and only for names of the network. Any other page goes to the browser. A first machine's page has no name yet:
+  it opens in Kiwi too, at its address, by the certificate the phone compared (`pinnedAt`, `isPinned`; 31 Dec 2026).
+  Android's web view has no passkeys for a private domain: Kiwi hears that a page asked for one (`WebPasskey`) and says so.
   The web view finds addresses with the phone's resolver, which has the same trouble as the
   app had: so the network's names go through `Tunnel` in `core`, a `CONNECT` proxy on the
   phone itself that finds them with `Lookup` and passes the secured bytes along untouched.
@@ -561,7 +563,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   is a release `v0.1.<number of commits>` with the signed APK (`release.yml`).
 - **Kiwi on an emulator** (`tests/emulator`, `emulator.yml`): a pull request labelled `emulator` is tried on a GitHub runner against
   a released kiwi-server: joined, the control node updated, one address while a master dies, split tunnel, the spare's takeover;
-  beside it a lost network restored from the phone (`trial.sh APK restore`), and from its offsite storage with the connection cut (`restore-offsite`);
+  beside it a lost network restored from the phone (`trial.sh APK restore`), from its offsite storage (`restore-offsite`, `restore-webdav`) and from another machine (`restore-machine`), wrong passwords first and the connection cut;
   every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
   master's WireGuard key while it is out of sight (`rekey`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS

@@ -747,6 +747,10 @@ fun isOfFleet(caPem: String, chain: List<X509Certificate>, host: String): Boolea
     false
 }
 
+/** Whether [cert] is the very one whose SHA-256 (of its DER) is [pin]: a first machine's own, whatever name or address it is reached by. */
+fun isPinned(pin: ByteArray, cert: X509Certificate): Boolean =
+    java.security.MessageDigest.isEqual(java.security.MessageDigest.getInstance("SHA-256").digest(cert.encoded), pin)
+
 /** The DNS names a certificate is made for, as written in it. */
 internal fun namesOf(cert: X509Certificate): List<String> = try {
     cert.subjectAlternativeNames.orEmpty().filter { it.size >= 2 && it[0] == 2 }.mapNotNull { (it[1] as? String)?.lowercase()?.trimEnd('.') }

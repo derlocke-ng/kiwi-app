@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page  -- Kiwi's screen on the emulator, by its words."""
+"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page [JS]  -- Kiwi's screen on the emulator, by its words."""
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 W = os.environ.get("W", "/tmp/kiwi-trial")
@@ -54,7 +54,10 @@ def clear(n):
     time.sleep(1)
 
 
-def page():
+WORDS = "location.pathname.split('/')[1] + ' ' + document.readyState + ': ' + document.body.innerText"
+
+
+def page(js=WORDS):
     """The words of the page in Kiwi's web view as the web view itself has them (a test build lets adb ask): the screen's own reading
     often has nothing of a page that was just loaded anew, and a login page is kept out of pictures."""
     import base64, json, socket, urllib.request
@@ -72,7 +75,7 @@ def page():
         f = s.makefile("rb")
         while f.readline().strip():
             pass
-        ask = json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"returnByValue": True, "expression": "location.pathname.split('/')[1] + ' ' + document.readyState + ': ' + document.body.innerText"}}).encode()
+        ask = json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"returnByValue": True, "expression": js}}).encode()
         mask = os.urandom(4)
         s.sendall(bytes([0x81, 0xFE]) + len(ask).to_bytes(2, "big") + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(ask)))
         while True:
@@ -87,7 +90,7 @@ def page():
 
 what, more = sys.argv[1], sys.argv[2:]
 if what == "page":
-    print(" ".join(page().split()))
+    print(" ".join(page(*more[:1]).split()))
     sys.exit()
 if what == "ls":
     for text, kind, at, n in nodes():

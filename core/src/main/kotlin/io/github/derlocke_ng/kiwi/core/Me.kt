@@ -12,6 +12,12 @@ data class Me(
     val may: Set<String>,
     /** The person this phone's key belongs to; empty: nobody, or the control node does not say. */
     val name: String = "",
+    /** Whose this phone is by the control node's own list, also where that person has no role (yet); empty: nobody's. */
+    val person: String = "",
+    /** The control page is opened with an account, or the recovery key: no network password would do. */
+    val byAccount: Boolean = false,
+    /** [person] is set, and the control node waits for the accounts app to say which role that is (after a restore; kiwi-server after 2.455). */
+    val waitsForAccounts: Boolean = false,
 ) {
     companion object {
         /** `login.name` of a kiwi-server that locks its page (657), else `person`; "*" and "-" are a shared one and nobody. */
@@ -22,7 +28,15 @@ data class Me(
         fun read(api: ControlApi): Me? {
             val answer = api.call("GET", "/api/me")
             return when (answer.status) {
-                200 -> if ("role" !in answer.json) null else Me(answer.json["role"].takeIf { it !is JsonNull }?.let { answer.text("role") }, answer.json.texts("may").toSet(), whose(answer.json))
+                200 -> if ("role" !in answer.json) null else {
+                    val j = answer.json
+                    Me(
+                        j["role"].takeIf { it !is JsonNull }?.let { answer.text("role") }, j.texts("may").toSet(), whose(j),
+                        j.text("person").orEmpty().takeUnless { it == "*" || it == "-" }.orEmpty(),
+                        j.flag("account_login") && (j["password"] as? JsonObject)?.flag("taken") == false,
+                        j.text("waits") == "accounts",
+                    )
+                }
                 401, 403 -> throw KiwiException(Problem.LoggedOut)
                 else -> null
             }
