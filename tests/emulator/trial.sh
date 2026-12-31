@@ -428,7 +428,7 @@ adds_controller() {
 # a phone that has nothing but its one QR code, somewhere else: the control node is reached through the one-time place only
 one_code() {
   local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | grep -oE 'join=[^" ]+' | head -1)
-  case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN"; return 1;; esac
+  case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN: $(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | tr -d "\n" | cut -c1-160)"; return 1;; esac
   adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; return 1; }
   U shot one-code; local b=$SECONDS e=0
   through || { say "      in, and nothing goes through its VPN"; e=1; }
@@ -803,7 +803,7 @@ if [ "$2" = add ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
-  masters && real_master && loads_devices && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
+  masters && real_master && loads_devices && touch "$W/io/masters" && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
   U has "Open secret store" && store_after_update
   check "a phone added in Kiwi gets onto the VPN" adds_phone
   check "a controller's one QR code made in Kiwi" adds_controller

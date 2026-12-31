@@ -81,6 +81,8 @@ except (ImportError, AttributeError):
     pass
 if hasattr(C, "_disk_encrypted"):
     C._disk_encrypted = lambda self, *a, **k: False
-C.device_config, C.add_device, C.set_device_split = config, add, split
+# (/io/masters there: the master is one the control node logs in to, and the devices are its own, as released: trial.sh, "add")
+if not os.path.exists("/io/masters"):
+    C.device_config, C.add_device, C.set_device_split = config, add, split
 sys.argv = ["kiwiserver"] + sys.argv[1:]
 runpy.run_module("kiwiserver", run_name="__main__")
