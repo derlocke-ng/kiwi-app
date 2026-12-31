@@ -849,7 +849,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                             onCheckNow = { model.checkNow(); model.readPlace("/") },
                             actions = {
                                 IconButton(onClick = { navController.navigate("search") }) { Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_hint)) }
-                                AddMenu { what -> homeAdd(what) }
+                                if (model.mayAdd) AddMenu { what -> homeAdd(what) }
                             },
                             above = {
                                 KiwiOwnTop(

@@ -168,9 +168,12 @@ object Add {
                 else if (person != null) mapOf("person" to JsonPrimitive(person)) else emptyMap()
             ),
         )
-        val answer = api.call("POST", "/api/add", body)
+        // (an account takes the control node 10 to 15 s, and its reset link comes this once)
+        val answer = api.call("POST", "/api/add", body, readSeconds = if (person == PersonField.NEW) NEW_ACCOUNT_S else null)
         val made = answer.text("person").orEmpty()
         if (answer.status != 200 && made.isNotEmpty() && answer.text("reset_link") != null) throw AccountMade(answer.text("error").orEmpty(), made, linkOf(answer.text("reset_link")))
+        // (the account is made first: none made, and it is the account's name that is taken, or not allowed)
+        if (answer.status == 409 && person == PersonField.NEW) throw KiwiException(Problem.Refused, said = answer.text("error"))
         if (answer.status == 409) throw KiwiException(Problem.DeviceExists, said = answer.text("error"))
         val j = answered(answer)
         return Added(
@@ -184,6 +187,8 @@ object Add {
             person = made, resetLink = linkOf(j.text("reset_link")),
         )
     }
+
+    private const val NEW_ACCOUNT_S = 180L
 
     /** (an address and nothing else: it is shown, copied and opened) */
     private fun linkOf(text: String?): String = text?.takeIf { it.startsWith("https://") && it.none { c -> c.isWhitespace() } }.orEmpty()

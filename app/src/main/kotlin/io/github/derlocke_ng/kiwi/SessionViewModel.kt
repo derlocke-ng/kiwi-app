@@ -3631,6 +3631,8 @@ class SessionViewModel @JvmOverloads constructor(
                 pageFresh(now)
                 lookAtKit()
                 lookAtLan(now)
+                // (the role may have changed meanwhile, and with it what may be opened and added)
+                if (places == true) lookForAreas(now)
                 lookAtJoins()
                 watchChanges()
             } catch (e: KiwiException) {
@@ -3863,10 +3865,15 @@ class SessionViewModel @JvmOverloads constructor(
     var menuAreas: List<io.github.derlocke_ng.kiwi.core.AreaEntry>? by mutableStateOf(null)
         private set
 
+    /** Whether this phone's person may add anything: else no +, as on the page. */
+    var mayAdd by mutableStateOf(true)
+        private set
+
     private fun lookForAreas(now: Session.In) {
         viewModelScope.launch {
-            val menu = runCatching { io { io.github.derlocke_ng.kiwi.core.Areas.read(now.api) } }.getOrNull()
-            if (stillIn(now)) menuAreas = menu
+            // (no answer: what was read before stays)
+            val menu = runCatching { io { io.github.derlocke_ng.kiwi.core.Areas.read(now.api) } }.getOrNull() ?: return@launch
+            if (stillIn(now)) { menuAreas = menu.areas; mayAdd = menu.mayAdd }
         }
     }
 
@@ -4743,6 +4750,7 @@ class SessionViewModel @JvmOverloads constructor(
         storeClosed = false
         places = null
         menuAreas = null
+        mayAdd = true
         placeShown.clear()
         storeAsking = false
         storeProblem = null

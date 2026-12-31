@@ -83,6 +83,12 @@ class AddTest {
             val next = c.with("carla")
             assertEquals(listOf(true, true), listOf(next.device!!, next.controller!!).map { it.fits("carla") })
             assertEquals("+", next.device!!.choices.last().first)
+            // the account's own name taken: nothing was made, and no word of a device
+            node.answerAs["/api/add"] = 409 to """{"error": "The account eva already exists."}"""
+            val taken = assertThrows(KiwiException::class.java) { Add.add(api, "phone", "x", "admins", manage = false, person = "+", account = mapOf("new_account" to "eva")) }
+            assertEquals(Problem.Refused to "The account eva already exists.", taken.problem to taken.words)
+            node.answerAs["/api/add"] = 409 to """{"error": "a device called x exists already"}"""
+            assertEquals(Problem.DeviceExists, assertThrows(KiwiException::class.java) { Add.add(api, "phone", "x", "admins", manage = false, person = "eva") }.problem)
             // an address and nothing else is shown as one
             node.answerAs["/api/add"] = 200 to """{"link": "https://x/#join=x", "person": "carla", "reset_link": "javascript:alert(1)"}"""
             assertEquals("", Add.add(api, "phone", "y", "admins", manage = false, person = "carla").resetLink)

@@ -22,4 +22,11 @@ class AreasTest {
         assertNull(of("""{"nav": []}"""))
         assertNull(of("""{"error": "log in"}"""))
     }
+
+    /** A Viewer was shown the whole + menu, and every entry of it said that only an admin may (31 Dec 2026). */
+    @Test
+    fun whoMayAddNothingHasNoPlus() {
+        fun may(text: String) = Areas.menuOf(Json.parseToJsonElement(text) as JsonObject).mayAdd
+        assertEquals(listOf(false, true, true), listOf("""{"nav": [], "add": []}""", """{"nav": [], "add": [{"key": "phone"}]}""", """{"nav": []}""").map(::may))
+    }
 }
