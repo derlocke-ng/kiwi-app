@@ -11,6 +11,7 @@
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
+# With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
 . "$(dirname "$0")/net.sh"
 export W PW=${PW:-$(openssl rand -hex 6)}; LOCK=$(openssl rand -hex 5); bad=0; mkdir -p "$W/shots"
@@ -33,10 +34,11 @@ menu() { U tap More; sleep 2; U has "$1" || { adb shell input swipe 540 1300 540
 # Kiwi may show notes: Android's question comes once the network is read, over whatever is looked at by then
 quiet_notes() { [ "$(adb shell getprop ro.build.version.sdk)" -lt 33 ] || adb shell pm grant io.github.derlocke_ng.kiwi android.permission.POST_NOTIFICATIONS; }
 
+# join APK [LINK SECONDS]: with an invite, or with this code, which brings the VPN along
 join() {
   adb install "$1" >/dev/null || return 1
   quiet_notes
-  local link; link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
+  local link=$2; [ -n "$link" ] || link=$(net ask POST /api/invite '{}' | grep -oE 'join=[^" ]+' | head -1)
   adb shell "am start -a android.intent.action.VIEW -d 'kiwi://${JOINS_AT:-control.papaya.home}/#$link' io.github.derlocke_ng.kiwi" >/dev/null
   until_seen "Name of this phone" 40 || return 1
   # (what opens Kiwi is chosen first)
@@ -44,7 +46,9 @@ join() {
   # (the second field comes with the first one's letters)
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Join as controller" -1; sleep 6
-  until_seen "Setup steps" 40
+  # (Android asks for its yes to the VPN first)
+  [ -z "$2" ] || { until_seen "Connection request" 30 && U tap OK; }
+  until_seen "Setup steps" "${3:-40}"
 }
 
 # pressed once more where it did not answer, as a person would; why it did not is said
@@ -401,6 +405,38 @@ machine_logins() {
   U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
   reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
   adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+}
+
+# + → Smartphone NAME [controller], as a person adds one; what is given is shown once
+adds() {
+  U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; U tap Smartphone; until_seen "Small letters" 30 || return 1
+  typed 0 "$1" || return 1; adb shell input keyevent 4; sleep 1
+  [ -z "$2" ] || { U tap "This device may manage"; sleep 1; }
+  U shot "add-$1"; reach Add -1; until_seen "Shown once" 60 || return 1; U shot "add-$1-given"
+}
+adds_phone() {
+  adds annas-phone && U has "Waiting for annas-phone on the VPN" || return 1
+  on_master annas-phone || { say "      the master does not let annas-phone in"; return 1; }
+  other_phone annas-phone || { say "HARNESS annas-phone's config does not lead to the master"; return 1; }
+  until_seen "annas-phone is on the VPN" 90 || return 1; U shot add-there; reach Close -1; sleep 3; ! U has "Shown once"
+}
+adds_controller() {
+  adds bens-phone controller && U has "Join as controller, and scan this" || return 1
+  on_master bens-phone-join || { say "      the master does not let bens-phone-join in"; return 1; }
+  reach Close -1; sleep 3; ! U has "Shown once"
+}
+# a phone that has nothing but its one QR code, somewhere else: the control node is reached through the one-time place only
+one_code() {
+  local link; link=$(net ask POST /api/add '{"kind": "phone", "name": "evas-phone", "group": "devices", "manage": true}' | grep -oE 'join=[^" ]+' | head -1)
+  case $link in *vpn=*) ;; *) say "HARNESS the control node gave no code with a VPN"; return 1;; esac
+  adb uninstall $PKG >/dev/null; away; join "$1" "$link" 90 || { home; return 1; }
+  U shot one-code; local b=$SECONDS e=0
+  through || { say "      in, and nothing goes through its VPN"; e=1; }
+  on_master evas-phone || { say "      the master does not have its own place"; e=1; }
+  while on_master evas-phone-join; do [ $((SECONDS - b)) -gt 240 ] && { say "      its one-time place is still there after $((SECONDS - b)) s"; e=1; break; }; sleep 5; done
+  say "      the one-time place looked for until $((SECONDS - b)) s after the join"
+  through || { say "      nothing goes through its VPN once the one-time place is gone"; e=1; }
+  home; return $e
 }
 
 # a new recovery key, and with it a new network password after the store closed and nobody knows the old one
@@ -761,6 +797,17 @@ if [ "$2" = kit ]; then
   check "the control node waits at boot: unlocked from the phone" unlocked_there
   check "it is back, and Kiwi in" kit_back
   check "another key at that address: no password sent" another_key
+  ended
+fi
+if [ "$2" = add ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  masters && real_master && loads_devices && net master_at $A >/dev/null 2>&1 && node $NEW && net login >/dev/null; master_named; sleep 12
+  U has "Open secret store" && store_after_update
+  check "a phone added in Kiwi gets onto the VPN" adds_phone
+  check "a controller's one QR code made in Kiwi" adds_controller
+  check "away from home, a new phone joins by its one QR code" one_code "$1"
   ended
 fi
 if [ "$2" = linked ]; then

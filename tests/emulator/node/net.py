@@ -154,6 +154,13 @@ def second(a, b):
     written(change)
 
 
+def master_at(a):
+    """The one master at the address of its container."""
+    def change(fleet):
+        fleet["hosts"]["cobbler"]["master"]["vpn-server"]["wg_host"] = a
+    written(change)
+
+
 def backup():
     """The network backup as a controller saves it."""
     r = urllib.request.Request(B + "/backups/network.tar", headers={"Authorization": "Bearer " + token()})
@@ -243,4 +250,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "all_admins": all_admins}[what](*more)

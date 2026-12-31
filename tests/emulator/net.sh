@@ -62,6 +62,20 @@ real_master() {
   $P exec -d kiwi-a sh -c "while sleep 2; do k=\$(sed -n 's/^PrivateKey = //p' $dir/wg0.conf 2>/dev/null); [ -n \"\$k\" ] && [ \"\$(echo \"\$k\" | wg pubkey)\" != \"\$(wg show wg0 public-key)\" ] && echo \"\$k\" > /k && wg set wg0 private-key /k; done"
   config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"
 }
+# and its VPN server loads the whole file, devices and all, and says so (what a master's own run.sh does): what is added on the phone gets in
+loads_devices() {
+  $P exec -d kiwi-a sh -c "f=/home/user/docker/km-vpn-server/wg0.conf; while sleep 1; do [ -s \$f ] || continue; s=\$(sha256sum < \$f | cut -c1-64); [ \"\$s\" = \"\$(cat /run/kiwi-wg0.loaded 2>/dev/null)\" ] && continue
+    grep -vE '^(Address|PostUp|PostDown|DNS|MTU) ' \$f > /strip && wg syncconf wg0 /strip && echo \$s > /run/kiwi-wg0.loaded; done"
+}
+# somebody else's phone with the config that was made for it: its place in the network's data, used from a container
+other_phone() {
+  $P run -d --name kiwi-anna --network kiwi-trial --cap-add NET_ADMIN kiwi-trial-master sleep 36000 >/dev/null &&
+  $P exec kiwi-node cat "/fleet/secrets/devices/$1.conf" | $P exec -i kiwi-anna sh -c "umask 077; cat > /c; grep -vE '^(Address|DNS|MTU) ' /c > /strip; ip link add wg0 type wireguard && wg setconf wg0 /strip &&
+    ip addr add \$(sed -n 's/^Address = \([0-9.]*\).*/\1/p' /c)/32 dev wg0 && ip link set wg0 up && ip route add 10.162.0.1/32 dev wg0 && ping -c 3 -W 2 10.162.0.1 >/dev/null"
+}
+# whether the first master lets this device in now, by the network's own list of its peers
+on_master() { $P exec kiwi-node python3 -c 'import json,sys
+print(next((c["publicKey"] for c in json.load(open("/fleet/secrets/wg-easy/cobbler.json"))["clients"].values() if c["name"] == sys.argv[1]), "none"))' "$1" | { read -r k; $P exec kiwi-a wg show wg0 peers | grep -qxF "$k"; }; }
 # whether the first master has the new key now, and the devices' configs as the control node would write them from then on
 has_new() { local n; n=$($P exec kiwi-node python3 -c 'import json;print(json.load(open("/fleet/secrets/rotation.json"))["wireguard"]["cobbler"]["new"])'); [ "$($P exec kiwi-a wg show wg0 public-key)" = "$n" ]; }
 new_configs() { $P exec kiwi-a wg show wg0 public-key > "$W/io/a.pub"; config "10.162.0.0/16, 0.0.0.0/0, ::/0" > "$W/io/full.conf"; config 10.162.0.0/16 > "$W/io/split.conf"; }
@@ -131,7 +145,7 @@ offsite() {
 }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
-down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
 
 # a machine that waits at boot for its LUKS password, on the phone's Wi-Fi (the emulator's 10.0.2.2 is this host): an SSH server that takes root with the
 # phone's key and runs one command only. Its first word on standard input is the password; the right one, and it goes away as a machine that boots on
