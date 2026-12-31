@@ -248,6 +248,10 @@ internal fun PlaceScreen(
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
         }
         }
+        // what was pressed is on its way: some of it asks an app first, twenty seconds with nothing but a grey button (31 Dec 2026)
+        var busy by remember { mutableStateOf(false) }
+        LaunchedEffect(ways.busy) { if (ways.busy) kotlinx.coroutines.delay(500); busy = ways.busy }
+        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.TopCenter))
     }
 }
 

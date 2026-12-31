@@ -36,10 +36,10 @@ class OffboardPageTest {
     private val replaced = mutableListOf<String>()
     private val sent = mutableListOf<Pair<Act.Send, Map<String, String>>>()
 
-    private fun show(name: String, change: (String) -> String = { it }) {
+    private fun show(name: String, busy: Boolean = false, change: (String) -> String = { it }) {
         val page = Json.parseToJsonElement(change(javaClass.getResource("/places/$name.json")!!.readText())) as JsonObject
         val answer = Places.of(page)!!
-        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, then -> sent += act to typed.toMap(); answers?.let(then) }, {}, { replaced += it }, {}, {})
+        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, then -> sent += act to typed.toMap(); answers?.let(then) }, {}, { replaced += it }, {}, {}, busy = busy)
         compose.setContent { PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways) }
         compose.waitForIdle()
     }
@@ -48,6 +48,17 @@ class OffboardPageTest {
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.onAllNodesWithText(option).onLast().performClick()
         compose.waitForIdle()
+    }
+
+    /** Some of what is pressed asks an app first: twenty seconds with nothing but a grey button (31 Dec 2026). */
+    @Test
+    fun `what was pressed is on its way, and a line at the top says so`() {
+        val line = androidx.compose.ui.test.hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)
+        compose.mainClock.autoAdvance = false
+        show("offboard", busy = true)
+        compose.onAllNodes(line).assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(700)
+        compose.onAllNodes(line).assertCountEquals(1)
     }
 
     @Test
