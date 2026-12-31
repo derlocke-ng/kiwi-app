@@ -177,7 +177,9 @@ private fun Details(
     val whose = asked?.let { f -> person?.takeIf { f.fits(it) || f.choices.isEmpty() } ?: f.default }
     // a new account: what it is asked, only while it is chosen; a controller's role right under the switch
     val account = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.mapSaver({ it.toMap() }, { m -> androidx.compose.runtime.mutableStateMapOf<String, String>().apply { m.forEach { (k, v) -> put(k, v as String) } } })) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    LaunchedEffect(made?.person) { if (made != null) { person = made.person; account.clear() } }
+    // (once for each account made: the phone turned round takes nobody's later choice back)
+    var taken by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(made?.person) { if (made != null && made.person != taken) { taken = made.person; person = made.person; account.clear() } }
     val beside = asked?.beside(whose.orEmpty(), controller).orEmpty()
     if (asked != null) Whose(asked, whose.orEmpty()) { person = it }
     beside.filter { it.name != AccountField.ROLE }.forEach { f -> OfAccount(f, account[f.name].orEmpty()) { account[f.name] = it } }
