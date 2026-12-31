@@ -1247,7 +1247,10 @@ class PicturesTest {
     fun noPersonRole() = picture("no-person-role") { NoPersonScreen("pixel-b", person = "mira", byAccount = true) {} }
 
     @Test
-    fun noPersonWaits() = picture("no-person-waits") { NoPersonScreen("pixel-b", person = "mira", byAccount = true, waits = true) {} }
+    fun noPersonWaits() = picture("no-person-waits") { NoPersonScreen("pixel-b", person = "mira", byAccount = true, waits = "accounts") {} }
+
+    @Test
+    fun noPersonStore() = picture("no-person-store") { NoPersonScreen("pixel-b", person = "mira", byAccount = true, waits = "store") {} }
 
     // updated to roles with its store closed: the network password first
     @Test

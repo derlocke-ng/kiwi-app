@@ -16,8 +16,9 @@ data class Me(
     val person: String = "",
     /** The control page is opened with an account, or the recovery key: no network password would do. */
     val byAccount: Boolean = false,
-    /** [person] is set, and the control node waits for the accounts app to say which role that is (after a restore; kiwi-server after 2.455). */
-    val waitsForAccounts: Boolean = false,
+    /** [person] is set, and what the control node waits for to know the role (after a restore; kiwi-server after 2.455): "accounts", "store",
+     *  or what a newer one says; empty: nothing. */
+    val waits: String = "",
 ) {
     companion object {
         /** `login.name` of a kiwi-server that locks its page (657), else `person`; "*" and "-" are a shared one and nobody. */
@@ -34,7 +35,7 @@ data class Me(
                         j["role"].takeIf { it !is JsonNull }?.let { answer.text("role") }, j.texts("may").toSet(), whose(j),
                         j.text("person").orEmpty().takeUnless { it == "*" || it == "-" }.orEmpty(),
                         j.flag("account_login") && (j["password"] as? JsonObject)?.flag("taken") == false,
-                        j.text("waits") == "accounts",
+                        j.text("waits").orEmpty(),
                     )
                 }
                 401, 403 -> throw KiwiException(Problem.LoggedOut)
