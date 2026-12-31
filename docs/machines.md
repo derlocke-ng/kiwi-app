@@ -77,6 +77,13 @@ An app that needs something from you first says what. *Settings* leads there.
 Until it is applied, a change shows on *Overview* with *Apply*. *Preview* on the
 machine's page shows what an apply would change, and changes nothing.
 
+### Give the network a name
+
+In *Network settings*, *Network name* takes up to 40 characters. Kiwi then shows the
+name as the title of *Overview* and at the top of the menu, with the control node's
+name under it. It is not shown while Kiwi is locked, and no machine needs an apply
+for it. This needs kiwi-server 2.454.0 or newer.
+
 ### Documents for audits
 
 *Network settings* has a section *Documents for audits*. It writes drafts of what
@@ -147,7 +154,23 @@ An app that did not answer has *Retry* and *Skip*.
 
 **+** adds a smartphone or PC, a machine, an app, an account, a linked network or
 another controller. A QR code that comes with it is shown once, and Android keeps
-it out of screenshots.
+it out of screenshots. Whoever may only look, a Viewer for example, has no **+**.
+
+### Say whose it is
+
+*Person* says whose a new phone, PC or controller is. If this person leaves the
+network later, *Offboard…* removes the device with them. This needs kiwi-server
+2.453.0 or newer. In a network with accounts you choose from them, in one without
+you type a name.
+
+For somebody who has no account yet, choose *New account…* as the person and enter
+an *Account name*. For a controller, choose the *Role* too: what this person may do
+on the control page. This needs kiwi-server 2.454.0 or newer, and takes the control
+node up to half a minute.
+
+The new account's reset link then stands under the QR code. It sets the password or
+a passkey. Press *Copy link* and send it to the person: like the QR code, it is shown
+only once. If it is lost, *Accounts* gives a new one.
 
 For a machine that is installed from a USB stick, Kiwi downloads its install media
 to the phone and checks the file. Write it with
