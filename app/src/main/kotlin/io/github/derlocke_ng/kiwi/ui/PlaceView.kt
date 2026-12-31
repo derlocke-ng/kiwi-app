@@ -118,7 +118,16 @@ internal data class PlaceHands(
     val pick: (doing: String, value: String) -> Unit = { doing, value -> doIt(doing.replace("%s", value), emptyList(), null) },
     /** Whether a row's `go` opens a place (its chevron): a path, or a `do` whose act is one (`card-drive:…`). */
     val leads: (String) -> Boolean = { it.startsWith("/") },
+    /** One more form a person has changed something in (1), or one less (-1): the page is not read again under it. */
+    val typing: (Int) -> Unit = {},
 )
+
+/** Tells the page while this form [holds] what a person typed or switched. */
+@Composable
+private fun Holding(hands: PlaceHands, holds: Boolean) = androidx.compose.runtime.DisposableEffect(holds) {
+    if (holds) hands.typing(1)
+    onDispose { if (holds) hands.typing(-1) }
+}
 
 /** The parts of a place, in their order. */
 @Composable
@@ -643,6 +652,7 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
     val doing = p.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
     val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), f.s("value")) } } }
+    Holding(hands, p.objs("fields").any { values[it.s("name")].orEmpty() != it.s("value") })
     // a field that takes a file (another network's link file): read as the share sheet's are, bounded and not on the screen's thread
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -774,6 +784,8 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             mutableStateMapOf(),
         )
     }
+    val lists = remember(state) { state.multi.toMap() }
+    Holding(hands, state.changed > 0 || state.multi.toMap() != lists)
     p.objs("parts").forEach { part ->
         when (part.s("kind")) {
             "group" -> PlaceGroup(part, hands, state)

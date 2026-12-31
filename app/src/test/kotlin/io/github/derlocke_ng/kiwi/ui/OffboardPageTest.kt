@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -36,11 +38,16 @@ class OffboardPageTest {
     private val replaced = mutableListOf<String>()
     private val sent = mutableListOf<Pair<Act.Send, Map<String, String>>>()
 
+    private var changes by androidx.compose.runtime.mutableIntStateOf(0)
+    private val followed = mutableListOf<String>()
+
     private fun show(name: String, busy: Boolean = false, change: (String) -> String = { it }) {
         val page = Json.parseToJsonElement(change(javaClass.getResource("/places/$name.json")!!.readText())) as JsonObject
         val answer = Places.of(page)!!
-        val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, then -> sent += act to typed.toMap(); answers?.let(then) }, {}, { replaced += it }, {}, {}, busy = busy)
-        compose.setContent { PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways) }
+        compose.setContent {
+            val ways = PlaceWays({ _, doing, then -> then(answer.acts?.get(doing)) }, { _, act, typed, then -> sent += act to typed.toMap(); answers?.let(then) }, {}, { replaced += it }, {}, {}, busy = busy, changes = changes, follow = { followed += it })
+            PlaceScreen("/accounts/offboard/carla", Shown(value = answer), {}, ways)
+        }
         compose.waitForIdle()
     }
 
@@ -48,6 +55,27 @@ class OffboardPageTest {
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.onAllNodesWithText(option).onLast().performClick()
         compose.waitForIdle()
+    }
+
+    /** It said "waiting" long after the job was through (31 Dec 2026). */
+    @Test
+    fun `a page is read again when something changed, also one with a form nobody touched`() {
+        show("offboard_going")
+        assertEquals(emptyList<String>(), followed)
+        changes++
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(listOf("/accounts/offboard/carla"), followed)
+    }
+
+    @Test
+    fun `a form stays as it is once something is chosen in it`() {
+        show("offboard")
+        choose("Files (Nextcloud)", "anna")
+        changes++
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), followed)
     }
 
     /** Some of what is pressed asks an app first: twenty seconds with nothing but a grey button (31 Dec 2026). */

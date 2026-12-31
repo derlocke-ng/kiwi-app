@@ -53,6 +53,9 @@ internal class PlaceWays(
     val fetchFile: (Act.Fetch) -> Unit = {},
     /** The control page itself at a path, for what Kiwi does not draw ([PlaceSlots.onThePage]). */
     val page: (path: String) -> Unit = {},
+    /** Counts what changed on the control node; [follow] reads the page on the screen again then, quietly. */
+    val changes: Int = 0,
+    val follow: (path: String) -> Unit = {},
 )
 
 /**
@@ -168,12 +171,25 @@ internal fun PlaceScreen(
             dismissButton = { androidx.compose.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    // it stood there as it was when it was opened: "waiting", long after the job was through (31 Dec 2026). At most every four seconds, as the control page
+    val since = remember(path) { ways.changes }
+    var followed by remember(path) { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // what a person typed or switched stays under their fingers
+    var typing by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val still = asking != null || ways.busy || typing > 0
+    LaunchedEffect(path, ways.changes, still) {
+        if (ways.changes == since || still) return@LaunchedEffect
+        kotlinx.coroutines.delay((followed + 4_000 - android.os.SystemClock.uptimeMillis()).coerceAtLeast(500))
+        followed = android.os.SystemClock.uptimeMillis()
+        ways.follow(path)
+    }
     val hands = PlaceHands(
         // (a new recovery key: the page's own is no place, so its way is null there; Kiwi makes one itself)
         has = { doing -> doing == "/controllers/recovery" || (ways.fetch != null && MEDIA.matches(doing)) || acts == null || !acts.containsKey(doing) || acts[doing] != null },
         doIt = doIt,
         slot = { name, part -> if (PlaceSlots.onThePage(name)) OnThePage(name, part.s("title")) { ways.page(path) } else slot(name, part) },
         busy = ways.busy,
+        typing = { typing += it },
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )

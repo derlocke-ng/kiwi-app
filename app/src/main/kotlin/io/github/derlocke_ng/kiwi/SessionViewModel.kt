@@ -3507,6 +3507,7 @@ class SessionViewModel @JvmOverloads constructor(
             return
         }
         reading = true
+        if (quiet) changes++
         if (!quiet) seen = seen.copy(loading = true, problem = null, detail = null)
         // the page's Home first, beside the rest: what is shown after a login comes without waiting for Kiwi's own reads
         // (a control node found without places the last time is asked again after each login: it may be newer by now)
@@ -3725,6 +3726,20 @@ class SessionViewModel @JvmOverloads constructor(
     /** Something of a place being sent now: its buttons wait. */
     var placeBusy by mutableStateOf(false)
         private set
+
+    /** Counts what changed on the control node (its stream, a job's end): the page on the screen is read again then, as the control page does. */
+    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** The page on the screen after a change. Nobody asked for it: a failure keeps what is shown. */
+    fun followPlace(path: String) {
+        val now = session as? Session.In ?: return
+        if (path == "/" || placeShown[path]?.let { it.value == null || it.loading } != false) return      // (Overview is read with every change already)
+        viewModelScope.launch {
+            val read = runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) } }.getOrNull() ?: return@launch
+            if (stillIn(now) && read.place != null && read.once.isEmpty() && placeShown[path]?.loading == false) placeShown[path] = Shown(value = read)
+        }
+    }
 
     fun readPlace(path: String, quiet: Boolean = false) {
         val now = session as? Session.In ?: return
