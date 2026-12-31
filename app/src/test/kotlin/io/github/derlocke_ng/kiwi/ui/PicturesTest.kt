@@ -979,7 +979,7 @@ class PicturesTest {
         DesktopScreen(
             "annas-laptop",
             Shown(value = DesktopInstall("fedora", "de", "Europe/Berlin", "de_DE.UTF-8", "all", true, "", "", "", "home", true, "", "network", listOf(Choice("fedora", "Fedora Workstation"), Choice("kinoite", "Fedora Kinoite")))),
-            emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _, _ -> }, {}, {}, {},
+            emptyMap(), MediaInfo("none", null, "", "", ""), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
             computer = Computer("annas-laptop", "on", 1795000000L, "Fedora 43", "0.9", true, ""),
             onOrder = {}, onRemove = {}, firstTab = 1,
         )
@@ -988,7 +988,7 @@ class PicturesTest {
     @Test
     fun desktopOverview() = picture("desktop-overview") {
         DesktopScreen(
-            "annas-laptop", null, emptyMap(), MediaInfo("ready", 2_400_000_000, "iso", "annas-laptop.iso", "ab"), null, false, {}, { _, _, _, _, _, _, _ -> }, {}, {}, {},
+            "annas-laptop", null, emptyMap(), MediaInfo("ready", 2_400_000_000, "iso", "annas-laptop.iso", "ab"), null, false, {}, { _, _, _, _, _, _ -> }, {}, {}, {},
             computer = Computer("annas-laptop", "on", 1795000000L, "Fedora 43", "0.9", true, ""),
             onOrder = {}, onRemove = {},
         )
