@@ -3661,6 +3661,9 @@ class SessionViewModel @JvmOverloads constructor(
     /** No admin has said yet whose phone this is (kiwi-server's roles): it may do nothing, and asks until one has. */
     var noPerson by mutableStateOf(false)
         private set
+    /** What the control node said of this phone meanwhile: whose it is, and how one logs in to say it. */
+    var noPersonMe by mutableStateOf<io.github.derlocke_ng.kiwi.core.Me?>(null)
+        private set
     private var personAsk: kotlinx.coroutines.Job? = null
 
     /** Refused for its role as the network is read: whether that is for want of a person, asked every few seconds while it is. */
@@ -3676,7 +3679,7 @@ class SessionViewModel @JvmOverloads constructor(
                 if (me != null && me.role == null) readStore(now)
                 if (!stillIn(now)) break
                 // no answer now says nothing either way
-                if (me != null) noPerson = me.role == null
+                if (me != null) { noPersonMe = me; noPerson = me.role == null }
                 waited = waited || noPerson
                 me?.let { belongsTo(it.name) }
                 if (me?.role != null || me == null && !noPerson) break

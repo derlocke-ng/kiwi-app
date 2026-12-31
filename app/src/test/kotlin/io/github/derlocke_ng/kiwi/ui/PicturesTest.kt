@@ -1240,6 +1240,12 @@ class PicturesTest {
     @Test
     fun noPerson() = picture("no-person") { NoPersonScreen("pixel-b") {} }
 
+    @Test
+    fun noPersonAccounts() = picture("no-person-accounts") { NoPersonScreen("pixel-b", byAccount = true) {} }
+
+    @Test
+    fun noPersonRole() = picture("no-person-role") { NoPersonScreen("pixel-b", person = "mira", byAccount = true) {} }
+
     // updated to roles with its store closed: the network password first
     @Test
     fun noRoleYet() = picture("no-role-store-closed") { NoPersonScreen("pixel-b", {}) {} }

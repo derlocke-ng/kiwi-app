@@ -75,6 +75,8 @@ joins_by_login() {
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Log in with account" -1; until_seen "Network password" 40 || return 1; U shot login-page
   say "      the page: $(U page | cut -c1-160)"
+  # what a page's "Use passkey" asks: a web view has none, and Kiwi says so instead of nothing at all
+  U page "navigator.credentials.get({publicKey: {}}).catch(function(){}); 'asked'" >/dev/null; until_seen "A passkey does not work" 10 || { say "      a passkey is asked for, and Kiwi says nothing"; return 1; }
   U edit -1 not-the-password; adb shell input keyevent 66; page_says "Wrong password" 30 || { say "      a wrong password is not told: $(U page | cut -c1-200)"; return 1; }
   # (the screen's reading has the page's field again a little later than the page)
   local b=$SECONDS; until U ls | grep -q EditText; do [ $((SECONDS - b)) -gt 40 ] && { say "      the page says so, and its field cannot be read on the screen"; return 1; }; adb shell input swipe 540 900 540 800 100; sleep 2; done
@@ -610,7 +612,11 @@ restore() {
 back_again() {
   local new=$1; until_seen "You are in" 90 || return 1
   # its backup names nobody's controllers, so no phone is an admin by it: the page says so, with the new network password
-  say "      the network is back, and Kiwi waits for its person"; U shot restore-person; PW=$new net all_admins >/dev/null
+  say "      the network is back, and Kiwi waits for its person"; U shot restore-person
+  # its page has no name yet: at the machine's address, by the certificate the phone compared, inside Kiwi (it left for the browser until 31 Dec 2026)
+  U tap "Open control page"; page_says "Network password" 40 || { say "      its page does not open in Kiwi: $(U page | cut -c1-200)"; return 1; }
+  U tap "[Close]"; until_seen "You are in" 20 || return 1
+  PW=$new net all_admins >/dev/null
   until_seen "Restored from a network backup" 90 && U shot restore-back || return 1
   U tap Machines; sleep 5; U shot restore-machines; U has cobbler && U has papaya
 }

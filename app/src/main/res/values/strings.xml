@@ -760,6 +760,9 @@
     <string name="person_wait">You are in</string>
     <string name="person_wait_what">An admin still has to say whose phone this is, under Controllers.</string>
     <string name="person_wait_self">Have the network password? Then you can say it yourself.</string>
+    <string name="person_wait_account">Or say it yourself: log in with your account or the recovery key.</string>
+    <string name="person_wait_role">It belongs to %1$s. Kiwi waits for the role of that account.</string>
+    <string name="person_wait_none">No role after ten minutes? An admin gives it, under Accounts.</string>
     <string name="person_wait_page">Open control page</string>
     <string name="problem_no_person">Waits for an admin to say whose phone this is.</string>
     <string name="problem_other_key">The control node names another controller key. Nothing joined.</string>

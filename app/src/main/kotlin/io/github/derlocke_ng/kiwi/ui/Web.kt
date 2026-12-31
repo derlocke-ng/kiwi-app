@@ -78,6 +78,7 @@ import io.github.derlocke_ng.kiwi.core.PageFile
 import io.github.derlocke_ng.kiwi.core.PageNames
 import io.github.derlocke_ng.kiwi.core.Tunnel
 import io.github.derlocke_ng.kiwi.core.isOfFleet
+import io.github.derlocke_ng.kiwi.core.isPinned
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
@@ -106,6 +107,8 @@ fun Web(
     lookup: Lookup,
     /** Linked networks' CAs, each only for its own domain: (domain, CA). */
     others: List<Pair<String, String>> = emptyList(),
+    /** A first machine before its page has a name: the host it is reached at, and the one certificate it shows ([isPinned]). */
+    pinned: Pair<String, ByteArray>? = null,
     /** Off where the page stands in a frame of its own ([LoginPageFrame]): its address is nobody's to copy. */
     bar: Boolean = true,
     onAt: (url: String) -> Unit = {},
@@ -134,7 +137,7 @@ fun Web(
     val pageNames = remember { PageNames({ h -> isOfNetwork(h) }, { linked.map { it.first } }) }
     val trustedChain: (String, List<X509Certificate>) -> Boolean = { host, chain ->
         val name = host.lowercase().trimEnd('.')
-        (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
+        if (pinned != null && name == pinned.first) isPinned(pinned.second, chain[0]) else (isOfNetwork(host) && isOfFleet(ca, chain, host)) ||
             linked.any { (domain, pem) -> name.endsWith(".$domain") && isOfFleet(pem, chain, host) }
     }
     val keepScope = rememberCoroutineScope()
