@@ -395,7 +395,8 @@ idle() {
     $P exec kiwi-a sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR"; sleep 2
     adb shell input keyevent 224; adb shell input keyevent 82
     [ "$1" = other ] || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 &
-    ms=$(adb shell 'a=$(date +%s%N); nc -w 45 -z 10.162.0.1 53; r=$?; b=$(date +%s%N); echo $r $(((b-a)/1000000))' | tr -d '\r'); wait $!
+    # (by the phone's uptime: its clock is set right, back by some seconds, in the moment it wakes)
+    ms=$(adb shell 'read a x < /proc/uptime; nc -w 45 -z 10.162.0.1 53; r=$?; read b x < /proc/uptime; echo $r $a $b' | tr -d '\r' | awk '{printf "%d %d", $1, ($3 - $2) * 1000}'); wait $!
     say "      $1 $i: a session of $((age + 15)) s, answered ${ms#* } ms after the first word (nc ${ms%% *})"; all="$all ${ms#* }"; [ "${ms%% *}" = 0 ] || all="$all 45000"
     sleep 3
   done
