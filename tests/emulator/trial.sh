@@ -466,7 +466,8 @@ adds_node() {
 # the network backup from the phone: its job's end as the control node has it, STATE, and WORDS on the phone; a line of its log that begins with "warning:"
 # where one is to be there
 backs_up() {
-  menu "Recovery plan"; until_seen "Network backup" 30 || return 1; U shot "backup-$1-plan"; reach "Back up now"; sleep 2; U shot "backup-$1-asks"; U is "Back up" && U tap "Back up"
+  U tap Overview -1; sleep 2; menu Backups; until_seen "Back up now" 30 || return 1; U shot "backup-$1-plan"; U tap "Back up now"; sleep 2; U shot "backup-$1-asks"; U is "Back up" && U tap "Back up"
+  until_seen "Back up the network" 20 || return 1
   local i now; for i in $(seq 60); do now=$(net last_job); echo "$now" | head -1 | grep -q "'action': 'backup'.*'state': '\(ok\|failed\)'" && break; sleep 2; done
   sleep 4; U shot "backup-$1"; U ls >> "$W/areas.txt"; say "$now"
   echo "$now" | head -1 | grep -q "'state': '$1'" || return 1; [ -z "$3" ] || echo "$now" | grep -q "^warning:" || { say "      no warning in it"; return 1; }
