@@ -21,6 +21,8 @@ data class FormField(
     val advanced: Boolean,
     /** What a hosting provider is signed in with, where it has no page for it: typed, sent once and kept nowhere here. */
     val keys: List<HosterKey> = emptyList(),
+    /** What a switch's ⓘ says (Use empty disk, kiwi-server 2.459.0); the other fields have it as their [help] where they have none. */
+    val info: String = "",
 ) {
     override fun toString(): String = "FormField($name)"
 }
@@ -101,11 +103,13 @@ object Provision {
             is JsonArray -> d.mapNotNull { (it as? JsonPrimitive)?.content }.joinToString(",")
             else -> ""
         }
+        val check = f.text("type") == "check"
         return FormField(
             name = name,
             label = f.text("label").orEmpty().ifEmpty { name },
             type = f.text("type") ?: "text",
-            help = f.text("help").orEmpty().ifEmpty { f.text("info").orEmpty() },
+            help = f.text("help").orEmpty().ifEmpty { if (check) "" else f.text("info").orEmpty() },
+            info = if (check) f.text("info").orEmpty() else "",
             required = f.flag("required"),
             default = default,
             choices = choices,

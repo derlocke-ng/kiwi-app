@@ -479,8 +479,10 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     val beside = buttons.singleOrNull()?.takeIf {
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
     }
+    // (several sentences as the value, a program's whole answer: under the title, over the whole width)
+    val whole = r.s("value").takeIf { it.length > WHOLE_VALUE }.orEmpty()
     // pills and a value both, with the buttons on a line of their own: they stand there too, or they leave the words no room (a login's kind and who has it)
-    val below = buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
+    val below = whole.isEmpty() && buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
     val whose: @Composable () -> Unit = {
         (r["pills"] as? JsonArray)?.forEach { pill ->
             (pill as? JsonArray)?.let { AdwPill(it.getOrNull(0)?.str().orEmpty(), it.getOrNull(1)?.str().orEmpty()); Spacer(Modifier.width(4.dp)) }
@@ -518,7 +520,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             if (r.s("tag").isNotEmpty()) { AdwPill(r.s("tag"), "acc"); Spacer(Modifier.width(4.dp)) }
             // (a whole sentence as the value takes half the row at most: it left the title no room at all)
             val sentence = r.s("value").length > LONG_VALUE
-            if (!below && r.containsKey("value") && r["value"] !is JsonNull) Text(
+            if (!below && whole.isEmpty() && r.containsKey("value") && r["value"] !is JsonNull) Text(
                 r.s("value"), (if (sentence) Modifier.widthIn(max = 190.dp) else Modifier).padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium, textAlign = if (sentence) TextAlign.End else null,
             )
@@ -545,6 +547,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
                 go != null && r.b("link") -> Icon(AreaIcons["out"], contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
+        if (whole.isNotEmpty()) Text(whole, Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         // its buttons under its words, at the end, as the page on a phone
         if (below) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -726,6 +729,9 @@ private const val LONG_VALUE = 28
 
 /** What a form's field starts with. A switch that is on is sent as 1, however the place says it (`true` was sent as that word, and read as off). */
 private fun formStart(f: JsonObject): String = if (f.s("kind") == "check" && f.b("value")) "1" else f.s("value")
+
+/** A row's value longer than this is no value but somebody's whole answer. */
+private const val WHOLE_VALUE = 80
 
 // ---- a form: its fields as entry rows, its button under them ----
 @Composable
