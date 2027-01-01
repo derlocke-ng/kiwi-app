@@ -99,7 +99,7 @@ fun AddMachineScreen(
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
             failed?.let { (why, job) ->
                 Text(stringResource(R.string.adopt_failed), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                if (why.isNotEmpty()) Text(why, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (why.isNotEmpty()) Text(why.replaceFirstChar(Char::uppercase), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { onJob(job) }) { Text(stringResource(R.string.adopt_open_job)) }
             }
             if (added.joinCode.isNotEmpty()) {

@@ -471,10 +471,12 @@ takes_over() {
   local i; for i in 1 2 3 4 5 6; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add
   until_seen "SSH host key" 40 || { U shot adopt-no-question; return 1; }; U shot adopt-asks; U ls >> "$W/areas.txt"
   U has "$KEY1" || { say "      not the key it shows: $KEY1"; return 1; }; [ "$(tried)" = 0 ] || { say "      its password was tried before the key was compared"; return 1; }
-  KEY2=$(lime_key); U tap Continue; until_seen "It shows another key now" 40 || { U shot adopt-no-second; net last_job | tee -a "$W/report.txt"; return 1; }; U shot adopt-asks-again
+  KEY2=$(lime_key); [ -n "$KEY2" ] && [ "$KEY2" != "$KEY1" ] || { say "HARNESS its SSH host key did not change"; return 1; }; U tap Continue; until_seen "It shows another key now" 40 || { U shot adopt-no-second; net last_job | tee -a "$W/report.txt"; return 1; }; U shot adopt-asks-again
   U has "$KEY2" && [ "$(tried)" = 0 ] || { say "      the second question is not about $KEY2, or the password was tried"; return 1; }
   U tap Continue; for i in $(seq 30); do [ "$(tried)" = 0 ] || break; sleep 1; done; sleep 15; U shot adopt-goes-on
-  $P exec kiwi-lime grep "assword for" /sshd.log | tee -a "$W/report.txt" | grep -q "^Accepted password for root" && ! U has "SSH host key"
+  $P exec kiwi-lime grep "assword for" /sshd.log | tee -a "$W/report.txt" | grep -q "^Accepted password for root" && ! U has "SSH host key" || return 1
+  # (no Debian with an encrypted disk, so it is refused after that login: said, with why)
+  until_seen "It was not taken over" 60
 }
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {

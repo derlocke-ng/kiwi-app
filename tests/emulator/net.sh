@@ -194,8 +194,10 @@ runs_already() {
   $P run -d --name kiwi-lime --network kiwi-trial --ip $LIME kiwi-trial-master sleep 36000 >/dev/null &&
     $P exec -e PASS="$1" kiwi-lime sh -c 'echo "root:$PASS" | chpasswd && printf "Port 22\nPermitRootLogin yes\nPasswordAuthentication yes\nPerSourcePenalties no\n" > /sshd.conf && : > /sshd.log' && lime_key
 }
+# (the key it shows now, as the control node sees it: a server that did not end went on with the key before)
 lime_key() {
-  $P exec kiwi-lime sh -c 'pkill -x sshd; sleep 1; rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null && /usr/sbin/sshd -f /sshd.conf -E /sshd.log && ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub' | cut -d' ' -f2
+  $P exec kiwi-lime sh -c '[ ! -e /run/sshd.pid ] || kill $(cat /run/sshd.pid); sleep 1; rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null; /usr/sbin/sshd -f /sshd.conf -E /sshd.log' &&
+    $P exec kiwi-node sh -c "ssh-keyscan -t ed25519 $LIME 2>/dev/null | ssh-keygen -l -E sha256 -f -" | cut -d' ' -f2
 }
 tried() { $P exec kiwi-lime grep -c "assword for" /sshd.log; }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
