@@ -14,7 +14,8 @@ import java.net.InetAddress
  * asks nobody.
  *
  * Where nobody answers, the master may have started anew and know nothing of the phone's session: WireGuard shakes hands
- * again only 15 seconds after the first word (kiwi-server's backlog 823). [Look.anew] says so once in a silence.
+ * again only 15 seconds after the first word (kiwi-server's backlog 823). [Look.anew] says so for as
+ * long as the silence lasts; how often it is done is not decided here.
  */
 class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L) {
     /** What to do after a look: the masters to ask now, the one to move to, or null, and whether to shake hands anew. */
@@ -25,7 +26,6 @@ class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L
     private var since: Long? = null
     private var gotThen: List<Long> = emptyList()
     private var asked = 0
-    private var renewed = false
 
     /** The bytes [sentNow] to and [gotNow] from each master so far; [current] is left through, [home] is the config's own; [canAsk]: the current one has a name server to ask. */
     fun note(sentNow: List<Long>, gotNow: List<Long>, current: Int, home: Int, now: Long, canAsk: Boolean = true): Look {
@@ -44,7 +44,6 @@ class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L
             since = now
             gotThen = gotNow
             asked = 1
-            renewed = false
             return Look(ask = true)
         }
         if (asked < TRIES || now - began < (if (canAsk) wait else alone)) {
@@ -52,9 +51,7 @@ class Answers(private val wait: Long = 2_000L, private val alone: Long = 15_000L
             return Look(ask = true)
         }
         val there = (listOf(home) + gotNow.indices).firstOrNull { it != current && it in gotNow.indices && gotNow[it] > gotThen[it] }
-        val anew = there == null && canAsk && !renewed && now - began >= ANEW_MS
-        if (anew) renewed = true
-        return Look(ask = there == null, to = there, anew = anew)
+        return Look(ask = there == null, to = there, anew = there == null && canAsk && now - began >= ANEW_MS)
     }
 
     companion object {

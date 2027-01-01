@@ -993,7 +993,7 @@ class KiwiVpn(
             } else {
                 null
             }
-            // nobody answers, and there was a session: the master may have started anew and lost it
+            // nobody answers, and there was a session: the master may have started anew and lost it (made anew, there is none: no second try)
             if (look.anew && power?.isInteractive == true && heard.getOrNull(current) != null && awake - (anewAt ?: -ANEW_PAUSE_MS) >= ANEW_PAUSE_MS && online()) {
                 anewAt = awake
                 // this watch ends with it: the next one starts with the tunnel

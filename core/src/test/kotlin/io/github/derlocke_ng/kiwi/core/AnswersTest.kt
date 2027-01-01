@@ -46,8 +46,7 @@ class AnswersTest {
     fun `a phone without a network moves nowhere, however long`() {
         val a = Answers()
         a.note(listOf(1000, 100), listOf(9000, 100), 0, 0, 0)
-        // (the handshake is made anew once, and never again in the same silence)
-        for (t in 1..60) assertEquals(ask.copy(anew = t == 4), a.note(listOf(1000L + 300 * t, 100L + 300 * t), listOf(9000, 100), 0, 0, 5_000L * t))
+        for (t in 1..60) assertEquals(ask.copy(anew = t >= 4), a.note(listOf(1000L + 300 * t, 100L + 300 * t), listOf(9000, 100), 0, 0, 5_000L * t))
         // its own master answers again: all is well, and an answer of the other from before counts for nothing later
         assertEquals(nothing, a.note(listOf(30_000, 30_000), listOf(9500, 400), 0, 0, 305_000))
         assertEquals(ask, a.note(listOf(31_000, 30_000), listOf(9500, 400), 0, 0, 310_000))
@@ -55,12 +54,12 @@ class AnswersTest {
     }
 
     @Test
-    fun `nobody answers for two seconds, and the handshake is made anew once in each silence`() {
+    fun `nobody answers for two seconds, and the handshake is to be made anew`() {
         val a = Answers(wait = Answers.SOON_MS)
         a.note(listOf(1000), listOf(9000), 0, 0, 0)
-        for (t in 1..12) assertEquals(ask.copy(anew = t == 5), a.note(listOf(1000L + 300 * t), listOf(9000), 0, 0, 500L * t))
+        for (t in 1..12) assertEquals(ask.copy(anew = t >= 5), a.note(listOf(1000L + 300 * t), listOf(9000), 0, 0, 500L * t))
         assertEquals(nothing, a.note(listOf(9000), listOf(9500), 0, 0, 6_500))
-        for (t in 1..12) assertEquals(ask.copy(anew = t == 5), a.note(listOf(9000L + 300 * t), listOf(9500), 0, 0, 7_000L + 500L * t))
+        for (t in 1..12) assertEquals(ask.copy(anew = t >= 5), a.note(listOf(9000L + 300 * t), listOf(9500), 0, 0, 7_000L + 500L * t))
         // a master without a name server to ask: what was sent may want no answer
         val b = Answers()
         b.note(listOf(1000), listOf(9000), 0, 0, 0, canAsk = false)
