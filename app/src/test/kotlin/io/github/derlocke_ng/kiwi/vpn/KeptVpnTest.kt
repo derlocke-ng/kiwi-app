@@ -135,6 +135,7 @@ class KeptVpnTest {
         override fun alwaysOn(): Boolean? = null
         override fun dialled(host: String): String? = null
         override fun moved(host: String, address: String) = false
+        override fun anew() = false
     }
 
     @Test
@@ -167,6 +168,44 @@ class KeptVpnTest {
         until { !vpn.seen.busy && vpn.seen.problem == null }
         assertTrue("10.8.0.6" in tunnel!!.running.orEmpty())
         assertEquals(listOf("10.8.0.6"), vpn.seen.addresses)
+        vpn.switch(false)
+        until { !vpn.seen.on && !vpn.seen.busy }
+    }
+
+    /** A tunnel with one master that had a session and now says nothing, whatever is sent; shaken hands anew, it starts at nought. */
+    private class Silent(private val key: String, private val onChange: (Boolean) -> Unit) : Tunnels {
+        var sent = 1_000L
+        var heard: Long? = 1L
+        var anew = 0
+        override val unasked = false
+        override fun up(text: String) = onChange(true)
+        override fun down() = onChange(false)
+        override fun stats() = mapOf(key to io.github.derlocke_ng.kiwi.core.PeerStats(if (heard == null) 0L else 9_000L, sent, heard)).also { sent += 300 }
+        override fun blocks(): Boolean? = null
+        override fun alwaysOn(): Boolean? = null
+        override fun dialled(host: String): String? = null
+        override fun moved(host: String, address: String) = false
+        override fun anew(): Boolean { anew++; heard = null; sent = 0; onChange(true); return true }
+    }
+
+    @Test
+    fun `a master silent while the phone is used has its handshake made anew, once`() {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val reaches = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(reaches).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, reaches)
+        var tunnel: Silent? = null
+        val vpn = KiwiVpn(app, VpnStore(file, FakeSealer())) { Silent(key(99), it).also { made -> tunnel = made } }
+        until { vpn.loaded }
+        vpn.take(config(5).replace("/32\n", "/32\nDNS = 10.8.0.1\n"), "pixel")
+        until { vpn.seen.has && !vpn.seen.busy }
+        vpn.switch(true)
+        until { vpn.seen.on && !vpn.seen.busy }
+        vpn.used()
+        until { tunnel!!.anew == 1 }
+        // still silent for two minutes, with no session by now: nothing more is tried
+        repeat(240) { shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500)); Thread.sleep(2) }
+        assertEquals(1, tunnel!!.anew)
         vpn.switch(false)
         until { !vpn.seen.on && !vpn.seen.busy }
     }
