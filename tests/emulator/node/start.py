@@ -94,6 +94,18 @@ if os.path.exists("/io/backups"):
         return got
 
     C.fleet_info = fleet_info
+# (/io/many there: the 60 machines of net.py's company are in use as far as the page goes, and none of them answers)
+if os.path.exists("/io/many"):
+    company_info = C.fleet_info
+
+    def many_info(self, *a, **k):
+        got = company_info(self, *a, **k)
+        for h in (got or {}).get("hosts") or []:
+            if h["name"][0] == "m" and h["name"][1:].isdigit():
+                h["phase"] = "applied"
+        return got
+
+    C.fleet_info = many_info
 # (/io/masters there: the master is one the control node logs in to, and the devices are its own, as released: trial.sh, "add")
 if not os.path.exists("/io/masters"):
     C.device_config, C.add_device, C.set_device_split = config, add, split

@@ -9,7 +9,7 @@ A fault written into /io/fault is what the phone meets from then on (every open 
   wrongca  a certificate of another CA for the same names
 Anything else, or no file: as before. Where /io/linked.json is, the registry names what is in it as linked networks:
 kiwi-server tells of a linked network what that one's own control node answers, and the trial has no second one."""
-import asyncio, json, os, re, ssl, sys
+import asyncio, json, os, re, ssl, sys, time
 
 PORT = int(sys.argv[1])
 INSIDE = ssl._create_unverified_context() if PORT == 8743 else None
@@ -48,9 +48,18 @@ def fault():
         return ""
 
 
+def noted(data):
+    """The last things asked, for who reads a run that went wrong: when, and the address without what follows its `?`."""
+    got = re.match(rb"(GET|POST|PUT|DELETE|PATCH|HEAD) ([^ ?]+)", data)
+    if got:
+        with open(IO + "/front.log", "a") as f:
+            f.write("%s %s %s\n" % (time.strftime("%H:%M:%S"), got.group(1).decode(), got.group(2).decode()))
+
+
 async def pump(reader, writer, slow=False):
     try:
         while data := await reader.read(65536):
+            noted(data)
             if slow and REQUEST.search(data):
                 await asyncio.sleep(10)
             writer.write(data)

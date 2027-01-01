@@ -171,6 +171,51 @@ def keeper():
     written(change)
 
 
+def company():
+    """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group family opens a few of them, the last ones too."""
+    def change(fleet):
+        for i in range(1, 61):
+            fleet["hosts"]["m%02d" % i] = {"role": "node", "target": "ucore", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "git"]},
+                                           "network": {"dhcp": True, "site": ("berlin", "hamburg", "bremen", "leipzig", "kassel", "trier")[i % 6]}}
+    written(change)
+    for i in range(1, 61):
+        kiwi("enroll", "/fleet/fleet.yaml", "m%02d" % i)
+    there = [w["name"] for w in call("GET", "/api/access", token=token())[1]["who"]]
+    kiwi("access", "/fleet/fleet.yaml", "family", *([] if "family" in there else ["--new"]), *["cloud.m%02d" % i for i in range(1, 61, 3)], "git.m60")
+
+
+def takes(*paths):
+    """How long the control node takes for each of these, asked as a controller asks."""
+    who = token()
+    for p in paths:
+        r = urllib.request.Request(B + p, headers={"Accept": "application/json", "Authorization": "Bearer " + who})
+        at = time.time()
+        try:
+            with urllib.request.urlopen(r, context=X, timeout=120) as a:
+                said = "%s, %d kB" % (a.status, len(a.read()) // 1000)
+        except (urllib.error.URLError, OSError) as e:
+            said = str(e)[:80]
+        print("%6.1f s  %s  %s" % (time.time() - at, p, said))
+    # a controller that joins by an invite, and goes again
+    from kiwiserver import store
+    code = re.search(r"join=([^&\" ]+)", json.dumps(call("POST", "/api/invite", {}, who)[1])).group(1)
+    at = time.time()
+    try:
+        said = call("POST", "/api/join", {"code": code, "name": "probe", "key": store.keygen(True)[1], "client": "trial"})
+    except OSError as e:
+        said = str(e)[:80]
+    print("%6.1f s  /api/join  %s" % (time.time() - at, said))
+    print("jobs:", [(j.get("action"), j.get("state"), len(j.get("hosts") or [])) for j in call("GET", "/api/jobs", token=who)[1]["jobs"]][:6])
+    call("DELETE", "/api/controllers/probe", token=who)
+
+
+def opens(group):
+    """What a group may open, as the control node has it: one line, sorted."""
+    got = call("GET", "/api/access", token=token())[1]
+    who = next(w for w in got["who"] if w["name"] == group)
+    print(" ".join(sorted(who["reach"])), "| closed:", " ".join(sorted(who.get("block") or [])))
+
+
 def keeper_script():
     """What an apply would put on pear: its script that reads a backup, and the password of lime's repository there, in /io."""
     import unittest.mock
@@ -319,4 +364,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

@@ -12,6 +12,7 @@
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
 # With "open-backup": a machine's backup opened, folder by folder, and its files in the phone's Downloads (kiwi-server 2.457 and newer).
+# With "long-lists": a network of 60 machines: its lists searched and shown on, its map by site, its rules saved (kiwi-server 2.457 and newer).
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
@@ -501,6 +502,47 @@ nothing_kept() {
 ended_meanwhile() {
   closed && opened || return 1; sleep 4; U shot backup-after
   U has "Opening the backup" && return 1; U has Overview || U has Backups
+}
+
+# the lists of a large network (net.py, company): cut, searched and shown on by the control node
+# whether the page's own door (front.py) is open, and for whom: this machine, and the phone by its name
+front_says() {
+  say "      door: $(curl -sk -m 5 -o /dev/null -w '%{http_code} in %{time_total} s' https://$N/healthz), by the phone: $(adb shell "ping -c 1 -W 2 control.papaya.home | head -1; nc -w 3 -z $N 443 && echo open || echo shut" | tr -d '\r' | tr '\n' ' ')"
+  say "      on the control node: $($P exec kiwi-node sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < $f | cut -c1-70; echo; done' | grep -E 'front|start.py|ssh|kiwiserver' | sort | uniq -c | tr -s ' ' | tr '\n' ';' | cut -c1-500)"
+  say "      asked: $(tail -n 12 "$W/io/front.log" 2>/dev/null | tr '\n' ';')"
+}
+# how long the control node takes for what the phone asks, in seconds
+takes() { net takes /healthz /api/charge /api/ca /api/areas "/api/home?lists=1" /api/status "/machines?lists=1" "/access?lists=1" "/services?lists=1" | while read -r l; do say "      $l"; done; }
+# a list's search by its words; the keyboard goes again, it lies over the rows
+looks_for() { U tap "$1"; sleep 1; adb shell input text "$2"; sleep 2; adb shell input keyevent 111; sleep 1; }
+up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
+whole() { reach "$1"; sleep 1; reach "All of it"; sleep 1; U tap "$1"; sleep 1; }
+rules_kept() {
+  local was now; was=$(net opens family) || return 1
+  menu "Access rules"; until_seen "Search family" 60 && U shot long-access || return 1
+  whole m02; up; looks_for "Search family" m5; until_seen m57 30 && U shot long-access-searched && ! U has m02 || return 1
+  whole m57; U shot long-access-two; reach Save; sleep 6; U shot long-access-saved
+  now=$(net opens family) || return 1
+  [ "$now" != "$was" ] && python3 - "$was" "$now" <<'PY' || { say "      before: $was"; say "      after:  $now"; return 1; }
+import sys
+was, now = (dict(zip("rb", (set(x.split()) for x in t.split("| closed:")))) for t in sys.argv[1:])
+sys.exit(not (now["b"] == was["b"] and now["r"] == was["r"] | {"m02", "m57"}))
+PY
+}
+services_found() {
+  U tap Services -1; until_seen "Search services" 60 && U shot long-services || return 1
+  looks_for "Search services" m44; until_seen m44 30 && U shot long-services-searched && ! U has m01 || return 1
+  # into another area and back: it opens at its start, with every service
+  U tap Overview -1; sleep 2; U tap Services -1; until_seen "Search services" 60
+}
+fifty_more() {
+  U tap Machines -1; sleep 5; U shot long-machines; local i
+  for i in $(seq 30); do U has "Show " && break; adb shell input swipe 540 1700 540 400 200; sleep 0.5; done; U shot long-machines-foot
+  U tap "Show "; sleep 5; U shot long-machines-more; for i in $(seq 12); do adb shell input swipe 540 1700 540 400 200; done; sleep 1; ! U has "Show " && U has m60
+}
+map_by_site() {
+  U tap Overview -1; sleep 4; up; reach Berlin; U shot long-map; until_seen "Berlin ·" 30 && U shot long-map-site || return 1
+  U tap Berlin; gone_from "Berlin ·" 30 && U shot long-map-closed
 }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
@@ -1022,6 +1064,17 @@ if [ "$2" = open-backup ]; then
   check "refused while a prune runs, and open again after it" refused_look
   check "no name of a file in it is written down by Kiwi" nothing_kept
   check "Kiwi ended meanwhile: no empty screen" ended_meanwhile
+  ended
+fi
+if [ "$2" = long-lists ]; then
+  lan_names && node $NEW && net login >/dev/null && net company && : > "$W/io/many" && node $NEW && net login >/dev/null || exit 1
+  takes
+  # (60 machines that are off: the daily backup goes through them about now, and a join waits behind it)
+  check "the phone joins $NEW" join "$1" "" 240; [ $bad = 0 ] || front_says; takes
+  check "Access rules: switched, searched, switched again, and saved without a loss" rules_kept
+  check "a service of 120 is found" services_found
+  check "the machines beyond the first 50" fifty_more
+  check "a site opens in the map, and closes" map_by_site
   ended
 fi
 if [ "$2" = by-login ]; then
