@@ -172,13 +172,14 @@ def keeper():
 
 
 def travels():
-    """pear with a Tang server that is publicly available, applied once as far as the record goes, and two laptops bound to it: plum is chosen for away from home."""
+    """pear with a Tang server that is publicly available, applied once as far as the record goes, and two laptops bound to it: plum is chosen for away from home.
+    (A name of its own: the control node has a Tang server already.)"""
     from kiwiserver import fleetstate
 
     def change(fleet):
         fleet["hosts"]["pear"] = {"role": "node", "target": "ucore", "disk": "auto", "node": {
-            "modules": ["vpn-client", "tang"], "tang": {"rings": {"home": "7500"}, "public": {"home": "7590"}}}}
-        fleet["clients"] = {"berry": {"unlock": {"rings": ["home"]}}, "plum": {"unlock": {"rings": ["home"], "away": "automatic"}}}
+            "modules": ["vpn-client", "tang"], "tang": {"rings": {"shed": "7500"}, "public": {"shed": "7590"}}}}
+        fleet["clients"] = {"berry": {"unlock": {"rings": ["shed"]}}, "plum": {"unlock": {"rings": ["shed"], "away": "automatic"}}}
     written(change)
     fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update(pear=int(time.time())))
 
