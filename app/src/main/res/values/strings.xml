@@ -25,6 +25,8 @@
     <string name="services_down">Services down</string>
     <string name="home_network">Network</string>
     <string name="shortcuts">Shortcuts</string>
+    <string name="map_site_open">Open in the map</string>
+    <string name="map_site_opened">Opened in the map</string>
     <string name="network_map">Network map</string>
     <string name="service_up">Up</string>
     <string name="service_down">Down</string>
@@ -709,6 +711,7 @@
     <string name="login_join_scan">Scan a QR code instead</string>
     <string name="login_join_page">Log in</string>
     <string name="login_join_other">Log in on another device</string>
+    <string name="login_waits_factor">The second factor is new.</string>
     <string name="login_waits_own">Say yes on one of your devices:</string>
     <string name="login_waits_or_admin">Or another admin says yes.</string>
     <string name="login_waits_admin">Another admin has to say yes.</string>
@@ -946,6 +949,7 @@
     <string name="join_with_vpn">This code brings the VPN along: the phone joins through it.</string>
     <string name="join_step_vpn">Starting the one-time VPN…</string>
     <string name="join_step_join">Joining…</string>
+    <string name="join_step_long">Still joining. The control node may be busy with a job.</string>
     <string name="join_step_own">Putting this phone on the VPN…</string>
     <string name="start_new">Start a new network</string>
     <string name="start_new_what">From a mini PC with the starter stick.</string>

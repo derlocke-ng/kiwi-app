@@ -73,11 +73,37 @@ object Places {
     fun pathOk(path: String): Boolean =
         path.startsWith("/") && !path.startsWith("//") && '\\' !in path && path.length <= 512 && path.none { it.isISOControl() }
 
-    /** A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). */
-    fun read(api: ControlApi, path: String): PlaceAnswer? {
-        if (!pathOk(path)) throw KiwiException(Problem.BadAnswer)
+    /**
+     * How the lists of the place [path] are looked at by [address], where that is the same page (Show 50 more, a search, a table's
+     * filter): its `q-LIST`, `n-LIST` and `q`, one that [path] has and [address] has not as empty. Null: another page.
+     */
+    fun looks(path: String, address: String): String? {
+        if ('#' in address || !pathOk(address)) return null
+        val (here, there) = listOf(path, address).map { it.substringBefore('#') }
+        fun of(x: String, look: Boolean) = x.substringAfter('?', "").split('&').filter { it.isNotEmpty() && LOOK.matches(it.substringBefore('=')) == look }.sorted()
+        if (here.substringBefore('?') != there.substringBefore('?') || of(here, false) != of(there, false)) return null
+        val asked = of(there, true)
+        val gone = of(here, true).map { it.substringBefore('=') + "=" }.filter { g -> asked.none { it.startsWith(g) } }
+        return (asked + gone).sorted().joinToString("&")
+    }
+
+    private val LOOK = Regex("q|[qn]-[a-z0-9-]{1,80}")
+
+    /**
+     * A place of the page (`/devices`, `/hosts/quince?tab=services`): null where the page has none for that path (406). [looks] (of
+     * [looks], "" for a place just opened): its long lists as the page shows them, 50 rows, a search, Show 50 more (kiwi-server's
+     * backlog 396); null: every row.
+     */
+    fun read(api: ControlApi, path: String, looks: String? = null): PlaceAnswer? {
         // (`/access#tor`: the spot on the page is Kiwi's to scroll to, never asked)
-        val answer = api.call("GET", path.substringBefore('#'))
+        val at = path.substringBefore('#')
+        val asked = if (looks == null) at else {
+            val new = looks.split('&').filter { it.isNotEmpty() }
+            val own = at.substringAfter('?', "").split('&').filter { o -> o.isNotEmpty() && new.none { it.substringBefore('=') == o.substringBefore('=') } }
+            at.substringBefore('?') + "?" + (own + new.filter { !it.endsWith("=") } + "lists=1").joinToString("&")
+        }
+        if (!pathOk(path) || !pathOk(asked)) throw KiwiException(Problem.BadAnswer)
+        val answer = api.call("GET", asked)
         return when (answer.status) {
             200 -> of(answer.json) ?: throw KiwiException(Problem.OldControlNode)
             401, 403 -> throw KiwiException(Problem.LoggedOut)

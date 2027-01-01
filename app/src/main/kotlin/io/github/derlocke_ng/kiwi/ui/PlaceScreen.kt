@@ -56,6 +56,10 @@ internal class PlaceWays(
     /** Counts what changed on the control node; [follow] reads the page on the screen again then, quietly. */
     val changes: Int = 0,
     val follow: (path: String) -> Unit = {},
+    /** A place's long lists looked at another way: words searched in one, 50 rows more (`q-LIST`, `n-LIST`). */
+    val looks: (path: String, looks: String) -> Unit = { _, _ -> },
+    /** What a form was refused with, its screen left meanwhile: said at the foot of whatever is looked at now. */
+    val late: (words: String) -> Unit = {},
 )
 
 /**
@@ -81,8 +85,13 @@ internal fun PlaceScreen(
     /** Check now in the ⋮: not where there is nothing to check (what lies in a backup). */
     check: Boolean = true,
 ) {
-    LaunchedEffect(path) { onRead() }
+    // how its long lists are looked at: gone with this screen, there again on the way back to it
+    var looks by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf("") }
+    LaunchedEffect(path) { ways.looks(path, looks); onRead() }
     val context = androidx.compose.ui.platform.LocalContext.current
+    // left while its answer was on the way (a large network takes seconds for a Save): then the answer leads nobody away from where they went
+    val here = remember(path) { booleanArrayOf(true) }
+    androidx.compose.runtime.DisposableEffect(path) { here[0] = true; onDispose { here[0] = false } }
     // the spot of the address (`#…`), or of a button that leads to one on this very page (a machine's Logins…): nothing is read again for that
     var spot by remember(path) { mutableStateOf(path.substringAfter('#', "")) }
     var jumps by remember(path) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -102,8 +111,13 @@ internal fun PlaceScreen(
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
         // install media: a file of a GB or more, streamed into Downloads by Kiwi (resumed, its SHA-256 checked)
         val media = MEDIA.matchEntire(doing)?.groupValues?.get(1)?.takeIf { ways.fetch != null }
+        // Show 50 more, a list's search: this very page with that list read anew
+        val asked = io.github.derlocke_ng.kiwi.core.Places.looks(path, doing)?.takeIf { doing.startsWith("/") && it != looks }
         val secret = doing.removePrefix(SECRET).takeIf { doing.startsWith(SECRET) && it.startsWith("/api/") && io.github.derlocke_ng.kiwi.core.Places.pathOk(it) }
-        if (media != null) {
+        if (asked != null) {
+            looks = asked
+            ways.looks(path, asked)
+        } else if (media != null) {
             ways.fetch?.invoke(media); Unit
         } else if (luks != null) {
             ways.open("/api/hosts/$luks/luks-password")
@@ -117,7 +131,7 @@ internal fun PlaceScreen(
             val act = if (fill != null && found is Act.Send) found.filled(fill) else found
             when (act) {
                 null -> Unit
-                is Act.Open -> when {
+                is Act.Open -> if (here[0]) when {
                     act.to.startsWith("https://") -> ways.openUri(act.to)
                     '#' in act.to && machineOwn(act.to) == null && act.to.substringBefore('#') == path.substringBefore('#') -> { spot = act.to.substringAfter('#'); jumps++ }
                     // the same place another way (the Audit log's All, Changes, Backups; a filter): switched here
@@ -135,7 +149,10 @@ internal fun PlaceScreen(
                             ways.open(act.path + if (typed.isEmpty()) "" else "?" + typed.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") })
                         } else {
                             ways.send(path, act, typed) { sent ->
-                                when (sent) {
+                                // (what was saved or started is the notice's to say, wherever one is)
+                                if (!here[0]) {
+                                    if (sent is Sent.Said && !sent.passing && sent.text.isNotEmpty()) ways.late(sent.text)
+                                } else when (sent) {
                                     is Sent.Job -> ways.job(sent.id)
                                     is Sent.Place -> if (sent.to.substringBefore('#') == path || savedFrom(sent.to, path, sent.said)) onRead() else ways.replace(sent.to)
                                     // a short word of what was done goes by at the foot (the view model's notice); the rest stands here
@@ -196,6 +213,7 @@ internal fun PlaceScreen(
         typing = { typing += it },
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         files = files,
+        looks = looks,
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull

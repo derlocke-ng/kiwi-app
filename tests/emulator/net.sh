@@ -1,9 +1,9 @@
 #!/bin/bash
 # The throwaway network Kiwi is tried on: a released control node, two WireGuard masters that take the phone at one
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
-P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.454.0}
+P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.457.0}
 IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
-N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15
+N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15; PEAR=10.89.1.16
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 net() { $P exec -e PW="$PW" kiwi-node python3 /io/net.py "$@"; }
@@ -11,7 +11,8 @@ wait_page() { for _ in $(seq 60); do $P exec "$1" python3 -c "import ssl,urllib.
 
 # node VERSION [first]: the control node of that version, started (again) at the same address
 node() {
-  $P rm -f kiwi-node >/dev/null 2>&1
+  # (on a busy machine the one before is not gone at the first word: its name was still taken, once in many runs)
+  local _; for _ in 1 2 3 4 5; do $P rm -f kiwi-node >/dev/null 2>&1; $P container inspect kiwi-node >/dev/null 2>&1 || break; sleep 2; done
   local more=(-e KIWI_CONTROL_HOST=papaya); [ "$2" = first ] && more=(-e KIWI_STARTER=1)
   # (the storage over WebDAV has a certificate of a CA everybody knows: here one that this machine alone knows)
   [ -f "$W/io/tls-dav/ca.pem" ] && more+=(--add-host dav.trial:$STORE -e SSL_CERT_FILE=/io/tls-dav/ca.pem)
@@ -23,7 +24,7 @@ node() {
 
 # the network made by its first run on the older version, its store open
 first() {
-  mkdir -p "$W"/{fleet,fleet2,io}; cp "$HERE"/node/*.py "$W/io/"
+  mkdir -p "$W"/{fleet,fleet2,io}; cp "$HERE"/node/* "$W/io/"
   $P network create --subnet 10.89.1.0/24 kiwi-trial >/dev/null
   node $OLD first || return 1
   net setup "$(setup_code)" && net front && node $OLD && net login
@@ -115,6 +116,26 @@ named() {
   local i; for i in $(seq 60); do $P exec kiwi-node python3 -c "import json,ssl,sys,urllib.request as u
 sys.exit(json.loads(u.urlopen('https://127.0.0.1:8743/api/charge',context=ssl._create_unverified_context(),timeout=5).read()).get('url') != 'https://$1')" 2>/dev/null && return 0; sleep 1; done
   harness "the control node does not say that its page is $1"; return 1
+}
+
+# lime's files lie in two backups on pear, as kiwi-server's backup app makes them: real restic, read by kiwi-server's own script over SSH. lime itself does not exist
+pear() { $P exec kiwi-pear "$@"; }
+keeps_files() {
+  net keeper && : > "$W/io/backups" && node $NEW && net login >/dev/null || return 1
+  local repo lime pear; read -r repo lime pear < <(net keeper_script) && [ -n "$pear" ] || { harness "pear's script was not made"; return 1; }
+  $P run -d --name kiwi-pear --network kiwi-trial --ip $PEAR --security-opt label=disable -v "$W/io:/io" kiwi-trial-master sleep 36000 >/dev/null
+  $P exec -i kiwi-pear bash -e -s "$repo" "$lime" > "$W/pear.log" 2>&1 <<'PEAR' || { harness "pear keeps no backups: $(tail -2 "$W/pear.log" | tr '\n' ' ')"; return 1; }
+install -m 755 /io/restic.sh /usr/bin/podman; mkdir -p /srv/docker/kiwi "$1" /run; install -m 700 /io/backup-open.sh /srv/docker/kiwi/backup-open.sh
+n=/source/mnt/nextcloud; p=$n/anna/files/Photos; mkdir -p "$p/Scans" $n/anna/files_trashbin/files $n/anna/files_versions $n/ben/files $n/appdata_oc1x
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do head -c $((700000 + i)) /dev/urandom > "$p/IMG_$((2000 + i)).jpg"; touch -d "2026-06-$((i + 10)) 12:00" "$p/IMG_$((2000 + i)).jpg"; done
+head -c 1234567 /dev/urandom > "$p/Grüße aus Öland.jpg"; head -c 64000 /dev/urandom > "$p/Scans/scan 1.pdf"; echo two > "$p/Scans/scan 2.pdf"
+head -c 600000000 /dev/urandom > "$p/Film.mp4"; echo note > $n/anna/files/Notes.md; echo old > $n/anna/files_trashbin/files/old.txt.d1766
+r() { restic -r "$1" --no-cache "${@:2}" < /io/repo.pw; }
+printf '%s\n%s\n' "$(cat /io/repo.pw)" "$(cat /io/repo.pw)" | restic -r "$1" --no-cache init
+for night in "2026-12-25 02:14:00" "2026-12-26 02:14:00"; do r "$1" backup --host "$2" --time "$night" --tag cloud,bulk /source/mnt/nextcloud; rm -f "$p/IMG_2012.jpg"; done
+PEAR
+  $P exec kiwi-node cat /fleet/secrets/admin_ed25519.pub | $P exec -i kiwi-pear sh -c "cat > /home/core/.ssh/authorized_keys; chown core /home/core/.ssh/authorized_keys; chmod 600 /home/core/.ssh/authorized_keys; /usr/sbin/sshd"
+  $P exec kiwi-node sh -c "echo '$PEAR $pear pear' >> /etc/hosts; k=/fleet/secrets/known_hosts; ssh-keyscan $pear 2>/dev/null >> \$k; chmod 600 \$k"
 }
 
 # another network, linked with this one: its own CA, one service, and what this network's registry says of it

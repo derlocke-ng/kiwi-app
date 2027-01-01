@@ -349,6 +349,10 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A backup opened** (kiwi-server 2.457, backlog 604; `OpenBackup` in core, `BackupScreen`): Backups → Open backup → an app's files, folder by folder, also with the
   machine gone; ticked ones come into Downloads, one as it is, more as one ZIP. Offered only to who says `files` in `X-Kiwi-Can`. Its folders' names stay in memory (`BackupLook`:
   the route says none, the lock forgets them), a file is written where the person wants it and nowhere else, and one that broke off is deleted. Never through `saveFile`, which uses the cache.
+- **Long lists are kiwi-server's to cut** (its `ui.long_lists`, backlog 396): every place is read with `lists=1`: a search from nine rows on, 50 rows, Show 50 more,
+  what needs somebody on top; the map has a box for each site. How a list is looked at (`Places.looks`: `q-LIST`, `n-LIST`, `q`) is the screen's own and goes with
+  every read of it. In a form the rows not shown come as hidden fields, and what was changed before a search is sent in their place (`SheetState.aside`): never drop either, or a
+  Save takes access away that nobody touched.
 - **The network's name** (kiwi-server 2.454, `network` and `node` in `GET /api/control/where`, `Controller.where`): Overview's title and the menu's
   heading, the control node's name under it; no name, as before. Only while logged in, never on the lock screen, kept nowhere.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can

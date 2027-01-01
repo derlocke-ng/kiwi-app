@@ -310,11 +310,14 @@ fun JoinScreen(
         if (state.busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             state.step?.let { step ->
+                // (a join waits behind a job there, minutes long: said before somebody takes it for broken)
+                var long by remember(step) { mutableStateOf(false) }
+                LaunchedEffect(step) { kotlinx.coroutines.delay(15_000); long = true }
                 Text(
                     stringResource(
                         when (step) {
                             JoinStep.Vpn -> R.string.join_step_vpn
-                            JoinStep.Join -> R.string.join_step_join
+                            JoinStep.Join -> if (long) R.string.join_step_long else R.string.join_step_join
                             JoinStep.Waits -> R.string.join_step_waits
                             JoinStep.OwnPlace -> R.string.join_step_own
                         },

@@ -1,0 +1,5119 @@
+{
+ "place": {
+  "key": "access",
+  "title": "Access rules",
+  "sub": "",
+  "parts": [
+   {
+    "kind": "sheet",
+    "do": "access-save",
+    "parts": [
+     {
+      "kind": "group",
+      "title": "",
+      "desc": "Per-group access.",
+      "info": "Default deny: the master and each machine allow only these rules. Apply after changes.",
+      "link": "docs/network.md",
+      "rows": []
+     },
+     {
+      "key": "who:family",
+      "fold": false,
+      "kind": "group",
+      "title": "family",
+      "desc": "VPN group · 10.9.3.0/24. Now: some.",
+      "info": "Blocked wins over what another group of the device allows.",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "all.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "all.family",
+         "post": "all.family",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "All VPN",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "apps.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "apps.family",
+         "post": "apps.family",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Every app",
+        "sub": "Every machine's services, no admin services"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m000"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m000",
+           "post": "m.family.m000",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m000.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m000.dns",
+           "post": "s.family.m000.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m000"
+        ],
+        "find": "dns",
+        "title": "m000",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m001"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m001",
+           "post": "m.family.m001",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m001.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m001.cloud",
+           "post": "s.family.m001.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "block",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m001.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m001.git",
+           "post": "s.family.m001.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m001"
+        ],
+        "find": "cloud git",
+        "title": "m001",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m002"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m002",
+           "post": "m.family.m002",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m002.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m002.dns",
+           "post": "s.family.m002.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m002"
+        ],
+        "find": "dns",
+        "title": "m002",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m003"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m003",
+           "post": "m.family.m003",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m003.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m003.cloud",
+           "post": "s.family.m003.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m003.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m003.git",
+           "post": "s.family.m003.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m003"
+        ],
+        "find": "cloud git",
+        "title": "m003",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m004"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m004",
+           "post": "m.family.m004",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m004.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m004.dns",
+           "post": "s.family.m004.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m004"
+        ],
+        "find": "dns",
+        "title": "m004",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m005"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m005",
+           "post": "m.family.m005",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m005.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m005.cloud",
+           "post": "s.family.m005.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m005.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m005.git",
+           "post": "s.family.m005.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m005"
+        ],
+        "find": "cloud git",
+        "title": "m005",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m006"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m006",
+           "post": "m.family.m006",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m006.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m006.dns",
+           "post": "s.family.m006.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m006"
+        ],
+        "find": "dns",
+        "title": "m006",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m007"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m007",
+           "post": "m.family.m007",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m007.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m007.cloud",
+           "post": "s.family.m007.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m007.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m007.git",
+           "post": "s.family.m007.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m007"
+        ],
+        "find": "cloud git",
+        "title": "m007",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m008"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m008",
+           "post": "m.family.m008",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m008.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m008.dns",
+           "post": "s.family.m008.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m008"
+        ],
+        "find": "dns",
+        "title": "m008",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m009"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m009",
+           "post": "m.family.m009",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m009.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m009.cloud",
+           "post": "s.family.m009.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m009.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m009.git",
+           "post": "s.family.m009.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m009"
+        ],
+        "find": "cloud git",
+        "title": "m009",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m010"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m010",
+           "post": "m.family.m010",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m010.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m010.dns",
+           "post": "s.family.m010.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m010"
+        ],
+        "find": "dns",
+        "title": "m010",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m011"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m011",
+           "post": "m.family.m011",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m011.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m011.cloud",
+           "post": "s.family.m011.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m011.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m011.git",
+           "post": "s.family.m011.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m011"
+        ],
+        "find": "cloud git",
+        "title": "m011",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m012"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m012",
+           "post": "m.family.m012",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m012.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m012.dns",
+           "post": "s.family.m012.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m012"
+        ],
+        "find": "dns",
+        "title": "m012",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m013"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m013",
+           "post": "m.family.m013",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m013.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m013.cloud",
+           "post": "s.family.m013.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m013.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m013.git",
+           "post": "s.family.m013.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m013"
+        ],
+        "find": "cloud git",
+        "title": "m013",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m014"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m014",
+           "post": "m.family.m014",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m014.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m014.dns",
+           "post": "s.family.m014.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m014"
+        ],
+        "find": "dns",
+        "title": "m014",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m015"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m015",
+           "post": "m.family.m015",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m015.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m015.cloud",
+           "post": "s.family.m015.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m015.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m015.git",
+           "post": "s.family.m015.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m015"
+        ],
+        "find": "cloud git",
+        "title": "m015",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m016"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m016",
+           "post": "m.family.m016",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m016.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m016.dns",
+           "post": "s.family.m016.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m016"
+        ],
+        "find": "dns",
+        "title": "m016",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m017"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m017",
+           "post": "m.family.m017",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m017.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m017.cloud",
+           "post": "s.family.m017.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m017.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m017.git",
+           "post": "s.family.m017.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m017"
+        ],
+        "find": "cloud git",
+        "title": "m017",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m018"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m018",
+           "post": "m.family.m018",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m018.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m018.dns",
+           "post": "s.family.m018.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m018"
+        ],
+        "find": "dns",
+        "title": "m018",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m019"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m019",
+           "post": "m.family.m019",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m019.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m019.cloud",
+           "post": "s.family.m019.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m019.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m019.git",
+           "post": "s.family.m019.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m019"
+        ],
+        "find": "cloud git",
+        "title": "m019",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m020"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m020",
+           "post": "m.family.m020",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m020.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m020.dns",
+           "post": "s.family.m020.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m020"
+        ],
+        "find": "dns",
+        "title": "m020",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m021"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m021",
+           "post": "m.family.m021",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m021.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m021.cloud",
+           "post": "s.family.m021.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m021.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m021.git",
+           "post": "s.family.m021.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m021"
+        ],
+        "find": "cloud git",
+        "title": "m021",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m022"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m022",
+           "post": "m.family.m022",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m022.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m022.dns",
+           "post": "s.family.m022.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m022"
+        ],
+        "find": "dns",
+        "title": "m022",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m023"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m023",
+           "post": "m.family.m023",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m023.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m023.cloud",
+           "post": "s.family.m023.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m023.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m023.git",
+           "post": "s.family.m023.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m023"
+        ],
+        "find": "cloud git",
+        "title": "m023",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m024"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m024",
+           "post": "m.family.m024",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m024.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m024.dns",
+           "post": "s.family.m024.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m024"
+        ],
+        "find": "dns",
+        "title": "m024",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m025"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m025",
+           "post": "m.family.m025",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m025.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m025.cloud",
+           "post": "s.family.m025.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m025.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m025.git",
+           "post": "s.family.m025.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m025"
+        ],
+        "find": "cloud git",
+        "title": "m025",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m026"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m026",
+           "post": "m.family.m026",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m026.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m026.dns",
+           "post": "s.family.m026.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m026"
+        ],
+        "find": "dns",
+        "title": "m026",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m027"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m027",
+           "post": "m.family.m027",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m027.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m027.cloud",
+           "post": "s.family.m027.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m027.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m027.git",
+           "post": "s.family.m027.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m027"
+        ],
+        "find": "cloud git",
+        "title": "m027",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m028"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m028",
+           "post": "m.family.m028",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m028.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m028.dns",
+           "post": "s.family.m028.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m028"
+        ],
+        "find": "dns",
+        "title": "m028",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m029"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m029",
+           "post": "m.family.m029",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m029.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m029.cloud",
+           "post": "s.family.m029.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m029.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m029.git",
+           "post": "s.family.m029.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m029"
+        ],
+        "find": "cloud git",
+        "title": "m029",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m030"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m030",
+           "post": "m.family.m030",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m030.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m030.dns",
+           "post": "s.family.m030.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m030"
+        ],
+        "find": "dns",
+        "title": "m030",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m031"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m031",
+           "post": "m.family.m031",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m031.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m031.cloud",
+           "post": "s.family.m031.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m031.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m031.git",
+           "post": "s.family.m031.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m031"
+        ],
+        "find": "cloud git",
+        "title": "m031",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m032"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m032",
+           "post": "m.family.m032",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m032.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m032.dns",
+           "post": "s.family.m032.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m032"
+        ],
+        "find": "dns",
+        "title": "m032",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m033"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m033",
+           "post": "m.family.m033",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m033.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m033.cloud",
+           "post": "s.family.m033.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m033.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m033.git",
+           "post": "s.family.m033.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m033"
+        ],
+        "find": "cloud git",
+        "title": "m033",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m034"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m034",
+           "post": "m.family.m034",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m034.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m034.dns",
+           "post": "s.family.m034.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m034"
+        ],
+        "find": "dns",
+        "title": "m034",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m035"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m035",
+           "post": "m.family.m035",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m035.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m035.cloud",
+           "post": "s.family.m035.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m035.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m035.git",
+           "post": "s.family.m035.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m035"
+        ],
+        "find": "cloud git",
+        "title": "m035",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m036"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m036",
+           "post": "m.family.m036",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m036.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m036.dns",
+           "post": "s.family.m036.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m036"
+        ],
+        "find": "dns",
+        "title": "m036",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m037"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m037",
+           "post": "m.family.m037",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m037.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m037.cloud",
+           "post": "s.family.m037.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m037.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m037.git",
+           "post": "s.family.m037.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m037"
+        ],
+        "find": "cloud git",
+        "title": "m037",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m038"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m038",
+           "post": "m.family.m038",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m038.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m038.dns",
+           "post": "s.family.m038.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m038"
+        ],
+        "find": "dns",
+        "title": "m038",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m039"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m039",
+           "post": "m.family.m039",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m039.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m039.cloud",
+           "post": "s.family.m039.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m039.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m039.git",
+           "post": "s.family.m039.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m039"
+        ],
+        "find": "cloud git",
+        "title": "m039",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m040"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m040",
+           "post": "m.family.m040",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m040.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m040.dns",
+           "post": "s.family.m040.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m040"
+        ],
+        "find": "dns",
+        "title": "m040",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m041"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m041",
+           "post": "m.family.m041",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m041.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m041.cloud",
+           "post": "s.family.m041.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m041.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m041.git",
+           "post": "s.family.m041.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m041"
+        ],
+        "find": "cloud git",
+        "title": "m041",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m042"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m042",
+           "post": "m.family.m042",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m042.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m042.dns",
+           "post": "s.family.m042.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m042"
+        ],
+        "find": "dns",
+        "title": "m042",
+        "sub": "all of it"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m043"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m043",
+           "post": "m.family.m043",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m043.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m043.cloud",
+           "post": "s.family.m043.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m043.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m043.git",
+           "post": "s.family.m043.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "yes",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m043"
+        ],
+        "find": "cloud git",
+        "title": "m043",
+        "sub": "git"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m044"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m044",
+           "post": "m.family.m044",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m044.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m044.dns",
+           "post": "s.family.m044.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m044"
+        ],
+        "find": "dns",
+        "title": "m044",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m045"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m045",
+           "post": "m.family.m045",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m045.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m045.cloud",
+           "post": "s.family.m045.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m045.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m045.git",
+           "post": "s.family.m045.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m045"
+        ],
+        "find": "cloud git",
+        "title": "m045",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m046"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m046",
+           "post": "m.family.m046",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m046.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m046.dns",
+           "post": "s.family.m046.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m046"
+        ],
+        "find": "dns",
+        "title": "m046",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m047"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m047",
+           "post": "m.family.m047",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m047.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m047.cloud",
+           "post": "s.family.m047.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m047.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m047.git",
+           "post": "s.family.m047.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m047"
+        ],
+        "find": "cloud git",
+        "title": "m047",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m048"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m048",
+           "post": "m.family.m048",
+           "kind": "switch",
+           "type": "str",
+           "value": false,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m048.dns"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m048.dns",
+           "post": "s.family.m048.dns",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "dns",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m048"
+        ],
+        "find": "dns",
+        "title": "m048",
+        "sub": "nothing"
+       },
+       {
+        "expand": [
+         {
+          "mark": [
+           "field",
+           "m.family.m049"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "m.family.m049",
+           "post": "m.family.m049",
+           "kind": "switch",
+           "type": "str",
+           "value": true,
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "All of it",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m049.cloud"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m049.cloud",
+           "post": "s.family.m049.cloud",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "cloud",
+          "sub": ""
+         },
+         {
+          "mark": [
+           "field",
+           "s.family.m049.git"
+          ],
+          "buttons": [],
+          "field": {
+           "name": "s.family.m049.git",
+           "post": "s.family.m049.git",
+           "kind": "choice",
+           "type": "str",
+           "value": "no",
+           "hint": "",
+           "help": "",
+           "doc": "",
+           "options": [
+            {
+             "value": "yes",
+             "label": "Allowed"
+            },
+            {
+             "value": "no",
+             "label": "Not allowed"
+            },
+            {
+             "value": "block",
+             "label": "Blocked"
+            }
+           ],
+           "set": false,
+           "secret": false,
+           "error": ""
+          },
+          "title": "git",
+          "sub": ""
+         }
+        ],
+        "mark": [
+         "machine",
+         "family.m049"
+        ],
+        "find": "cloud git",
+        "title": "m049",
+        "sub": "all of it"
+       },
+       {
+        "button_row": true,
+        "more": "50 of 60",
+        "go": "/access?n-who-family=100",
+        "title": "Show 10 more",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "p.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "p.family",
+         "post": "p.family",
+         "kind": "entry",
+         "type": "str",
+         "value": "kiwi2 !dns.m118",
+         "hint": "like lychee:22 !kiwi2",
+         "help": "Put ! before a port or linked network to block it, for example !lychee:22 or !kiwi2.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Ports, linked networks",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "peers.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "peers.family",
+         "post": "peers.family",
+         "kind": "choice",
+         "type": "str",
+         "value": "yes",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [
+          {
+           "value": "yes",
+           "label": "Allowed"
+          },
+          {
+           "value": "no",
+           "label": "Not allowed"
+          },
+          {
+           "value": "block",
+           "label": "Blocked"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Reach other devices",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "internet.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "internet.family",
+         "post": "internet.family",
+         "kind": "choice",
+         "type": "str",
+         "value": "block",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [
+          {
+           "value": "yes",
+           "label": "Allowed"
+          },
+          {
+           "value": "no",
+           "label": "Not allowed"
+          },
+          {
+           "value": "block",
+           "label": "Blocked"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Internet egress",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "admin.family"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "admin.family",
+         "post": "admin.family",
+         "kind": "choice",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "Control page, Portainer, Pi-hole, backups. Not in All VPN without Admin services or a per-machine allow.",
+         "doc": "",
+         "options": [
+          {
+           "value": "yes",
+           "label": "Allowed"
+          },
+          {
+           "value": "no",
+           "label": "Not allowed"
+          },
+          {
+           "value": "block",
+           "label": "Blocked"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Admin services",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m050.dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m050.dns",
+         "post": "s.family.m050.dns",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m051.cloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m051.cloud",
+         "post": "s.family.m051.cloud",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m051.git"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m051.git",
+         "post": "s.family.m051.git",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m052.dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m052.dns",
+         "post": "s.family.m052.dns",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m053.cloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m053.cloud",
+         "post": "s.family.m053.cloud",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m053.git"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m053.git",
+         "post": "s.family.m053.git",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m054.dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m054.dns",
+         "post": "s.family.m054.dns",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m055.cloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m055.cloud",
+         "post": "s.family.m055.cloud",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m055.git"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m055.git",
+         "post": "s.family.m055.git",
+         "kind": "hidden",
+         "type": "str",
+         "value": "yes",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "m.family.m056"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "m.family.m056",
+         "post": "m.family.m056",
+         "kind": "hidden",
+         "type": "str",
+         "value": "yes",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m056.dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m056.dns",
+         "post": "s.family.m056.dns",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m057.cloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m057.cloud",
+         "post": "s.family.m057.cloud",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m057.git"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m057.git",
+         "post": "s.family.m057.git",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m058.dns"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m058.dns",
+         "post": "s.family.m058.dns",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m059.cloud"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m059.cloud",
+         "post": "s.family.m059.cloud",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "s.family.m059.git"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "s.family.m059.git",
+         "post": "s.family.m059.git",
+         "kind": "hidden",
+         "type": "str",
+         "value": "no",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
+       }
+      ],
+      "long": {
+       "key": "who-family",
+       "search": {
+        "q": "",
+        "name": "q-who-family",
+        "go": "/access",
+        "label": "Search family",
+        "keep": {}
+       }
+      }
+     },
+     {
+      "kind": "group",
+      "title": "New group",
+      "desc": "A device goes into it under Devices, Add device.",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "mark": [
+         "field",
+         "new"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "new",
+         "post": "new",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "like interns",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Name",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "new_lan"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "new_lan",
+         "post": "new_lan",
+         "kind": "entry",
+         "type": "str",
+         "value": "",
+         "hint": "empty: a VPN group",
+         "help": "A subnet (192.168.20.0/24: a guest Wi-Fi, a VLAN) makes a LAN group: each machine enforces it itself.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Subnet",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "new_as"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "new_as",
+         "post": "new_as",
+         "kind": "choice",
+         "type": "str",
+         "value": "nothing",
+         "hint": "",
+         "help": "Nothing: set access after saving. Every app: users. All VPN and admin: admins' devices.",
+         "doc": "",
+         "options": [
+          {
+           "value": "nothing",
+           "label": "Nothing"
+          },
+          {
+           "value": "apps",
+           "label": "Every app"
+          },
+          {
+           "value": "all",
+           "label": "All, incl. admin"
+          }
+         ],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Initial access",
+        "sub": ""
+       }
+      ]
+     }
+    ],
+    "buttons": [
+     {
+      "label": "Save",
+      "do": "access-save",
+      "style": "suggested",
+      "ask": null,
+      "icon": ""
+     }
+    ],
+    "note": "Only what you change is saved."
+   },
+   {
+    "kind": "note",
+    "text": "Devices in no group reach nothing.",
+    "said": [
+     "Devices in no group reach nothing",
+     "."
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "/access": {
+   "href": "/access"
+  },
+  "/access?n-who-family=100": {
+   "href": "/access?n-who-family=100"
+  },
+  "access-save": {
+   "post": "/access",
+   "fields": {}
+  }
+ }
+}

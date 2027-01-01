@@ -11,3 +11,5 @@ RUN printf '%s\n' '#!/bin/sh' 'case "$1" in' 'exec) shift; [ "$1" = -i ] && shif
 # is started at once is run
 RUN printf '%s\n' '#!/bin/sh' 'for x; do case "$x" in *.service) unit=$x;; start) now=1;; esac; done' \
   '[ -z "$now" ] || [ -z "$unit" ] || sh -c "$(sed -n s/^ExecStart=//p /etc/systemd/system/$unit)" >/dev/null 2>&1 &' 'exit 0' > /usr/bin/systemctl && chmod 755 /usr/bin/systemctl && mkdir -p /etc/systemd/system
+# restic, for the machine that keeps another one's backups (net.sh, keeps_files)
+COPY --from=docker.io/restic/restic:0.20.0 /usr/bin/restic /usr/bin/restic

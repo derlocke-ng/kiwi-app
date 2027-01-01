@@ -270,7 +270,7 @@ class Phone(
                 Controller.ask(j.invite, j.fleet, j.name, j.key, lookup)
             } catch (e: KiwiException) {
                 if (e.problem != Problem.NoAnswer && e.problem != Problem.InviteRefused) throw e
-                pickUp(j, mine) ?: throw e
+                pickUp(j, mine, late = e.problem == Problem.NoAnswer) ?: throw e
             }
             keep(Kept(joined.membership, mapOf(j.lock to j.wrapped)))
             return joined
@@ -282,9 +282,14 @@ class Phone(
      * instead, waiting with this very key or logging in with it. A control node that answers nothing meanwhile (it
      * may be busy for minutes with the job the join started) is asked again every [pickUpEveryMs] for
      * [pickUpForMs]; one that answers and knows no such controller ends it at once.
+     *
+     * Unless no answer came at all ([late]): then the join may still stand in line there, behind a job that holds the secret store
+     * (the daily backup to 60 machines that were all off, 1 Jan 2027), while everything else is answered. It is sent again: the
+     * same code with the same key is the same controller (kiwi-server 547), never a second one.
      */
-    private fun pickUp(j: Joining, mine: String): Joined? {
+    private fun pickUp(j: Joining, mine: String, late: Boolean): Joined? {
         val until = System.currentTimeMillis() + pickUpForMs
+        var inLine = late
         while (true) {
             var deaf = false
             for (n in listOf(j.name) + (2..5).map { "${j.name}-$it" }) {
@@ -303,7 +308,15 @@ class Phone(
                     else -> {}
                 }
             }
-            if (!deaf || System.currentTimeMillis() + pickUpEveryMs > until) return null
+            if (!deaf && !inLine || System.currentTimeMillis() + pickUpEveryMs > until) return null
+            if (!deaf) {
+                try {
+                    return Controller.ask(j.invite, j.fleet, j.name, j.key, lookup)
+                } catch (e: KiwiException) {
+                    // refused: the one in line was let in meanwhile, which the next look says, or the code is used up by another device
+                    if (e.problem == Problem.InviteRefused) inLine = false else if (e.problem != Problem.NoAnswer) throw e
+                }
+            }
             Thread.sleep(pickUpEveryMs)
         }
     }

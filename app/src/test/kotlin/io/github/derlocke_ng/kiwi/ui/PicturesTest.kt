@@ -408,6 +408,37 @@ class PicturesTest {
 
     private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
 
+    /** The lists of a large network (kiwi-server's long_lists): a search, 50 rows, Show 50 more; the map with a box for each site, and one opened. */
+    private fun longList(name: String, path: String, of: String) = picture(name, dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("papaya.internal", back = true, onMenu = {}, bar = bar)
+                PlaceScreen(path, io.github.derlocke_ng.kiwi.Shown(value = place(of)), {}, noWays)
+            }
+        }
+    }
+
+    @Test
+    fun longAccounts() = longList("long-accounts", "/accounts", "accounts_many")
+
+    @Test
+    fun longSearched() = longList("long-searched", "/accounts", "accounts_many_q")
+
+    @Test
+    fun longServices() = longList("long-services", "/services", "services_many")
+
+    @Test
+    fun longAccess() = longList("long-access", "/access", "access_many_q")
+
+    private fun map(name: String) = io.github.derlocke_ng.kiwi.core.Pages.homeOf(fixture(name)).map!!
+
+    @Test
+    fun longMap() = picture("long-map", dark = true) { MapView(map("map_sites")) {} }
+
+    @Test
+    fun longMapSite() = picture("long-map-site", dark = true) { MapView(map("map_site")) {} }
+
     /** A machine's backup opened (kiwi-server 2.457): its apps, whose files, a folder with two ticks; then what is waited for, and a folder that did not open. */
     private fun inBackup(name: String, look: io.github.derlocke_ng.kiwi.BackupLook) = picture(name, dark = true) {
         val bar = androidx.compose.runtime.remember { BarState() }
@@ -1269,6 +1300,12 @@ class PicturesTest {
 
     @Test
     fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }
+
+    @Test
+    fun loginWaitsFactor() = picture("login-4-waits-factor", dark = true) { LoginWaitsScreen(loginJoin.copy(newFactor = true), {}, {}) }
+
+    @Test
+    fun loginWaitsDark() = picture("login-4-waits-dark", dark = true) { LoginWaitsScreen(loginJoin, {}, {}) }
 
     @Test
     fun loginElsewhere() = picture("login-5-elsewhere") { LoginElsewhereScreen(loginJoin.copy(recovery = false), {}, {}) }

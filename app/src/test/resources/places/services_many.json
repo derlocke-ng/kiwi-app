@@ -1,0 +1,429 @@
+{
+ "place": {
+  "key": "services",
+  "title": "Services",
+  "parts": [
+   {
+    "kind": "many",
+    "long": {
+     "key": "services",
+     "search": {
+      "q": "",
+      "name": "q-services",
+      "go": "/services",
+      "label": "Search services",
+      "keep": {}
+     }
+    },
+    "parts": [
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-11",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "bad",
+        "title": "Service 1",
+        "sub": "service-1.machine-11.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-11.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-11.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-11.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-00",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-00.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-00.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-00.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-00.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-01",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-01.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-01.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-01.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-01.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-02",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-02.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-02.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-02.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-02.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-03",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-03.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-03.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-03.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-03.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-04",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-04.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-04.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-04.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-04.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-05",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-05.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-05.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-05.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-05.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-06",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-06.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-06.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-06.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-06.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-07",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-07.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-07.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-07.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-07.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-08",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-08.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-08.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-08.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-08.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-09",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-09.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-09.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-09.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-09.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-10",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-10.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-10.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 2",
+        "sub": "service-2.machine-10.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 3",
+        "sub": "service-3.machine-10.example"
+       }
+      ]
+     },
+     {
+      "list": "services",
+      "kind": "group",
+      "title": "machine-12",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "dot": "ok",
+        "title": "Service 0",
+        "sub": "service-0.machine-12.example"
+       },
+       {
+        "dot": "ok",
+        "title": "Service 1",
+        "sub": "service-1.machine-12.example"
+       }
+      ]
+     },
+     {
+      "kind": "group",
+      "title": "",
+      "desc": "",
+      "info": "",
+      "link": "",
+      "rows": [
+       {
+        "button_row": true,
+        "more": "50 of 120",
+        "go": "/services?n-services=100",
+        "title": "Show 50 more",
+        "sub": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "/services": {
+   "href": "/services"
+  },
+  "/services?n-services=100": {
+   "href": "/services?n-services=100"
+  }
+ }
+}

@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -122,6 +123,8 @@ internal data class PlaceHands(
     val typing: (Int) -> Unit = {},
     /** A folder of a backup (`files`): only its own screen draws it ([BackupScreen]), which has the ways. */
     val files: @Composable (part: JsonObject) -> Unit = {},
+    /** How the page's long lists are looked at ([io.github.derlocke_ng.kiwi.core.Places.looks]). */
+    val looks: String = "",
 )
 
 /** Tells the page while this form [holds] what a person typed or switched. */
@@ -150,6 +153,11 @@ internal fun PlaceParts(parts: List<JsonObject>, hands: PlaceHands) {
                 "slot" -> hands.slot(p.s("name"), p)
                 "code" -> PlaceCode(p)
                 "files" -> hands.files(p)
+                // groups that are one long list (Services)
+                "many" -> {
+                    ListSearch(p, hands)
+                    PlaceParts(p.objs("parts"), hands)
+                }
             }
         }
     }
@@ -324,19 +332,63 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
     val anchor = LocalAnchor.current
     Column(Modifier.anchored(p.s("key").replace(':', '-'), anchor)) {
     GroupHead(p, hands, if (fold) folded else null) { folded = !folded }
+    if (!fold || !folded) ListSearch(p, hands)
     // a group of something shown once (a rescue system's root password): its Show asks the address that shows it
     // once, out of screenshots and kept in no place, instead of the page that puts it into itself
     val secret = p.s("secret").takeIf { it.startsWith("/api/") }
     val hands = if (secret == null) hands else hands.copy(has = { true }, doIt = { _, _, _ -> hands.doIt(SECRET + secret, emptyList(), null) })
     val rows = p.objs("rows").filter { r -> rowShown(r, hands) && (sheet == null || r.o("field")?.let(sheet::shows) != false) }
     if (rows.isEmpty() || (fold && folded)) return@Column
+    val dots = dotted(rows)
     BoxedList {
         rows.forEachIndexed { i, r ->
             if (i > 0) RowLine()
-            if (anchor != null && r.s("anchor") == anchor.name) Box(Modifier.anchored(r.s("anchor"), anchor)) { PlaceRow(r, hands, sheet) } else PlaceRow(r, hands, sheet)
+            if (anchor != null && r.s("anchor") == anchor.name) Box(Modifier.anchored(r.s("anchor"), anchor)) { PlaceRow(r, hands, sheet, dots) } else PlaceRow(r, hands, sheet, dots)
         }
     }
     }
+}
+
+/**
+ * The search of a long list (ui.long_lists): what is typed is asked of the control node, which searches every row, also the ones
+ * that are not here. It waits for a pause in the typing; the other lists of the page stay as they are.
+ */
+@Composable
+private fun ListSearch(p: JsonObject, hands: PlaceHands) {
+    // (a table has it as its filter: Devices' own, or the one of a long list)
+    val search = p.o("long")?.o("search") ?: p.o("filter")?.takeIf { it.s("go").isNotEmpty() } ?: return
+    val name = search.s("name").ifEmpty { "q" }
+    val says = search.s("q")
+    var q by remember(name) { mutableStateOf(says) }
+    // what was asked last: a list that comes searched for something else was looked at anew (its area opened again), and the field says so too
+    var asked by remember(name) { mutableStateOf(says) }
+    androidx.compose.runtime.LaunchedEffect(says) { if (says.trim() != asked.trim()) { q = says; asked = says } }
+    val ask = {
+        val others = search.o("keep").orEmpty().filterKeys { it != name }.map { (k, v) -> k to v.str() }
+        val all = others + if (q.isBlank()) emptyList() else listOf(name to q.trim())
+        val to = search.s("go") + if (all.isEmpty()) "" else "?" + all.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") }
+        if (q.trim() != says.trim()) { asked = q; hands.doIt(to, emptyList(), null) }
+    }
+    // (after the pause by what the list is then, not by what it was as the typing began)
+    val now by androidx.compose.runtime.rememberUpdatedState(ask)
+    androidx.compose.runtime.LaunchedEffect(q) { kotlinx.coroutines.delay(350); now() }
+    OutlinedTextField(
+        q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 6.dp), singleLine = true,
+        placeholder = { Text(search.s("label").ifEmpty { stringResource(R.string.search) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (q.isEmpty()) null else ({ IconButton(onClick = { q = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear)) } }),
+        shape = RoundedCornerShape(50),
+        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { ask() }),
+    )
+}
+
+/** Show 50 more under a table, as a group has it in its last row. */
+@Composable
+private fun MoreRow(p: JsonObject, hands: PlaceHands) {
+    val more = p.o("more") ?: return
+    Spacer(Modifier.height(12.dp))
+    BoxedList { PlaceRow(more, hands) }
 }
 
 /** Where an address's `#…` leads (`/access#tor`, `/help#about`): the group or row so named says where it stands. */
@@ -361,15 +413,25 @@ private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
     if (r.o("field")?.s("kind") == "hidden" || r.s("where") == "app") false
     else if (r.b("button_row") || r.b("act")) r.s("go").isNotEmpty() && hands.has(r.s("go")) else true
 
+/** One of a list's rows begins with a dot: every other keeps its place free, so that the names stand in one line. */
+private fun dotted(rows: List<JsonObject>): Boolean = rows.any { it.s("dot").isNotEmpty() || it["icon"] is JsonArray }
+
+private val DOT_PLACE = 22.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = null) {
+internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = null, dots: Boolean = false) {
     r.o("field")?.let { f -> if (sheet != null) { FieldRow(r, f, hands, sheet); return } }
     val title = r.s("title")
     val go = r.s("go").takeIf { it.isNotEmpty() && hands.has(it) }
     if (r.b("button_row") && go != null) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(enabled = !hands.busy) { hands.doIt(go, emptyList(), askOf(r)) }, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(enabled = !hands.busy) { hands.doIt(go, emptyList(), askOf(r)) }.padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
             Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            // (of how many, under Show 50 more)
+            if (r.s("more").isNotEmpty()) Text(r.s("more"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -383,7 +445,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         }
     }
     if (r.b("off")) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp).padding(start = if (dots) DOT_PLACE else 0.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -424,6 +486,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
+            if (dots && !dotted(listOf(r))) Spacer(Modifier.width(DOT_PLACE))
             (r["icon"] as? JsonArray)?.let { icon ->
                 val level = icon.getOrNull(1)?.str().orEmpty()
                 AdwDot(level.ifEmpty { "plain" })
@@ -489,7 +552,8 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     }
     if (expand.isNotEmpty() && open) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 12.dp)) {
-            expand.forEach { x -> RowLine(); PlaceRow(x, hands, sheet) }
+            val inside = dotted(expand)
+            expand.forEach { x -> RowLine(); PlaceRow(x, hands, sheet, inside) }
         }
     }
 }
@@ -753,8 +817,19 @@ internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, St
 
 // ---- a sheet: groups of settings saved together, one Save at the foot ----
 /** What is typed or switched in a sheet, by each field's name, beside what it was. */
-internal class SheetState(val values: SnapshotStateMap<String, String>, val was: Map<String, String>, val multi: SnapshotStateMap<String, Set<String>>, val clear: SnapshotStateMap<String, Boolean>) {
-    val changed: Int get() = values.count { (k, v) -> was[k] != v } + clear.count { it.value }
+internal class SheetState(
+    val values: SnapshotStateMap<String, String>, val was: Map<String, String>, val multi: SnapshotStateMap<String, Set<String>>, val clear: SnapshotStateMap<String, Boolean>,
+    private val fields: Map<String, JsonObject> = emptyMap(), val lists: Map<String, Set<String>> = multi.toMap(),
+    /** Changed before the list was searched, its row not there now: sent as it was changed, in place of what the page sends for it unseen. */
+    val aside: Map<String, Changed> = emptyMap(),
+) {
+    class Changed(val field: JsonObject, val value: String, val multi: Set<String>)
+
+    val changed: Int get() = values.count { (k, v) -> was[k] != v } + clear.count { it.value } + aside.size
+
+    /** What a person changed so far, by the fields' names. */
+    fun changes(): Map<String, Changed> = aside + fields.filter { (name, _) -> values[name] != was[name] || multi[name] != lists[name] }
+        .mapValues { (name, f) -> Changed(f, values[name].orEmpty(), multi[name].orEmpty()) }
 
     /** Whether [f] is asked now: a new account's fields only while *New account…* is chosen, its role only for a controller (kiwi-server 2.454, `when`). */
     fun shows(f: JsonObject): Boolean = when (f.s("when")) {
@@ -789,15 +864,20 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
     val save = p.objs("buttons").firstOrNull() ?: return
     if (!hands.has(save.s("do"))) return
     val fields = fieldsOf(p.objs("parts"))
+    // a list in it is searched, or shows 50 more: the rows come anew, and what was changed stays changed (a read for any other reason starts over)
+    val shown = remember { arrayOfNulls<Pair<String, SheetState>>(1) }
     val state = remember(p) {
+        val changes = shown[0]?.takeIf { it.first != hands.looks }?.second?.changes().orEmpty()
         val start = fields.associate { it.s("name") to fieldValue(it) }
+        val lists = fields.filter { it.s("kind") == "multi" }.associate { f -> f.s("name") to f.a("value").map { it.str() }.toSet() }
+        val (here, aside) = changes.toList().partition { (name, _) -> fields.any { it.s("name") == name && it.s("kind") != "hidden" } }
         SheetState(
-            mutableStateMapOf<String, String>().apply { putAll(start) }, start,
-            mutableStateMapOf<String, Set<String>>().apply { fields.filter { it.s("kind") == "multi" }.forEach { f -> put(f.s("name"), f.a("value").map { it.str() }.toSet()) } },
-            mutableStateMapOf(),
-        )
+            mutableStateMapOf<String, String>().apply { putAll(start); here.forEach { (name, c) -> put(name, c.value) } }, start,
+            mutableStateMapOf<String, Set<String>>().apply { putAll(lists); here.forEach { (name, c) -> if (name in lists) put(name, c.multi) } },
+            mutableStateMapOf(), fields.associateBy { it.s("name") }, lists, aside.toMap(),
+        ).also { shown[0] = hands.looks to it }
     }
-    val lists = remember(state) { state.multi.toMap() }
+    val lists = state.lists
     Holding(hands, state.changed > 0 || state.multi.toMap() != lists)
     p.objs("parts").forEach { part ->
         when (part.s("kind")) {
@@ -805,18 +885,19 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             else -> PlaceParts(listOf(part), hands)
         }
     }
-    val typed = {
-        fields.filter(state::shows).flatMap { f ->
-            val name = f.s("post").ifEmpty { "f:" + f.s("name") }
-            val v = state.values[f.s("name")].orEmpty()
-            when (f.s("kind")) {
-                // (Settings sends a switch turned off as its "off"; a sheet's is not sent when off)
-                "switch" -> (if (f.s("post").isEmpty()) listOf(name to f.s("off").ifEmpty { "no" }) else emptyList()) + (if (v == "yes") listOf(name to "yes") else emptyList())
-                "multi" -> listOf("multi:" + f.s("name") to "1") + state.multi[f.s("name")].orEmpty().map { name to it }
-                "password" -> (if (v.isNotEmpty()) listOf(name to v) else emptyList()) + (if (state.clear[f.s("name")] == true) listOf("clear:" + f.s("name") to "1") else emptyList())
-                else -> listOf(name to v)
-            }
+    val pairs = { f: JsonObject, v: String, multi: Set<String> ->
+        val name = f.s("post").ifEmpty { "f:" + f.s("name") }
+        when (f.s("kind")) {
+            // (Settings sends a switch turned off as its "off"; a sheet's is not sent when off)
+            "switch" -> (if (f.s("post").isEmpty()) listOf(name to f.s("off").ifEmpty { "no" }) else emptyList()) + (if (v == "yes") listOf(name to "yes") else emptyList())
+            "multi" -> listOf("multi:" + f.s("name") to "1") + multi.map { name to it }
+            "password" -> (if (v.isNotEmpty()) listOf(name to v) else emptyList()) + (if (state.clear[f.s("name")] == true) listOf("clear:" + f.s("name") to "1") else emptyList())
+            else -> listOf(name to v)
         }
+    }
+    val typed = {
+        fields.filter { state.shows(it) && it.s("name") !in state.aside }.flatMap { f -> pairs(f, state.values[f.s("name")].orEmpty(), state.multi[f.s("name")].orEmpty()) } +
+            state.aside.values.flatMap { c -> pairs(c.field, c.value, c.multi) }
     }
     // the bar at the foot: what is saved, then the buttons (Save and apply says so with then=apply)
     Row(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1009,12 +1090,14 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
         }
     }
     if (p.s("empty").isNotEmpty()) Text(p.s("empty"), Modifier.padding(horizontal = Side, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    MoreRow(p, hands)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
     GroupHead(p, hands)
+    ListSearch(p, hands)
     Counts(p, hands)
     val cols = p.a("cols").mapNotNull { c -> (c as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }
     p.objs("groups").forEach { g ->
@@ -1058,6 +1141,7 @@ private fun PlaceGrid(p: JsonObject, hands: PlaceHands) {
         }
     }
     if (p.s("empty").isNotEmpty() && p.objs("groups").all { it.objs("rows").isEmpty() }) Text(p.s("empty"), Modifier.padding(horizontal = Side, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    MoreRow(p, hands)
 }
 
 /** A column's head as a word of a sentence: "VPN ADDRESS" stands over a column, "VPN address" before its value. */

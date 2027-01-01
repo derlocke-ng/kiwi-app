@@ -1,0 +1,295 @@
+{
+ "place": {
+  "key": "accounts",
+  "title": "Accounts",
+  "parts": [
+   {
+    "key": "accounts",
+    "kind": "group",
+    "title": "Accounts",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "dot": "warn",
+      "title": "person-077",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-000",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-001",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-002",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-003",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-004",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-005",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-006",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-007",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-008",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-009",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-010",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-011",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-012",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-013",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-014",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-015",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-016",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-017",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-018",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-019",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-020",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-021",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-022",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-023",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-024",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-025",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-026",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-027",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-028",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-029",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-030",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-031",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-032",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-033",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-034",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-035",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-036",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-037",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-038",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-039",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-040",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-041",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-042",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-043",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-044",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-045",
+      "sub": "Member of office"
+     },
+     {
+      "dot": null,
+      "title": "person-046",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-047",
+      "sub": "Member of family"
+     },
+     {
+      "dot": null,
+      "title": "person-048",
+      "sub": "Member of office"
+     },
+     {
+      "button_row": true,
+      "more": "50 of 260",
+      "go": "/accounts?n-accounts=100",
+      "title": "Show 50 more",
+      "sub": ""
+     }
+    ],
+    "long": {
+     "key": "accounts",
+     "search": {
+      "q": "",
+      "name": "q-accounts",
+      "go": "/accounts",
+      "label": "Search accounts",
+      "keep": {}
+     }
+    }
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "/accounts": {
+   "href": "/accounts"
+  },
+  "/accounts?n-accounts=100": {
+   "href": "/accounts?n-accounts=100"
+  }
+ }
+}

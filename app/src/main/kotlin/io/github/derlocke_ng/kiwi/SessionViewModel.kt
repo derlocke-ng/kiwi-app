@@ -4055,9 +4055,19 @@ class SessionViewModel @JvmOverloads constructor(
         val now = session as? Session.In ?: return
         if (path == "/" || placeShown[path]?.let { it.value == null || it.loading } != false) return      // (Overview is read with every change already)
         viewModelScope.launch {
-            val read = runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) } }.getOrNull() ?: return@launch
+            val read = runCatching { io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path, placeLooks[path].orEmpty()) } }.getOrNull() ?: return@launch
             if (stillIn(now) && read.place != null && read.once.isEmpty() && placeShown[path]?.loading == false) placeShown[path] = Shown(value = read)
         }
+    }
+
+    /** How the long lists of a place are looked at now (a search, how many rows): kept by its screen, asked with every read of it. */
+    private val placeLooks = mutableMapOf<String, String>()
+
+    /** The place [path] with its lists looked at so, read again where that is new. */
+    fun lookAtLists(path: String, looks: String) {
+        if (placeLooks[path].orEmpty() == looks) return
+        placeLooks[path] = looks
+        if (placeShown[path] != null) readPlace(path)
     }
 
     fun readPlace(path: String, quiet: Boolean = false) {
@@ -4066,8 +4076,10 @@ class SessionViewModel @JvmOverloads constructor(
         if (!quiet || before == null) placeShown[path] = (before ?: Shown()).copy(loading = true, problem = null, detail = null)
         viewModelScope.launch {
             try {
-                val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path) }
-                if (!stillIn(now)) return@launch
+                val looks = placeLooks[path].orEmpty()
+                val read = io { io.github.derlocke_ng.kiwi.core.Places.read(now.api, path, looks) }
+                // (typed on meanwhile: the answer to the last words counts)
+                if (!stillIn(now) || placeLooks[path].orEmpty() != looks) return@launch
                 if (read == null) {
                     placeShown[path] = Shown(problem = Problem.OldControlNode)
                 } else {
@@ -4117,6 +4129,11 @@ class SessionViewModel @JvmOverloads constructor(
             }
             if (stillIn(now)) then(act)
         }
+    }
+
+    /** The control node's words for a form whose screen was left before they came. */
+    fun saidLate(words: String) {
+        if (session is Session.In) notice = Notice(Notice.What.Said, id = words.trim().lineSequence().first().take(200))
     }
 
     /** A form of the page sent where the page sends it, with what was typed; then where it led. */
@@ -4465,10 +4482,20 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The site opened in the network map, where it has a box for each site; "": none. */
+    private var mapSite = ""
+
+    fun openInMap(site: String) {
+        val now = session as? Session.In ?: return
+        mapSite = site
+        viewModelScope.launch { readPages(now) }
+    }
+
     private suspend fun readPages(now: Session.In) {
         if (noPages) return
         try {
-            val home = io { Pages.home(now.api) }
+            val site = mapSite
+            val home = io { Pages.home(now.api, site) }
             // with the page's places, Services is its place: only Home's map is read here (the place's map slot)
             val services = if (placesFor(now.membership.url) == true) null else io { Pages.services(now.api) }
             if (!stillIn(now)) return
@@ -4973,6 +5000,8 @@ class SessionViewModel @JvmOverloads constructor(
         quietly.clear()
         seen = Seen()
         homePage = null
+        mapSite = ""
+        placeLooks.clear()
         servicesPage = null
         noPages = false
         storeClosed = false
@@ -6031,7 +6060,7 @@ class SessionViewModel @JvmOverloads constructor(
         val step = if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery) now.step else to
         if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page && step != now.step) io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
         loginUnder = to
-        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed)
+        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed, newFactor = stands.newFactor)
     }
 
     /** What stands under the recovery key's screen. */

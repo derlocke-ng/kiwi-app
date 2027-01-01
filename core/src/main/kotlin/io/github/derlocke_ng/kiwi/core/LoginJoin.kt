@@ -54,6 +54,8 @@ object LoginJoin {
         val name: String? = null,
         /** A device of the same person that has the asked name: this very phone from before, as a rule. Never put out without their word. */
         val yours: Yours? = null,
+        /** Logged in with a second factor that the control node knows too briefly (kiwi-server 2.457): that is why it waits for a yes. */
+        val newFactor: Boolean = false,
     )
 
     /** [last]: when it last came, in seconds since 1970; 0: never. */
@@ -114,6 +116,7 @@ object LoginJoin {
                         else -> if (said == "refused") Reason.NotAllowed else null
                     },
                     (join?.get("until") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0, name, yours,
+                    newFactor = join?.text("state") == "yes" && join.text("reason") == "new-factor",
                 )
             }
             else -> throw if (said == null) KiwiException(Problem.BadAnswer) else KiwiException(Problem.Refused, said = said)

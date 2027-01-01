@@ -11,6 +11,8 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
+# With "open-backup": a machine's backup opened, folder by folder, and its files in the phone's Downloads (kiwi-server 2.457 and newer).
+# With "long-lists": a network of 60 machines: its lists searched and shown on, its map by site, its rules saved (kiwi-server 2.457 and newer).
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
@@ -422,6 +424,136 @@ machine_logins() {
   U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
   reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
   adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+}
+
+# files out of a backup: what is in Downloads, also what is still hidden there, and whether it is byte for byte what pear backed up
+PHOTOS=/source/mnt/nextcloud/anna/files/Photos
+downloads() { adb shell "ls -A /sdcard/Download" | tr -d '\r'; }
+same_as() {
+  local d=$W/got f; rm -rf "$d"; mkdir -p "$d/zip"; adb pull "/sdcard/Download/$1" "$d/file" >/dev/null || return 1
+  if [[ $1 == *.zip ]]; then
+    python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print("     ", z.namelist()); z.extractall(sys.argv[2]); sys.exit(z.testzip() is not None)' "$d/file" "$d/zip" || return 1
+    [ "$(cd "$d/zip" && find . -type f | wc -l)" = $(($# - 1)) ] || return 1
+  fi
+  for f in "${@:2}"; do local at=$d/file; [[ $1 != *.zip ]] || at=$d/zip/$f
+    [ "$(sha256sum < "$at")" = "$(pear cat "$PHOTOS/$f" | sha256sum)" ] || { say "      $f is another"; return 1; }; done
+}
+# a download that is on its way: its hidden file grows. How long it took is said, and what the machine with the backups did meanwhile where it took long
+comes() {
+  local b=$SECONDS told=
+  while [ $((SECONDS - b)) -lt 90 ]; do
+    downloads | grep -q pending && [ "$(adb shell 'cat /sdcard/Download/.pending* 2>/dev/null | wc -c' | tr -d '\r ')" -gt "${1:-1000000}" ] && { say "      it comes after $((SECONDS - b)) s"; return 0; }
+    [ -n "$told" ] || [ $((SECONDS - b)) -lt 20 ] || { told=1; say "      after 20 s nothing, pear runs: $(pear ps -eo etimes,args | grep -E 'backup-open|restic|flock' | grep -v grep | cut -c1-110 | tr '\n' ';')"
+      say "      the control node has open: $($P exec kiwi-node sh -c 'ls /proc/[0-9]*/cmdline | while read -r f; do tr "\0" " " < "$f" 2>/dev/null | cut -c1-90; echo; done' | grep -c '^ssh ') ssh"; }
+    sleep 0.3
+  done; say "      it does not come: $(downloads | tr '\n' ' ')"; return 1
+}
+opens_backup() {
+  menu Backups; until_seen "Open…" 30 && U shot backup-list && U tap "Open…" || return 1
+  until_seen "Open files…" 40 && U shot backup-apps && U tap "Open files…" || return 1
+  until_seen anna 40 && U shot backup-people && U tap anna && until_seen Photos 40 && U tap Photos && until_seen "Film.mp4" 40 && U shot backup-folder || return 1
+  # into a folder and back: no question, and where it was left
+  U tap Scans; until_seen "scan 1.pdf" 40 || return 1; adb shell input keyevent 4; until_seen "Film.mp4" 5 || { say "      back out of a folder: not where it was left"; return 1; }
+  U tap Changed; sleep 1; U tap Name; sleep 3; until_seen "Film.mp4" 40 && U has "Name" && U has "13 files" || { say "      by name: not the same folder"; return 1; }
+  # the night before has a file more
+  U tap "26 Dec 2026"; sleep 1; U shot backup-days; U tap "25 Dec 2026"; until_seen "14 files" 40 || return 1
+  U tap "25 Dec 2026"; sleep 1; U tap "26 Dec 2026"; until_seen "13 files" 40
+}
+one_file() {
+  reach IMG_2003.jpg; sleep 1; U has "1 selected" && U shot backup-ticked && U tap Download -1 || return 1
+  until_seen "IMG_2003.jpg is in Downloads" 60 && U shot backup-done && same_as IMG_2003.jpg IMG_2003.jpg || { say "      $(downloads | tr '\n' ' ')"; return 1; }
+  U tap Clear; sleep 1; U tap "[Close]"; sleep 1; ! U has selected
+}
+one_zip() {
+  adb shell input swipe 540 700 540 1800 200; sleep 1; adb shell input swipe 540 700 540 1800 200; sleep 1
+  U tap "[Select Scans]"; sleep 1; reach "Grüße aus Öland.jpg"; sleep 1; U has "2 selected" && U shot backup-two && U tap "Download as ZIP" || return 1
+  until_seen "is in Downloads" 60 || return 1
+  local zip; zip=$(downloads | grep '\.zip$'); say "      $zip"; same_as "$zip" "Scans/scan 1.pdf" "Scans/scan 2.pdf" "Grüße aus Öland.jpg" || return 1
+  U tap Clear; U tap "[Close]"; sleep 1
+}
+# nothing new in Downloads, hidden or not, since $1
+only() { local now; now=$(downloads); [ "$now" = "$1" ] || { say "      in Downloads now: $(echo "$now" | tr '\n' ' ')"; return 1; }; }
+stopped_film() {
+  local before; before=$(downloads)
+  adb shell input swipe 540 700 540 1800 200; sleep 1; reach Film.mp4; sleep 1; U tap Download -1; comes || return 1
+  U shot backup-running; U tap Stop; until_seen "Nothing of it is kept" 20 && U shot backup-stopped || return 1
+  sleep 2; only "$before" && U tap "[Close]" || return 1
+  # (and nothing goes on beside it on the machine that keeps the backup: no restic, no lock)
+  local i; for i in $(seq 20); do pear pgrep restic >/dev/null || break; sleep 1; done; ! pear pgrep restic || { say "      restic goes on"; return 1; }
+}
+broken_off() {
+  local before; before=$(downloads)
+  U tap Download -1; comes 20000000 && pear pkill -KILL restic || return 1; until_seen "broke off" 40 && U shot backup-broken || return 1
+  sleep 2; only "$before" || return 1; U tap "[Close]"; U tap Clear; return 0
+}
+# a prune on pear goes first: a folder that does not open says so in kiwi-server's words, and the one before stays
+refused_look() {
+  pear sh -c 'flock -x /run/kiwi-backup-want-lime.papaya.home.lock sleep 45 >/dev/null 2>&1 &'; sleep 1
+  adb shell input swipe 540 700 540 1800 200; sleep 1; U tap Scans; until_seen "are being pruned" 40 && U shot backup-pruned && U has Film.mp4 || return 1
+  sleep 40; U tap Scans; until_seen "scan 1.pdf" 40 && adb shell input keyevent 4 && sleep 1 && U has Film.mp4
+}
+# (Kiwi's own folder, as root of a test build sees it: run-as)
+nothing_kept() {
+  adb shell input keyevent 3; sleep 4
+  local found; found=$(adb shell "run-as $PKG grep -rlE 'IMG_20|Film\.mp4|scan 1|files_trashbin' . 2>/dev/null"); [ -z "$found" ] || { say "      kept in $found"; return 1; }
+  # (Kiwi's own lines: what reads the screen for this trial writes down what stands there)
+  ! adb logcat -d --pid="$(adb shell pidof $PKG | tr -d '\r')" | grep -qE 'IMG_20|Film\.mp4|scan 1' || { say "      a line of the log names a file"; return 1; }
+}
+ended_meanwhile() {
+  closed && opened || return 1; sleep 4; U shot backup-after
+  U has "Opening the backup" && return 1; U has Overview || U has Backups
+}
+
+# the lists of a large network (net.py, company): cut, searched and shown on by the control node
+# whether the page's own door (front.py) is open, and for whom: this machine, and the phone by its name
+front_says() {
+  say "      door: $(curl -sk -m 5 -o /dev/null -w '%{http_code} in %{time_total} s' https://$N/healthz), by the phone: $(adb shell "ping -c 1 -W 2 control.papaya.home | head -1; nc -w 3 -z $N 443 && echo open || echo shut" | tr -d '\r' | tr '\n' ' ')"
+  say "      on the control node: $($P exec kiwi-node sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < $f | cut -c1-70; echo; done' | grep -E 'front|start.py|ssh|kiwiserver' | sort | uniq -c | tr -s ' ' | tr '\n' ';' | cut -c1-500)"
+  say "      asked: $(tail -n 12 "$W/io/front.log" 2>/dev/null | tr '\n' ';')"
+}
+# how long the control node takes for what the phone asks, in seconds
+takes() { net takes /healthz /api/charge /api/ca /api/areas "/api/home?lists=1" /api/status "/machines?lists=1" "/access?lists=1" "/services?lists=1" | while read -r l; do say "      $l"; done; }
+# a list's search by its words; the keyboard goes again, it lies over the rows
+looks_for() { U tap "$1"; sleep 1; adb shell input text "$2"; sleep 2; adb shell input keyevent 111; sleep 1; }
+up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
+# down a long page, until it is there (reach gives up after six screens)
+down_to() { local i; for i in $(seq 40); do U has "$1" && return; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done; return 1; }
+whole() { reach "$1"; sleep 1; reach "All of it"; sleep 1; U tap "$1"; sleep 1; }
+rules_kept() {
+  local was now; was=$(net opens crew) || return 1
+  menu "Access rules"; until_seen crew 60; sleep 2
+  # (six groups by now, each folded)
+  U tap crew; sleep 2; down_to "Search crew" && U shot long-access || return 1
+  whole m02; up; down_to "Search crew"; looks_for "Search crew" m5; gone_from m01 30; U shot long-access-searched; ! U has m02 && down_to m57 || return 1
+  whole m57; U shot long-access-two
+  # (under the onion services, and those are 50 rows too)
+  down_to Save; U tap Save; sleep 6; U shot long-access-saved
+  now=$(net opens crew) || return 1
+  [ "$now" != "$was" ] && python3 - "$was" "$now" <<'PY' || { say "      before: $was"; say "      after:  $now"; return 1; }
+import sys
+was, now = (dict(zip("rb", (set(x.split()) for x in t.split("| closed:")))) for t in sys.argv[1:])
+sys.exit(not (now["b"] == was["b"] and now["r"] == was["r"] | {"m02", "m57"}))
+PY
+}
+services_found() {
+  U tap Services -1; until_seen "Search services" 60 && U shot long-services || return 1
+  looks_for "Search services" m44; until_seen m44 30 && U shot long-services-searched && ! U has m01 || return 1
+  # into another area and back: it opens at its start, with every service
+  U tap Overview -1; sleep 2; U tap Services -1; until_seen "Search services" 60
+}
+fifty_more() {
+  U tap Machines -1; sleep 5; U shot long-machines; local i
+  for i in $(seq 30); do U has "Show " && break; adb shell input swipe 540 1700 540 400 200; sleep 0.5; done; U shot long-machines-foot
+  # (the sites stand by their names, so the last one is Trier with m59)
+  U tap "Show "; sleep 5; U shot long-machines-more; for i in $(seq 12); do adb shell input swipe 540 1700 540 400 200; done; sleep 1; ! U has "Show " && U has m59
+}
+map_by_site() {
+  U tap Overview -1; sleep 4; up
+  # (under what needs somebody, and that is 50 machines here)
+  down_to Berlin; U tap Berlin; U shot long-map; until_seen "Berlin ·" 30 && U shot long-map-site || return 1
+  # (its own box stands under its machines; the head over them has its name too)
+  local i; for i in $(seq 12); do U is Berlin && break; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done
+  U tap Berlin; sleep 4; U shot long-map-after; gone_from "Berlin ·" 30 && U shot long-map-closed
 }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
@@ -930,6 +1062,30 @@ if [ "$2" = linked ]; then
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
+  ended
+fi
+if [ "$2" = open-backup ]; then
+  lan_names && node $NEW && net login >/dev/null && keeps_files || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a machine's backup opens, folder by folder" opens_backup
+  check "one file of it is in Downloads, whole" one_file
+  check "a folder and a file of it come as one ZIP" one_zip
+  check "stopped, nothing of it is kept" stopped_film
+  check "broken off, it says so and nothing is kept" broken_off
+  check "refused while a prune runs, and open again after it" refused_look
+  check "no name of a file in it is written down by Kiwi" nothing_kept
+  check "Kiwi ended meanwhile: no empty screen" ended_meanwhile
+  ended
+fi
+if [ "$2" = long-lists ]; then
+  lan_names && node $NEW && net login >/dev/null && net company && : > "$W/io/many" && node $NEW && net login >/dev/null || exit 1
+  takes
+  # (60 machines that are off: the daily backup goes through them about now, and a join waits behind it)
+  check "the phone joins $NEW" join "$1" "" 240; [ $bad = 0 ] || front_says; takes
+  check "Access rules: switched, searched, switched again, and saved without a loss" rules_kept
+  check "a service of 120 is found" services_found
+  check "the machines beyond the first 50" fifty_more
+  check "a site opens in the map, and closes" map_by_site
   ended
 fi
 if [ "$2" = by-login ]; then

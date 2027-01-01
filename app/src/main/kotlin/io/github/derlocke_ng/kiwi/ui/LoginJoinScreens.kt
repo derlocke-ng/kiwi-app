@@ -75,6 +75,8 @@ data class LoginJoinState(
     val page: String = "",
     val problem: io.github.derlocke_ng.kiwi.core.Problem? = null,
     val detail: String? = null,
+    /** It waits for a yes though its person logged in with a second factor: that one is new. */
+    val newFactor: Boolean = false,
 )
 
 enum class LoginStep { Start, Page, Waits, Elsewhere, Closed, Recovery, Refused }
@@ -214,6 +216,7 @@ fun LoginPageFrame(host: String, onClose: () -> Unit, onOther: (() -> Unit)?, no
 @Composable
 fun LoginWaitsScreen(state: LoginJoinState, onRecovery: () -> Unit, onCancel: () -> Unit) = Page {
     Text(stringResource(R.string.join_step_waits), style = MaterialTheme.typography.headlineLarge)
+    if (state.newFactor) Text(stringResource(R.string.login_waits_factor))
     if (state.by.isNotEmpty()) {
         Text(stringResource(R.string.login_waits_own), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {

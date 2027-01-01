@@ -34,7 +34,10 @@ class LoginJoinTest {
             val asked = LoginJoin.ask(fleet(node), "pixel", AgeKey.new())
             node.loginJoinStands = """{"state": "yes", "by": ["pixel-8", "thinkpad", "admin", "recovery"], "until": 5}"""
             assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, listOf("pixel-8", "thinkpad"), admin = true, recovery = true, until = 5), LoginJoin.look(asked))
+            node.loginJoinStands = """{"state": "yes", "by": ["admin"], "reason": "new-factor"}"""
+            assertEquals(true, LoginJoin.look(asked)!!.let { it.newFactor && it.admin && it.reason == null })
             node.loginJoinStands = """{"state": "yes", "by": ["admin"]}"""
+            assertEquals(false, LoginJoin.look(asked)!!.newFactor)
             assertEquals(LoginJoin.Stands(LoginJoin.State.Yes, admin = true), LoginJoin.look(asked))
         }
     }

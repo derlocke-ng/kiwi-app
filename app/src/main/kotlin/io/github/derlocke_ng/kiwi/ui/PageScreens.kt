@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -42,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -619,7 +623,26 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                         maxLines = 1,
                     )
                 }
+                // ten machines of a site stand above the box that was tapped, out of sight: to the site's head, and back to its box as it closes
+                val open = map.boxes.firstOrNull { io.github.derlocke_ng.kiwi.core.Pages.siteIn(it.to) == "" }?.title
+                var before by remember { mutableStateOf(open) }
+                val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                val head = open?.let { o -> (map.zones.firstOrNull { it.label.startsWith(o) } ?: map.zones.firstOrNull { it.partner.isEmpty() && it.label != "Sites" })?.let { Triple(it.x, it.y - 10f, 60f) } }
+                val last = before?.let { o -> map.boxes.firstOrNull { it.title == o }?.let { Triple(it.x, it.y, it.h) } }
+                (head ?: last)?.let { (x, y, h) ->
+                    Spacer(Modifier.offset(scale * x, scale * y).size(scale * 60f, scale * h).bringIntoViewRequester(bring))
+                }
+                androidx.compose.runtime.LaunchedEffect(open) {
+                    if (open != before) {
+                        // (the map's new height counts from the next frame on)
+                        androidx.compose.runtime.withFrameNanos { }
+                        bring.bringIntoView()
+                        before = open
+                    }
+                }
+                val (opened, opens, closes) = listOf(R.string.map_site_opened, R.string.map_site_open, R.string.close).map { stringResource(it) }
                 map.boxes.forEach { b ->
+                    val site = io.github.derlocke_ng.kiwi.core.Pages.siteIn(b.to)
                     val state = levelState(when (b.state) { "ok" -> "ok"; "warn", "unlock" -> "warn"; "bad", "down" -> "bad"; else -> "plain" })
                     val border = if (b.kind in setOf("linked", "partner")) linked else MaterialTheme.colorScheme.outlineVariant
                     Row(
@@ -629,14 +652,16 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .border(1.dp, border, RoundedCornerShape(10.dp))
-                            .clickable(enabled = b.to.isNotEmpty()) { onTo(b.to) }
+                            // a site opens in the map itself, and the opened one closes by its box: said to who does not see it
+                            .then(if (site == "") Modifier.semantics { stateDescription = opened } else Modifier)
+                            .clickable(enabled = b.to.isNotEmpty(), onClickLabel = when (site) { null -> null; "" -> closes; else -> opens }) { onTo(b.to) }
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (b.state.isNotEmpty()) Dot(state)
                         Column(Modifier.weight(1f)) {
-                            Text(b.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(b.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (b.cap.isNotEmpty()) Text(b.cap, style = MaterialTheme.typography.labelSmall, color = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

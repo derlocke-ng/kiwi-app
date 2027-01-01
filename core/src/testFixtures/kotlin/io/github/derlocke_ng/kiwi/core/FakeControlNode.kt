@@ -323,6 +323,12 @@ class FakeControlNode(
     /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
     @Volatile
     var holdJoins = false
+
+    /** So many joins get no answer, as behind a job that holds the store, while all else is answered. With [joinTakenLate] they are let in later. */
+    @Volatile
+    var joinsUnanswered = 0
+    var joinTakenLate = false
+    private var joinInLine: Pair<String, String>? = null
     /** Phones may join by their person's login (kiwi-server 665); the request that waits, and what hello says of it. */
     var loginJoins = false
 
@@ -373,6 +379,9 @@ class FakeControlNode(
 
     /** What was sent to such a path last. */
     val bodies: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
+
+    /** The query such a path was last asked with. */
+    val queries: MutableMap<String, String?> = java.util.Collections.synchronizedMap(HashMap())
 
     /** What Kiwi said there that it can draw (`X-Kiwi-Can`). */
     val saysItCan: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
@@ -639,7 +648,7 @@ class FakeControlNode(
                 }
                 return@createContext
             }
-            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
+            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; queries[x.requestURI.path] = x.requestURI.rawQuery; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"
@@ -701,6 +710,13 @@ class FakeControlNode(
                         held[name] = text("key")
                         loginJoinId = "0123456789abcdef-$name"
                         x.sendText(200, buildJsonObject { put("name", name); put("waits", true); put("fingerprint", Fingerprint.of(text("key"))); put("login", "/join/$loginJoinId") }.toString())
+                        return@createContext
+                    }
+                    joinInLine?.let { (name, key) -> controllers[name] = key; invite = null; joinInLine = null }
+                    if (joinsUnanswered > 0) {
+                        joinsUnanswered--
+                        if (joinTakenLate) joinInLine = text("name") to text("key")
+                        x.close()
                         return@createContext
                     }
                     var name = text("name")

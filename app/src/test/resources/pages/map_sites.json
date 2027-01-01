@@ -1,0 +1,651 @@
+{
+ "map": {
+  "w": 340,
+  "h": 770,
+  "boxes": [
+   {
+    "name": "gate",
+    "state": "ok",
+    "cap": "master",
+    "reached": [],
+    "kind": "master",
+    "x": 10,
+    "y": 8,
+    "w": 260,
+    "h": 58,
+    "up": null,
+    "net": "",
+    "hosts": [
+     "gate"
+    ],
+    "line": "master",
+    "to": "/hosts/gate"
+   },
+   {
+    "name": "kiwi2",
+    "cap": "",
+    "state": "",
+    "reach": [],
+    "kind": "linked",
+    "x": 58,
+    "y": 82,
+    "w": 272,
+    "h": 48,
+    "up": null,
+    "net": "",
+    "reached": [],
+    "hosts": [],
+    "line": "",
+    "to": "/federation"
+   },
+   {
+    "opens": "site1",
+    "name": "sites:site1",
+    "title": "Site1",
+    "kind": "site",
+    "site": "sites:",
+    "state": "down",
+    "up": true,
+    "cap": "1 of 7 unreachable",
+    "holds": [
+     "s1n0",
+     "s1n1",
+     "s1n2",
+     "s1n3",
+     "s1n4",
+     "s1n5",
+     "s1n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 176,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site1"
+    ],
+    "line": "1 of 7 unreachable",
+    "to": "/?map=site1#map"
+   },
+   {
+    "opens": "home",
+    "name": "sites:home",
+    "title": "On site",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s0n0",
+     "s0n1",
+     "s0n2",
+     "s0n3",
+     "s0n4",
+     "s0n5",
+     "s0n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 240,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:home"
+    ],
+    "line": "7 machines",
+    "to": "/?map=home#map"
+   },
+   {
+    "opens": "site2",
+    "name": "sites:site2",
+    "title": "Site2",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s2n0",
+     "s2n1",
+     "s2n2",
+     "s2n3",
+     "s2n4",
+     "s2n5",
+     "s2n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 304,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site2"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site2#map"
+   },
+   {
+    "opens": "site3",
+    "name": "sites:site3",
+    "title": "Site3",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s3n0",
+     "s3n1",
+     "s3n2",
+     "s3n3",
+     "s3n4",
+     "s3n5",
+     "s3n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 368,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site3"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site3#map"
+   },
+   {
+    "opens": "site4",
+    "name": "sites:site4",
+    "title": "Site4",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s4n0",
+     "s4n1",
+     "s4n2",
+     "s4n3",
+     "s4n4",
+     "s4n5",
+     "s4n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 432,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site4"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site4#map"
+   },
+   {
+    "opens": "site5",
+    "name": "sites:site5",
+    "title": "Site5",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s5n0",
+     "s5n1",
+     "s5n2",
+     "s5n3",
+     "s5n4",
+     "s5n5",
+     "s5n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 496,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site5"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site5#map"
+   },
+   {
+    "opens": "site6",
+    "name": "sites:site6",
+    "title": "Site6",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s6n0",
+     "s6n1",
+     "s6n2",
+     "s6n3",
+     "s6n4",
+     "s6n5",
+     "s6n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 560,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site6"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site6#map"
+   },
+   {
+    "opens": "site7",
+    "name": "sites:site7",
+    "title": "Site7",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s7n0",
+     "s7n1",
+     "s7n2",
+     "s7n3",
+     "s7n4",
+     "s7n5",
+     "s7n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 624,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:site7"
+    ],
+    "line": "7 machines",
+    "to": "/?map=site7#map"
+   },
+   {
+    "lists": "",
+    "name": "sites:",
+    "title": "1 more site",
+    "kind": "site",
+    "site": "sites:",
+    "state": "ok",
+    "up": true,
+    "cap": "7 machines",
+    "holds": [
+     "s8n0",
+     "s8n1",
+     "s8n2",
+     "s8n3",
+     "s8n4",
+     "s8n5",
+     "s8n6"
+    ],
+    "reached": [],
+    "x": 58,
+    "y": 688,
+    "w": 272,
+    "h": 54,
+    "net": "",
+    "hosts": [
+     "sites:"
+    ],
+    "line": "7 machines",
+    "to": "/machines"
+   }
+  ],
+  "lines": [
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      106.0
+     ],
+     [
+      "L",
+      58.0,
+      106.0
+     ]
+    ],
+    "kind": "link",
+    "up": null,
+    "hosts": [
+     "gate"
+    ],
+    "nets": [
+     "kiwi2"
+    ]
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      193.0
+     ],
+     [
+      "C",
+      32.0,
+      199.7,
+      35.3,
+      203.0,
+      42.0,
+      203.0
+     ],
+     [
+      "L",
+      58.0,
+      203.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site1"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      257.0
+     ],
+     [
+      "C",
+      32.0,
+      263.7,
+      35.3,
+      267.0,
+      42.0,
+      267.0
+     ],
+     [
+      "L",
+      58.0,
+      267.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:home"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      321.0
+     ],
+     [
+      "C",
+      32.0,
+      327.7,
+      35.3,
+      331.0,
+      42.0,
+      331.0
+     ],
+     [
+      "L",
+      58.0,
+      331.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site2"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      385.0
+     ],
+     [
+      "C",
+      32.0,
+      391.7,
+      35.3,
+      395.0,
+      42.0,
+      395.0
+     ],
+     [
+      "L",
+      58.0,
+      395.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site3"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      449.0
+     ],
+     [
+      "C",
+      32.0,
+      455.7,
+      35.3,
+      459.0,
+      42.0,
+      459.0
+     ],
+     [
+      "L",
+      58.0,
+      459.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site4"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      513.0
+     ],
+     [
+      "C",
+      32.0,
+      519.7,
+      35.3,
+      523.0,
+      42.0,
+      523.0
+     ],
+     [
+      "L",
+      58.0,
+      523.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site5"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      577.0
+     ],
+     [
+      "C",
+      32.0,
+      583.7,
+      35.3,
+      587.0,
+      42.0,
+      587.0
+     ],
+     [
+      "L",
+      58.0,
+      587.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site6"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      641.0
+     ],
+     [
+      "C",
+      32.0,
+      647.7,
+      35.3,
+      651.0,
+      42.0,
+      651.0
+     ],
+     [
+      "L",
+      58.0,
+      651.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:site7"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      705.0
+     ],
+     [
+      "C",
+      32.0,
+      711.7,
+      35.3,
+      715.0,
+      42.0,
+      715.0
+     ],
+     [
+      "L",
+      58.0,
+      715.0
+     ]
+    ],
+    "kind": "stub",
+    "up": true,
+    "hosts": [
+     "sites:"
+    ],
+    "nets": []
+   },
+   {
+    "d": [
+     [
+      "M",
+      32.0,
+      66.0
+     ],
+     [
+      "L",
+      32.0,
+      705.0
+     ]
+    ],
+    "kind": "trunk",
+    "up": null,
+    "hosts": [
+     "gate",
+     "sites:site1",
+     "sites:home",
+     "sites:site2",
+     "sites:site3",
+     "sites:site4",
+     "sites:site5",
+     "sites:site6",
+     "sites:site7",
+     "sites:"
+    ],
+    "nets": []
+   }
+  ],
+  "zones": [
+   {
+    "label": "Sites",
+    "site": "sites:",
+    "away": false,
+    "partner": "",
+    "x": 4,
+    "y": 146,
+    "w": 332,
+    "h": 610,
+    "hosts": [
+     "sites:site1",
+     "sites:home",
+     "sites:site2",
+     "sites:site3",
+     "sites:site4",
+     "sites:site5",
+     "sites:site6",
+     "sites:site7",
+     "sites:"
+    ],
+    "nets": []
+   }
+  ]
+ }
+}

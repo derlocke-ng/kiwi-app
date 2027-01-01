@@ -161,6 +161,91 @@ def master_at(a):
     written(change)
 
 
+def keeper():
+    """Two machines more: lime with Nextcloud, whose files are backed up, and pear that keeps its backups."""
+    def change(fleet):
+        fleet["hosts"]["lime"] = {"role": "node", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "backup"], "cloud": {"nextcloud_datadir": "/mnt/nextcloud"},
+                                                           "backup": {"servers": ["https://backup.pear.papaya.home"]}}}
+        fleet["hosts"]["pear"] = {"role": "node", "node": {"docker_dir": "/srv/docker", "modules": ["vpn-client", "reverse-proxy", "backup-server"],
+                                                           "backup-server": {"data_dir": "/srv/store"}}}
+    written(change)
+
+
+def company():
+    """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
+    def change(fleet):
+        for i in range(1, 61):
+            fleet["hosts"]["m%02d" % i] = {"role": "node", "target": "ucore", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "git"]},
+                                           "network": {"dhcp": True, "site": ("berlin", "hamburg", "bremen", "leipzig", "kassel", "trier")[i % 6]}}
+    written(change)
+    for i in range(1, 61):
+        kiwi("enroll", "/fleet/fleet.yaml", "m%02d" % i)
+    # (by the control node itself, which runs beside this: a group written by a command was gone again with its next look at its files)
+    opens_ = sorted(["cloud.m%02d" % i for i in range(1, 61, 3)] + ["git.m60"])
+    for _ in range(12):
+        # (the machines above were written beside the running control node: its next look at its files may still take a group away again)
+        has = {w["name"]: sorted(w["reach"]) for w in call("GET", "/api/access", token=token())[1]["who"]}
+        if has.get("crew") == opens_:
+            time.sleep(6)
+            has = {w["name"]: sorted(w["reach"]) for w in call("GET", "/api/access", token=token())[1]["who"]}
+            if has.get("crew") == opens_:
+                break
+        said = call("POST", "/api/access", {"who": {"crew": {"reach": opens_}}, **({} if "crew" in has else {"new": "crew"})}, token())
+        print("crew:", said[0], str(said[1])[:200])
+        time.sleep(5)
+    opens("crew")
+
+
+def takes(*paths):
+    """How long the control node takes for each of these, asked as a controller asks."""
+    who = token()
+    for p in paths:
+        r = urllib.request.Request(B + p, headers={"Accept": "application/json", "Authorization": "Bearer " + who})
+        at = time.time()
+        try:
+            with urllib.request.urlopen(r, context=X, timeout=120) as a:
+                said = "%s, %d kB" % (a.status, len(a.read()) // 1000)
+        except (urllib.error.URLError, OSError) as e:
+            said = str(e)[:80]
+        print("%6.1f s  %s  %s" % (time.time() - at, p, said))
+    # a controller that joins by an invite, and goes again
+    from kiwiserver import store
+    code = re.search(r"join=([^&\" ]+)", json.dumps(call("POST", "/api/invite", {}, who)[1])).group(1)
+    at = time.time()
+    try:
+        said = call("POST", "/api/join", {"code": code, "name": "probe", "key": store.keygen(True)[1], "client": "trial"})
+    except OSError as e:
+        said = str(e)[:80]
+    print("%6.1f s  /api/join  %s" % (time.time() - at, said))
+    print("jobs:", [(j.get("action"), j.get("state"), len(j.get("hosts") or [])) for j in call("GET", "/api/jobs", token=who)[1]["jobs"]][:6])
+    call("DELETE", "/api/controllers/probe", token=who)
+
+
+def opens(group):
+    """What a group may open, as the control node has it: one line, sorted."""
+    got = call("GET", "/api/access", token=token())[1]
+    who = next(w for w in got["who"] if w["name"] == group)
+    print(" ".join(sorted(who["reach"])), "| closed:", " ".join(sorted(who.get("block") or [])))
+
+
+def keeper_script():
+    """What an apply would put on pear: its script that reads a backup, and the password of lime's repository there, in /io."""
+    import unittest.mock
+    import jinja2
+    import shlex
+    from kiwiserver import backup, cli
+    fleet, roles, ms = cli.load(unittest.mock.Mock(fleet="/fleet/fleet.yaml", porcelain=True))
+    for h in fleet.hosts.values():
+        cli.rolesmod.resolve_settings(roles[h.role], h, ms)
+    runtime, repo, image, pw = backup.repository(fleet.hosts["pear"], fleet.hosts["lime"])
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader("/opt/kiwi-server/modules"))
+    env.filters["shquote"] = lambda x: shlex.quote(str(x))
+    script = env.get_template("backup-server/backup-open.sh.j2").render(data_path=repo.rsplit("/", 1)[0], runtime="podman", restic_image=image, container_prefix="kn")
+    open("/io/backup-open.sh", "w").write(script)
+    open("/io/repo.pw", "w").write(pw)
+    print(repo, fleet.hosts["lime"].hostname, fleet.hosts["pear"].hostname)
+
+
 def kiwi(*argv):
     r = subprocess.run([sys.executable, "-m", "kiwiserver", *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL, cwd="/fleet")
     if r.returncode:
@@ -291,4 +376,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
