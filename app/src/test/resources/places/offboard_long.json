@@ -1,0 +1,112 @@
+{
+ "place": {
+  "key": "account-offboard",
+  "back": {
+   "to": "/accounts",
+   "label": "Accounts"
+  },
+  "sub": "Amara",
+  "title": "Offboarding amara",
+  "parts": [
+   {
+    "kind": "group",
+    "title": "Access",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "pills": [
+       [
+        "failed",
+        "bad"
+       ]
+      ],
+      "buttons": [
+       {
+        "label": "Retry",
+        "do": "offboard-retry:amara:account",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "menu": [],
+      "info": "",
+      "title": "Account",
+      "sub": "",
+      "value": "papaya: the accounts app did not answer: error: failed to connect to https://id.papaya.internal:443: Connection timed out after 30001 milliseconds. Kiwi asked three times and the directory gave no answer at all. Look at the log of the accounts app on papaya, then press Retry."
+     },
+     {
+      "pills": [
+       [
+        "done",
+        "ok"
+       ]
+      ],
+      "buttons": [],
+      "menu": [],
+      "info": "",
+      "title": "amara-phone",
+      "sub": "Controller: removed"
+     },
+     {
+      "pills": [
+       [
+        "done",
+        "ok"
+       ]
+      ],
+      "buttons": [],
+      "menu": [],
+      "info": "",
+      "title": "amara-tablet",
+      "sub": "VPN device: removed"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "Who takes over?",
+    "desc": "",
+    "info": "Their access in the apps ended first. Nothing is deleted: what is not handed over stays with the disabled user.",
+    "link": "",
+    "rows": [
+     {
+      "pills": [
+       [
+        "waiting",
+        "dim"
+       ]
+      ],
+      "buttons": [],
+      "menu": [
+       {
+        "label": "Skip",
+        "line": "It stays with the disabled user",
+        "do": "offboard-skip:amara:over:nextcloud@papaya"
+       }
+      ],
+      "info": "",
+      "title": "Nextcloud",
+      "sub": ""
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/accounts/offboard/amara",
+ "acts": {
+  "offboard-retry:amara:account": {
+   "post": "/accounts/offboard/step",
+   "fields": {},
+   "type": "form"
+  },
+  "offboard-skip:amara:over:nextcloud@papaya": {
+   "post": "/accounts/offboard/step",
+   "fields": {},
+   "type": "form"
+  }
+ }
+}

@@ -154,6 +154,22 @@ def second(a, b):
     written(change)
 
 
+def stores(*names):
+    """These machines keep the network backup: applied once as far as the record goes."""
+    def change(fleet):
+        fleet.setdefault("defaults", {})["backup"] = dict(fleet.get("defaults", {}).get("backup") or {}, hosts=list(names))
+    written(change)
+    from kiwiserver import fleetstate
+    fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update({n: int(time.time()) for n in names}))
+
+
+def last_job():
+    """The newest job as the control node has it, and the end of its log."""
+    j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
+    print({k: j.get(k) for k in ("action", "state", "hosts", "reason", "error", "fingerprints")})
+    print(call("GET", "/api/jobs/%s/log" % j["id"], token=token())[1].get("text", "")[-900:])
+
+
 def master_at(a):
     """The one master at the address of its container."""
     def change(fleet):
@@ -193,6 +209,36 @@ def away_of(name):
     print(row["choice"]["value"], dict(row["choice"]["options"])[row["choice"]["value"]])
 
 
+def signs_in():
+    """papaya runs Nextcloud, which signs people in with the network's accounts, as far as the control node's own file says. Nobody answers there: what ends for
+    somebody who leaves stays due."""
+    def change(fleet):
+        host = fleet["hosts"]["papaya"]
+        part = host[host["role"]]
+        part["modules"] = list(dict.fromkeys((part.get("modules") or []) + ["cloud"]))
+    written(change)
+    os.makedirs("/fleet/secrets/accounts", mode=0o700, exist_ok=True)
+    with open("/fleet/secrets/accounts/papaya-cloud.json", "w") as f:
+        json.dump({"client": "papaya-cloud", "secret": "made-up", "url": "https://id.papaya.home"}, f)
+
+
+def empty_disk(name):
+    """Whether this machine was added with Use empty disk: True or None, or that there is no such machine."""
+    import yaml
+    host = yaml.safe_load(open("/fleet/fleet.yaml"))["hosts"].get(name)
+    print("no such machine" if host is None else host.get("auto_data_disk"))
+
+
+def rows_of(path):
+    """A place's rows as the control node has them now, to compare with the phone."""
+    r = urllib.request.Request(B + path, headers={"Accept": "application/json", "Authorization": "Bearer " + token()})
+    with urllib.request.urlopen(r, context=X, timeout=60) as a:
+        place = json.loads(a.read())["place"]
+    for p in place["parts"]:
+        for r in p.get("rows") or []:
+            print("%s | %s | %s | %s" % (p.get("title"), r.get("title"), r.get("sub"), [x[0] for x in r.get("pills") or []]))
+
+
 def company():
     """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
     def change(fleet):
@@ -200,6 +246,13 @@ def company():
             fleet["hosts"]["m%02d" % i] = {"role": "node", "target": "ucore", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "git"]},
                                            "network": {"dhcp": True, "site": ("berlin", "hamburg", "bremen", "leipzig", "kassel", "trier")[i % 6]}}
     written(change)
+    # (the running control node takes that file as one sent to it, and what was not saved then gives way: m04's keys, once in nine runs)
+    for _ in range(60):
+        if "m60" in json.dumps(call("GET", "/api/machines", token=token())[1]):
+            break
+        time.sleep(1)
+    else:
+        sys.exit("the control node does not take the 60 machines")
     for i in range(1, 61):
         kiwi("enroll", "/fleet/fleet.yaml", "m%02d" % i)
     # (by the control node itself, which runs beside this: a group written by a command was gone again with its next look at its files)
@@ -398,4 +451,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "rows_of": rows_of, "last_job": last_job, "stores": stores, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

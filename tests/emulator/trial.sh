@@ -453,6 +453,36 @@ gone_long() {
   say "      carries $((SECONDS - b)) s after they are back; before: $h; now: $(holds); the interface $t, then $(tun)"
   [ $(($(starts) - n)) -le 6 ] && [ "$(tun)" = "$t" ]
 }
+# a node added in Kiwi (+ → Node): its name, and Use empty disk as it stands, or turned off
+adds_node() {
+  U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; reach Node; sleep 4; U has "USB stick made here" || U tap "Server at a site"; until_seen "USB stick made here" 30 || return 1; U tap "USB stick made here"; sleep 2
+  reach_seen "Use empty disk" || { say "      no Use empty disk in the form"; return 1; }
+  U shot "add-$1"; [ -z "$2" ] || { U tap "Use empty disk"; sleep 1; U shot "add-$1-off"; }
+  typed -1 "$1" || return 1; adb shell input keyevent 4; sleep 1
+  # (the button's very word: "Add" stands in others here)
+  local i; for i in 1 2 3 4; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add; sleep 8; U shot "add-$1-made"
+  local now; now=$(net empty_disk "$1"); say "      $1: auto_data_disk $now"; [ "$now" = "${3:-True}" ]
+}
+# the network backup from the phone: its job's end as the control node has it, STATE, and WORDS on the phone; a line of its log that begins with "warning:"
+# where one is to be there
+backs_up() {
+  U tap Overview -1; sleep 2; menu Backups; until_seen "Back up now" 30 || return 1; U shot "backup-$1-plan"; U tap "Back up now"; sleep 2; U shot "backup-$1-asks"; U is "Back up" && U tap "Back up"
+  until_seen "Back up the network" 20 || return 1
+  local i now; for i in $(seq 60); do now=$(net last_job); echo "$now" | head -1 | grep -q "'action': 'backup'.*'state': '\(ok\|failed\)'" && break; sleep 2; done
+  sleep 4; U shot "backup-$1"; U ls >> "$W/areas.txt"; say "$now"
+  echo "$now" | head -1 | grep -q "'state': '$1'" || return 1; [ -z "$3" ] || echo "$now" | grep -q "^warning:" || { say "      no warning in it"; return 1; }
+  until_seen "$2" 20
+}
+# ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
+offboards() {
+  menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
+  U tap "[ben]"; sleep 2; U shot offboard-menu; U tap "Offboard…"; until_seen "Who takes over?" 40 || { tail -c 1500 "$W/io/idm/looked"; return 1; }; U shot offboard-form; U ls >> "$W/areas.txt"
+  # (the button at the foot, which comes before the page's title of the same words)
+  local i; for i in 1 2 3 4 5; do adb shell input swipe 540 1750 540 450 300; sleep 1; done; U shot offboard-foot; U tap "Offboard ben" 0
+  until_seen "Offboard ben?" 10 || return 1; U shot offboard-ask; U is Offboard && U tap Offboard
+  until_seen "Kiwi will retry" 90 || { U shot offboard-not-due; say "      the control node says:"; net rows_of /accounts/offboard/ben | tee -a "$W/report.txt"; sleep 40; net rows_of /accounts/offboard/ben | head -3; cat "$W/fleet/control/"offboard*.json 2>/dev/null | head -c 1500; return 1; }; U shot offboard-due; U has "on papaya" || return 1
+  accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
+}
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
 # public port closed again
 away_chosen() {
@@ -702,6 +732,8 @@ at_once() {
   net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || return 1; adb uninstall $PKG >/dev/null; echo "$2" > "$W/io/idm/later"
   asks_in "$1" || return 1; until_seen Overview 40 || { U shot factor-late; say "      waits: $(waiting)"; cut -c1-420 "$W/io/idm/looked"; return 1; }; U shot factor-at-once; joined && [ -z "$(waiting)" ]
 }
+
+in_by_login() { asks_in "$1" && until_seen Overview 40; }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
 adds() {
@@ -1301,6 +1333,31 @@ if [ "$2" = away-from-home ]; then
   check "a laptop away from home: On demand, chosen under its Tang server" away_chosen
   check "for 8 hours, on the laptop's own page" away_hours
   check "the public port closed again" away_closed
+  ended
+fi
+if [ "$2" = new-machine ]; then
+  lan_names && node $NEW && net login >/dev/null || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a node added in Kiwi uses an empty disk" adds_node sorbet
+  check "one added with the switch turned off does not" adds_node lychee off None
+  ended
+fi
+if [ "$2" = network-backup ]; then
+  lan_names && node $NEW && net login >/dev/null && masters && real_master && net second $A $B >/dev/null 2>&1 && net stores cobbler && node $NEW && net login >/dev/null || exit 1; master_named; sleep 12
+  # (it takes the copy, and not the login for other machines beside it: a warning, and the backup is made)
+  $P exec kiwi-a mkdir -p /usr/local/sbin/kiwi-last-copy.new
+  check "the phone joins $NEW" join "$1"
+  check "a network backup stored, with a warning, is done" backs_up ok Done warned
+  net stores cobbler cobbler-b && node $NEW && net login >/dev/null; master_named; sleep 12
+  check "one that did not reach a machine has failed, and names it" backs_up failed cobbler-b
+  ended
+fi
+if [ "$2" = offboard ]; then
+  lan_names && node $NEW && net login >/dev/null && net signs_in && real_accounts && accounts_sh create ben > "$W/io/idm/ben.made" || exit 1
+  adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
+  echo 86460 > "$W/io/idm/later"
+  check "mira's phone joins by her login" in_by_login "$1"
+  check "ben leaves, and a sign-out nobody answered stays due" offboards
   ended
 fi
 if [ "$2" = restore ]; then

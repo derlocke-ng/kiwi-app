@@ -555,6 +555,18 @@ class PicturesTest {
 
     @Test
     @Config(qualifiers = "w411dp-h1700dp-420dpi")
+    fun placeOffboardDue() = picture("place-offboard-due", dark = true) { PlaceScreen("/accounts/offboard/amara", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_due")), {}, noWays) }
+
+    @Test
+    fun placeOffboardLinks() = picture("place-offboard-links", dark = true) { PlaceScreen("/accounts/offboard/amara", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_links")), {}, noWays) }
+
+    @Test
+    fun placeOffboardAgain() = picture("place-offboard-again", dark = true) { PlaceScreen("/accounts/offboard/amara", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_again")), {}, noWays) }
+
+    @Test
+    fun placeOffboardLong() = picture("place-offboard-long", dark = true) { PlaceScreen("/accounts/offboard/amara", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_long")), {}, noWays) }
+
+    @Test
     fun placeOffboardGoing() = picture("place-offboard-going", dark = true) { PlaceScreen("/accounts/offboard/carla", io.github.derlocke_ng.kiwi.Shown(value = place("offboard_going")), {}, noWays) }
 
     @Test
@@ -1073,6 +1085,19 @@ class PicturesTest {
     @Test
     fun addMachine() = picture("add-machine") {
         AddMachineScreen(Shown(value = machineForm), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {})
+    }
+
+    /** Use empty disk, on for a new machine (kiwi-server 2.459.0): its words stand behind the ⓘ, as on the page. */
+    @Test
+    @Config(qualifiers = "w411dp-h1400dp-420dpi")
+    fun addMachineDisk() = screen("add-machine-disk", first = { it.onNodeWithText("At home").performClick() }) {
+        val disk = io.github.derlocke_ng.kiwi.core.FormField(
+            "auto_data_disk", "Use empty disk", "check", "", false, "true", emptyList(), "", emptyList(), false,
+            info = "Kiwi puts the apps' folders on the largest empty internal disk. What an app keeps in container volumes stays on the system disk.",
+        )
+        val name = io.github.derlocke_ng.kiwi.core.FormField("name", "Name", "text", "Empty: named after a fruit.", false, "", emptyList(), "", emptyList(), false)
+        val home = AddMachineKind("home", "At home", "A PC, a mini PC or a server.", listOf(AddWay("media", "Install media made here", "A USB stick; it installs itself.", listOf(name, disk), "media")))
+        AddMachineScreen(Shown(value = AddMachineForm(listOf(home), emptyList())), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {})
     }
 
     @Test
