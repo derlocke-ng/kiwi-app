@@ -492,7 +492,7 @@ makes_link() {
   [ -z "$4" ] || U has "We cannot reach this person." || { say "      it does not say that $1 cannot be reached"; return 1; }
   U tap "Make link"; until_seen "Give it to $1" 60 || { U shot "link-$1$2-not"; return 1; }; U shot "link-$1$2-made"
   if [ -n "$4" ]; then U has "We could not tell the person" || { say "      no warning"; return 1; }; else ! U has "We could not tell the person" || { say "      a warning"; return 1; }; fi
-  sleep 3; local now; now=$($P exec kiwi-node grep '"accounts: link"' /fleet/control/audit.jsonl | tail -1); say "      $(echo "$now" | cut -c1-260)"; adb shell input keyevent 4; sleep 2
+  sleep 3; local now; now=$($P exec kiwi-node grep '"accounts: link"' /fleet/control/audit.jsonl | tail -1); say "      $(echo "$now" | cut -c1-260)"; U tap Close; sleep 2
   echo "$now" | grep -q "\"name\": \"$1\"" && echo "$now" | grep -q "\"told\": $3"
 }
 # somebody else makes one for the person of this phone: told with Kiwi closed by a note, and on its Overview
@@ -500,8 +500,9 @@ hears_of_link() {
   closed || return 1; local made; made=$(net ask POST /api/accounts '{"op": "link", "name": "mira"}'); [ "${made:0:3}" = 200 ] || { say "HARNESS no link was made for mira: $(echo "$made" | tr '\n' ' ' | cut -c1-300)"; return 1; }
   look_now; local b=$SECONDS; until adb shell dumpsys notification --noredact | grep -q "a reset link for your account"; do [ $((SECONDS - b)) -gt 60 ] && { say "      no note: $(adb shell dumpsys notification --noredact | grep "android.t.*String" | head -5 | tr '\n' ' ')"; return 1; }; sleep 2; done
   say "      $(adb shell dumpsys notification --noredact | grep -m1 "a reset link for your account" | cut -c1-200)"
-  adb shell cmd statusbar expand-notifications; sleep 2; U shot link-note; adb shell cmd statusbar collapse; sleep 1
-  opened || return 1; until_seen "a reset link for your account" 60 || { U shot link-overview-not; return 1; }; U shot link-overview
+  say "      shown by Android: $(adb shell cmd notification list | grep derlocke | tr '\n' ' ')"
+  adb shell cmd statusbar expand-notifications; until_seen "a reset link for your account" 20 || { U shot link-note-not; say "      it is not in the shade"; return 1; }; U shot link-note; adb shell cmd statusbar collapse; sleep 1
+  opened || return 1; sleep 4; U tap Overview -1; until_seen "a reset link for your account" 60 || { U shot link-overview-not; return 1; }; U shot link-overview
 }
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
 # public port closed again
