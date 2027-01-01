@@ -467,7 +467,9 @@ adds_node() {
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
   U tap "[ben]"; sleep 2; U shot offboard-menu; U tap "Offboard…"; until_seen "Who takes over?" 40 || { tail -c 1500 "$W/io/idm/looked"; return 1; }; U shot offboard-form; U ls >> "$W/areas.txt"
-  reach "Offboard ben" -1; sleep 2; U shot offboard-ask; U tap Offboard -1
+  # (the button at the foot, which comes before the page's title of the same words)
+  local i; for i in 1 2 3 4 5; do adb shell input swipe 540 1750 540 450 300; sleep 1; done; U shot offboard-foot; U tap "Offboard ben" 0
+  until_seen "Offboard ben?" 10 || return 1; U shot offboard-ask; U is Offboard && U tap Offboard
   until_seen "Kiwi will retry" 90 || { U shot offboard-not-due; tail -c 1500 "$W/io/idm/looked"; return 1; }; U shot offboard-due; U has "on papaya" || return 1
   accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
 }
