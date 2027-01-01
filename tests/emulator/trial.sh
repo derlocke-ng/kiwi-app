@@ -1376,8 +1376,11 @@ if [ "$2" = reset-link ]; then
   lan_names && real_accounts && accounts_sh create ben >/dev/null && accounts_sh create nina >/dev/null || exit 1
   adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
   echo 86460 > "$W/io/idm/later"
-  net ask POST /api/accounts '{"op": "role", "name": "ben", "note": "admin"}' | cut -c1-200 | tee -a "$W/report.txt" | head -1 | grep -q ^200 && sleep 5 &&
-    net ask POST /api/controllers/laptop-2/person '{"person": "ben"}' | cut -c1-200 | tee -a "$W/report.txt" | head -1 | grep -q ^200 || { say "HARNESS ben has no role, or not the laptop"; exit 1; }
+  accounts_sh member admins ben on >/dev/null
+  # (the control node reads who is an admin by itself, now and then)
+  net ask POST /api/controllers/laptop-2/person '{"person": "ben"}' | head -1 | grep -q ^200 || { say "HARNESS the laptop is not ben's"; exit 1; }
+  b=$SECONDS; until net ask GET /api/accounts | head -1 | grep -q ^200; do [ $((SECONDS - b)) -gt 420 ] && { say "HARNESS ben has no role: $(net ask GET /api/me | tr '\n' ' ' | cut -c1-300)"; exit 1; }; sleep 5; done
+  say "      ben is an admin for the control node after $((SECONDS - b)) s"
   check "mira's phone joins by her login" in_by_login "$1"
   quiet_notes
   check "a reset link for ben, and ben is told" makes_link ben "" true
