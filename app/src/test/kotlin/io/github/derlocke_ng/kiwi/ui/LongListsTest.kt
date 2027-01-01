@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasStateDescription
@@ -103,7 +104,7 @@ class LongListsTest {
         shown = place("access_many_q")
         compose.waitForIdle()
         turn("m051")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         val names = sent.map { it.first }
         assertEquals("nothing is said twice", names.size, names.toSet().size)
@@ -188,5 +189,44 @@ class LongListsTest {
             answer!!(io.github.derlocke_ng.kiwi.core.Sent.Said("m050 is no machine.", bad = true))
         }
         assertEquals(listOf("/accounts", "said: m050 is no machine."), led)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp-420dpi")
+    fun `Save stands at the foot once something was changed, and goes as it is changed back`() {
+        var sent = emptyList<Pair<String, String>>()
+        compose.setContent { PlaceScreen("/access", Shown(value = place("access_many")), {}, ways({ _, _ -> }, { sent = it })) }
+        // (under the whole list, far below the edge)
+        compose.onNodeWithText("Save").assertIsNotDisplayed()
+        val turn = { compose.onNodeWithText("Every app").performScrollTo().performClick(); compose.waitForIdle() }
+        turn()
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        turn()
+        compose.onNodeWithText("Save").assertIsNotDisplayed()
+        turn()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertTrue(sent.isNotEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp-420dpi")
+    fun `the bar at the foot covers no row, and a refusal is brought into sight each time`() {
+        val no = io.github.derlocke_ng.kiwi.core.Sent.Said("m050 is no machine.", bad = true)
+        val ways = PlaceWays({ _, _, then -> then(io.github.derlocke_ng.kiwi.core.Act.Send("/access", emptyList())) }, { _, _, _, done -> done(no) }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/access", Shown(value = place("access_many")), {}, ways) }
+        compose.onNodeWithText("Every app").performScrollTo().performClick()
+        repeat(2) {
+            // the last rows of the form, and the bar under them
+            compose.onNodeWithText("New group").performScrollTo()
+            compose.waitForIdle()
+            compose.onNodeWithText("New group").assertIsDisplayed()
+            val row = compose.onNodeWithText("New group").getUnclippedBoundsInRoot()
+            assertTrue(row.bottom <= compose.onNodeWithText("Save").getUnclippedBoundsInRoot().top)
+            compose.onNodeWithText("Save").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("m050 is no machine.").assertIsDisplayed()
+            compose.onNodeWithText("Save").assertIsDisplayed()
+        }
     }
 }

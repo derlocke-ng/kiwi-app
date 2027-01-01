@@ -13,6 +13,7 @@
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
 # With "open-backup": a machine's backup opened, folder by folder, and its files in the phone's Downloads (kiwi-server 2.457 and newer).
 # With "long-lists": a network of 60 machines: its lists searched and shown on, its map by site, its rules saved (kiwi-server 2.457 and newer).
+# With "second-factor": a phone joins by a login with a one-time code at the real accounts (Kanidm), before and after the code is a day old.
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
@@ -519,15 +520,28 @@ up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 600 540 1900 
 # down a long page, until it is there (reach gives up after six screens)
 down_to() { local i; for i in $(seq 40); do U has "$1" && return; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done; return 1; }
 whole() { reach "$1"; sleep 1; reach "All of it"; sleep 1; U tap "$1"; sleep 1; }
+# what is typed into the last form of the page stands above its bar and the keyboard; left without Save it is not kept
+at_foot() {
+  # (the emulator has keys of its own, so its keyboard stays away unless it is asked for, and that a while before)
+  adb shell settings put secure show_ime_with_hard_keyboard 1
+  menu "Access rules"; until_seen crew 60; sleep 2; ! U is Save || return 1
+  local i; for i in $(seq 40); do U is Name && break; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done
+  U tap Name; sleep 3; adb shell input text testers; sleep 2; U shot foot-typed
+  local at; at=$(U ls | sed -nE "s/^\([0-9]+, ([0-9]+)\) .*'(testers|Save)'.*/\2 \1/p" | sort -u | tr '\n' ' '); say "      typed and Save at: $at, the keyboard $(adb shell dumpsys input_method | grep -oE 'mInputShown=[a-z]+' | head -1)"
+  python3 -c 'import sys; a = sys.argv[1].split(); d = dict(zip(a[::2], map(int, a[1::2]))); sys.exit(not ("testers" in d and "Save" in d and d["testers"] < d["Save"]))' "$at" || return 1
+  adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0; U tap "[Back]"; sleep 3
+  U tap Overview -1; sleep 2; menu "Access rules"; until_seen crew 60; sleep 2; ! U has changed
+}
 rules_kept() {
   local was now; was=$(net opens crew) || return 1
-  menu "Access rules"; until_seen crew 60; sleep 2
+  # (from another area: on Access rules itself the menu has its title twice)
+  U tap Overview -1; sleep 2; menu "Access rules"; until_seen crew 60; sleep 2
   # (six groups by now, each folded)
   U tap crew; sleep 2; down_to "Search crew" && U shot long-access || return 1
   whole m02; up; down_to "Search crew"; looks_for "Search crew" m5; gone_from m01 30; U shot long-access-searched; ! U has m02 && down_to m57 || return 1
   whole m57; U shot long-access-two
-  # (under the onion services, and those are 50 rows too)
-  down_to Save; U tap Save; sleep 6; U shot long-access-saved
+  # (at the foot since the first switch, over 50 rows of onion services)
+  U tap Save; sleep 6; U shot long-access-saved
   now=$(net opens crew) || return 1
   [ "$now" != "$was" ] && python3 - "$was" "$now" <<'PY' || { say "      before: $was"; say "      after:  $now"; return 1; }
 import sys
@@ -554,6 +568,46 @@ map_by_site() {
   # (its own box stands under its machines; the head over them has its name too)
   local i; for i in $(seq 12); do U is Berlin && break; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done
   U tap Berlin; sleep 4; U shot long-map-after; gone_from "Berlin ·" 30 && U shot long-map-closed
+}
+
+# a login with the real accounts, in the page Kiwi shows: what it asks for is given, field by field
+asks_for() { U page "['username','totp','password'].filter(function(i){var e=document.getElementById(i); return e && e.offsetParent && !e.readOnly}).join(' ') || location.host + ' ' + document.body.innerText.slice(0,120)"; }
+mira() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pw"])' "$W/io/idm/mira.json"; }
+# one field, typed until the page has all of it (a tap before the page stands still goes past it), then Enter
+fill() {
+  local n; for n in 1 2 3 4; do sleep 2; U edit -1 "$2"; sleep 1
+    [ "$(U page "document.getElementById('$1').value.length + ''")" = ${#2} ] && { adb shell input keyevent 66; say "      $1 given"; sleep 3; return; }
+    U page "document.getElementById('$1').value = ''" >/dev/null; done; say "      HARNESS: $1 was not typed"; return 1
+}
+gives_login() {
+  local i a last; for i in $(seq 40); do a=$(asks_for)
+    case $a in
+      username) [ "$last" = "$a" ] || fill username mira || return 1; last=$a ;;
+      totp) [ "$last" = "$a" ] || { U shot factor-code; while [ $(($(date +%s) % 30)) -gt 12 ]; do sleep 1; done; fill totp "$(idm code mira)" || return 1; }; last=$a ;;
+      password) [ "$last" = "$a" ] || fill password "$(mira)" || return 1; last=$a ;;
+      control.papaya.home*) return 0 ;;
+    esac; sleep 2; done; say "      the page: $a"; return 1
+}
+# the phone asks to join, mira logs in, and presses Add on the page
+asks_in() {
+  rm -rf "$W/got"; uses "$1" || return 1
+  U has "Name of this phone" || reach "Manage this network"; until_seen "Name of this phone" 20 || return 1
+  U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
+  U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
+  reach "Log in with account" -1; sleep 6; gives_login || return 1; sleep 2; U shot factor-add
+  say "      the page: $(U page | tr '\n' ' ' | cut -c1-200)"; U tap Add -1; sleep 3
+}
+waiting() { net ask GET /api/controllers/waiting | sed '1s/^[0-9]* //' | python3 -c 'import json,sys; print(" ".join(x["name"] + " " + x["fingerprint"] for x in json.load(sys.stdin)["waiting"]))'; }
+waits_first() {
+  asks_in "$1" || return 1; until_seen "Waiting for a yes" 60; sleep 2; U shot factor-waits; joined && { say "      in without a yes"; return 1; }
+  U has "The second factor is new." || { say "      it does not say why it waits: $(net ask GET /api/controllers/waiting | cut -c1-400)"; return 1; }
+  local name print; read -r name print < <(waiting); [ -n "$print" ] || { say "      nothing waits for a yes"; return 1; }
+  net ask POST "/api/controllers/waiting/$name" "{\"allow\": true, \"fingerprint\": \"$print\"}" | head -1 | grep -q ^200 || return 1
+  until_seen Overview 60 && U shot factor-in && joined
+}
+at_once() {
+  net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || return 1; adb uninstall $PKG >/dev/null; echo "$2" > "$W/io/idm/later"
+  asks_in "$1" || return 1; until_seen Overview 40 || { U shot factor-late; say "      waits: $(waiting)"; cut -c1-420 "$W/io/idm/looked"; return 1; }; U shot factor-at-once; joined && [ -z "$(waiting)" ]
 }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
@@ -1082,10 +1136,19 @@ if [ "$2" = long-lists ]; then
   takes
   # (60 machines that are off: the daily backup goes through them about now, and a join waits behind it)
   check "the phone joins $NEW" join "$1" "" 240; [ $bad = 0 ] || front_says; takes
+  check "a form's Save stands at the foot, and covers nothing that is typed" at_foot
   check "Access rules: switched, searched, switched again, and saved without a loss" rules_kept
   check "a service of 120 is found" services_found
   check "the machines beyond the first 50" fifty_more
   check "a site opens in the map, and closes" map_by_site
+  ended
+fi
+if [ "$2" = second-factor ]; then
+  lan_names && real_accounts || exit 1
+  # (the emulator's web view, a test build, ends itself over a check of its own, "dangling raw_ptr", in one of five logins; no phone's does)
+  adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
+  check "a code nobody requires, new: the phone waits for a yes" waits_first "$1"
+  check "a day later: the same login is enough" at_once "$1" 86460
   ended
 fi
 if [ "$2" = by-login ]; then

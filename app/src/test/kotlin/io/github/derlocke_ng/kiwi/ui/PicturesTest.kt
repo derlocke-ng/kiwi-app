@@ -419,6 +419,18 @@ class PicturesTest {
         }
     }
 
+    /** Changed, a form's Save stays at the foot of the screen. */
+    @Test
+    fun longSaveAtFoot() = screen("long-save-at-foot", first = { it.onNodeWithText("Every app").performClick() }) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("papaya.internal", back = true, onMenu = {}, bar = bar)
+                PlaceScreen("/access", io.github.derlocke_ng.kiwi.Shown(value = place("access_many")), {}, noWays)
+            }
+        }
+    }
+
     @Test
     fun longAccounts() = longList("long-accounts", "/accounts", "accounts_many")
 

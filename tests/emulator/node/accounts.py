@@ -1,4 +1,4 @@
-"""accounts.py PERSON: the network's admins have accounts from now on, and the phone that restored it is PERSON's, an admin. Run while the control
+"""accounts.py PERSON [DEVICE]: the network's admins have accounts from now on, and the phone that restored it is PERSON's, an admin. Run while the control
 node is stopped. What only an accounts app can say (it answers, somebody logged in with it) is said here in its place; the change itself is
 kiwi-server's own, so the store's keys and what is handed to the phone to open it are the real ones. The app stands in a machine's settings
 only, as after a restore whose accounts are not back: nothing answers for it."""
@@ -20,7 +20,7 @@ open("/fleet/fleet.yaml.age", "wb").write(store.encrypt_bytes("/fleet/secrets.re
 c.accounts_answer = c.has_accounts = lambda: True
 c.accounts_been = lambda: {person}
 c._roles_put({person: ["admins"]})
-phones = [n for n, _key in c.controllers() if n not in ("laptop-2", "control", "recovery", "emergency")]
+phones = sys.argv[2:] or [n for n, _key in c.controllers() if n not in ("laptop-2", "control", "recovery", "emergency")]
 if len(phones) != 1:
     sys.exit("which of these is the phone: %s" % phones)
 c.set_person(phones[0], person)
