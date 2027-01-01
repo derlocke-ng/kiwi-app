@@ -339,10 +339,10 @@ object Watcher {
         if (odd.size > ODD_AT_ONCE) {
             show(context, notes, "o", context.resources.getQuantityString(R.plurals.odd_many, odd.size, odd.size), emergency = false)
         } else {
-            odd.forEach { show(context, notes, it.id, it.text, emergency = false) }
+            odd.forEach { show(context, notes, it.id, it.text, emergency = false, link = it.resetLink) }
         }
         // only a note still there: one that was put away is not brought back for a word
-        news.change.filter { it.id in there }.forEach { show(context, notes, it.id, it.text, it.emergency) }
+        news.change.filter { it.id in there }.forEach { show(context, notes, it.id, it.text, it.emergency, it.resetLink) }
     }
 
     /**
@@ -412,17 +412,17 @@ object Watcher {
      */
     private fun mayTell(notes: NotificationManager): Boolean = notes.areNotificationsEnabled()
 
-    private fun show(context: Context, notes: NotificationManager, tag: String, text: String, emergency: Boolean) {
+    private fun show(context: Context, notes: NotificationManager, tag: String, text: String, emergency: Boolean, link: Boolean = false) {
         val channel = if (emergency) CHANNEL_EMERGENCY else CHANNEL_ODD
         val title = context.getString(if (emergency) R.string.alert_emergency else R.string.alert_odd)
         notes.createNotificationChannel(NotificationChannel(channel, title, if (emergency) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        // an emergency stands on Home with Acknowledge; what is odd in the audit log
-        if (!emergency) open.putExtra(MainActivity.OPEN, MainActivity.OPEN_LOG)
-        val tap = PendingIntent.getActivity(context, if (emergency) 1 else 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // an emergency stands on Home with Acknowledge, a reset link for this person too; what is odd in the audit log
+        if (!emergency && !link) open.putExtra(MainActivity.OPEN, MainActivity.OPEN_LOG)
+        val tap = PendingIntent.getActivity(context, if (emergency || link) 1 else 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(title)
+            .setContentTitle(if (link) context.getString(R.string.account_link) else title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(tap)

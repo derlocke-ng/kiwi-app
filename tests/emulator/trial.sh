@@ -501,7 +501,7 @@ hears_of_link() {
   look_now; local b=$SECONDS; until adb shell dumpsys notification --noredact | grep -q "a reset link for your account"; do [ $((SECONDS - b)) -gt 60 ] && { say "      no note: $(adb shell dumpsys notification --noredact | grep "android.t.*String" | head -5 | tr '\n' ' ')"; return 1; }; sleep 2; done
   say "      $(adb shell dumpsys notification --noredact | grep -m1 "a reset link for your account" | cut -c1-200)"
   say "      shown by Android: $(adb shell cmd notification list | grep derlocke | tr '\n' ' ')"
-  adb shell cmd statusbar expand-notifications; until_seen "a reset link for your account" 20 || { U shot link-note-not; say "      it is not in the shade"; return 1; }; U shot link-note; adb shell cmd statusbar collapse; sleep 1
+  adb shell cmd statusbar expand-notifications; until_seen "a reset link for your account" 20 || { U shot link-note-not; say "      it is not in the shade"; return 1; }; U shot link-note; U has "Reset link" || { say "      it is not called Reset link"; return 1; }; adb shell cmd statusbar collapse; sleep 1
   opened || return 1; sleep 4; U tap Overview -1; until_seen "a reset link for your account" 60 || { U shot link-overview-not; return 1; }; U shot link-overview
 }
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
