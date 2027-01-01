@@ -516,13 +516,19 @@ takes() { net takes /healthz /api/charge /api/ca /api/areas "/api/home?lists=1" 
 # a list's search by its words; the keyboard goes again, it lies over the rows
 looks_for() { U tap "$1"; sleep 1; adb shell input text "$2"; sleep 2; adb shell input keyevent 111; sleep 1; }
 up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 600 540 1900 150; done; sleep 1; }
+# down a long page, until it is there (reach gives up after six screens)
+down_to() { local i; for i in $(seq 40); do U has "$1" && return; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done; return 1; }
 whole() { reach "$1"; sleep 1; reach "All of it"; sleep 1; U tap "$1"; sleep 1; }
 rules_kept() {
-  local was now; was=$(net opens family) || return 1
-  menu "Access rules"; until_seen "Search family" 60 && U shot long-access || return 1
-  whole m02; up; looks_for "Search family" m5; until_seen m57 30 && U shot long-access-searched && ! U has m02 || return 1
-  whole m57; U shot long-access-two; reach Save; sleep 6; U shot long-access-saved
-  now=$(net opens family) || return 1
+  local was now; was=$(net opens crew) || return 1
+  menu "Access rules"; until_seen crew 60; sleep 2
+  # (six groups by now, each folded)
+  U tap crew; sleep 2; down_to "Search crew" && U shot long-access || return 1
+  whole m02; up; down_to "Search crew"; looks_for "Search crew" m5; gone_from m01 30; U shot long-access-searched; ! U has m02 && down_to m57 || return 1
+  whole m57; U shot long-access-two
+  # (under the onion services, and those are 50 rows too)
+  down_to Save; U tap Save; sleep 6; U shot long-access-saved
+  now=$(net opens crew) || return 1
   [ "$now" != "$was" ] && python3 - "$was" "$now" <<'PY' || { say "      before: $was"; say "      after:  $now"; return 1; }
 import sys
 was, now = (dict(zip("rb", (set(x.split()) for x in t.split("| closed:")))) for t in sys.argv[1:])
@@ -538,11 +544,16 @@ services_found() {
 fifty_more() {
   U tap Machines -1; sleep 5; U shot long-machines; local i
   for i in $(seq 30); do U has "Show " && break; adb shell input swipe 540 1700 540 400 200; sleep 0.5; done; U shot long-machines-foot
-  U tap "Show "; sleep 5; U shot long-machines-more; for i in $(seq 12); do adb shell input swipe 540 1700 540 400 200; done; sleep 1; ! U has "Show " && U has m60
+  # (the sites stand by their names, so the last one is Trier with m59)
+  U tap "Show "; sleep 5; U shot long-machines-more; for i in $(seq 12); do adb shell input swipe 540 1700 540 400 200; done; sleep 1; ! U has "Show " && U has m59
 }
 map_by_site() {
-  U tap Overview -1; sleep 4; up; reach Berlin; U shot long-map; until_seen "Berlin ·" 30 && U shot long-map-site || return 1
-  U tap Berlin; gone_from "Berlin ·" 30 && U shot long-map-closed
+  U tap Overview -1; sleep 4; up
+  # (under what needs somebody, and that is 50 machines here)
+  down_to Berlin; U tap Berlin; U shot long-map; until_seen "Berlin ·" 30 && U shot long-map-site || return 1
+  # (its own box stands under its machines; the head over them has its name too)
+  local i; for i in $(seq 12); do U is Berlin && break; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done
+  U tap Berlin; sleep 4; U shot long-map-after; gone_from "Berlin ·" 30 && U shot long-map-closed
 }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once

@@ -172,7 +172,7 @@ def keeper():
 
 
 def company():
-    """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group family opens a few of them, the last ones too."""
+    """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
     def change(fleet):
         for i in range(1, 61):
             fleet["hosts"]["m%02d" % i] = {"role": "node", "target": "ucore", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "git"]},
@@ -180,8 +180,20 @@ def company():
     written(change)
     for i in range(1, 61):
         kiwi("enroll", "/fleet/fleet.yaml", "m%02d" % i)
-    there = [w["name"] for w in call("GET", "/api/access", token=token())[1]["who"]]
-    kiwi("access", "/fleet/fleet.yaml", "family", *([] if "family" in there else ["--new"]), *["cloud.m%02d" % i for i in range(1, 61, 3)], "git.m60")
+    # (by the control node itself, which runs beside this: a group written by a command was gone again with its next look at its files)
+    opens_ = sorted(["cloud.m%02d" % i for i in range(1, 61, 3)] + ["git.m60"])
+    for _ in range(12):
+        # (the machines above were written beside the running control node: its next look at its files may still take a group away again)
+        has = {w["name"]: sorted(w["reach"]) for w in call("GET", "/api/access", token=token())[1]["who"]}
+        if has.get("crew") == opens_:
+            time.sleep(6)
+            has = {w["name"]: sorted(w["reach"]) for w in call("GET", "/api/access", token=token())[1]["who"]}
+            if has.get("crew") == opens_:
+                break
+        said = call("POST", "/api/access", {"who": {"crew": {"reach": opens_}}, **({} if "crew" in has else {"new": "crew"})}, token())
+        print("crew:", said[0], str(said[1])[:200])
+        time.sleep(5)
+    opens("crew")
 
 
 def takes(*paths):
