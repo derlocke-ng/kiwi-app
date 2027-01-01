@@ -318,7 +318,7 @@ fun AdoptKeyDialog(ask: AdoptKey, onNo: () -> Unit, onYes: (fingerprint: String)
                     }
                 }
                 if (ask.keys.size > 1) {
-                    TextButton(onClick = { others = !others }) {
+                    TextButton(onClick = { others = !others }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                         Text(stringResource(R.string.adopt_key_others))
                         androidx.compose.material3.Icon(if (others) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null)
                     }
