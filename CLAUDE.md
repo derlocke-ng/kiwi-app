@@ -90,6 +90,9 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **A machine waiting for unlock is told by a notification** (the owner, 18 Dec 2026; kiwi-server 2.393.0):
   a login gets a watch token (`POST /api/watch`, `Watch` in core) that reads only `GET /api/watch`; `Watcher` asks
   every 15 minutes with Kiwi locked, one note per machine per wait, its tap opens the machine.
+- **A PC or laptop that waits** (kiwi-server's 461, `waiting_pcs` in `/api/watch` and the stream; `Wait.pc`, `Wait.away`): told by a
+  note and the line on top as a machine is, "Away from home" where it is; its tap opens `/desktops/NAME`. The control node alone opens
+  it, so nothing is offered while that is silent. Away from home and Publicly available are the page's places.
 - **A machine that waits at a new address** (kiwi-server 2.432, `docs/design/unlock-kit.md` "Allow once"; `AllowOnce` in core): while
   the control node is silent, the master the VPN goes through is asked over SSH (`allow` in the unlock kit, the phone's key for the
   boot systems, one command for each connection) who dials from an address no master knows, every 20 seconds; the master judges, Kiwi
