@@ -23,6 +23,13 @@ class WatchTest {
             node.waiting = """{"waiting": [{"name": "quince", "since": 1766000000}, {"name": "Not a name!", "since": 1}]}"""
             assertEquals(listOf(Wait("quince", 1766000000)), Watch.look(watch)?.waiting)
 
+            // a laptop with a machine's name is another one; away from home it says so, and only by a true
+            node.waiting = """{"waiting": [{"name": "quince", "since": 5}], "waiting_pcs": [{"name": "quince", "since": 5, "away": true},
+                {"name": "desk", "since": 7}, {"name": "book", "since": 8, "away": "yes"}, {"name": "../x", "since": 9}, 3]}"""
+            val all = Watch.look(watch)!!.waiting
+            assertEquals(listOf(Wait("quince", 5), Wait("quince", 5, pc = true, away = true), Wait("desk", 7, pc = true), Wait("book", 8, pc = true)), all)
+            assertEquals(4, all.map { it.key }.toSet().size)
+
             // it is no controller's token: the machines stay closed to it
             assertEquals(401, watch.call("GET", "/api/machines").status)
 

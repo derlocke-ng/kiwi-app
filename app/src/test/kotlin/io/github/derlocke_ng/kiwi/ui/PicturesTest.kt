@@ -1,5 +1,7 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.graphics.asImageBitmap
@@ -449,6 +451,36 @@ class PicturesTest {
     @Config(qualifiers = "w411dp-h1600dp-420dpi")
     fun placeUnlock() = picture("place-unlock", dark = true) {
         PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock")), {}, noWays)
+    }
+
+    /** A laptop that waits in a hotel (kiwi-server's 461): the line on top of every other screen, its own page, and its choice there. */
+    @Test
+    @Config(qualifiers = "w411dp-h500dp-420dpi")
+    fun awayLine() = picture("away-line", dark = true) {
+        Column {
+            NowBar(pcs = listOf(io.github.derlocke_ng.kiwi.core.Wait("dev-1", 5, pc = true, away = true)))
+            PlaceScreen("/", io.github.derlocke_ng.kiwi.Shown(value = place("home")), {}, noWays)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1250dp-420dpi")
+    fun awayLaptop() = screen("away-laptop", first = { it.onNodeWithText("On demand").performClick() }) {
+        PlaceScreen("/desktops/dev-1", io.github.derlocke_ng.kiwi.Shown(value = place("laptop_away")), {}, noWays)
+    }
+
+    /** Its Tang server on Disk unlock: the question before it is publicly available, and each laptop's choice once it is. */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun awayPublicAsk() = screen("away-public-ask", first = {
+        it.onAllNodesWithText("papaya").onLast().performClick()
+        it.mainClock.advanceTimeBy(1_000)
+    }) { PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock_away_off")), {}, noWays) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    fun awayPublicOn() = screen("away-public-on", first = { it.onAllNodesWithText("papaya").onLast().performClick() }) {
+        PlaceScreen("/unlock", io.github.derlocke_ng.kiwi.Shown(value = place("unlock_away_on")), {}, noWays)
     }
 
     /** The PCs of VPN groups on Disk unlock (kiwi-server after 2.450): On demand, Automatic until 17:12, and one with a computer of its own way. */

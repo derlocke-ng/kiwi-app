@@ -92,6 +92,24 @@ class WatcherTest {
         }
     }
 
+    /** A laptop that waits, in a hotel as at home: its own note beside a machine of its name, and the tap leads to its own page. */
+    @Test
+    fun `a laptop that waits is told too, and whether it is away from home`() {
+        FakeControlNode().use { node ->
+            joined(node)
+            node.waiting = """{"waiting": [{"name": "quince", "since": 5}], "waiting_pcs": [{"name": "quince", "since": 5, "away": true}, {"name": "desk", "since": 6}]}"""
+            look()
+            fun texts() = notes.activeNotifications.associate { it.tag to it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() }
+            assertEquals(mapOf("waits:quince" to "Unlock disk", "waits:pc:quince" to "Away from home", "waits:pc:desk" to "Unlock disk"), texts())
+            val opens = notes.activeNotifications.associate { it.tag to shadowOf(it.notification.contentIntent).savedIntent.getStringExtra("open") }
+            assertEquals(mapOf("waits:quince" to "machine", "waits:pc:quince" to "desktop", "waits:pc:desk" to "desktop"), opens)
+            // the laptop runs, the machine of its name still waits
+            node.waiting = """{"waiting": [{"name": "quince", "since": 5}], "waiting_pcs": []}"""
+            look()
+            assertEquals(setOf("waits:quince"), texts().keys)
+        }
+    }
+
     @Test
     fun `a phone that may show no notes loses none of them`() {
         FakeControlNode().use { node ->

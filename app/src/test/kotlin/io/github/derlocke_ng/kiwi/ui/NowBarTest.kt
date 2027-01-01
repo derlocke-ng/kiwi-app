@@ -64,6 +64,22 @@ class NowBarTest {
     }
 
     @Test
+    fun aLaptopAwayFromHomeIsUnlockedRightThereToo() {
+        var opened = ""
+        var unlocked = ""
+        val away = io.github.derlocke_ng.kiwi.core.Wait("book", 5, pc = true, away = true)
+        val running = androidx.compose.runtime.mutableStateOf(emptyList<Job>())
+        compose.setContent { NowBar(pcs = listOf(away), onPc = { opened = it }, onUnlock = { unlocked = it }, running = running.value) }
+        compose.onNodeWithText("Away from home").assertExists()
+        compose.onNodeWithText("Unlock disk").performClick()
+        assertEquals("book" to "", unlocked to opened)
+        compose.onNodeWithText("book waits for unlock").performClick()
+        assertEquals("book", opened)
+        running.value = listOf(Job("j-1", "unlock", listOf("book"), "pixel", "running"))
+        compose.onAllNodesWithText("Unlock disk").assertCountEquals(0)
+    }
+
+    @Test
     fun whileItIsUnlockedThereIsNoSecondTapAndThenItStarts() {
         val opening = androidx.compose.runtime.mutableStateOf<String?>("damson")
         val waits = androidx.compose.runtime.mutableStateOf(listOf("damson"))

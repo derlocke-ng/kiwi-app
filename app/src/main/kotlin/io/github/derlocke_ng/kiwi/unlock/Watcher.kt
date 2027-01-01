@@ -269,11 +269,11 @@ object Watcher {
         if (!mayTell(notes)) return
         val (news, told) = Watch.news(waiting, prefs.getStringSet("told", emptySet()).orEmpty())
         prefs.edit().putStringSet("told", told).apply()
-        val names = waiting.map { it.name }.toSet()
+        val names = waiting.map { it.who }.toSet()
         notes.activeNotifications.filter { it.tag?.startsWith(TAG) == true && it.tag.removePrefix(TAG) !in names }
             .forEach { notes.cancel(it.tag, it.id) }
         if (news.isEmpty()) return
-        news.forEach { tell(context, notes, it.name) }
+        news.forEach { tell(context, notes, it.name, wait = it) }
     }
 
     /**
@@ -432,22 +432,23 @@ object Watcher {
         runCatching { notes.notify(tag, 1, note) }
     }
 
-    private fun tell(context: Context, notes: NotificationManager, name: String, newAddress: Boolean = false) {
+    private fun tell(context: Context, notes: NotificationManager, name: String, newAddress: Boolean = false, wait: io.github.derlocke_ng.kiwi.core.Wait? = null) {
         notes.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.watch_channel), NotificationManager.IMPORTANCE_HIGH))
+        val who = wait?.who ?: name
         val open = Intent(context, MainActivity::class.java)
-            .putExtra(MainActivity.OPEN, MainActivity.OPEN_MACHINE)
+            .putExtra(MainActivity.OPEN, if (wait?.pc == true) MainActivity.OPEN_DESKTOP else MainActivity.OPEN_MACHINE)
             .putExtra(MainActivity.MACHINE, name)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val tap = PendingIntent.getActivity(context, name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val tap = PendingIntent.getActivity(context, who.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(context.getString(if (newAddress) R.string.dials_asks else R.string.watch_title, name))
-            .setContentText(context.getString(if (newAddress) R.string.dials_note else R.string.watch_text))
+            .setContentText(context.getString(if (newAddress) R.string.dials_note else if (wait?.away == true) R.string.watch_away else R.string.watch_text))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .build()
-        runCatching { notes.notify(TAG + name, 1, note) }
+        runCatching { notes.notify(TAG + who, 1, note) }
     }
 
     /** The DNS servers of the networks the phone is on, the one in use first (as the app's own lookup). */

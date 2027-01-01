@@ -51,6 +51,9 @@ internal val LocalSilent = compositionLocalOf { false }
 internal fun NowBar(
     down: List<Down> = emptyList(),
     waits: List<String> = emptyList(),
+    /** PCs and laptops that wait, at home or away from it: the control node opens them, so none of them while it is silent. */
+    pcs: List<io.github.derlocke_ng.kiwi.core.Wait> = emptyList(),
+    onPc: (String) -> Unit = {},
     silent: Boolean = false,
     seenAt: String = "",
     running: List<Job> = emptyList(),
@@ -99,6 +102,13 @@ internal fun NowBar(
                 warn = true, busy = under,
                 button = if (under) null else stringResource(R.string.unlock_it) to { onUnlock(name) },
             ) { onMachine(name) }
+        }
+        pcs.forEach { pc ->
+            val under = running.any { it.action == "unlock" && pc.name in it.machines }
+            NowRow(
+                stringResource(R.string.watch_title, pc.name), if (pc.away) stringResource(R.string.watch_away) else "", warn = true, busy = under,
+                button = if (under) null else stringResource(R.string.unlock_it) to { onUnlock(pc.name) },
+            ) { onPc(pc.name) }
         }
         dialing.filter { it.machine !in waits }.forEach { one ->
             NowRow(stringResource(R.string.dials_asks, one.machine), one.address, warn = true, busy = false, button = stringResource(R.string.join_look) to { onDialing(one) }) { onDialing(one) }
