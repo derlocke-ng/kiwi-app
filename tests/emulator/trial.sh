@@ -383,6 +383,25 @@ home_again() {
   until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after coming home"
 }
+# idle KIND MOST: six times the phone lies idle while the first master starts anew (its sessions are gone, as after a reboot), then Kiwi is
+# opened and something asks that master at the same moment: how long until it is answered. WireGuard alone asks for a new handshake after 15 s.
+idle() {
+  local i age ms all=""
+  for i in 1 2 3 4 5 6; do
+    # a session that is young: an old one is renewed by the first word anyway
+    local b=$SECONDS; until through && age=$(($(date +%s) - $($P exec kiwi-a wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1))) && [ "$age" -lt 70 ]; do
+      [ $((SECONDS - b)) -gt 200 ] && { say "HARNESS no young session with the first master"; return 1; }; sleep 5; done
+    adb shell input keyevent 3; sleep 1; adb shell input keyevent 223; sleep 12
+    $P exec kiwi-a sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR"; sleep 2
+    adb shell input keyevent 224; adb shell input keyevent 82
+    [ "$1" = other ] || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 &
+    ms=$(adb shell 'a=$(date +%s%N); nc -w 45 -z 10.162.0.1 53; r=$?; b=$(date +%s%N); echo $r $(((b-a)/1000000))' | tr -d '\r'); wait $!
+    say "      $1 $i: a session of $((age + 15)) s, answered ${ms#* } ms after the first word (nc ${ms%% *})"; all="$all ${ms#* }"; [ "${ms%% *}" = 0 ] || all="$all 45000"
+    sleep 3
+  done
+  say "      $1, sorted:$(echo $all | tr ' ' '\n' | sort -n | tr '\n' ' ')ms"
+  [ "$(echo $all | tr ' ' '\n' | sort -n | tail -1)" -le "$2" ]
+}
 # a service another network shares, opened from Kiwi's Service directory, in Kiwi
 linked_page() {
   menu "Service directory"; until_seen "Mango photos" 40 || { reach "Mango photos"; }
@@ -1172,6 +1191,19 @@ if [[ "$2" = rekey* ]]; then
   check "a master's new key heard of, out of sight" announced
   check "the new key taken by itself" switched 420
   check "a closed store is no removed phone" closed_store_vpn
+  ended
+fi
+if [ "$2" = idle ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  masters || exit 1
+  check "the phone on the VPN of both masters" vpn_on
+  $P exec kiwi-b ip link set wg0 down
+  check "the only master started anew while the phone lay idle: Kiwi opened" idle kiwi 5000
+  check "the same, and another app asks while Kiwi stays away" idle other 5000
+  $P exec kiwi-b ip link set wg0 up
+  check "one of two masters started anew while the phone lay idle" idle two 5000
   ended
 fi
 if [ "$2" = restore ]; then
