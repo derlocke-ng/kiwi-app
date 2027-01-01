@@ -711,6 +711,7 @@
     <string name="login_join_scan">Scan a QR code instead</string>
     <string name="login_join_page">Log in</string>
     <string name="login_join_other">Log in on another device</string>
+    <string name="login_waits_factor">The second factor is new.</string>
     <string name="login_waits_own">Say yes on one of your devices:</string>
     <string name="login_waits_or_admin">Or another admin says yes.</string>
     <string name="login_waits_admin">Another admin has to say yes.</string>

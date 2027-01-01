@@ -1302,6 +1302,12 @@ class PicturesTest {
     fun loginWaits() = picture("login-4-waits") { LoginWaitsScreen(loginJoin, {}, {}) }
 
     @Test
+    fun loginWaitsFactor() = picture("login-4-waits-factor", dark = true) { LoginWaitsScreen(loginJoin.copy(newFactor = true), {}, {}) }
+
+    @Test
+    fun loginWaitsDark() = picture("login-4-waits-dark", dark = true) { LoginWaitsScreen(loginJoin, {}, {}) }
+
+    @Test
     fun loginElsewhere() = picture("login-5-elsewhere") { LoginElsewhereScreen(loginJoin.copy(recovery = false), {}, {}) }
 
     @Test

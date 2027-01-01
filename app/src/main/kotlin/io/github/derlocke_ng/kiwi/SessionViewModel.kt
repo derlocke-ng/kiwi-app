@@ -6055,7 +6055,7 @@ class SessionViewModel @JvmOverloads constructor(
         val step = if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Recovery) now.step else to
         if (now.step == io.github.derlocke_ng.kiwi.ui.LoginStep.Page && step != now.step) io.github.derlocke_ng.kiwi.ui.forgetPages(getApplication())
         loginUnder = to
-        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed)
+        loginJoin = now.copy(step = step, by = stands.by, admin = stands.admin, recovery = stands.recovery || stands.state == io.github.derlocke_ng.kiwi.core.LoginJoin.State.Closed, newFactor = stands.newFactor)
     }
 
     /** What stands under the recovery key's screen. */
