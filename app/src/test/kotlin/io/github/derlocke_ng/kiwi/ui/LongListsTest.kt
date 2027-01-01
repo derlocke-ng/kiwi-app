@@ -1,0 +1,108 @@
+package io.github.derlocke_ng.kiwi.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import io.github.derlocke_ng.kiwi.Shown
+import io.github.derlocke_ng.kiwi.core.Places
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Lists of a large network as kiwi-server cuts them (its long_lists, backlog 396): 50 rows, a search, Show 50 more. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h2400dp-420dpi")
+class LongListsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun place(name: String) = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/$name.json")!!.readText()) as JsonObject)!!
+
+    private fun ways(looks: (String, String) -> Unit, sent: (List<Pair<String, String>>) -> Unit = {}) =
+        PlaceWays({ _, doing, then -> then(place("access_many").acts!![doing]) }, { _, _, typed, _ -> sent(typed) }, {}, {}, {}, {}, looks = looks)
+
+    @Test
+    fun `a list is searched on the control node, and 50 more come under it`() {
+        var shown by mutableStateOf(place("accounts_many"))
+        val asked = mutableListOf<String>()
+        compose.setContent { PlaceScreen("/accounts", Shown(value = shown), {}, ways({ _, looks -> asked += looks })) }
+        // who needs somebody is on top, also the one that would be the 78th
+        compose.onNodeWithText("person-077").assertExists()
+        compose.onNodeWithText("50 of 260").assertExists()
+        compose.onNodeWithText("Show 50 more").performScrollTo().performClick()
+        assertEquals("n-accounts=100", asked.last())
+
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("07 ")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals("q-accounts=07", asked.last())
+        shown = place("accounts_many_q")
+        compose.waitForIdle()
+        compose.onNodeWithText("person-107").assertExists()
+        // what was typed stands there on, and is not asked again
+        val times = asked.size
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(times + 1 to "", asked.size to asked.last())
+    }
+
+    @Test
+    fun `what was switched before a search is saved with the rest`() {
+        var shown by mutableStateOf(place("access_many"))
+        var sent = emptyList<Pair<String, String>>()
+        val ways = ways({ _, _ -> }, { sent = it })
+        compose.setContent { PlaceScreen("/access", Shown(value = shown), {}, ways) }
+        fun turn(machine: String) {
+            compose.onNodeWithText(machine).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("All of it").performScrollTo().performClick()
+            compose.onNodeWithText(machine).performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+        turn("m000")      // (was on)
+        turn("m002")      // (was off)
+        compose.onNode(hasSetTextAction() and hasText("Search family")).performScrollTo().performTextReplacement("m05")
+        compose.mainClock.advanceTimeBy(1_000)
+        shown = place("access_many_q")
+        compose.waitForIdle()
+        turn("m051")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.waitForIdle()
+        val names = sent.map { it.first }
+        assertEquals("nothing is said twice", names.size, names.toSet().size)
+        assertTrue("m.family.m000" !in names)
+        assertEquals("yes", sent.toMap()["m.family.m002"])
+        assertEquals("yes", sent.toMap()["m.family.m051"])
+        // the rest as it was: what the page would send of the whole form, but for these three
+        fun whole(name: String): Map<String, String> {
+            val out = mutableMapOf<String, String>()
+            fun walk(p: JsonObject) {
+                p.objs("parts").forEach(::walk)
+                p.objs("rows").forEach { r -> (listOf(r) + r.objs("expand")).mapNotNull { it.o("field") }.forEach { f ->
+                    val v = if (f.s("kind") == "switch") (if (f.b("value")) "yes" else "") else f.s("value")
+                    if (f.s("kind") != "switch" || v == "yes") out[f.s("name")] = v
+                } }
+            }
+            walk(place(name).place!!)
+            return out
+        }
+        assertEquals(whole("access_many") - "m.family.m000" + mapOf("m.family.m002" to "yes", "m.family.m051" to "yes"), sent.toMap() - "then")
+        java.io.File("build/pictures").mkdirs()
+        java.io.File("build/pictures/access-sent.json").writeText(kotlinx.serialization.json.Json.encodeToString(sent.toMap()))
+    }
+}

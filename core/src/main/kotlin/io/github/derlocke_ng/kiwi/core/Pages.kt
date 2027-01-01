@@ -31,7 +31,7 @@ data class PageButton(val label: String, val act: String, val ask: String, val a
 data class PageProblem(val machine: String, val level: String, val key: String, val text: String, val hint: String, val buttons: List<PageButton>)
 
 /** A box of the network map: a machine, a master, a linked network or what it opens to us; where it stands and where a tap leads. */
-data class MapBox(val name: String, val kind: String, val state: String, val cap: String, val x: Float, val y: Float, val w: Float, val h: Float, val to: String)
+data class MapBox(val name: String, val kind: String, val state: String, val cap: String, val x: Float, val y: Float, val w: Float, val h: Float, val to: String, val title: String = name)
 
 /** A line of the map: its path ([d]: M, L and C steps in the map's units), its kind (trunk, stub, away, standby, link, fed) and whether it answers. */
 data class MapLine(val d: List<Pair<Char, List<Float>>>, val kind: String, val up: Boolean?)
@@ -104,8 +104,13 @@ data class ServicesPage(
 )
 
 object Pages {
-    /** Home (`GET /api/home`), or [Problem.OldControlNode] from a control node without it. */
-    fun home(api: ControlApi): HomePage = homeOf(read(api, "/api/home"))
+    /** Home (`GET /api/home`), its map with a box for each site where the machines are many, [site] opened in it; or [Problem.OldControlNode] from a control node without it. */
+    fun home(api: ControlApi, site: String = ""): HomePage =
+        homeOf(read(api, "/api/home?lists=1" + if (site.isEmpty()) "" else "&map=" + java.net.URLEncoder.encode(site, "UTF-8")))
+
+    /** The site a box of the map opens in the map itself (`/?map=berlin#map`; "": it closes); null for every other address. */
+    fun siteIn(to: String): String? =
+        Regex("/\\?map=([^&#]*)(#.*)?").matchEntire(to)?.groupValues?.get(1)?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
 
     /** Home from its JSON as `/api/home` gives it. */
     fun homeOf(text: String): HomePage = homeOf(kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject ?: throw KiwiException(Problem.BadAnswer))
@@ -153,7 +158,7 @@ object Pages {
                 val name = b.text("name")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val x = b.num("x").coerceIn(0f, w)
                 val y = b.num("y").coerceIn(0f, h)
-                MapBox(name, b.text("kind").orEmpty(), b.text("state").orEmpty(), b.text("cap").orEmpty(), x, y, b.num("w").coerceIn(0f, w - x), b.num("h").coerceIn(0f, h - y), target(b.text("to")))
+                MapBox(name, b.text("kind").orEmpty(), b.text("state").orEmpty(), b.text("cap").orEmpty(), x, y, b.num("w").coerceIn(0f, w - x), b.num("h").coerceIn(0f, h - y), title = b.text("title")?.takeIf { it.isNotEmpty() } ?: name, to = target(b.text("to")))
             },
             lines = m.objects("lines").mapNotNull { l ->
                 // each step: its letter, then its numbers (M and L two, C six)

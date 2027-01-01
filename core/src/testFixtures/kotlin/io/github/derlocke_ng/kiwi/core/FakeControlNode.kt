@@ -374,6 +374,9 @@ class FakeControlNode(
     /** What was sent to such a path last. */
     val bodies: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
+    /** The query such a path was last asked with. */
+    val queries: MutableMap<String, String?> = java.util.Collections.synchronizedMap(HashMap())
+
     /** What Kiwi said there that it can draw (`X-Kiwi-Can`). */
     val saysItCan: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
@@ -639,7 +642,7 @@ class FakeControlNode(
                 }
                 return@createContext
             }
-            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
+            answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; queries[x.requestURI.path] = x.requestURI.rawQuery; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }
             if (tapFor != null && x.requestURI.path == "/api/store/open") {
                 val gen = "0123456789abcdef0123456789abcdef"

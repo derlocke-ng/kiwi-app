@@ -691,6 +691,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 busy = model.placeBusy,
                 changes = model.changeCount,
                 follow = model::followPlace,
+                looks = model::lookAtLists,
                 fetch = { name -> model.fetchMedia(name) },
                 fetchFile = model::fetchFile,
                 save = { path ->
@@ -706,7 +707,10 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
             )
             val placeSlot: @Composable (String, kotlinx.serialization.json.JsonObject) -> Unit = { name, part ->
                 when (name) {
-                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it) { to -> if (to.startsWith("/")) openPlace(to) else toPage(to) } }
+                    "picture" -> model.homePage?.map?.let { PageSection(stringResource(R.string.network_map)); MapView(it) { to ->
+                        val site = io.github.derlocke_ng.kiwi.core.Pages.siteIn(to)
+                        if (site != null) model.openInMap(site) else if (to.startsWith("/")) openPlace(to) else toPage(to)
+                    } }
                     "details" -> part.a("data").firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                         ?.substringAfterLast('/')?.let { name -> model.seen.network?.machines?.firstOrNull { it.name == name } }
                         ?.let { MachineDetails(it) }

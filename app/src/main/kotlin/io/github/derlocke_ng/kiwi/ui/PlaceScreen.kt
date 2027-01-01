@@ -56,6 +56,8 @@ internal class PlaceWays(
     /** Counts what changed on the control node; [follow] reads the page on the screen again then, quietly. */
     val changes: Int = 0,
     val follow: (path: String) -> Unit = {},
+    /** A place's long lists looked at another way: words searched in one, 50 rows more (`q-LIST`, `n-LIST`). */
+    val looks: (path: String, looks: String) -> Unit = { _, _ -> },
 )
 
 /**
@@ -81,7 +83,9 @@ internal fun PlaceScreen(
     /** Check now in the ⋮: not where there is nothing to check (what lies in a backup). */
     check: Boolean = true,
 ) {
-    LaunchedEffect(path) { onRead() }
+    // how its long lists are looked at: gone with this screen, there again on the way back to it
+    var looks by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf("") }
+    LaunchedEffect(path) { ways.looks(path, looks); onRead() }
     val context = androidx.compose.ui.platform.LocalContext.current
     // the spot of the address (`#…`), or of a button that leads to one on this very page (a machine's Logins…): nothing is read again for that
     var spot by remember(path) { mutableStateOf(path.substringAfter('#', "")) }
@@ -102,8 +106,13 @@ internal fun PlaceScreen(
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
         // install media: a file of a GB or more, streamed into Downloads by Kiwi (resumed, its SHA-256 checked)
         val media = MEDIA.matchEntire(doing)?.groupValues?.get(1)?.takeIf { ways.fetch != null }
+        // Show 50 more, a list's search: this very page with that list read anew
+        val asked = io.github.derlocke_ng.kiwi.core.Places.looks(path, doing)?.takeIf { doing.startsWith("/") && it != looks }
         val secret = doing.removePrefix(SECRET).takeIf { doing.startsWith(SECRET) && it.startsWith("/api/") && io.github.derlocke_ng.kiwi.core.Places.pathOk(it) }
-        if (media != null) {
+        if (asked != null) {
+            looks = asked
+            ways.looks(path, asked)
+        } else if (media != null) {
             ways.fetch?.invoke(media); Unit
         } else if (luks != null) {
             ways.open("/api/hosts/$luks/luks-password")
@@ -196,6 +205,7 @@ internal fun PlaceScreen(
         typing = { typing += it },
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
         files = files,
+        looks = looks,
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull

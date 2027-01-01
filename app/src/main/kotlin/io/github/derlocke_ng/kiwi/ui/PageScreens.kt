@@ -636,7 +636,7 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                     ) {
                         if (b.state.isNotEmpty()) Dot(state)
                         Column(Modifier.weight(1f)) {
-                            Text(b.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(b.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (b.cap.isNotEmpty()) Text(b.cap, style = MaterialTheme.typography.labelSmall, color = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
