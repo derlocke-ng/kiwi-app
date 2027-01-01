@@ -67,7 +67,7 @@ class PlaceParityTest {
     fun aSwitchThatStartsOnIsSentAsOn() {
         val p = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/account_link.json")!!.readText()) as JsonObject)
         val sent = mutableListOf<List<Pair<String, String>>>()
-        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, _, _ -> }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
+        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, doing, then -> then(p?.acts?.get(doing)) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
         compose.onNodeWithText("Make link").performClick()
         compose.waitForIdle()
         org.junit.Assert.assertEquals(listOf(listOf("tell" to "1")), sent.toList())
@@ -78,7 +78,7 @@ class PlaceParityTest {
     fun aSwitchTurnedOffIsLeftOut() {
         val p = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/account_link.json")!!.readText()) as JsonObject)
         val sent = mutableListOf<List<Pair<String, String>>>()
-        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, _, _ -> }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
+        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, doing, then -> then(p?.acts?.get(doing)) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
         compose.onNodeWithText("Tell the person").performClick()
         compose.onNodeWithText("Make link").performClick()
         compose.waitForIdle()
