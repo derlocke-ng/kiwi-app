@@ -880,7 +880,7 @@ class SessionViewModel @JvmOverloads constructor(
         private set
 
     /** The form that waits for that answer, its password in it: here only, and gone with the answer, the screen and the lock. */
-    private var machineAsked: ((fingerprint: String) -> Unit)? = null
+    private var machineKeyForm: ((fingerprint: String) -> Unit)? = null
     private var machineFollow: kotlinx.coroutines.Job? = null
 
     fun readMachineForm() {
@@ -918,7 +918,7 @@ class SessionViewModel @JvmOverloads constructor(
                     if (ended || (look == KEY_LOOKS && machineAdded == null)) {
                         last?.let(AdoptKey::of)?.let { key ->
                             machineAdded = null
-                            machineAsked = { print -> addMachine(kind, way, fields + ("fingerprint" to print), apps, checks) }
+                            machineKeyForm = { print -> addMachine(kind, way, fields + ("fingerprint" to print), apps, checks) }
                             machineKey = key
                             return@launch
                         }
@@ -942,14 +942,14 @@ class SessionViewModel @JvmOverloads constructor(
 
     /** It is this machine's key: asked again with it, and with the password that was typed. */
     fun machineKeyIs(fingerprint: String) {
-        val again = machineAsked ?: return
+        val send = machineKeyForm ?: return
         machineKeyNot()
-        again(fingerprint)
+        send(fingerprint)
     }
 
     /** Not its key, or not now: nothing was sent to the machine, and the form stands as it was. */
     fun machineKeyNot() {
-        machineAsked = null
+        machineKeyForm = null
         machineKey = null
     }
 
