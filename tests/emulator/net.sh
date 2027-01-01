@@ -3,7 +3,7 @@
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
 P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.457.0}
 IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
-N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15; PEAR=10.89.1.16
+N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15; PEAR=10.89.1.16; IDM=10.89.1.17
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 net() { $P exec -e PW="$PW" kiwi-node python3 /io/net.py "$@"; }
@@ -16,6 +16,7 @@ node() {
   local more=(-e KIWI_CONTROL_HOST=papaya); [ "$2" = first ] && more=(-e KIWI_STARTER=1)
   # (the storage over WebDAV has a certificate of a CA everybody knows: here one that this machine alone knows)
   [ -f "$W/io/tls-dav/ca.pem" ] && more+=(--add-host dav.trial:$STORE -e SSL_CERT_FILE=/io/tls-dav/ca.pem)
+  [ -d "$W/io/idm" ] && more+=(--add-host id.papaya.home:$IDM -e IDM=$IDM)
   $P run -d --name kiwi-node --network kiwi-trial --ip $N --security-opt label=disable "${more[@]}" -v "$W/fleet:/fleet" -v "$W/fleet2:/fleet2" -v "$W/io:/io" \
     --entrypoint python3 $IMAGE:$1 /io/start.py serve /fleet/fleet.yaml --listen 0.0.0.0:8740 --https 0.0.0.0:8743 --wait >/dev/null
   wait_page kiwi-node https://127.0.0.1:8743 || return 1
@@ -98,7 +99,7 @@ master_named() {
 let_in() { for m in a b; do $P exec kiwi-$m wg set wg0 peer "$(cat "$W/io/phone.pub")" allowed-ips 10.162.3.4/32; done; }
 
 # names before the VPN is up: the LAN's name server (--no-hosts: a container has the names its host knows, and one of them hid the trial's own); the first master by its name (a master at home), at [ADDRESS]
-lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-hosts --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
+lan_names() { $P build -q -t kiwi-trial-master -f "$HERE/Containerfile" "$HERE" >/dev/null && $P run -d --name kiwi-dns --network kiwi-trial --ip $DNS kiwi-trial-master dnsmasq -k --no-hosts --no-resolv $(printf -- "--address=/%s/$N " ${PAGES:-control.papaya.home}) --address=/control-spare.papaya.home/$SPARE --address=/status.papaya.home/$N --address=/mango.home/$MANGO --address=/id.papaya.home/$IDM --address=/a.masters.trial/${1:-$A} --server=1.1.1.1 >/dev/null; }
 # said into the report where there is one, so that it is not taken for Kiwi's fault
 harness() { if declare -F say >/dev/null; then say "HARNESS $1"; else echo "HARNESS $1"; fi; }
 # renamed "NAMES THE NETWORK KNOWS" NAME...: the control page is called the first NAME from now on, its certificate has all of them; what the LAN's DNS
@@ -195,8 +196,28 @@ accounts_now() {
   $P run --rm --network none --security-opt label=disable -e PW="$RESTORED_PW" -v "$W/fleet:/fleet" -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/accounts.py "$1" || return 1
   $P start kiwi-node >/dev/null && wait_page kiwi-node https://127.0.0.1:8743
 }
+# the network's real accounts: Kanidm in the version this kiwi-server ships, asked with its own script; mira is an admin with a password and a one-time code
+# nobody requires, and laptop-2 is hers. The network's admins log in with their accounts from now on
+idm() { $P exec kiwi-node python3 /io/idm.py "$@"; }
+accounts_sh() { sh "$W/io/idm/accounts.sh" "$@"; }
+real_accounts() {
+  local d=$W/io/idm image f; mkdir -p "$d/q" "$d/docker/kiwi-kanidm/data" && node $NEW && net login >/dev/null && image=$(idm files "$P" "$d/docker" | tail -1) && [ -n "$image" ] || return 1
+  $P run -d --name kiwi-kanidm --network kiwi-trial --ip $IDM --security-opt label=disable -v "$d/data:/data" -v "$d/data:/config" "$image" /sbin/kanidmd server -c /data/server.toml >/dev/null || return 1
+  for _ in $(seq 60); do $P exec kiwi-node python3 -c 'import ssl,urllib.request as u; u.urlopen("https://id.papaya.home/status", context=ssl.create_default_context(cafile="/fleet/secrets/ca/kiwiCA.pem"), timeout=3)' 2>/dev/null && break; sleep 1; done
+  accounts_sh create mira > "$d/mira.made" && accounts_sh member admins mira on >/dev/null &&
+  accounts_sh oauth papaya-control-page "Control page" https://control.papaya.home https://control.papaya.home/login/back --pkce --group admins,operators,viewers > "$d/oauth" &&
+  idm person mira || { harness "the accounts were not made: $($P logs --tail 3 kiwi-kanidm 2>&1 | tr '\n' ' ')"; return 1; }
+  # (the reset link mira's password and code came by counts as open for a day, used or not: here it ran out long ago, and the code is new all the same)
+  sed -i 's/^mira [0-9]*$/mira 1000/' "$d/docker/kiwi-kanidm/names/links" || return 1
+  # what the control node asks of them, until the trial ends
+  ( while sleep 0.3; do for f in "$d"/q/*.ask; do [ -e "$f" ] || continue; sh "$d/accounts.sh" $(cat "$f") > "${f%.ask}.tmp" 2>>"$W/accounts.log"; rm -f "$f"; mv "${f%.ask}.tmp" "${f%.ask}.out"; done; done ) </dev/null >/dev/null 2>&1 &
+  $P stop -t 5 kiwi-node >/dev/null
+  $P run --rm --network none --security-opt label=disable -e PW="$PW" -v "$W/fleet:/fleet" -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/accounts.py mira laptop-2 || { harness "the network did not change to accounts"; return 1; }
+  idm_client && node $NEW && for _ in $(seq 30); do net ask GET /healthz | grep -q '"locked": *true' || return 0; sleep 1; done; harness "the store stays closed"; return 1
+}
+idm_client() { $P run --rm --network none --security-opt label=disable -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/idm.py client; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
-down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna kiwi-kanidm >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
 
 # a machine that waits at boot for its LUKS password, on the phone's Wi-Fi (the emulator's 10.0.2.2 is this host): an SSH server that takes root with the
 # phone's key and runs one command only. Its first word on standard input is the password; the right one, and it goes away as a machine that boots on

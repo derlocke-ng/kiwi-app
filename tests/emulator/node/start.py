@@ -106,6 +106,73 @@ if os.path.exists("/io/many"):
         return got
 
     C.fleet_info = many_info
+# (/io/idm/client.json there: real accounts, Kanidm in a container beside this one (net.sh, real_accounts). A released control node asks them over SSH on the
+# machine they run on; here the script of the app is asked through /io/idm/q. /io/idm/later: how many seconds later than now a login's second factor is looked at)
+if os.path.exists("/io/idm/client.json"):
+    import secrets, threading
+    from kiwiserver import joinlogin, util
+
+    def asked(self, argv, words, told, user):
+        at = "/io/idm/q/" + secrets.token_hex(6)
+        open(at + ".new", "w").write(" ".join(a for a in map(str, argv) if a != "--later") + "\n")
+        os.rename(at + ".new", at + ".ask")
+        for _ in range(600):
+            if os.path.exists(at + ".out"):
+                said = open(at + ".out").read()
+                with open("/io/idm/looked", "a") as f:
+                    f.write("asked %s: %s\n" % (" ".join(map(str, argv)), said.strip()[-300:]))
+                try:
+                    return json.loads(said)
+                except ValueError:
+                    break
+            time.sleep(0.1)
+        raise util.KiwiError("the accounts did not answer")
+
+    C._accounts = asked
+    C.has_accounts = C.accounts_answer = lambda self, *a, **k: True
+    C.accounts_wait = lambda self, *a, **k: ""      # (the machine they run on is never installed here, and they answer all the same)
+    C.admin_client = lambda self: None if self.locked() else json.load(open("/io/idm/client.json"))
+    C.play_ca = lambda self: "/fleet/secrets/ca/kiwiCA.pem"
+    real = joinlogin.JoinLogins.factor
+
+    def looked(self, person):       # (what it was told and what it says, for who reads a run that went wrong)
+        got = real(self, person)
+        with open("/io/idm/looked", "a") as f:
+            f.write("%s enough %s known %s now %d new %s\n" % (person, got[0], self.known_factors(), self.c.clock(), {k: int(self.ticks() - v[1]) for k, v in self._factors_new.items()}))
+        return got
+
+    # (in this look alone: what else runs in that moment keeps the time it has)
+    ahead_here = threading.local()
+
+    def factor(self, person):
+        try:
+            ahead_here.by = float(open("/io/idm/later").read())
+        except (OSError, ValueError):
+            pass
+        try:
+            return looked(self, person)
+        finally:
+            ahead_here.by = 0
+
+    joinlogin.JoinLogins.factor = factor
+    # its store has no network password any more: the recovery key opens it, as soon as it runs
+    begun = C.__init__
+
+    def begins_open(self, *a, **k):
+        begun(self, *a, **k)
+        clock, ticks = self.clock, self.join_logins.ticks
+        self.clock = lambda: clock() + getattr(ahead_here, "by", 0)
+        self.join_logins.ticks = lambda: ticks() + getattr(ahead_here, "by", 0)
+
+        # (and its hourly look at who logs in how is due at once: a trial is shorter than an hour)
+        def opens():
+            self.open_with_recovery(open("/io/recovery.key").read().strip())
+            time.sleep(2)
+            self.join_logins._factors_looked = -1e9
+            self.roles_tick(now=True)
+        threading.Timer(3, opens).start()
+
+    C.__init__ = begins_open
 # (/io/masters there: the master is one the control node logs in to, and the devices are its own, as released: trial.sh, "add")
 if not os.path.exists("/io/masters"):
     C.device_config, C.add_device, C.set_device_split = config, add, split
