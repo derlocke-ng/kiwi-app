@@ -692,6 +692,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 changes = model.changeCount,
                 follow = model::followPlace,
                 looks = model::lookAtLists,
+                late = model::saidLate,
                 fetch = { name -> model.fetchMedia(name) },
                 fetchFile = model::fetchFile,
                 save = { path ->

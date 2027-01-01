@@ -165,4 +165,28 @@ class LongListsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Site1").assertIsDisplayed()
     }
+
+    @Test
+    fun `an answer that comes once the person went on leads them nowhere`() {
+        val led = mutableListOf<String>()
+        var answer: ((io.github.derlocke_ng.kiwi.core.Sent) -> Unit)? = null
+        var there by mutableStateOf(true)
+        val ways = PlaceWays(
+            { _, _, then -> then(io.github.derlocke_ng.kiwi.core.Act.Send("/access", emptyList())) }, { _, _, _, then -> answer = then },
+            { led += it }, { led += it }, {}, { led += it }, late = { led += "said: $it" },
+        )
+        compose.setContent { if (there) PlaceScreen("/access", Shown(value = place("access_many")), {}, ways) }
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        // (still there: as ever)
+        compose.runOnIdle { answer!!(io.github.derlocke_ng.kiwi.core.Sent.Place("/accounts")) }
+        assertEquals(listOf("/accounts"), led)
+        there = false
+        compose.waitForIdle()
+        compose.runOnIdle {
+            answer!!(io.github.derlocke_ng.kiwi.core.Sent.Place("/accounts"))
+            answer!!(io.github.derlocke_ng.kiwi.core.Sent.Job("7"))
+            answer!!(io.github.derlocke_ng.kiwi.core.Sent.Said("m050 is no machine.", bad = true))
+        }
+        assertEquals(listOf("/accounts", "said: m050 is no machine."), led)
+    }
 }

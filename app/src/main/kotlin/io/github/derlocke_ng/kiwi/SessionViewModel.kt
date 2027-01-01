@@ -4131,6 +4131,11 @@ class SessionViewModel @JvmOverloads constructor(
         }
     }
 
+    /** The control node's words for a form whose screen was left before they came. */
+    fun saidLate(words: String) {
+        if (session is Session.In) notice = Notice(Notice.What.Said, id = words.trim().lineSequence().first().take(200))
+    }
+
     /** A form of the page sent where the page sends it, with what was typed; then where it led. */
     fun placeSend(here: String, act: io.github.derlocke_ng.kiwi.core.Act.Send, typed: List<Pair<String, String>>, then: (io.github.derlocke_ng.kiwi.core.Sent) -> Unit) {
         val now = session as? Session.In ?: return
