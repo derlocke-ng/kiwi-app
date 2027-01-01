@@ -121,6 +121,7 @@ class ProvisionTest {
             assertEquals("true", fields[4].default)
             assertEquals(listOf("sorbet", "lychee"), fields[0].suggestions)
             assertEquals(Hoster("netcup", "netcup", false), read.providers[0])
+            assertEquals(false, read.asksKey)
 
             val wrong = assertThrows(FormRefused::class.java) { Provision.add(api, "home", "media", mapOf("name" to "")) }
             assertEquals("A name, please.", wrong.wrong["name"])

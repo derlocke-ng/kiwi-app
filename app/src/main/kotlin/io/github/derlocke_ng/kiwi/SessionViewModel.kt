@@ -908,9 +908,9 @@ class SessionViewModel @JvmOverloads constructor(
             val mine = coroutineContext[kotlinx.coroutines.Job]
             try {
                 val got = io { Provision.submit(now.api, kind, way, fields, apps, checks) }
-                val job = got.job?.takeIf { way.form == "debian" }
+                val job = got.job?.takeIf { way.form == "debian" && machineForm.value?.asksKey == true }
                 var last: Job? = null
-                // whether it asks for the host key shows within seconds; what takes longer goes on by itself (an older control node never asks)
+                // whether it asks for the host key shows within seconds; what takes longer goes on by itself
                 for (look in 0..Int.MAX_VALUE) {
                     last = job?.let { runCatching { io { Jobs.get(now.api, it) } }.getOrNull() }
                     if (!stillIn(now)) return@launch

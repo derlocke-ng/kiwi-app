@@ -720,6 +720,16 @@ class SessionViewModelTest {
 
     private val debian = io.github.derlocke_ng.kiwi.core.AddWay("debian", "It runs Debian already", "", emptyList(), "debian")
     private val lime = mapOf("name" to "lime", "address" to "192.168.1.34", "login" to "root", "password" to "a long password")
+
+    /** Kiwi with the Add a machine form read, as the screen does first. */
+    private fun withForm(node: FakeControlNode, asks: Boolean = true): SessionViewModel {
+        node.addForm = """{"kinds": [], "providers": []${if (asks) ", \"fingerprint\": true" else ""}}"""
+        return open(node).also { model ->
+            model.readMachineForm()
+            until("the form") { model.machineForm.value?.asksKey == asks }
+        }
+    }
+
     private fun sent(body: kotlinx.serialization.json.JsonObject, key: String) = (body[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
 
     @Test
@@ -727,7 +737,7 @@ class SessionViewModelTest {
         FakeControlNode().use { node ->
             val (first, second) = ("SHA256:" + "A".repeat(43) + " (ED25519)") to ("SHA256:" + "B".repeat(43) + " (ED25519)")
             node.shownKeys = listOf(first)
-            val model = open(node)
+            val model = withForm(node)
             model.addMachine("home", debian, lime, emptyMap())
             until("the question") { model.machineKey != null }
             assertFalse(model.adding)
@@ -750,7 +760,7 @@ class SessionViewModelTest {
     fun `a no to the host key sends nothing, nor does a yes after the screen was left`() {
         FakeControlNode().use { node ->
             node.shownKeys = listOf("SHA256:" + "A".repeat(43) + " (ED25519)")
-            val model = open(node)
+            val model = withForm(node)
             model.addMachine("board", debian, lime, emptyMap())
             until("the question") { model.machineKey != null }
             model.machineKeyNot()
@@ -768,7 +778,7 @@ class SessionViewModelTest {
     @Test
     fun `an older control node asks for no host key, and the machine is added as before`() {
         FakeControlNode().use { node ->
-            val model = open(node)
+            val model = withForm(node, asks = false)
             model.addMachine("home", debian, lime, emptyMap())
             until("the machine") { model.machineAdded?.name == "lime" }
             assertNull(model.machineKey)

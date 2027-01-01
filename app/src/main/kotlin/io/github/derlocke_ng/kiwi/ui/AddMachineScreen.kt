@@ -169,7 +169,7 @@ private fun WayForm(
     }
     problem?.let { (p, d) -> Trouble(p, d.takeIf { wrong.isEmpty() || it != null }) }
     if (busy) {
-        if (way.form == "debian") Text(stringResource(R.string.adopt_reaching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (way.form == "debian" && f.asksKey) Text(stringResource(R.string.adopt_reaching), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinearProgressIndicator(Modifier.fillMaxWidth())
     }
     val missing = way.fields.any { it.required && it.type != "check" && values[it.name].isNullOrBlank() }
