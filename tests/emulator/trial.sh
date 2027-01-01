@@ -463,6 +463,15 @@ adds_node() {
   local i; for i in 1 2 3 4; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add; sleep 8; U shot "add-$1-made"
   local now; now=$(net empty_disk "$1"); say "      $1: auto_data_disk $now"; [ "$now" = "${3:-True}" ]
 }
+# the network backup from the phone: its job's end as the control node has it, STATE, and WORDS on the phone; a line of its log that begins with "warning:"
+# where one is to be there
+backs_up() {
+  menu "Recovery plan"; until_seen "Network backup" 30 || return 1; U shot "backup-$1-plan"; reach "Back up now"; sleep 2; U shot "backup-$1-asks"; U is "Back up" && U tap "Back up"
+  local i now; for i in $(seq 60); do now=$(net last_job); echo "$now" | head -1 | grep -q "'action': 'backup'.*'state': '\(ok\|failed\)'" && break; sleep 2; done
+  sleep 4; U shot "backup-$1"; U ls >> "$W/areas.txt"; say "$now"
+  echo "$now" | head -1 | grep -q "'state': '$1'" || return 1; [ -z "$3" ] || echo "$now" | grep -q "^warning:" || { say "      no warning in it"; return 1; }
+  until_seen "$2" 20
+}
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
@@ -1330,6 +1339,16 @@ if [ "$2" = new-machine ]; then
   check "the phone joins $NEW" join "$1"
   check "a node added in Kiwi uses an empty disk" adds_node sorbet
   check "one added with the switch turned off does not" adds_node lychee off None
+  ended
+fi
+if [ "$2" = network-backup ]; then
+  lan_names && node $NEW && net login >/dev/null && masters && real_master && net second $A $B >/dev/null 2>&1 && net stores cobbler && node $NEW && net login >/dev/null || exit 1
+  # (it takes the copy, and not the login for other machines beside it: a warning, and the backup is made)
+  $P exec kiwi-a mkdir -p /usr/local/sbin/kiwi-last-copy.new
+  check "the phone joins $NEW" join "$1"
+  check "a network backup stored, with a warning, is done" backs_up ok Done warned
+  net stores cobbler cobbler-b && node $NEW && net login >/dev/null; sleep 10
+  check "one that did not reach a machine has failed, and names it" backs_up failed cobbler-b
   ended
 fi
 if [ "$2" = offboard ]; then
