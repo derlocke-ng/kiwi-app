@@ -953,6 +953,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 for (route in listOf("add/machine", "add/machine/{kind}")) composable(route) { entry ->
                     var fresh by rememberSaveable { mutableStateOf(true) }
                     LaunchedEffect(Unit) { if (fresh) { model.machineAddAgain(); fresh = false } }
+                    // left: the password that waits for the host key's yes goes with the screen
+                    val activity = androidx.activity.compose.LocalActivity.current
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true) model.machineKeyLeft() } }
                     AddMachineScreen(
                         model.machineForm, model.machineAdded, model.adding, model.machineWrong, model.machineProblem, model.machineHoster,
                         onRead = model::readMachineForm,
@@ -963,6 +966,7 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
                         startKind = entry.arguments?.getString("kind").orEmpty(),
                     )
+                    model.machineKey?.let { AdoptKeyDialog(it, onNo = model::machineKeyNot, onYes = model::machineKeyIs) }
                 }
                 // the + menu's Smartphone and PC or laptop open at their kind
                 for (route in listOf("add", "add/kind/{kind}")) composable(route) { entry ->

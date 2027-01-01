@@ -71,6 +71,7 @@ import io.github.derlocke_ng.kiwi.core.FormRefused
 import io.github.derlocke_ng.kiwi.core.AddedMachine
 import io.github.derlocke_ng.kiwi.core.AddWay
 import io.github.derlocke_ng.kiwi.core.AddMachineForm
+import io.github.derlocke_ng.kiwi.core.AdoptKey
 import io.github.derlocke_ng.kiwi.core.Steps
 import io.github.derlocke_ng.kiwi.core.SetupCard
 import io.github.derlocke_ng.kiwi.core.InviteOut
@@ -372,6 +373,10 @@ class SessionViewModel @JvmOverloads constructor(
         const val LOCAL_NETWORK_SINCE = 37
 
         private const val FOLLOW_MS = 1500L
+
+        /** How often, a second apart, an adoption is asked whether it waits for the host key: with the form still there, and after that. */
+        private const val KEY_LOOKS = 15
+        private const val KEY_LOOKS_LATE = 600
 
         /** A job started here whose screen was left: how it ended is looked for this often, this long. */
         private const val QUIET_EVERY_MS = 5_000L
@@ -870,6 +875,14 @@ class SessionViewModel @JvmOverloads constructor(
         private set
     private var machineHosterFollow: kotlinx.coroutines.Job? = null
 
+    /** The machine's SSH host key that somebody has to compare before its password is sent ([machineKeyIs], [machineKeyNot]). */
+    var machineKey: AdoptKey? by mutableStateOf(null)
+        private set
+
+    /** The form that waits for that answer, its password in it: here only, and gone with the answer, the screen and the lock. */
+    private var machineAsked: ((fingerprint: String) -> Unit)? = null
+    private var machineFollow: kotlinx.coroutines.Job? = null
+
     fun readMachineForm() {
         val now = session as? Session.In ?: return
         if (machineForm.loading) return
@@ -890,12 +903,31 @@ class SessionViewModel @JvmOverloads constructor(
         adding = true
         machineProblem = null
         machineWrong = emptyMap()
-        viewModelScope.launch {
+        machineFollow?.cancel()
+        machineFollow = viewModelScope.launch {
+            val mine = coroutineContext[kotlinx.coroutines.Job]
             try {
                 val got = io { Provision.submit(now.api, kind, way, fields, apps, checks) }
-                if (stillIn(now)) {
-                    machineAdded = got
-                    refresh(quiet = true)
+                val job = got.job?.takeIf { way.form == "debian" }
+                var last: Job? = null
+                // whether it asks for the host key shows within seconds; what takes longer goes on by itself (an older control node never asks)
+                for (look in 0..Int.MAX_VALUE) {
+                    last = job?.let { runCatching { io { Jobs.get(now.api, it) } }.getOrNull() }
+                    if (!stillIn(now)) return@launch
+                    val ended = job == null || last?.state in Jobs.ENDED
+                    if (ended || (look == KEY_LOOKS && machineAdded == null)) {
+                        last?.let(AdoptKey::of)?.let { key ->
+                            machineAdded = null
+                            machineAsked = { print -> addMachine(kind, way, fields + ("fingerprint" to print), apps, checks) }
+                            machineKey = key
+                            return@launch
+                        }
+                        if (machineAdded == null) machineAdded = got
+                        adding = false
+                        refresh(quiet = true)
+                    }
+                    if (ended || look >= KEY_LOOKS_LATE) break
+                    delay(1_000)
                 }
             } catch (e: FormRefused) {
                 machineWrong = e.wrong
@@ -903,13 +935,37 @@ class SessionViewModel @JvmOverloads constructor(
             } catch (e: KiwiException) {
                 if (!loggedOut(now, e)) machineProblem = e.told() to e.detail
             } finally {
-                adding = false
+                if (machineFollow === mine) adding = false
             }
         }
     }
 
+    /** It is this machine's key: asked again with it, and with the password that was typed. */
+    fun machineKeyIs(fingerprint: String) {
+        val again = machineAsked ?: return
+        machineKeyNot()
+        again(fingerprint)
+    }
+
+    /** Not its key, or not now: nothing was sent to the machine, and the form stands as it was. */
+    fun machineKeyNot() {
+        machineAsked = null
+        machineKey = null
+    }
+
+    /** The screen was left: no question comes any more, and what was typed is gone. What the control node does goes on. */
+    fun machineKeyLeft() {
+        if (machineFollow?.isActive == true) {
+            machineFollow?.cancel()
+            adding = false
+        }
+        machineFollow = null
+        machineKeyNot()
+    }
+
     /** A new Add a machine: nothing of the last one. */
     fun machineAddAgain() {
+        machineKeyLeft()
         machineAdded = null
         machineWrong = emptyMap()
         machineProblem = null

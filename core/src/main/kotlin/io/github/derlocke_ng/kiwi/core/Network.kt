@@ -143,6 +143,8 @@ data class Job(
     val said: String = "",
     /** The control node's own apply, still running after the restart it made: nothing can stop it (kiwi-server after 2.450.0). */
     val goesOn: Boolean = false,
+    /** It ended because nobody compared the machine's SSH host key yet: the ones it shows, Ed25519 first ([AdoptKey]). */
+    val hostKeys: List<String> = emptyList(),
 ) {
     /** Who started it, as a person reads it: the person where one is known, else the controller. */
     val who: String get() = person.ifEmpty { user }

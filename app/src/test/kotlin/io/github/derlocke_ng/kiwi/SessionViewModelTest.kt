@@ -717,4 +717,62 @@ class SessionViewModelTest {
 
     @Volatile
     private var typedNow = false
+
+    private val debian = io.github.derlocke_ng.kiwi.core.AddWay("debian", "It runs Debian already", "", emptyList(), "debian")
+    private val lime = mapOf("name" to "lime", "address" to "192.168.1.34", "login" to "root", "password" to "a long password")
+    private fun sent(body: kotlinx.serialization.json.JsonObject, key: String) = (body[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
+
+    @Test
+    fun `a running machine's host key is compared before its password is sent, and asked again where it changed`() {
+        FakeControlNode().use { node ->
+            val (first, second) = ("SHA256:" + "A".repeat(43) + " (ED25519)") to ("SHA256:" + "B".repeat(43) + " (ED25519)")
+            node.shownKeys = listOf(first)
+            val model = open(node)
+            model.addMachine("home", debian, lime, emptyMap())
+            until("the question") { model.machineKey != null }
+            assertFalse(model.adding)
+            assertNull(model.machineAdded)
+            assertNull(sent(node.addedBodies.last(), "fingerprint"))
+            // another key between the look and the yes: asked anew, never repeated by itself
+            node.shownKeys = listOf(second)
+            node.keyWhy = "It shows another key now. "
+            model.machineKeyIs(first.substringBefore(' '))
+            until("the second question") { model.machineKey?.why == "It shows another key now." }
+            assertEquals(2, node.addedBodies.size)
+            model.machineKeyIs(second.substringBefore(' '))
+            until("the machine") { model.machineAdded?.name == "lime" }
+            assertEquals(second.substringBefore(' ') to "a long password", sent(node.addedBodies.last(), "fingerprint") to sent(node.addedBodies.last(), "password"))
+            assertNull(model.machineKey)
+        }
+    }
+
+    @Test
+    fun `a no to the host key sends nothing, nor does a yes after the screen was left`() {
+        FakeControlNode().use { node ->
+            node.shownKeys = listOf("SHA256:" + "A".repeat(43) + " (ED25519)")
+            val model = open(node)
+            model.addMachine("board", debian, lime, emptyMap())
+            until("the question") { model.machineKey != null }
+            model.machineKeyNot()
+            model.machineKeyIs("SHA256:" + "A".repeat(43))
+            model.addMachine("board", debian, lime, emptyMap())
+            until("the question again") { model.machineKey != null }
+            model.machineKeyLeft()
+            assertNull(model.machineKey)
+            model.machineKeyIs("SHA256:" + "A".repeat(43))
+            assertFalse(model.adding)
+            assertEquals(2, node.addedBodies.size)
+        }
+    }
+
+    @Test
+    fun `an older control node asks for no host key, and the machine is added as before`() {
+        FakeControlNode().use { node ->
+            val model = open(node)
+            model.addMachine("home", debian, lime, emptyMap())
+            until("the machine") { model.machineAdded?.name == "lime" }
+            assertNull(model.machineKey)
+            assertEquals(1, node.addedBodies.size)
+        }
+    }
 }

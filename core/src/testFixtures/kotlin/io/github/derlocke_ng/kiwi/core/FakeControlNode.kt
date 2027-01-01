@@ -139,9 +139,15 @@ class FakeControlNode(
     var networkBackup: Pair<String, ByteArray> = "application/x-tar" to ByteArray(0)
 
     /** The jobs started, by name: what was asked, how it is, and its log so far (`/api/jobs`). */
-    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null, var goesOn: Boolean = false)
+    class FakeJob(val action: String, val hosts: List<String>, var state: String = "running", val log: StringBuilder = StringBuilder(), val at: String = "", val module: String = "", val only: Boolean = false, /** As it was sent; null: not at all. */ val again: String? = null, var summary: String? = null, var restartsControl: Boolean = false, var retry: String? = null, var waits: String? = null, var said: String? = null, var goesOn: Boolean = false, val hostKeys: List<String> = emptyList(), val error: String? = null)
 
     val jobs = linkedMapOf<String, FakeJob>()
+
+    /** The SSH host keys a running machine shows (kiwi-server's `host-key-new`): adopting it without one of them, or with another, ends with that question. */
+    var shownKeys = emptyList<String>()
+
+    /** What stands before that question: another key was known at the address. */
+    var keyWhy = ""
 
     /** How many looks a sign-in at the hoster still waits for its person. */
     var hosterWaits = 0
@@ -1143,6 +1149,13 @@ class FakeControlNode(
                         x.requestURI.path.startsWith("/api/hosters/") -> { hosterAsked += raw; x.sendText(200, """{"handle": "h1", "url": "https://www.customercontrolpanel.de/x", "user_code": "ABCD-1234", "state": "signing-in", "error": ""}""") }
                         x.requestMethod == "GET" -> x.sendText(200, addForm)
                         text("name").isEmpty() -> x.sendText(400, """{"error": "Some fields need a look.", "wrong": {"name": "A name, please."}}""")
+                        x.requestURI.path == "/api/machines/adopt" && shownKeys.isNotEmpty() && shownKeys.none { it.substringBefore(' ') == text("fingerprint") } -> {
+                            addedBodies += body
+                            val id = "20270101-1800%02d-ab12".format(jobs.size)
+                            jobs[id] = FakeJob("adopt-debian", listOf(text("name")), "failed", hostKeys = shownKeys,
+                                error = keyWhy + "Compare the SSH host key ${shownKeys[0].substringBefore(' ')} and send it again.")
+                            x.sendText(200, """{"kind": "machine", "name": "${text("name")}", "machine": "${text("name")}", "job": "$id"}""")
+                        }
                         text("name") in addedMachines -> x.send(409, "error" to "a machine called ${text("name")} exists already")
                         else -> {
                             addedMachines += text("name")
@@ -1756,6 +1769,8 @@ class FakeControlNode(
                                 ) + (job.summary?.let { mapOf("summary" to Json.parseToJsonElement(it)) } ?: emptyMap()) +
                                     (job.said?.let { mapOf("said" to JsonPrimitive(it)) } ?: emptyMap()) +
                                     (if (job.goesOn) mapOf("goes_on" to JsonPrimitive(true)) else emptyMap()) +
+                                    (job.error?.let { mapOf("error" to JsonPrimitive(it)) } ?: emptyMap()) +
+                                    (if (job.hostKeys.isEmpty()) emptyMap() else mapOf("reason" to JsonPrimitive("host-key-new"), "fingerprints" to kotlinx.serialization.json.JsonArray(job.hostKeys.map { JsonPrimitive(it) }))) +
                                     (job.retry?.let { mapOf("retry" to Json.parseToJsonElement(it)) } ?: emptyMap()),
                             ).toString(),
                         )
