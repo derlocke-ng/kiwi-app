@@ -755,8 +755,7 @@ class PicturesTest {
 
     @Test
     fun resetLinkUntold() = screen("reset-link-untold") {
-        val untold = "We could not tell the person."
-        ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("Reset link", "https://id.papaya.internal/ui/reset?token=made-up-made-up", "Give it to amara.", untold, untold), {})
+        ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("Reset link", "https://id.papaya.internal/ui/reset?token=made-up-made-up", "Give it to amara.", "The link works once within a day.", "We could not tell the person."), {})
     }
 
     @Test
