@@ -11,7 +11,8 @@ wait_page() { for _ in $(seq 60); do $P exec "$1" python3 -c "import ssl,urllib.
 
 # node VERSION [first]: the control node of that version, started (again) at the same address
 node() {
-  $P rm -f kiwi-node >/dev/null 2>&1
+  # (on a busy machine the one before is not gone at the first word: its name was still taken, once in many runs)
+  local _; for _ in 1 2 3 4 5; do $P rm -f kiwi-node >/dev/null 2>&1; $P container inspect kiwi-node >/dev/null 2>&1 || break; sleep 2; done
   local more=(-e KIWI_CONTROL_HOST=papaya); [ "$2" = first ] && more=(-e KIWI_STARTER=1)
   # (the storage over WebDAV has a certificate of a CA everybody knows: here one that this machine alone knows)
   [ -f "$W/io/tls-dav/ca.pem" ] && more+=(--add-host dav.trial:$STORE -e SSL_CERT_FILE=/io/tls-dav/ca.pem)
