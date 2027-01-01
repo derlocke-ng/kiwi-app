@@ -14,6 +14,7 @@
 # With "open-backup": a machine's backup opened, folder by folder, and its files in the phone's Downloads (kiwi-server 2.457 and newer).
 # With "long-lists": a network of 60 machines: its lists searched and shown on, its map by site, its rules saved (kiwi-server 2.457 and newer).
 # With "second-factor": a phone joins by a login with a one-time code at the real accounts (Kanidm), before and after the code is a day old.
+# With "reset-link": reset links made in Kiwi, the person told or not, and the phone of one for whom somebody else made one (kiwi-server 2.460 and newer).
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
@@ -482,6 +483,24 @@ offboards() {
   until_seen "Offboard ben?" 10 || return 1; U shot offboard-ask; U is Offboard && U tap Offboard
   until_seen "Kiwi will retry" 90 || { U shot offboard-not-due; say "      the control node says:"; net rows_of /accounts/offboard/ben | tee -a "$W/report.txt"; sleep 40; net rows_of /accounts/offboard/ben | head -3; cat "$W/fleet/control/"offboard*.json 2>/dev/null | head -c 1500; return 1; }; U shot offboard-due; U has "on papaya" || return 1
   accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
+}
+# a reset link made in Kiwi for NAME, with Tell the person as it stands or turned off ("off"): what the control node wrote down, and a warning or none
+makes_link() {
+  U tap Overview -1; sleep 2; menu Accounts; until_seen "$1" 40 || return 1; reach "[$1]"; sleep 2; U tap "Reset link"; until_seen "Tell the person" 30 || { U shot "link-$1-none"; return 1; }
+  [ "$2" != off ] || { U tap "Tell the person"; sleep 1; }; U shot "link-$1$2"; U ls >> "$W/areas.txt"
+  [ -z "$4" ] || U has "We cannot reach this person." || { say "      it does not say that $1 cannot be reached"; return 1; }
+  U tap "Make link"; until_seen "Give it to $1" 60 || { U shot "link-$1$2-not"; return 1; }; U shot "link-$1$2-made"
+  if [ -n "$4" ]; then U has "We could not tell the person" || { say "      no warning"; return 1; }; else ! U has "We could not tell the person" || { say "      a warning"; return 1; }; fi
+  sleep 3; local now; now=$($P exec kiwi-node grep '"accounts: link"' /fleet/control/audit.jsonl | tail -1); say "      $(echo "$now" | cut -c1-260)"; adb shell input keyevent 4; sleep 2
+  echo "$now" | grep -q "\"name\": \"$1\"" && echo "$now" | grep -q "\"told\": $3"
+}
+# somebody else makes one for the person of this phone: told with Kiwi closed by a note, and on its Overview
+hears_of_link() {
+  closed || return 1; net ask POST /api/accounts '{"op": "link", "name": "mira"}' | head -1 | grep -q ^200 || { say "HARNESS no link was made for mira"; return 1; }
+  look_now; local b=$SECONDS; until adb shell dumpsys notification --noredact | grep -q "a reset link for your account"; do [ $((SECONDS - b)) -gt 60 ] && { say "      no note: $(adb shell dumpsys notification --noredact | grep "android.t.*String" | head -5 | tr '\n' ' ')"; return 1; }; sleep 2; done
+  say "      $(adb shell dumpsys notification --noredact | grep -m1 "a reset link for your account" | cut -c1-200)"
+  adb shell cmd statusbar expand-notifications; sleep 2; U shot link-note; adb shell cmd statusbar collapse; sleep 1
+  opened || return 1; until_seen "a reset link for your account" 60 || { U shot link-overview-not; return 1; }; U shot link-overview
 }
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
 # public port closed again
@@ -1350,6 +1369,21 @@ if [ "$2" = network-backup ]; then
   check "a network backup stored, with a warning, is done" backs_up ok Done warned
   net stores cobbler cobbler-b && node $NEW && net login >/dev/null; master_named; sleep 12
   check "one that did not reach a machine has failed, and names it" backs_up failed cobbler-b
+  ended
+fi
+if [ "$2" = reset-link ]; then
+  # ben is an admin too, and laptop-2 is his; nina never logs in to the control page
+  lan_names && real_accounts && accounts_sh create ben >/dev/null && accounts_sh create nina >/dev/null || exit 1
+  adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
+  echo 86460 > "$W/io/idm/later"
+  net ask POST /api/accounts '{"op": "role", "name": "ben", "note": "admin"}' | cut -c1-200 | tee -a "$W/report.txt" | head -1 | grep -q ^200 && sleep 5 &&
+    net ask POST /api/controllers/laptop-2/person '{"person": "ben"}' | cut -c1-200 | tee -a "$W/report.txt" | head -1 | grep -q ^200 || { say "HARNESS ben has no role, or not the laptop"; exit 1; }
+  check "mira's phone joins by her login" in_by_login "$1"
+  quiet_notes
+  check "a reset link for ben, and ben is told" makes_link ben "" true
+  check "one with Tell the person off: only written down" makes_link ben off false
+  check "one for nina, who cannot be reached: said before and after" makes_link nina "" false warned
+  check "one for mira by somebody else: her closed phone hears of it" hears_of_link
   ended
 fi
 if [ "$2" = offboard ]; then
