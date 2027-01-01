@@ -225,7 +225,7 @@ internal fun FetchRow(f: io.github.derlocke_ng.kiwi.MediaFetch, onStop: () -> Un
                         stringResource(
                             when (f.state) {
                                 "running" -> R.string.fetch_running
-                                "done", "done-own" -> R.string.fetch_done
+                                "done", "done-own" -> if (f.ofBackup && android.os.Build.VERSION.SDK_INT < 29) R.string.fetch_saved else R.string.fetch_done
                                 "stopped" -> R.string.fetch_stopped
                                 else -> R.string.fetch_failed
                             },
@@ -236,10 +236,10 @@ internal fun FetchRow(f: io.github.derlocke_ng.kiwi.MediaFetch, onStop: () -> Un
                     )
                     val line = when (f.state) {
                         "running" -> if (f.total > 0) stringResource(R.string.fetch_how_far, sizeWords(f.done), sizeWords(f.total)) else sizeWords(f.done)
-                        "done" -> stringResource(if (isImage(f.file)) R.string.fetch_done_line else R.string.fetch_done_file)
+                        "done" -> if (f.ofBackup) fileSize(f.total) else stringResource(if (isImage(f.file)) R.string.fetch_done_line else R.string.fetch_done_file)
                         "done-own" -> stringResource(R.string.media_fetched_own, f.file)
-                        "stopped" -> stringResource(R.string.fetch_stopped_line)
-                        else -> if (f.problem == io.github.derlocke_ng.kiwi.core.Problem.WrongSum) stringResource(R.string.fetch_wrong_sum) else f.problem?.let { stringResource(it.text()) }.orEmpty()
+                        "stopped" -> stringResource(if (f.ofBackup) R.string.fetch_nothing_kept else R.string.fetch_stopped_line)
+                        else -> f.said ?: if (f.problem == io.github.derlocke_ng.kiwi.core.Problem.WrongSum) stringResource(R.string.fetch_wrong_sum) else f.problem?.let { stringResource(it.text()) }.orEmpty()
                     }
                     if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall)
                 }
@@ -271,7 +271,7 @@ internal fun FetchRow(f: io.github.derlocke_ng.kiwi.MediaFetch, onStop: () -> Un
 }
 
 /** What the file is, by its ending, for the app that takes it: an image writer reads any of these. */
-private fun mimeOf(file: String): String = when (file.substringAfterLast('.', "").lowercase()) {
+internal fun mimeOf(file: String): String = when (file.substringAfterLast('.', "").lowercase()) {
     "xz" -> "application/x-xz"
     "gz" -> "application/gzip"
     "zip" -> "application/zip"
@@ -279,7 +279,7 @@ private fun mimeOf(file: String): String = when (file.substringAfterLast('.', ""
     "iso" -> "application/x-iso9660-image"
     "tar" -> "application/x-tar"
     "pdf" -> "application/pdf"
-    else -> "application/octet-stream"
+    else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
 }
 
 /** Open with…: the phone's own chooser, the file lent for reading only. */

@@ -237,7 +237,35 @@ data class MediaFetch(
     val problem: Problem? = null,
     val uri: String = "",
     val again: io.github.derlocke_ng.kiwi.core.Act.Fetch? = null,
+    /** Files out of a backup: no sum to check and nothing to go on with, whole or not kept at all. */
+    val ofBackup: Boolean = false,
+    /** Why not, in the control node's own words. */
+    val said: String? = null,
 )
+
+/** Files of a backup that turned out to be much, asked about before the first byte is written: a folder's size is known to the control node only. */
+class MuchOfBackup(val path: String, val q: String, val name: String, val length: Long, val to: android.net.Uri?)
+
+/** A folder of a backup as it was opened ([id]: this one, apart from every other). */
+class BackupFolder(val id: Long, val ask: io.github.derlocke_ng.kiwi.core.BackupAsk, val answer: io.github.derlocke_ng.kiwi.core.PlaceAnswer)
+
+/**
+ * A look into a backup: the [folders] opened one after another, the last one shown; whether one is being opened ([asking]), or why
+ * it was not. [ticked]: what is chosen in the folder [at], with its bytes (none: a folder). In memory only: it names a person's files.
+ */
+class BackupLook(
+    val folders: List<BackupFolder> = emptyList(),
+    val asking: Boolean = false,
+    val problem: Problem? = null,
+    val detail: String? = null,
+    val at: String = "",
+    val ticked: Map<String, Long?> = emptyMap(),
+) {
+    fun with(
+        folders: List<BackupFolder> = this.folders, asking: Boolean = false, problem: Problem? = null, detail: String? = null,
+        at: String = this.at, ticked: Map<String, Long?> = this.ticked,
+    ) = BackupLook(folders, asking, problem, detail, at, ticked)
+}
 
 /** Where joining with a phone's one code is: its one-time VPN, the join, its own place on the VPN. */
 enum class JoinStep {
@@ -354,6 +382,18 @@ class SessionViewModel @JvmOverloads constructor(
 
         /** Unlocking, the control node silent this long: what the phone can open itself is shown beside it. */
         private const val SILENT_AFTER_MS = 3_000L
+
+        /** The name of a download out of a backup: one of Kiwi's line on top (`file:…`). */
+        private const val BACKUP_FILES = "file:backup"
+
+        /** Files out of a backup are asked about from here on, where their size was not known when they were chosen. */
+        private const val MUCH = 1_000_000_000L
+
+        /** Kept free on the phone beside a download. */
+        private const val ROOM_LEFT = 200_000_000L
+
+        /** So many folders of a backup are remembered for Back. */
+        private const val FOLDERS_KEPT = 40
 
         /** A new device on the VPN: asked every 5 s for 20 minutes, as the page does. */
         private const val ON_VPN_EVERY_MS = 5_000L
@@ -1142,6 +1182,170 @@ class SessionViewModel @JvmOverloads constructor(
         } finally {
             FetchService.end(app)
         }
+    }
+
+    /** What is looked at of a backup; gone with its screen and with the lock. */
+    var backup: BackupLook by mutableStateOf(BackupLook())
+        private set
+    private var backupAsked: kotlinx.coroutines.Job? = null
+    private var backupCount = 0L
+
+    /** Open what [ask] names: under the folder shown ([deeper]) or in its place. One opened before, above it, is shown as it was. */
+    fun openBackup(ask: io.github.derlocke_ng.kiwi.core.BackupAsk, deeper: Boolean) {
+        val now = session as? Session.In ?: return
+        backupAsked?.cancel()
+        backup.folders.indexOfLast { it.ask == ask }.takeIf { it >= 0 }?.let { n ->
+            backup = backup.with(folders = backup.folders.take(n + 1))
+            return
+        }
+        backup = backup.with(asking = true)
+        backupAsked = viewModelScope.launch {
+            var cancel: () -> Unit = {}
+            // cancelled here, the backup server ends too: the connection goes, as with a browser's page that is closed
+            val end = launch { try { kotlinx.coroutines.awaitCancellation() } finally { cancel() } }
+            try {
+                val answer = io { io.github.derlocke_ng.kiwi.core.OpenBackup.look(now.api, ask) { cancel = it } }
+                val folder = BackupFolder(++backupCount, ask, answer)
+                if (stillIn(now)) backup = backup.with(folders = ((if (deeper) backup.folders else backup.folders.dropLast(1)) + folder).takeLast(FOLDERS_KEPT))
+            } catch (e: KiwiException) {
+                if (e.problem != Problem.Stopped && !loggedOut(now, e) && stillIn(now)) backup = backup.with(problem = e.told(), detail = e.detail)
+            } finally {
+                end.cancel()
+            }
+        }
+    }
+
+    /** Cancel while a folder is being opened, and the word of why one was not put away. */
+    fun cancelBackup() {
+        backupAsked?.cancel()
+        backup = backup.with()
+    }
+
+    /** One folder back; false: there is none before. */
+    fun backInBackup(): Boolean {
+        if (backup.asking && backup.folders.isNotEmpty()) {
+            cancelBackup()
+            return true
+        }
+        if (backup.folders.size < 2) return false
+        backup = backup.with(folders = backup.folders.dropLast(1))
+        return true
+    }
+
+    fun leaveBackup() {
+        backupAsked?.cancel()
+        backup = BackupLook()
+    }
+
+    /** What is ticked in the folder [at]: another folder's ticks are its own. */
+    fun tickInBackup(at: String, ticked: Map<String, Long?>) {
+        backup = backup.with(asking = backup.asking, problem = backup.problem, detail = backup.detail, at = at, ticked = ticked)
+    }
+
+    /**
+     * Files out of a backup, chosen by the person: into the phone's Downloads, or [to] where they said (before Android 10). Written
+     * there and nowhere else; what does not come whole is deleted. [label] stands until the control node says the name. Not [sized] (a folder
+     * is among them): a gigabyte or more is asked about first ([muchOfBackup]).
+     */
+    fun fetchFromBackup(path: String, q: String, label: String, to: android.net.Uri? = null, sized: Boolean = true) {
+        val now = session as? Session.In ?: return
+        if (fetching?.isActive == true) return
+        stopFetch = false
+        val app = getApplication<Application>()
+        val resolver = app.contentResolver
+        // (its note is read on a lock screen: no name of a file in it)
+        val noted = app.getString(io.github.derlocke_ng.kiwi.R.string.backup_files_note)
+        mediaFetch = MediaFetch(BACKUP_FILES, label, 0, 0, "running", ofBackup = true)
+        fetching = viewModelScope.launch {
+            var cancel: () -> Unit = {}
+            var uri: android.net.Uri? = to
+            var whole = false
+            var much: MuchOfBackup? = null
+            FetchService.begin(app, noted, 0)
+            // the first byte can take minutes (a ZIP is listed first): Stop has to end that too
+            val end = launch {
+                try {
+                    while (!stopFetch && !FetchService.stopAsked) kotlinx.coroutines.delay(200)
+                } finally {
+                    cancel()
+                }
+            }
+            var at = 0L
+            try {
+                io {
+                    io.github.derlocke_ng.kiwi.core.OpenBackup.fetch(
+                        now.api, path, q,
+                        open = { name, length ->
+                            mediaFetch = mediaFetch?.copy(file = name, total = length)
+                            // said before the first byte, not after half an hour (where the person chose the place, nobody knows its room)
+                            val room = if (to == null) roomInDownloads() else Long.MAX_VALUE
+                            if (length > room) throw KiwiException(Problem.NoRoom, said = app.getString(io.github.derlocke_ng.kiwi.R.string.backup_no_room, io.github.derlocke_ng.kiwi.ui.fileSize(length), io.github.derlocke_ng.kiwi.ui.fileSize(room)))
+                            if (!sized && length >= MUCH) {
+                                much = MuchOfBackup(path, q, name, length, to)
+                                throw KiwiException(Problem.Stopped)
+                            }
+                            val place = uri ?: newDownload(resolver, name).also { uri = it }
+                            resolver.openOutputStream(place, "wt") ?: throw KiwiException(Problem.NotSaved)
+                        },
+                        onProgress = { done, total ->
+                            mediaFetch = mediaFetch?.copy(done = done, total = total)
+                            val t = System.currentTimeMillis()
+                            if (t - at >= 1000) {
+                                at = t
+                                FetchService.progress(app, noted, done, total)
+                            }
+                        },
+                        begun = { cancel = it },
+                    )
+                    uri?.let { publishTarget(resolver, it) }
+                }
+                whole = true
+                mediaFetch = mediaFetch?.copy(state = "done", uri = uri?.toString().orEmpty())
+            } catch (e: KiwiException) {
+                if (much != null) {
+                    mediaFetch = null
+                    muchOfBackup = much
+                } else if (!loggedOut(now, e)) mediaFetch = mediaFetch?.copy(state = if (e.problem == Problem.Stopped) "stopped" else "failed", problem = e.told().takeIf { e.problem != Problem.Stopped }, said = e.words)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                mediaFetch = mediaFetch?.copy(state = "stopped")
+                throw e
+            } catch (e: Exception) {
+                mediaFetch = mediaFetch?.copy(state = "failed", problem = Problem.NotSaved)
+            } finally {
+                end.cancel()
+                FetchService.end(app)
+                if (!whole && much == null) uri?.let { gone ->
+                    runCatching { if (gone == to) android.provider.DocumentsContract.deleteDocument(resolver, gone) else resolver.delete(gone, null, null) }
+                }
+            }
+        }
+    }
+
+    /** Asked before much of a backup is fetched; null: nothing is asked. */
+    var muchOfBackup: MuchOfBackup? by mutableStateOf(null)
+        private set
+
+    fun muchOfBackupSaid(yes: Boolean) {
+        val much = muchOfBackup ?: return
+        muchOfBackup = null
+        if (yes) fetchFromBackup(much.path, much.q, much.name, much.to)
+        // (the empty file made where the person chose)
+        else much.to?.let { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, it) } }
+    }
+
+    /** What the phone's shared storage takes, a little kept free: a phone filled to its last byte stops working. */
+    private fun roomInDownloads(): Long =
+        runCatching { (android.os.StatFs(android.os.Environment.getExternalStorageDirectory().path).availableBytes - ROOM_LEFT).coerceAtLeast(0) }.getOrDefault(Long.MAX_VALUE)
+
+    /** A new file in Downloads that nobody sees before it is whole (Android 10 on), of the kind its ending says. Blocks. */
+    private fun newDownload(resolver: android.content.ContentResolver, file: String): android.net.Uri {
+        if (Build.VERSION.SDK_INT < 29) throw KiwiException(Problem.NotSaved)
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, file)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, io.github.derlocke_ng.kiwi.ui.mimeOf(file))
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        return resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw KiwiException(Problem.NotSaved)
     }
 
     fun stopMediaFetch() {
@@ -4720,6 +4924,8 @@ class SessionViewModel @JvmOverloads constructor(
     }
 
     private fun forgetWhatWasRead() {
+        leaveBackup()
+        muchOfBackup = null
         networkName = null
         emergency = null
         oldPhone = null

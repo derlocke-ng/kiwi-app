@@ -345,7 +345,7 @@ class ControlApi(
      * several). Never sent twice on a broken connection. The answer is the page's: a redirect
      * ([Answer.location]: a job or the next place) or a page with what went wrong.
      */
-    fun form(path: String, fields: List<Pair<String, String>>): Answer {
+    fun form(path: String, fields: List<Pair<String, String>>, readSeconds: Long? = null, begun: (cancel: () -> Unit) -> Unit = {}): Answer {
         val body = okhttp3.FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
         val request = try {
             Request.Builder()
@@ -359,8 +359,10 @@ class ControlApi(
         } catch (e: IllegalArgumentException) {
             throw KiwiException(Problem.NoAnswer, e)
         }
+        val call = (readSeconds?.let { sender.newBuilder().readTimeout(it, TimeUnit.SECONDS).build() } ?: sender).newCall(request)
+        begun(call::cancel)
         try {
-            sender.newCall(request).execute().use { response ->
+            call.execute().use { response ->
                 clock(response)
                 pastTheDoor(response)
                 val source = response.body.source()
@@ -369,7 +371,72 @@ class ControlApi(
                 return Answer(response.code, json, response.header("Location"), response.header("Retry-After")?.toLongOrNull()).also { up(it.status, it.text("error")) }
             }
         } catch (e: IOException) {
+            if (call.isCanceled()) throw KiwiException(Problem.Stopped)
             throw told(e)
+        }
+    }
+
+    /**
+     * The file that answers a form (files out of a backup) into [open]'s stream, which gets the name it is given and its
+     * length. Never sent twice, nothing resumed: fewer bytes than said are [Problem.BrokeOff]. An answer that is no file says
+     * why in its `error`. [begun] gets what ends it, also while the first byte is waited for. Blocks.
+     */
+    fun formFile(
+        path: String, fields: List<Pair<String, String>>, readSeconds: Long,
+        open: (name: String, length: Long) -> java.io.OutputStream, onProgress: (done: Long, total: Long) -> Unit, begun: (cancel: () -> Unit) -> Unit,
+    ) {
+        val request = Request.Builder().url(base + path)
+            .header("Accept", "application/json").header(OWN, OWN_SCREENS).header(CAN, CAN_DRAW)
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .post(okhttp3.FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build())
+            .build()
+        val call = sender.newBuilder().readTimeout(readSeconds, TimeUnit.SECONDS).build().newCall(request)
+        begun(call::cancel)
+        var coming = false
+        try {
+            call.execute().use { response ->
+                clock(response)
+                pastTheDoor(response)
+                val disposition = response.header("Content-Disposition").orEmpty()
+                val length = response.body.contentLength()
+                if (response.code != 200 || !disposition.startsWith("attachment", ignoreCase = true)) {
+                    val said = runCatching { Json.parseToJsonElement(response.peekBody(MOST_READ).string()).jsonObject }.getOrNull()?.text("error")?.takeIf { it.isNotEmpty() }
+                    if (response.code == 401 || response.code == 403 && said == null) throw KiwiException(Problem.LoggedOut)
+                    if (response.code in 300..399) throw KiwiException(Problem.StoreClosed)
+                    if (said == null) up(response.code, null)
+                    throw KiwiException(if (said == null) Problem.BadAnswer else Problem.Refused, said = said)
+                }
+                // without its length nobody could tell a whole file from one that broke off
+                if (length < 0) throw KiwiException(Problem.BadAnswer)
+                open(OpenBackup.nameIn(disposition).orEmpty(), length).use { out ->
+                    coming = true
+                    val source = response.body.byteStream()
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    var last = 0L
+                    onProgress(0, length)
+                    while (true) {
+                        val n = source.read(buf)
+                        if (n < 0) break
+                        try {
+                            out.write(buf, 0, n)
+                        } catch (e: IOException) {
+                            // (the phone is full: nothing of the connection)
+                            throw KiwiException(Problem.NotSaved, e)
+                        }
+                        done += n
+                        if (done - last >= 1_000_000) {
+                            onProgress(done, length)
+                            last = done
+                        }
+                    }
+                    if (done != length) throw KiwiException(Problem.BrokeOff)
+                    onProgress(done, length)
+                }
+            }
+        } catch (e: IOException) {
+            if (call.isCanceled()) throw KiwiException(Problem.Stopped)
+            throw if (coming) KiwiException(Problem.BrokeOff, e) else told(e)
         }
     }
 
@@ -610,9 +677,12 @@ class ControlApi(
         const val OWN = "X-Kiwi-Own"
         const val OWN_SCREENS = "recover,reset"
 
-        /** The fields of a form that this Kiwi knows and one of before does not: said with everything, the control node offers them only then (kiwi-server 2.454). */
+        /**
+         * What this Kiwi can draw and one of before cannot, said with everything: the control node offers it only then. `new-account`: the
+         * fields of a new account in Add (kiwi-server 2.454); `files`: a folder of a backup ([OpenBackup], 2.457).
+         */
         const val CAN = "X-Kiwi-Can"
-        const val CAN_DRAW = "new-account"
+        const val CAN_DRAW = "new-account,files"
         val DOOR_MARK = Regex("""<meta\s+name=["']kiwi["']\s+content=["']vpn-only["']""")
 
         /** The most of an answer that is read: 8 MB. */

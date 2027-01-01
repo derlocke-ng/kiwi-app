@@ -406,6 +406,44 @@ class PicturesTest {
 
     private val noWays = PlaceWays({ _, _, _ -> }, { _, _, _, _ -> }, {}, {}, {}, {})
 
+    /** A machine's backup opened (kiwi-server 2.457): its apps, whose files, a folder with two ticks; then what is waited for, and a folder that did not open. */
+    private fun inBackup(name: String, look: io.github.derlocke_ng.kiwi.BackupLook) = picture(name, dark = true) {
+        val bar = androidx.compose.runtime.remember { BarState() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBar provides bar) {
+            androidx.compose.foundation.layout.Column {
+                TopBar("papaya.internal", back = true, onMenu = {}, bar = bar)
+                BackupScreen(look, BackupWays(), noWays, fetching = false)
+            }
+        }
+    }
+
+    private fun folderOf(name: String) = io.github.derlocke_ng.kiwi.BackupFolder(1, io.github.derlocke_ng.kiwi.core.BackupAsk("/api/machines/papaya/backups/ls", "{}"), place(name))
+
+    @Test
+    fun backupApps() = inBackup("backup-apps", io.github.derlocke_ng.kiwi.BackupLook(listOf(folderOf("backup_apps"))))
+
+    @Test
+    fun backupPeople() = inBackup("backup-people", io.github.derlocke_ng.kiwi.BackupLook(listOf(folderOf("backup_people"))))
+
+    @Test
+    fun backupFolder() = inBackup("backup-folder", folderOf("backup_files").let { f ->
+        val here = f.answer.place!!.objs("parts").first().o("here").toString()
+        io.github.derlocke_ng.kiwi.BackupLook(listOf(f), at = here, ticked = mapOf("\"Holiday Norway\"" to null, "\"VID_2069.mp4\"" to 182_000_000L))
+    })
+
+    @Test
+    fun backupOpening() = inBackup("backup-opening", io.github.derlocke_ng.kiwi.BackupLook(asking = true))
+
+    @Test
+    fun backupMuch() {
+        val compose = compose ?: return
+        compose.setContent { KiwiTheme(darkTheme = true) { MuchDialog(io.github.derlocke_ng.kiwi.MuchOfBackup("", "", "Photos.zip", 61_000_000_000, null)) {} } }
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("build/pictures/backup-much.png")
+    }
+
+    @Test
+    fun backupRefused() = inBackup("backup-refused", io.github.derlocke_ng.kiwi.BackupLook(listOf(folderOf("backup_people")), problem = io.github.derlocke_ng.kiwi.core.Problem.Refused, detail = "This folder is not in this backup."))
+
     /** Disk unlock as kiwi-server 1228 has it: quince waits, every machine with At boot, Tang, Boot SSH and Self-unlock. */
     @Test
     @Config(qualifiers = "w411dp-h1600dp-420dpi")

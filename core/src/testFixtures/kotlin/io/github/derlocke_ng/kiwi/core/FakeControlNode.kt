@@ -377,6 +377,10 @@ class FakeControlNode(
     /** What Kiwi said there that it can draw (`X-Kiwi-Can`). */
     val saysItCan: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
+    /** A file in answer to a form (files out of a backup), by its path: [length] is what it says of itself; [hold] keeps it from ending. */
+    class FileAs(val disposition: String, val bytes: ByteArray, val length: Long = bytes.size.toLong(), val hold: java.util.concurrent.CountDownLatch? = null)
+    val filesAs: MutableMap<String, FileAs> = java.util.concurrent.ConcurrentHashMap()
+
     /** Its store is closed, and only that says who is a controller: hello's 503 (kiwi-server after 2.450.0). */
     @Volatile
     var helloClosed = false
@@ -621,6 +625,19 @@ class FakeControlNode(
             applyingBar?.takeIf { x.requestURI.path == "/api/applying" }?.let {
                 val over = it == "null" && x.requestURI.query == null
                 x.sendText(200, """{"bar": $it, "toast": "${if (over) "The machines took the change" else ""}"}"""); return@createContext
+            }
+            filesAs[x.requestURI.path]?.let { f ->
+                bodies[x.requestURI.path] = raw
+                x.responseHeaders.add("Content-Disposition", f.disposition)
+                // (fewer bytes than said, where a test wants a download that breaks off)
+                x.sendResponseHeaders(200, f.length)
+                runCatching {
+                    x.responseBody.write(f.bytes)
+                    x.responseBody.flush()
+                    f.hold?.await()
+                    x.close()
+                }
+                return@createContext
             }
             answerAs[x.requestURI.path]?.let { (code, body) -> bodies[x.requestURI.path] = raw; saysItCan[x.requestURI.path] = x.requestHeaders.getFirst("X-Kiwi-Can").orEmpty(); x.sendText(code, body); return@createContext }
             tapRefused?.takeIf { x.requestURI.path == "/api/store/open" }?.let { x.sendText(403, it); return@createContext }

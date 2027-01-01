@@ -56,7 +56,7 @@ class AddTest {
             val api = loggedIn(node)
             node.answerAs["/api/add"] = 200 to javaClass.getResource("/answers/add-new-account.json")!!.readText()
             val c = Add.choices(api)
-            assertEquals("new-account", node.saysItCan["/api/add"])
+            assertEquals("new-account,files", node.saysItCan["/api/add"])
             val (device, controller) = c.device!! to c.controller!!
             assertEquals("New account…", device.choices.last().second)
             assertEquals(emptyList<AccountField>(), device.beside("anna", false))

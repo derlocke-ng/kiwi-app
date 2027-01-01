@@ -120,6 +120,8 @@ internal data class PlaceHands(
     val leads: (String) -> Boolean = { it.startsWith("/") },
     /** One more form a person has changed something in (1), or one less (-1): the page is not read again under it. */
     val typing: (Int) -> Unit = {},
+    /** A folder of a backup (`files`): only its own screen draws it ([BackupScreen]), which has the ways. */
+    val files: @Composable (part: JsonObject) -> Unit = {},
 )
 
 /** Tells the page while this form [holds] what a person typed or switched. */
@@ -147,6 +149,7 @@ internal fun PlaceParts(parts: List<JsonObject>, hands: PlaceHands) {
                 "table" -> if (p.o("filter") != null && p.a("widths").isEmpty()) PlaceMachineTable(p, hands) else PlaceGrid(p, hands)
                 "slot" -> hands.slot(p.s("name"), p)
                 "code" -> PlaceCode(p)
+                "files" -> hands.files(p)
             }
         }
     }
@@ -740,7 +743,7 @@ internal fun ChoiceRow(title: String, sub: String, options: List<Pair<String, St
                 if (!below) Text(chosen, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
             }
-            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHighest) {
                 options.forEach { (v, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onChange(v) }) }
             }
         }

@@ -241,6 +241,12 @@ enum class Problem {
     /** A file could not be saved where the owner said: the place is full, or gone. */
     NotSaved,
 
+    /** More than the phone has room for: nothing was written. */
+    NoRoom,
+
+    /** A file out of a backup came in part only: nothing of it is kept. */
+    BrokeOff,
+
     /** An error the app did not expect: its detail says what. */
     Unexpected,
 
