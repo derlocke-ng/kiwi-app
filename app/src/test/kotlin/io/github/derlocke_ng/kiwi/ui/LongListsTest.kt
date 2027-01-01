@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -104,5 +106,21 @@ class LongListsTest {
         assertEquals(whole("access_many") - "m.family.m000" + mapOf("m.family.m002" to "yes", "m.family.m051" to "yes"), sent.toMap() - "then")
         java.io.File("build/pictures").mkdirs()
         java.io.File("build/pictures/access-sent.json").writeText(kotlinx.serialization.json.Json.encodeToString(sent.toMap()))
+    }
+
+    @Test
+    fun `names stand in one line where only some rows have a dot`() {
+        compose.setContent { PlaceScreen("/accounts", Shown(value = place("accounts_many")), {}, ways({ _, _ -> })) }
+        fun left(name: String) = compose.onNodeWithText(name).getUnclippedBoundsInRoot().left
+        assertEquals(left("person-077"), left("person-000"))
+    }
+
+    @Test
+    fun `the opened site of the map says so and closes`() {
+        val to = mutableListOf<String>()
+        val map = io.github.derlocke_ng.kiwi.core.Pages.homeOf(javaClass.getResource("/pages/map_site.json")!!.readText()).map!!
+        compose.setContent { MapView(map) { to += it } }
+        compose.onNode(hasStateDescription("Opened in the map")).performClick()
+        assertEquals(listOf<String?>(""), to.map { io.github.derlocke_ng.kiwi.core.Pages.siteIn(it) })
     }
 }

@@ -339,10 +339,11 @@ private fun PlaceGroup(p: JsonObject, hands: PlaceHands, sheet: SheetState? = nu
     val hands = if (secret == null) hands else hands.copy(has = { true }, doIt = { _, _, _ -> hands.doIt(SECRET + secret, emptyList(), null) })
     val rows = p.objs("rows").filter { r -> rowShown(r, hands) && (sheet == null || r.o("field")?.let(sheet::shows) != false) }
     if (rows.isEmpty() || (fold && folded)) return@Column
+    val dots = dotted(rows)
     BoxedList {
         rows.forEachIndexed { i, r ->
             if (i > 0) RowLine()
-            if (anchor != null && r.s("anchor") == anchor.name) Box(Modifier.anchored(r.s("anchor"), anchor)) { PlaceRow(r, hands, sheet) } else PlaceRow(r, hands, sheet)
+            if (anchor != null && r.s("anchor") == anchor.name) Box(Modifier.anchored(r.s("anchor"), anchor)) { PlaceRow(r, hands, sheet, dots) } else PlaceRow(r, hands, sheet, dots)
         }
     }
     }
@@ -406,9 +407,14 @@ private fun rowShown(r: JsonObject, hands: PlaceHands): Boolean =
     if (r.o("field")?.s("kind") == "hidden" || r.s("where") == "app") false
     else if (r.b("button_row") || r.b("act")) r.s("go").isNotEmpty() && hands.has(r.s("go")) else true
 
+/** One of a list's rows begins with a dot: every other keeps its place free, so that the names stand in one line. */
+private fun dotted(rows: List<JsonObject>): Boolean = rows.any { it.s("dot").isNotEmpty() || it["icon"] is JsonArray }
+
+private val DOT_PLACE = 22.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = null) {
+internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = null, dots: Boolean = false) {
     r.o("field")?.let { f -> if (sheet != null) { FieldRow(r, f, hands, sheet); return } }
     val title = r.s("title")
     val go = r.s("go").takeIf { it.isNotEmpty() && hands.has(it) }
@@ -433,7 +439,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         }
     }
     if (r.b("off")) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 8.dp).padding(start = if (dots) DOT_PLACE else 0.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
             if (r.s("sub").isNotEmpty()) Text(r.s("sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -474,6 +480,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     Column(Modifier.fillMaxWidth().then(if (onRow != null) Modifier.clickable(enabled = !hands.busy, onClick = onRow) else Modifier).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.s("dot").takeIf { it.isNotEmpty() }?.let { AdwDot(it); Spacer(Modifier.width(12.dp)) }
+            if (dots && !dotted(listOf(r))) Spacer(Modifier.width(DOT_PLACE))
             (r["icon"] as? JsonArray)?.let { icon ->
                 val level = icon.getOrNull(1)?.str().orEmpty()
                 AdwDot(level.ifEmpty { "plain" })
@@ -539,7 +546,8 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
     }
     if (expand.isNotEmpty() && open) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 12.dp)) {
-            expand.forEach { x -> RowLine(); PlaceRow(x, hands, sheet) }
+            val inside = dotted(expand)
+            expand.forEach { x -> RowLine(); PlaceRow(x, hands, sheet, inside) }
         }
     }
 }

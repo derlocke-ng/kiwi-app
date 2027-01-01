@@ -25,6 +25,8 @@
     <string name="services_down">Services down</string>
     <string name="home_network">Network</string>
     <string name="shortcuts">Shortcuts</string>
+    <string name="map_site_open">Open in the map</string>
+    <string name="map_site_opened">Opened in the map</string>
     <string name="network_map">Network map</string>
     <string name="service_up">Up</string>
     <string name="service_down">Down</string>

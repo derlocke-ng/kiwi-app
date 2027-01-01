@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -619,7 +621,9 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                         maxLines = 1,
                     )
                 }
+                val (opened, opens, closes) = listOf(R.string.map_site_opened, R.string.map_site_open, R.string.close).map { stringResource(it) }
                 map.boxes.forEach { b ->
+                    val site = io.github.derlocke_ng.kiwi.core.Pages.siteIn(b.to)
                     val state = levelState(when (b.state) { "ok" -> "ok"; "warn", "unlock" -> "warn"; "bad", "down" -> "bad"; else -> "plain" })
                     val border = if (b.kind in setOf("linked", "partner")) linked else MaterialTheme.colorScheme.outlineVariant
                     Row(
@@ -629,7 +633,9 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .border(1.dp, border, RoundedCornerShape(10.dp))
-                            .clickable(enabled = b.to.isNotEmpty()) { onTo(b.to) }
+                            // a site opens in the map itself, and the opened one closes by its box: said to who does not see it
+                            .then(if (site == "") Modifier.semantics { stateDescription = opened } else Modifier)
+                            .clickable(enabled = b.to.isNotEmpty(), onClickLabel = when (site) { null -> null; "" -> closes; else -> opens }) { onTo(b.to) }
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
