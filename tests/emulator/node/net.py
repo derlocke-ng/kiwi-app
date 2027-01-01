@@ -213,6 +213,16 @@ def empty_disk(name):
     print("no such machine" if host is None else host.get("auto_data_disk"))
 
 
+def rows_of(path):
+    """A place's rows as the control node has them now, to compare with the phone."""
+    r = urllib.request.Request(B + path, headers={"Accept": "application/json", "Authorization": "Bearer " + token()})
+    with urllib.request.urlopen(r, context=X, timeout=60) as a:
+        place = json.loads(a.read())["place"]
+    for p in place["parts"]:
+        for r in p.get("rows") or []:
+            print("%s | %s | %s | %s" % (p.get("title"), r.get("title"), r.get("sub"), [x[0] for x in r.get("pills") or []]))
+
+
 def company():
     """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
     def change(fleet):
@@ -418,4 +428,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "rows_of": rows_of, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
