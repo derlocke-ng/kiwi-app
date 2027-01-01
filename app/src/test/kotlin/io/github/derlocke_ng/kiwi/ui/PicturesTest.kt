@@ -746,6 +746,19 @@ class PicturesTest {
         PlaceScreen("/hosts/papaya/logins", io.github.derlocke_ng.kiwi.Shown(value = place("hosts_papaya_logins_alone")), {}, noWays)
     }
 
+    /** A reset link for somebody's account (kiwi-server's backlog 834): the form, the link where the person could not be told, the line that person has. */
+    @Test
+    fun resetLink() = longList("reset-link", "/accounts/link/amara", "account_link")
+
+    @Test
+    fun resetLinkLine() = longList("reset-link-line", "/", "home_reset_link")
+
+    @Test
+    fun resetLinkUntold() = screen("reset-link-untold") {
+        val untold = "We could not tell the person."
+        ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("Reset link", "https://id.papaya.internal/ui/reset?token=made-up-made-up", "Give it to amara.", untold, untold), {})
+    }
+
     @Test
     fun placeLoginsPassword() = screen("place-logins-password") {
         ShownOnceDialog(io.github.derlocke_ng.kiwi.core.ShownOnce("papaya: Files (Nextcloud)", "made-up-Quince-7", "User name: admin", ""), {})

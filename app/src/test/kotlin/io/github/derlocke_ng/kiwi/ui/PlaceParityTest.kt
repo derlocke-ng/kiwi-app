@@ -62,6 +62,29 @@ class PlaceParityTest {
         assertTrue(fieldFits(url, "https://example.org/kiwi/modules"))
     }
 
+    /** A switch that starts on goes as 1, as one turned on by hand: sent as `true` it was read as off (Tell the person, kiwi-server's 834). */
+    @Test
+    fun aSwitchThatStartsOnIsSentAsOn() {
+        val p = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/account_link.json")!!.readText()) as JsonObject)
+        val sent = mutableListOf<List<Pair<String, String>>>()
+        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, _, _ -> }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
+        compose.onNodeWithText("Make link").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(listOf(listOf("tell" to "1")), sent.toList())
+    }
+
+    /** Turned off it is not sent, which the form's `choice` tells from a page that has no such switch. */
+    @Test
+    fun aSwitchTurnedOffIsLeftOut() {
+        val p = Places.of(Json.parseToJsonElement(javaClass.getResource("/places/account_link.json")!!.readText()) as JsonObject)
+        val sent = mutableListOf<List<Pair<String, String>>>()
+        compose.setContent { PlaceScreen("/accounts/link/amara", Shown(value = p), {}, PlaceWays({ _, _, _ -> }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})) }
+        compose.onNodeWithText("Tell the person").performClick()
+        compose.onNodeWithText("Make link").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(listOf(emptyList<Pair<String, String>>()), sent.toList())
+    }
+
     /** A form that takes a file has its button to open one. */
     @Test
     fun aFieldThatTakesAFileHasItsButton() {
