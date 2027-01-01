@@ -358,14 +358,20 @@ private fun ListSearch(p: JsonObject, hands: PlaceHands) {
     // (a table has it as its filter: Devices' own, or the one of a long list)
     val search = p.o("long")?.o("search") ?: p.o("filter")?.takeIf { it.s("go").isNotEmpty() } ?: return
     val name = search.s("name").ifEmpty { "q" }
-    var q by rememberSaveable(name) { mutableStateOf(search.s("q")) }
+    val says = search.s("q")
+    var q by remember(name) { mutableStateOf(says) }
+    // what was asked last: a list that comes searched for something else was looked at anew (its area opened again), and the field says so too
+    var asked by remember(name) { mutableStateOf(says) }
+    androidx.compose.runtime.LaunchedEffect(says) { if (says.trim() != asked.trim()) { q = says; asked = says } }
     val ask = {
         val others = search.o("keep").orEmpty().filterKeys { it != name }.map { (k, v) -> k to v.str() }
         val all = others + if (q.isBlank()) emptyList() else listOf(name to q.trim())
         val to = search.s("go") + if (all.isEmpty()) "" else "?" + all.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") }
-        if (q.trim() != search.s("q").trim()) hands.doIt(to, emptyList(), null)
+        if (q.trim() != says.trim()) { asked = q; hands.doIt(to, emptyList(), null) }
     }
-    androidx.compose.runtime.LaunchedEffect(q) { kotlinx.coroutines.delay(350); ask() }
+    // (after the pause by what the list is then, not by what it was as the typing began)
+    val now by androidx.compose.runtime.rememberUpdatedState(ask)
+    androidx.compose.runtime.LaunchedEffect(q) { kotlinx.coroutines.delay(350); now() }
     OutlinedTextField(
         q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 6.dp), singleLine = true,
         placeholder = { Text(search.s("label").ifEmpty { stringResource(R.string.search) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },

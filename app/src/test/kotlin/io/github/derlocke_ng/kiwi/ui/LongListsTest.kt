@@ -64,6 +64,20 @@ class LongListsTest {
     }
 
     @Test
+    fun `an area opened again shows every row, and its search is empty`() {
+        var shown by mutableStateOf(place("accounts_many_q"))
+        val asked = mutableListOf<String>()
+        compose.setContent { PlaceScreen("/accounts", Shown(value = shown), {}, ways({ _, looks -> asked += looks })) }
+        compose.onNode(hasSetTextAction() and hasText("07")).assertExists()
+        shown = place("accounts_many")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction() and hasText("07")).assertDoesNotExist()
+        // (the screen says once how it looks at its lists: as they come)
+        assertEquals(listOf(""), asked)
+    }
+
+    @Test
     fun `what was switched before a search is saved with the rest`() {
         var shown by mutableStateOf(place("access_many"))
         var sent = emptyList<Pair<String, String>>()
