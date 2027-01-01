@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -620,6 +622,23 @@ internal fun MapView(map: NetworkMap, onTo: (String) -> Unit) {
                         color = if (z.partner.isNotEmpty()) linked else label,
                         maxLines = 1,
                     )
+                }
+                // ten machines of a site stand above the box that was tapped, out of sight: to the site's head, and back to its box as it closes
+                val open = map.boxes.firstOrNull { io.github.derlocke_ng.kiwi.core.Pages.siteIn(it.to) == "" }?.title
+                var before by remember { mutableStateOf(open) }
+                val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                val head = open?.let { o -> (map.zones.firstOrNull { it.label.startsWith(o) } ?: map.zones.firstOrNull { it.partner.isEmpty() && it.label != "Sites" })?.let { Triple(it.x, it.y - 10f, 60f) } }
+                val last = before?.let { o -> map.boxes.firstOrNull { it.title == o }?.let { Triple(it.x, it.y, it.h) } }
+                (head ?: last)?.let { (x, y, h) ->
+                    Spacer(Modifier.offset(scale * x, scale * y).size(scale * 60f, scale * h).bringIntoViewRequester(bring))
+                }
+                androidx.compose.runtime.LaunchedEffect(open) {
+                    if (open != before) {
+                        // (the map's new height counts from the next frame on)
+                        androidx.compose.runtime.withFrameNanos { }
+                        bring.bringIntoView()
+                        before = open
+                    }
                 }
                 val (opened, opens, closes) = listOf(R.string.map_site_opened, R.string.map_site_open, R.string.close).map { stringResource(it) }
                 map.boxes.forEach { b ->

@@ -1,8 +1,13 @@
 package io.github.derlocke_ng.kiwi.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasStateDescription
@@ -12,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.Places
 import kotlinx.serialization.json.Json
@@ -136,5 +142,27 @@ class LongListsTest {
         compose.setContent { MapView(map) { to += it } }
         compose.onNode(hasStateDescription("Opened in the map")).performClick()
         assertEquals(listOf<String?>(""), to.map { io.github.derlocke_ng.kiwi.core.Pages.siteIn(it) })
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h600dp-420dpi")
+    fun `a site opened from the foot of the map is brought into sight`() {
+        fun map(name: String) = io.github.derlocke_ng.kiwi.core.Pages.homeOf(javaClass.getResource("/pages/$name.json")!!.readText()).map!!
+        var shown by mutableStateOf(map("map_sites"))
+        compose.setContent {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
+                Spacer(androidx.compose.ui.Modifier.height(900.dp))
+                MapView(shown) {}
+                Spacer(androidx.compose.ui.Modifier.height(900.dp))
+            }
+        }
+        compose.onNodeWithText("Site7").performScrollTo()
+        compose.onNodeWithText("Site7").assertIsDisplayed()
+        shown = map("map_site")
+        compose.waitForIdle()
+        compose.onNodeWithText("Site1 · over the Internet").assertIsDisplayed()
+        shown = map("map_sites")
+        compose.waitForIdle()
+        compose.onNodeWithText("Site1").assertIsDisplayed()
     }
 }
