@@ -93,7 +93,10 @@ fun AddMachineScreen(
         if (wayName.isEmpty()) form.value?.kinds?.firstOrNull { it.kind == kind }?.ways?.singleOrNull()?.let { wayName = it.way }
     }
     BackHandler(enabled = kind.isNotEmpty() && added == null) { if (wayName.isNotEmpty()) wayName = "" else kind = "" }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // each step begins at its top: what was added stood above the screen where the form had been scrolled down to its button (1 Jan 2027)
+    val scroll = rememberScrollState()
+    LaunchedEffect(kind, wayName, added?.name, failed) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.add_machine))
         if (added != null) {
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
