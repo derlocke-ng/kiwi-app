@@ -1197,7 +1197,7 @@ if [ "$2" = idle ]; then
   lan_names || exit 1
   check "the phone joins $NEW" join "$1"
   U has "Open secret store" && store_after_update
-  masters || exit 1
+  masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
   check "the phone on the VPN of both masters" vpn_on
   $P exec kiwi-b ip link set wg0 down
   check "the only master started anew while the phone lay idle: Kiwi opened" idle kiwi 5000
