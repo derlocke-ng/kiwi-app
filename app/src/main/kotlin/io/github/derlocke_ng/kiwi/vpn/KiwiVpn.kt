@@ -527,12 +527,15 @@ class KiwiVpn(
 
     /** The phone is in use again: the master is asked at once whether it still knows the phone ([watch]). */
     fun used() {
-        if (up) woken.trySend(Unit)
+        if (!up) return
+        anewAt = null
+        woken.trySend(Unit)
     }
 
     private val woken = Channel<Unit>(Channel.CONFLATED)
 
-    /** When the handshake was last made anew (uptime); null: not yet. */
+    /** When the handshake was last made anew (uptime); null: not since the phone was taken up. */
+    @Volatile
     private var anewAt: Long? = null
 
     fun switch(on: Boolean) {

@@ -383,21 +383,30 @@ home_again() {
   until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after coming home"
 }
+# the master that carries the phone's traffic now, by what came in with a few big pings to the machine behind both
+carries() {
+  local m; for m in a b; do $P exec kiwi-$m wg show wg0 transfer | awk '{s += $2} END {print s + 0}' > "$W/before.$m"; done
+  adb shell "ping -c 4 -i 0.3 -s 1000 -W 2 10.162.0.9" >/dev/null
+  for m in a b; do [ $(($($P exec kiwi-$m wg show wg0 transfer | awk '{s += $2} END {print s + 0}') - $(cat "$W/before.$m"))) -gt 3000 ] && { echo $m; return; }; done; echo a
+}
 # idle KIND MOST: six times the phone lies idle while the first master starts anew (its sessions are gone, as after a reboot), then Kiwi is
 # opened and something asks that master at the same moment: how long until it is answered. WireGuard alone asks for a new handshake after 15 s.
+# (Kiwi makes one after about 2.5 s; a TCP connection knocks again after 1, 2, 3, 4, 5, 7, 11 and 19 s, so 5.2 s is the next time it is heard)
 idle() {
-  local i age ms all=""
+  local i age ms all="" m=a at=10.162.0.1 port=53 t0
+  # (with two, the one it goes through, and a machine behind both: the other master carries on)
+  [ "$1" = two ] && { at=10.162.0.9; port=7200; $P exec -d kiwi-far sh -c "while :; do nc -l -p 7200 >/dev/null; done"; }
   for i in 1 2 3 4 5 6; do
     # a session that is young: an old one is renewed by the first word anyway
-    local b=$SECONDS; until through && age=$(($(date +%s) - $($P exec kiwi-a wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1))) && [ "$age" -lt 70 ]; do
+    local b=$SECONDS; until through && { [ "$1" != two ] || m=$(carries); } && age=$(($(date +%s) - $($P exec kiwi-$m wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1))) && [ "$age" -lt 70 ]; do
       [ $((SECONDS - b)) -gt 200 ] && { say "HARNESS no young session with the first master"; return 1; }; sleep 5; done
     adb shell input keyevent 3; sleep 1; adb shell input keyevent 223; sleep 12
-    $P exec kiwi-a sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR"; sleep 2
-    adb shell input keyevent 224; adb shell input keyevent 82
+    $P exec kiwi-$m sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR"; sleep 2
+    t0=$(date +%s); adb shell input keyevent 224; adb shell input keyevent 82
     [ "$1" = other ] || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 &
     # (by the phone's uptime: its clock is set right, back by some seconds, in the moment it wakes)
-    ms=$(adb shell 'read a x < /proc/uptime; nc -w 45 -z 10.162.0.1 53; r=$?; read b x < /proc/uptime; echo $r $a $b' | tr -d '\r' | awk '{printf "%d %d", $1, ($3 - $2) * 1000}'); wait $!
-    say "      $1 $i: a session of $((age + 15)) s, answered ${ms#* } ms after the first word (nc ${ms%% *})"; all="$all ${ms#* }"; [ "${ms%% *}" = 0 ] || all="$all 45000"
+    ms=$(adb shell 'read a x < /proc/uptime; nc -w 45 -z '$at $port'; r=$?; read b x < /proc/uptime; echo $r $a $b' | tr -d '\r' | awk '{printf "%d %d", $1, ($3 - $2) * 1000}'); wait $!
+    say "      $1 $i: a session of $((age + 15)) s, answered ${ms#* } ms after the first word (nc ${ms%% *}), master $m shook hands $(($($P exec kiwi-$m wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1) - t0)) s after the screen came on"; all="$all ${ms#* }"; [ "${ms%% *}" = 0 ] || all="$all 45000"
     sleep 3
   done
   say "      $1, sorted:$(echo $all | tr ' ' '\n' | sort -n | tr '\n' ' ')ms"
@@ -1201,10 +1210,10 @@ if [ "$2" = idle ]; then
   masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
   check "the phone on the VPN of both masters" vpn_on
   $P exec kiwi-b ip link set wg0 down
-  check "the only master started anew while the phone lay idle: Kiwi opened" idle kiwi 5000
-  check "the same, and another app asks while Kiwi stays away" idle other 5000
+  check "the only master started anew while the phone lay idle: Kiwi opened" idle kiwi 6000
+  check "the same, and another app asks while Kiwi stays away" idle other 6000
   $P exec kiwi-b ip link set wg0 up
-  check "one of two masters started anew while the phone lay idle" idle two 5000
+  check "one of two masters started anew while the phone lay idle" idle two 6000
   ended
 fi
 if [ "$2" = restore ]; then
