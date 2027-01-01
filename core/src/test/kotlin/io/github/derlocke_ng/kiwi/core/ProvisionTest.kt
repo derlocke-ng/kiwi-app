@@ -25,7 +25,8 @@ class ProvisionTest {
               {"name": "name", "label": "Name", "type": "text", "required": true, "default": "", "suggestions": ["sorbet", "lychee"]},
               {"name": "preset", "label": "What it does", "type": "choice", "choices": [{"value": "cloud", "label": "Files and photos"}, "minimal"], "default": "cloud"},
               {"name": "modules", "label": "Apps", "type": "apps", "default": ["cloud"]},
-              {"name": "plain", "label": "Not encrypted", "type": "check", "advanced": true, "info": "Only without a TPM."}]}]},
+              {"name": "plain", "label": "Not encrypted", "type": "check", "advanced": true, "info": "Only without a TPM."},
+              {"name": "auto_data_disk", "label": "Use empty disk", "type": "check", "help": "", "default": true, "info": "On the largest empty internal disk."}]}]},
           {"kind": "rented", "title": "A rented server", "text": "", "ways": [{"way": "netcup", "title": "At netcup", "fields": [{"name": "hoster", "type": "sign-in"}, {"name": "provider_server", "type": "server"}]}]},
           {"title": "nameless"}],
          "providers": [{"provider": "netcup", "name": "netcup", "login_kept": false}],
@@ -104,7 +105,7 @@ class ProvisionTest {
             val read = Provision.form(api)
             assertEquals(listOf("home", "rented"), read.kinds.map { it.kind })
             val fields = read.kinds[0].ways[0].fields
-            assertEquals(listOf("name", "preset", "modules", "plain"), fields.map { it.name })
+            assertEquals(listOf("name", "preset", "modules", "plain", "auto_data_disk"), fields.map { it.name })
             assertEquals(listOf("cloud", "minimal"), fields[1].choices.map { it.value })
             assertEquals("cloud", fields[2].default)
             // the picker's apps, from the form's own list where the field names none
@@ -115,7 +116,9 @@ class ProvisionTest {
             assertEquals(listOf("cloud"), read.apps.ticked(null, "cloud"))
             assertEquals(listOf("paperless"), read.apps.ticked("paperless", "cloud"))
             assertTrue(fields[3].advanced)
-            assertEquals("Only without a TPM.", fields[3].help)
+            // what a switch's ⓘ says is no paragraph under it
+            assertEquals("" to "Only without a TPM.", fields[3].help to fields[3].info)
+            assertEquals("true", fields[4].default)
             assertEquals(listOf("sorbet", "lychee"), fields[0].suggestions)
             assertEquals(Hoster("netcup", "netcup", false), read.providers[0])
 

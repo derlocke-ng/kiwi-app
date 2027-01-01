@@ -1,0 +1,138 @@
+{
+ "place": {
+  "key": "account-offboard",
+  "back": {
+   "to": "/accounts",
+   "label": "Accounts"
+  },
+  "sub": "Amara",
+  "title": "Offboarding amara",
+  "parts": [
+   {
+    "kind": "group",
+    "title": "Access",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "pills": [
+       [
+        "under way",
+        "dim"
+       ]
+      ],
+      "buttons": [],
+      "menu": [],
+      "info": "",
+      "title": "Account",
+      "sub": "Kiwi will retry the sign-outs below."
+     },
+     {
+      "info": "Kiwi will retry on papaya.",
+      "title": "Nextcloud",
+      "sub": "Close the public links."
+     },
+     {
+      "info": "Kiwi will retry on quince.",
+      "title": "Paperless",
+      "sub": "Check who uses this shared login."
+     },
+     {
+      "pills": [
+       [
+        "done",
+        "ok"
+       ]
+      ],
+      "buttons": [],
+      "menu": [],
+      "info": "",
+      "title": "amara-phone",
+      "sub": "Controller: removed"
+     },
+     {
+      "pills": [
+       [
+        "done",
+        "ok"
+       ]
+      ],
+      "buttons": [],
+      "menu": [],
+      "info": "",
+      "title": "amara-tablet",
+      "sub": "VPN device: removed"
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "Who takes over?",
+    "desc": "",
+    "info": "Their access in the apps ended first. Nothing is deleted: what is not handed over stays with the disabled user.",
+    "link": "",
+    "rows": [
+     {
+      "pills": [
+       [
+        "waiting",
+        "dim"
+       ]
+      ],
+      "buttons": [],
+      "menu": [
+       {
+        "label": "Skip",
+        "line": "It stays with the disabled user",
+        "do": "offboard-skip:amara:over:nextcloud@papaya"
+       }
+      ],
+      "info": "",
+      "title": "Nextcloud",
+      "sub": ""
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "title": "By hand",
+    "desc": "",
+    "info": "",
+    "link": "",
+    "rows": [
+     {
+      "lines": 0,
+      "pills": [],
+      "buttons": [
+       {
+        "label": "Done",
+        "do": "offboard-done:amara:end:papaya/vault",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "info": "The master password still works on papaya. Set an admin token if the page is off.",
+      "title": "Vaultwarden",
+      "sub": "Disable the user on the admin page."
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/accounts/offboard/amara",
+ "acts": {
+  "offboard-skip:amara:over:nextcloud@papaya": {
+   "post": "/accounts/offboard/step",
+   "fields": {},
+   "type": "form"
+  },
+  "offboard-done:amara:end:papaya/vault": {
+   "post": "/accounts/offboard/step",
+   "fields": {},
+   "type": "form"
+  }
+ }
+}
