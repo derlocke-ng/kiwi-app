@@ -688,7 +688,7 @@ asks_in() {
   U tap "Kiwi's password"; sleep 1; adb shell input swipe 540 1450 540 750 300; sleep 1
   U edit -1 "$LOCK"; adb shell input keyevent 4; sleep 1; typed -1 "$LOCK" || return 1; adb shell input keyevent 4; sleep 1
   reach "Log in with account" -1; sleep 6; gives_login || return 1; sleep 2; U shot factor-add
-  say "      the page: $(U page | tr '\n' ' ' | cut -c1-200)"; U tap Add -1; sleep 3
+  say "      the page: $(U page | tr '\n' ' ' | cut -c1-200)"; U press Add; sleep 3
 }
 waiting() { net ask GET /api/controllers/waiting | sed '1s/^[0-9]* //' | python3 -c 'import json,sys; print(" ".join(x["name"] + " " + x["fingerprint"] for x in json.load(sys.stdin)["waiting"]))'; }
 waits_first() {
