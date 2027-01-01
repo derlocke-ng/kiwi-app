@@ -453,6 +453,22 @@ gone_long() {
   say "      carries $((SECONDS - b)) s after they are back; before: $h; now: $(holds); the interface $t, then $(tun)"
   [ $(($(starts) - n)) -le 6 ] && [ "$(tun)" = "$t" ]
 }
+# a node added in Kiwi (+ → Machine): its name, and Use empty disk as it stands, or turned off
+adds_node() {
+  U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; reach Machine; until_seen "Server at a site" 30 || return 1; U tap "Server at a site"; sleep 1; U tap "USB stick made here"; sleep 2
+  reach_seen "Use empty disk" || { say "      no Use empty disk in the form"; return 1; }
+  U shot "add-$1"; [ -z "$2" ] || { U tap "Use empty disk"; sleep 1; U shot "add-$1-off"; }
+  typed -1 "$1" || return 1; adb shell input keyevent 4; sleep 1; reach Add -1; sleep 8; U shot "add-$1-made"
+  local now; now=$(net empty_disk "$1"); say "      $1: auto_data_disk $now"; [ "$now" = "${3:-True}" ]
+}
+# ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
+offboards() {
+  menu Accounts; until_seen ben 40 || return 1; reach ben; sleep 4; U shot offboard-person
+  U has "Offboard…" || U tap "[More]" -1; sleep 1; U tap "Offboard…"; until_seen "Who takes over?" 40 || until_seen Access 5 || return 1; U shot offboard-form; U ls >> "$W/areas.txt"
+  reach "Offboard ben" -1; sleep 2; U shot offboard-ask; U tap Offboard -1
+  until_seen "Kiwi will retry" 90 || { net ask GET /accounts/offboard/ben | cut -c1-1500; return 1; }; U shot offboard-due; U has "on papaya" || return 1
+  accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
+}
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
 # public port closed again
 away_chosen() {
@@ -702,6 +718,8 @@ at_once() {
   net ask DELETE "/api/controllers/$JOINED" | head -1 | grep -q ^200 || return 1; adb uninstall $PKG >/dev/null; echo "$2" > "$W/io/idm/later"
   asks_in "$1" || return 1; until_seen Overview 40 || { U shot factor-late; say "      waits: $(waiting)"; cut -c1-420 "$W/io/idm/looked"; return 1; }; U shot factor-at-once; joined && [ -z "$(waiting)" ]
 }
+
+in_by_login() { asks_in "$1" && until_seen Overview 40; }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
 adds() {
@@ -1301,6 +1319,21 @@ if [ "$2" = away-from-home ]; then
   check "a laptop away from home: On demand, chosen under its Tang server" away_chosen
   check "for 8 hours, on the laptop's own page" away_hours
   check "the public port closed again" away_closed
+  ended
+fi
+if [ "$2" = new-machine ]; then
+  lan_names && node $NEW && net login >/dev/null || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a node added in Kiwi uses an empty disk" adds_node sorbet
+  check "one added with the switch turned off does not" adds_node lychee off None
+  ended
+fi
+if [ "$2" = offboard ]; then
+  lan_names && node $NEW && net login >/dev/null && net signs_in && real_accounts && accounts_sh create ben > "$W/io/idm/ben.made" || exit 1
+  adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
+  echo 86460 > "$W/io/idm/later"
+  check "mira's phone joins by her login" in_by_login "$1"
+  check "ben leaves, and a sign-out nobody answered stays due" offboards
   ended
 fi
 if [ "$2" = restore ]; then

@@ -193,6 +193,25 @@ def away_of(name):
     print(row["choice"]["value"], dict(row["choice"]["options"])[row["choice"]["value"]])
 
 
+def signs_in():
+    """papaya runs Nextcloud, which signs people in with the network's accounts, as far as the control node's own file says. Nobody answers there: what ends for
+    somebody who leaves stays due."""
+    def change(fleet):
+        host = fleet["hosts"]["papaya"]
+        part = host[host["role"]]
+        part["modules"] = list(dict.fromkeys((part.get("modules") or []) + ["cloud"]))
+    written(change)
+    os.makedirs("/fleet/secrets/accounts", mode=0o700, exist_ok=True)
+    with open("/fleet/secrets/accounts/papaya-cloud.json", "w") as f:
+        json.dump({"client": "papaya-cloud", "secret": "made-up", "url": "https://id.papaya.home"}, f)
+
+
+def empty_disk(name):
+    """Whether this machine was added with Use empty disk."""
+    import yaml
+    print(yaml.safe_load(open("/fleet/fleet.yaml"))["hosts"].get(name, {}).get("auto_data_disk"))
+
+
 def company():
     """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
     def change(fleet):
@@ -398,4 +417,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
