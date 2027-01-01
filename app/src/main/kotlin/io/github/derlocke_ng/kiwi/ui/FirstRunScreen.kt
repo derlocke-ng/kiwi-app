@@ -114,7 +114,7 @@ internal fun CodeField(code: String, wrong: String?, enabled: Boolean, what: Int
     KeepOutOfScreenshots()
     OutlinedTextField(
         value = code,
-        onValueChange = { onCode(it.trim()) },
+        onValueChange = { onCode(it.trimStart()) },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.first_code)) },
         supportingText = { Text(wrong ?: stringResource(what)) },
