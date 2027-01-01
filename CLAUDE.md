@@ -206,6 +206,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   `GET /api/hosts/{name}/logins` for its logins and passwords (2.194.0 and newer; an older
   control node answers that only to the page's login, and the app says it is older than it).
 
+  Every job has its words (`actionLabel`, `JobWordsTest` holds kiwi-server's list; 36 showed a raw name as their title until 1 Jan 2027).
   Actions run as jobs on the control node (`POST /api/jobs`, `GET /api/jobs/{id}` and its
   `/log`, `Jobs` in `core`; kiwi-server 648: each machine's part (`summary`), why it stopped with Retry and
   Skip (`POST /run`), Stop while it runs (`POST /api/jobs/{id}/stop`, kiwi-server 676), the log only as chosen: errors, changes or all; a count while the control node restarts): Apply, Preview, Check now and Reboot on a machine's page, Update
