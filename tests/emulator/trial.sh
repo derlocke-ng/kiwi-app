@@ -519,15 +519,28 @@ up() { local i; for i in 1 2 3 4 5 6; do adb shell input swipe 540 600 540 1900 
 # down a long page, until it is there (reach gives up after six screens)
 down_to() { local i; for i in $(seq 40); do U has "$1" && return; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done; return 1; }
 whole() { reach "$1"; sleep 1; reach "All of it"; sleep 1; U tap "$1"; sleep 1; }
+# what is typed into the last form of the page stands above its bar and the keyboard; left without Save it is not kept
+at_foot() {
+  # (the emulator has keys of its own, so its keyboard stays away unless it is asked for, and that a while before)
+  adb shell settings put secure show_ime_with_hard_keyboard 1
+  menu "Access rules"; until_seen crew 60; sleep 2; ! U is Save || return 1
+  local i; for i in $(seq 40); do U is Name && break; adb shell input swipe 540 1700 540 700 250; sleep 0.7; done
+  U tap Name; sleep 3; adb shell input text testers; sleep 2; U shot foot-typed
+  local at; at=$(U ls | sed -nE "s/^\([0-9]+, ([0-9]+)\) .*'(testers|Save)'.*/\2 \1/p" | sort -u | tr '\n' ' '); say "      typed and Save at: $at, the keyboard $(adb shell dumpsys input_method | grep -oE 'mInputShown=[a-z]+' | head -1)"
+  python3 -c 'import sys; a = sys.argv[1].split(); d = dict(zip(a[::2], map(int, a[1::2]))); sys.exit(not ("testers" in d and "Save" in d and d["testers"] < d["Save"]))' "$at" || return 1
+  adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0; U tap "[Back]"; sleep 3
+  U tap Overview -1; sleep 2; menu "Access rules"; until_seen crew 60; sleep 2; ! U has changed
+}
 rules_kept() {
   local was now; was=$(net opens crew) || return 1
-  menu "Access rules"; until_seen crew 60; sleep 2
+  # (from another area: on Access rules itself the menu has its title twice)
+  U tap Overview -1; sleep 2; menu "Access rules"; until_seen crew 60; sleep 2
   # (six groups by now, each folded)
   U tap crew; sleep 2; down_to "Search crew" && U shot long-access || return 1
   whole m02; up; down_to "Search crew"; looks_for "Search crew" m5; gone_from m01 30; U shot long-access-searched; ! U has m02 && down_to m57 || return 1
   whole m57; U shot long-access-two
-  # (under the onion services, and those are 50 rows too)
-  down_to Save; U tap Save; sleep 6; U shot long-access-saved
+  # (at the foot since the first switch, over 50 rows of onion services)
+  U tap Save; sleep 6; U shot long-access-saved
   now=$(net opens crew) || return 1
   [ "$now" != "$was" ] && python3 - "$was" "$now" <<'PY' || { say "      before: $was"; say "      after:  $now"; return 1; }
 import sys
@@ -1082,6 +1095,7 @@ if [ "$2" = long-lists ]; then
   takes
   # (60 machines that are off: the daily backup goes through them about now, and a join waits behind it)
   check "the phone joins $NEW" join "$1" "" 240; [ $bad = 0 ] || front_says; takes
+  check "a form's Save stands at the foot, and covers nothing that is typed" at_foot
   check "Access rules: switched, searched, switched again, and saved without a loss" rules_kept
   check "a service of 120 is found" services_found
   check "the machines beyond the first 50" fifty_more
