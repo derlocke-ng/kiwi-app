@@ -76,6 +76,10 @@ internal fun PlaceScreen(
     above: @Composable () -> Unit = {},
     /** Another tab of the same place (a machine's Services): shown here; null: opened as [PlaceWays.replace] does. */
     onTab: ((String) -> Unit)? = null,
+    /** A folder of a backup, on the screen that opens one. */
+    files: @Composable (part: kotlinx.serialization.json.JsonObject) -> Unit = {},
+    /** Check now in the ⋮: not where there is nothing to check (what lies in a backup). */
+    check: Boolean = true,
 ) {
     LaunchedEffect(path) { onRead() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -191,6 +195,7 @@ internal fun PlaceScreen(
         busy = ways.busy,
         typing = { typing += it },
         pick = { doing, value -> doWith(doing, emptyList(), null, value) },
+        files = files,
         leads = { go -> go.startsWith("/") || acts?.get(go) is io.github.derlocke_ng.kiwi.core.Act.Open },
     )
     // its title, line and buttons in the app's one header bar; Check now in its ⋮ and by a pull
@@ -198,7 +203,7 @@ internal fun PlaceScreen(
     ScreenBar(place?.s("title").orEmpty(), place?.s("sub").orEmpty()) {
         actions()
         val checkNow = kotlinx.serialization.json.JsonObject(mapOf("label" to kotlinx.serialization.json.JsonPrimitive(checkLabel), "do" to kotlinx.serialization.json.JsonPrimitive("kiwi:check")))
-        AdwMenu(listOf(checkNow) + place?.objs("menu").orEmpty(), hands.copy(doIt = { doing, typed, ask -> if (doing == "kiwi:check") (onCheckNow ?: onRead)() else hands.doIt(doing, typed, ask) }, has = { it == "kiwi:check" || hands.has(it) }), stringResource(R.string.more))
+        AdwMenu((if (check) listOf(checkNow) else emptyList()) + place?.objs("menu").orEmpty(), hands.copy(doIt = { doing, typed, ask -> if (doing == "kiwi:check") (onCheckNow ?: onRead)() else hands.doIt(doing, typed, ask) }, has = { it == "kiwi:check" || hands.has(it) }), stringResource(R.string.more))
     }
     PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onCheckNow ?: onRead, modifier = Modifier.fillMaxSize()) {
         val scroll = rememberScrollState()

@@ -1929,6 +1929,14 @@ fun AddMenu(onAdd: (what: String) -> Unit) {
 }
 
 /** A size in bytes, in short words: MB or GB. */
+/** The size of a file of any size, as the control page's own list has it: 840 kB, 3.7 MB, 61 GB. */
+internal fun fileSize(bytes: Long): String {
+    var n = bytes.toDouble()
+    val units = ArrayDeque(listOf("B", "kB", "MB", "GB", "TB"))
+    while (n >= 999.5 && units.size > 1) { n /= 1000; units.removeFirst() }
+    return (if (n < 9.95 && units.first() !in setOf("B", "kB")) "%.1f" else "%.0f").format(java.util.Locale.ROOT, n) + " " + units.first()
+}
+
 internal fun sizeWords(bytes: Long): String =
     if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "%d MB".format(bytes / 1_000_000)
 

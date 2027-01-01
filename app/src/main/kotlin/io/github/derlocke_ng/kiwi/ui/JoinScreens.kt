@@ -123,6 +123,8 @@ fun Problem.text(): Int = when (this) {
     Problem.MasterOtherKey -> R.string.problem_master_other_key
     Problem.MasterNotLetIn -> R.string.problem_master_not_let_in
     Problem.NotSaved -> R.string.problem_not_saved
+    Problem.NoRoom -> R.string.problem_no_room
+    Problem.BrokeOff -> R.string.problem_broke_off
     Problem.Unexpected -> R.string.problem_unexpected
     Problem.KeyLost -> R.string.problem_key_lost
     Problem.KeptUnread -> R.string.problem_kept_unread

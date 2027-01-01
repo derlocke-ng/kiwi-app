@@ -1,0 +1,110 @@
+{
+ "place": {
+  "key": "backup-apps",
+  "title": "papaya",
+  "sub": "Backups",
+  "back": {
+   "to": "/backups",
+   "label": "Backups"
+  },
+  "parts": [
+   {
+    "key": "apps",
+    "kind": "group",
+    "title": "Apps",
+    "desc": "Last backup 26 Jun 2026, 05:18, on lychee",
+    "info": "Files open on the backup server, also when the machine is off. Each folder opened and each download is a line in Activity.",
+    "link": "",
+    "rows": [
+     {
+      "buttons": [
+       {
+        "label": "Open files…",
+        "do": "backup-files:cloud:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       },
+       {
+        "label": "Restore…",
+        "do": "snapshots:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "cloud",
+      "sub": "31 backups since 27 May 2026 · 61 GB"
+     },
+     {
+      "buttons": [
+       {
+        "label": "Restore…",
+        "do": "snapshots:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "git",
+      "sub": "31 backups since 27 May 2026 · 1.8 GB"
+     },
+     {
+      "buttons": [
+       {
+        "label": "Restore…",
+        "do": "snapshots:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "immich",
+      "sub": "31 backups since 27 May 2026 · 96 GB"
+     },
+     {
+      "buttons": [
+       {
+        "label": "Restore…",
+        "do": "snapshots:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "paperless",
+      "sub": "31 backups since 27 May 2026 · 4.1 GB"
+     },
+     {
+      "buttons": [
+       {
+        "label": "Restore…",
+        "do": "snapshots:papaya",
+        "style": "",
+        "ask": null,
+        "icon": ""
+       }
+      ],
+      "title": "vault",
+      "sub": "31 backups since 27 May 2026 · 12 MB"
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "backup-files:cloud:papaya": {
+   "post": "/api/machines/papaya/backups/ls",
+   "fields": {
+    "q": "{\"app\": \"cloud\"}"
+   },
+   "type": "form"
+  },
+  "snapshots:papaya": {
+   "href": "/backups/papaya",
+   "type": "page"
+  }
+ }
+}

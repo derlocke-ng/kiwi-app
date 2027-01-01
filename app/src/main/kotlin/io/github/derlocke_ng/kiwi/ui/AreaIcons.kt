@@ -38,6 +38,11 @@ object AreaIcons {
         "menu" to listOf("M4 7h16M4 12h16M4 17h16" to 2f),
         "refresh" to listOf("M19.5 12a7.5 7.5 0 1 1-2.2-5.3" to 1.8f, "M19.5 4.5v4h-4" to 1.8f),
         "go" to listOf("M9 5l7 7-7 7" to 1.8f),
+        // what lies in a folder of a backup, as the page draws it (uihtml.py, FILE_ICONS)
+        "folder" to listOf("M3 6.5h6l2 2.2h10v10H3z" to 1.8f),
+        "image" to listOf("M5,4.5h14a1.5,1.5 0 0 1 1.5,1.5v12a1.5,1.5 0 0 1 -1.5,1.5h-14a1.5,1.5 0 0 1 -1.5,-1.5v-12a1.5,1.5 0 0 1 1.5,-1.5z" to 1.8f, "M7.1,9.4a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0" to 1.8f, "M4 17l5-4.6 3.4 3 3.2-3.6 5 5" to 1.8f),
+        "video" to listOf("M5,5h14a1.5,1.5 0 0 1 1.5,1.5v11a1.5,1.5 0 0 1 -1.5,1.5h-14a1.5,1.5 0 0 1 -1.5,-1.5v-11a1.5,1.5 0 0 1 1.5,-1.5z" to 1.8f, "M10 9.3v5.4l4.6-2.7z" to 1.8f),
+        "doc" to listOf("M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6" to 1.8f),
         "out" to listOf("M14 4h6v6" to 1.8f, "M20 4l-9 9" to 1.8f, "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" to 1.8f),
     )
 

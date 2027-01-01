@@ -654,9 +654,15 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }
                 },
                 send = { here, act, typed, then ->
+                    // a machine's backup opened: a screen of its own, which goes from folder to folder
+                    val backup = io.github.derlocke_ng.kiwi.core.OpenBackup.askOf(act)
                     // Erase everywhere: the page's list with its ticks is no place, Kiwi's own screen shows it
                     val erased = (act.fields + typed).lastOrNull { it.first == "name" }?.second?.trim()?.lowercase()
-                    if (act.path == "/accounts/erase/list" && erased != null && Regex("[a-z0-9_-]{2,32}").matches(erased)) {
+                    if (backup != null) {
+                        model.leaveBackup()
+                        model.openBackup(backup, deeper = true)
+                        navController.navigate("backup") { launchSingleTop = true }
+                    } else if (act.path == "/accounts/erase/list" && erased != null && Regex("[a-z0-9_-]{2,32}").matches(erased)) {
                         navController.navigate("${Destination.More.route}/accounts/erase/$erased")
                     } else {
                         model.placeSend(here, act, typed, then)
@@ -1249,6 +1255,37 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                     }, above = {
                         model.mediaFetch?.takeIf { mediaOf != null && it.name == model.mediaKey(mediaOf, false) }?.let { MediaFetchLine(it, model::stopMediaFetch) }
                     })
+                }
+                // (no argument says which: its question names a person's folders, and a route is written down for a Kiwi that ends)
+                composable("backup") {
+                    val look = model.backup
+                    val leave = { navController.popBackStack(); model.leaveBackup() }
+                    BackHandler { if (!model.backInBackup()) leave() }
+                    // Kiwi was ended meanwhile, or the first look was cancelled: nothing to show
+                    LaunchedEffect(look) { if (look.folders.isEmpty() && !look.asking && look.problem == null && navController.currentDestination?.route == "backup") navController.popBackStack() }
+                    // before Android 10 no app may write into Downloads: the person says where
+                    var chosen by remember { mutableStateOf<((android.net.Uri) -> Unit)?>(null) }
+                    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { to ->
+                        val what = chosen
+                        chosen = null
+                        if (to != null && what != null) what(to)
+                        // (Kiwi was ended while the person chose: the empty file goes again)
+                        else if (to != null) runCatching { android.provider.DocumentsContract.deleteDocument(browser.contentResolver, to) }
+                    }
+                    model.muchOfBackup?.let { MuchDialog(it, model::muchOfBackupSaid) }
+                    BackupScreen(
+                        look,
+                        BackupWays(
+                            open = model::openBackup,
+                            cancel = model::cancelBackup,
+                            tick = model::tickInBackup,
+                            download = { path, q, label, sized ->
+                                if (android.os.Build.VERSION.SDK_INT >= 29) model.fetchFromBackup(path, q, label, sized = sized)
+                                else { chosen = { to -> model.fetchFromBackup(path, q, label, to, sized) }; runCatching { saveAs.launch(label) } }
+                            },
+                        ),
+                        placeWays, fetching = model.mediaFetch?.state == "running",
+                    )
                 }
                 composable("job/{id}") { entry ->
                     val context = LocalContext.current

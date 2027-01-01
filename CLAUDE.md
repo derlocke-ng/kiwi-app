@@ -343,6 +343,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`TopBar`): the kiwi (the menu) or back, the shown screen's title and line and its buttons (`ScreenBar`; a screen of
   Kiwi's own says its title with `Title`, which stands large on the page only where there is no bar):
   search, +, ⋮ with Check now; no bar of a place's own under it.
+- **A backup opened** (kiwi-server 2.457, backlog 604; `OpenBackup` in core, `BackupScreen`): Backups → Open backup → an app's files, folder by folder, also with the
+  machine gone; ticked ones come into Downloads, one as it is, more as one ZIP. Offered only to who says `files` in `X-Kiwi-Can`. Its folders' names stay in memory (`BackupLook`:
+  the route says none, the lock forgets them), a file is written where the person wants it and nowhere else, and one that broke off is deleted. Never through `saveFile`, which uses the cache.
 - **The network's name** (kiwi-server 2.454, `network` and `node` in `GET /api/control/where`, `Controller.where`): Overview's title and the menu's
   heading, the control node's name under it; no name, as before. Only while logged in, never on the lock screen, kept nowhere.
 - **Home, Machines and Services are the control page's on a phone** (the owner, 12 Dec 2026: "can

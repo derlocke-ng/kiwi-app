@@ -835,6 +835,8 @@
     <string name="problem_wrong_password">That is not the password.</string>
     <string name="problem_locked">Unlock Kiwi to go on.</string>
     <string name="problem_last_lock">One way to unlock Kiwi has to stay.</string>
+    <string name="problem_no_room">This phone has no room for it.</string>
+    <string name="problem_broke_off">The download broke off. Nothing of it is kept.</string>
     <string name="problem_not_saved">The file could not be saved there. Choose another place.</string>
     <string name="problem_unexpected">Something went wrong in Kiwi.</string>
     <string name="problem_master_silent">No master answers over the VPN. Try again.</string>
@@ -1143,7 +1145,29 @@
     <string name="fetch_stopped_line">It goes on where it stopped.</string>
     <string name="fetch_failed">%1$s: not downloaded</string>
     <string name="fetch_wrong_sum">Wrong checksum. The file was deleted.</string>
+    <string name="fetch_saved">%1$s is saved</string>
+    <string name="fetch_nothing_kept">Nothing of it is kept.</string>
     <string name="fetch_open">Open with…</string>
+    <!-- a folder of a backup, in the page's words (uihtml.py, files) -->
+    <string name="backup_files_note">files out of a backup</string>
+    <string name="backup_opening">Opening the backup…</string>
+    <string name="backup_empty">Empty folder</string>
+    <string name="backup_empty_line">Nothing in it in this backup.</string>
+    <string name="backup_by_name">Name</string>
+    <string name="backup_by_changed">Changed</string>
+    <string name="backup_all">Select this page</string>
+    <string name="backup_select">Select %1$s</string>
+    <string name="backup_selected">%1$d selected</string>
+    <string name="backup_download">Download</string>
+    <string name="backup_download_zip">Download as ZIP</string>
+    <string name="backup_no_room">%1$s do not fit: this phone has room for %2$s.</string>
+    <string name="backup_much">Download %1$s?</string>
+    <string name="backup_previous">Previous</string>
+    <string name="backup_next">Next</string>
+    <plurals name="backup_folders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
     <string name="fetch_share">Share…</string>
     <string name="fetch_again">Again</string>
     <string name="fetch_channel">Downloads</string>

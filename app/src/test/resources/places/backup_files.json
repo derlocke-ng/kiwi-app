@@ -1,0 +1,932 @@
+{
+ "place": {
+  "key": "backup-files",
+  "title": "cloud",
+  "sub": "Backup of papaya, on lychee",
+  "back": {
+   "to": "/backups",
+   "label": "Backups"
+  },
+  "parts": [
+   {
+    "kind": "files",
+    "do": "backup-ls:papaya",
+    "get": "backup-get:papaya",
+    "here": {
+     "app": "cloud",
+     "source": "lychee",
+     "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+     "root": 0,
+     "path": [
+      "anna",
+      "files",
+      "Photos"
+     ]
+    },
+    "day": "26 Jun 2026, 05:14",
+    "days": [
+     {
+      "label": "26 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": true
+     },
+     {
+      "label": "25 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "728dfc7f4bd3645397bdf1c98c6e258e9d86d0b7814999c6d2ea88f3f9c446a2",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "24 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "720c486f03c4c50b4572dcdbf9c195c3deef6d9176c35e8dbcf6882180fed655",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "23 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9e4574ccde133b5061fcf8cb3304df98b9b74cf6ece800408f26bb959fa6c045",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "22 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "11a64d636afcd137c24263b4db829fe34031f5b0ee4f3405c4482798b090679d",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "21 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "dee5be0793c7da3642085781ba11d3cfcf40d8cc9bd8fcbe12b8d04163dd0160",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "20 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "2c794280d8bf622528194ec538f91aa62601a30e5757b709c2513433e3fadf90",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "19 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "6ffe503b26f45f782f8b81c7f5f219b912da9ed970d4af0d46999cfe5e44fbe3",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed"
+      },
+      "on": false
+     }
+    ],
+    "crumbs": [
+     {
+      "label": "All",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      }
+     },
+     {
+      "label": "anna",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files"
+       ],
+       "sort": "changed"
+      }
+     },
+     {
+      "label": "Photos",
+      "q": null
+     }
+    ],
+    "count": "460 files · 2.2 GB",
+    "jump": [
+     {
+      "label": "2026",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed",
+       "cursor": ""
+      },
+      "on": true
+     },
+     {
+      "label": "2025",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed",
+       "cursor": "169.3e06cdbf7ead7bea"
+      },
+      "on": false
+     },
+     {
+      "label": "2024",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed",
+       "cursor": "311.3e06cdbf7ead7bea"
+      },
+      "on": false
+     },
+     {
+      "label": "2023",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "sort": "changed",
+       "cursor": "409.3e06cdbf7ead7bea"
+      },
+      "on": false
+     }
+    ],
+    "sort": "changed",
+    "sorts": {
+     "name": {
+      "app": "cloud",
+      "source": "lychee",
+      "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+      "root": 0,
+      "path": [
+       "anna",
+       "files",
+       "Photos"
+      ],
+      "sort": "name"
+     },
+     "changed": {
+      "app": "cloud",
+      "source": "lychee",
+      "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+      "root": 0,
+      "path": [
+       "anna",
+       "files",
+       "Photos"
+      ],
+      "sort": "changed"
+     }
+    },
+    "rows": [
+     {
+      "icon": "folder",
+      "name": "Holiday Norway",
+      "changed": "17 Aug 2025",
+      "size": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos",
+        "Holiday Norway"
+       ],
+       "sort": "changed"
+      },
+      "pick": "Holiday Norway",
+      "bytes": null,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "Holiday Norway"
+       ],
+       "as": "zip"
+      }
+     },
+     {
+      "icon": "folder",
+      "name": "Scans",
+      "changed": "10 May 2026",
+      "size": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos",
+        "Scans"
+       ],
+       "sort": "changed"
+      },
+      "pick": "Scans",
+      "bytes": null,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "Scans"
+       ],
+       "as": "zip"
+      }
+     },
+     {
+      "month": "June 2026 · 51 files"
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2071.jpg",
+      "changed": "25 Jun 2026, 20:54",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2071.jpg",
+      "bytes": 3700000,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2071.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2070.jpg",
+      "changed": "25 Jun 2026, 14:47",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2070.jpg",
+      "bytes": 3707919,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2070.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "video",
+      "name": "VID_2069.mp4",
+      "changed": "25 Jun 2026, 08:26",
+      "size": "182 MB",
+      "q": null,
+      "pick": "VID_2069.mp4",
+      "bytes": 182000000,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "VID_2069.mp4"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2068.jpg",
+      "changed": "25 Jun 2026, 01:51",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2068.jpg",
+      "bytes": 3723757,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2068.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2067.jpg",
+      "changed": "24 Jun 2026, 19:02",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2067.jpg",
+      "bytes": 3731676,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2067.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2066.jpg",
+      "changed": "24 Jun 2026, 11:59",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2066.jpg",
+      "bytes": 3739595,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2066.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2065.jpg",
+      "changed": "24 Jun 2026, 04:42",
+      "size": "3.7 MB",
+      "q": null,
+      "pick": "IMG_2065.jpg",
+      "bytes": 3747514,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2065.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2064.jpg",
+      "changed": "23 Jun 2026, 21:11",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2064.jpg",
+      "bytes": 3755433,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2064.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "doc",
+      "name": "Packing list.pdf",
+      "changed": "23 Jun 2026, 13:26",
+      "size": "88 kB",
+      "q": null,
+      "pick": "Packing list.pdf",
+      "bytes": 88000,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "Packing list.pdf"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2062.jpg",
+      "changed": "23 Jun 2026, 05:27",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2062.jpg",
+      "bytes": 3771271,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2062.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2061.jpg",
+      "changed": "22 Jun 2026, 21:14",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2061.jpg",
+      "bytes": 3779190,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2061.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2060.jpg",
+      "changed": "22 Jun 2026, 12:47",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2060.jpg",
+      "bytes": 3787109,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2060.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2059.jpg",
+      "changed": "22 Jun 2026, 04:06",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2059.jpg",
+      "bytes": 3795028,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2059.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2058.jpg",
+      "changed": "21 Jun 2026, 19:11",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2058.jpg",
+      "bytes": 3802947,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2058.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2057.jpg",
+      "changed": "21 Jun 2026, 10:02",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2057.jpg",
+      "bytes": 3810866,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2057.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2056.jpg",
+      "changed": "21 Jun 2026, 00:39",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2056.jpg",
+      "bytes": 3818785,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2056.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2055.jpg",
+      "changed": "20 Jun 2026, 15:02",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2055.jpg",
+      "bytes": 3826704,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2055.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2054.jpg",
+      "changed": "20 Jun 2026, 05:11",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2054.jpg",
+      "bytes": 3834623,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2054.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2053.jpg",
+      "changed": "19 Jun 2026, 19:06",
+      "size": "3.8 MB",
+      "q": null,
+      "pick": "IMG_2053.jpg",
+      "bytes": 3842542,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2053.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2052.jpg",
+      "changed": "19 Jun 2026, 08:47",
+      "size": "3.9 MB",
+      "q": null,
+      "pick": "IMG_2052.jpg",
+      "bytes": 3850461,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2052.jpg"
+       ],
+       "as": "file"
+      }
+     },
+     {
+      "icon": "image",
+      "name": "IMG_2051.jpg",
+      "changed": "18 Jun 2026, 22:14",
+      "size": "3.9 MB",
+      "q": null,
+      "pick": "IMG_2051.jpg",
+      "bytes": 3858380,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files",
+        "Photos"
+       ],
+       "names": [
+        "IMG_2051.jpg"
+       ],
+       "as": "file"
+      }
+     }
+    ],
+    "before": null,
+    "next": {
+     "app": "cloud",
+     "source": "lychee",
+     "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+     "root": 0,
+     "path": [
+      "anna",
+      "files",
+      "Photos"
+     ],
+     "sort": "changed",
+     "cursor": "200.3e06cdbf7ead7bea"
+    }
+   }
+  ],
+  "menu": [
+   {
+    "label": "Deleted files",
+    "line": "Of anna, in this backup",
+    "do": "backup-ls:papaya:{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_trashbin\", \"files\"], \"sort\": \"changed\"}"
+   },
+   {
+    "label": "Older versions",
+    "line": "Of anna, in this backup",
+    "do": "backup-ls:papaya:{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_versions\"], \"sort\": \"changed\"}"
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "backup-get:papaya": {
+   "post": "/api/machines/papaya/backups/download",
+   "fields": {},
+   "type": "form"
+  },
+  "backup-ls:papaya": {
+   "post": "/api/machines/papaya/backups/ls",
+   "fields": {},
+   "type": "form"
+  },
+  "backup-ls:papaya:{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_trashbin\", \"files\"], \"sort\": \"changed\"}": {
+   "post": "/api/machines/papaya/backups/ls",
+   "fields": {
+    "q": "{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_trashbin\", \"files\"], \"sort\": \"changed\"}"
+   },
+   "type": "form"
+  },
+  "backup-ls:papaya:{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_versions\"], \"sort\": \"changed\"}": {
+   "post": "/api/machines/papaya/backups/ls",
+   "fields": {
+    "q": "{\"app\": \"cloud\", \"source\": \"lychee\", \"id\": \"9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781\", \"root\": 0, \"path\": [\"anna\", \"files_versions\"], \"sort\": \"changed\"}"
+   },
+   "type": "form"
+  }
+ }
+}

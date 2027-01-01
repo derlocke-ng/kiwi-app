@@ -1,0 +1,264 @@
+{
+ "place": {
+  "key": "backup-files",
+  "title": "cloud",
+  "sub": "Backup of papaya, on lychee",
+  "back": {
+   "to": "/backups",
+   "label": "Backups"
+  },
+  "parts": [
+   {
+    "kind": "files",
+    "do": "backup-ls:papaya",
+    "get": "backup-get:papaya",
+    "here": {
+     "app": "cloud",
+     "source": "lychee",
+     "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+     "root": 0,
+     "path": []
+    },
+    "day": "26 Jun 2026, 05:14",
+    "days": [
+     {
+      "label": "26 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": true
+     },
+     {
+      "label": "25 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "728dfc7f4bd3645397bdf1c98c6e258e9d86d0b7814999c6d2ea88f3f9c446a2",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "24 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "720c486f03c4c50b4572dcdbf9c195c3deef6d9176c35e8dbcf6882180fed655",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "23 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9e4574ccde133b5061fcf8cb3304df98b9b74cf6ece800408f26bb959fa6c045",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "22 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "11a64d636afcd137c24263b4db829fe34031f5b0ee4f3405c4482798b090679d",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "21 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "dee5be0793c7da3642085781ba11d3cfcf40d8cc9bd8fcbe12b8d04163dd0160",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "20 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "2c794280d8bf622528194ec538f91aa62601a30e5757b709c2513433e3fadf90",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     },
+     {
+      "label": "19 Jun 2026, 05:14",
+      "sub": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "6ffe503b26f45f782f8b81c7f5f219b912da9ed970d4af0d46999cfe5e44fbe3",
+       "root": 0,
+       "path": [],
+       "sort": "changed"
+      },
+      "on": false
+     }
+    ],
+    "crumbs": [
+     {
+      "label": "All",
+      "q": null
+     }
+    ],
+    "count": "",
+    "jump": [],
+    "sort": "changed",
+    "sorts": {
+     "name": {
+      "app": "cloud",
+      "source": "lychee",
+      "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+      "root": 0,
+      "path": [],
+      "sort": "name"
+     },
+     "changed": {
+      "app": "cloud",
+      "source": "lychee",
+      "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+      "root": 0,
+      "path": [],
+      "sort": "changed"
+     }
+    },
+    "rows": [
+     {
+      "icon": "folder",
+      "name": "anna",
+      "changed": "26 Jun 2026",
+      "size": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "anna",
+        "files"
+       ],
+       "sort": "changed"
+      },
+      "pick": "anna",
+      "bytes": null,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [],
+       "names": [
+        "anna"
+       ],
+       "as": "zip"
+      }
+     },
+     {
+      "icon": "folder",
+      "name": "ben",
+      "changed": "26 Jun 2026",
+      "size": "",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [
+        "ben",
+        "files"
+       ],
+       "sort": "changed"
+      },
+      "pick": "ben",
+      "bytes": null,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [],
+       "names": [
+        "ben"
+       ],
+       "as": "zip"
+      }
+     },
+     {
+      "icon": "folder",
+      "name": "Family",
+      "changed": "",
+      "size": "Shared folder",
+      "q": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 1,
+       "path": [],
+       "sort": "changed"
+      },
+      "pick": 1,
+      "bytes": null,
+      "get": {
+       "app": "cloud",
+       "source": "lychee",
+       "id": "9da6a6b6bf4c859e3a1e69ba1a35e86a7406cb807e345acc1f5d2cf23245e781",
+       "root": 0,
+       "path": [],
+       "names": [
+        1
+       ],
+       "as": "zip"
+      }
+     }
+    ],
+    "before": null,
+    "next": null
+   }
+  ]
+ },
+ "said": "",
+ "here": "/",
+ "acts": {
+  "backup-get:papaya": {
+   "post": "/api/machines/papaya/backups/download",
+   "fields": {},
+   "type": "form"
+  },
+  "backup-ls:papaya": {
+   "post": "/api/machines/papaya/backups/ls",
+   "fields": {},
+   "type": "form"
+  }
+ }
+}
