@@ -1342,12 +1342,12 @@ if [ "$2" = new-machine ]; then
   ended
 fi
 if [ "$2" = network-backup ]; then
-  lan_names && node $NEW && net login >/dev/null && masters && real_master && net second $A $B >/dev/null 2>&1 && net stores cobbler && node $NEW && net login >/dev/null || exit 1
+  lan_names && node $NEW && net login >/dev/null && masters && real_master && net second $A $B >/dev/null 2>&1 && net stores cobbler && node $NEW && net login >/dev/null || exit 1; master_named; sleep 12
   # (it takes the copy, and not the login for other machines beside it: a warning, and the backup is made)
   $P exec kiwi-a mkdir -p /usr/local/sbin/kiwi-last-copy.new
   check "the phone joins $NEW" join "$1"
   check "a network backup stored, with a warning, is done" backs_up ok Done warned
-  net stores cobbler cobbler-b && node $NEW && net login >/dev/null; sleep 10
+  net stores cobbler cobbler-b && node $NEW && net login >/dev/null; master_named; sleep 12
   check "one that did not reach a machine has failed, and names it" backs_up failed cobbler-b
   ended
 fi
