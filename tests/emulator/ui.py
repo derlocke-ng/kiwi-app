@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page [JS]  -- Kiwi's screen on the emulator, by its words."""
-import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page [JS] | press TEXT  -- Kiwi's screen on the emulator, by its words."""
+import json, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 W = os.environ.get("W", "/tmp/kiwi-trial")
 
@@ -91,6 +91,16 @@ def page(js=WORDS):
 what, more = sys.argv[1], sys.argv[2:]
 if what == "page":
     print(" ".join(page(*more[:1]).split()))
+    sys.exit()
+if what == "press":         # a button of the page, tapped where the page has it: the screen's own reading may have nothing of it
+    at = page("(function(){var b=[].slice.call(document.querySelectorAll('button,a,input[type=submit]')).filter(function(e){"
+              "return (e.innerText||e.value||'').trim()===%s && e.offsetParent})[0]; if(!b) return 'none'; b.scrollIntoView({block:'center'});"
+              "var r=b.getBoundingClientRect(), d=devicePixelRatio; return 'at '+Math.round((r.left+r.width/2)*d)+' '+Math.round((r.top+r.height/2)*d)})()" % json.dumps(more[0])).split()
+    view = [n for _, kind, _, n in nodes() if kind == "WebView"]
+    if at[:1] != ["at"] or not view:
+        sys.exit("not on the page: " + more[0])
+    left, top = re.findall(r"\d+", view[0].get("bounds"))[:2]
+    sh("input", "tap", str(int(left) + int(at[1])), str(int(top) + int(at[2])))
     sys.exit()
 if what == "ls":
     for text, kind, at, n in nodes():

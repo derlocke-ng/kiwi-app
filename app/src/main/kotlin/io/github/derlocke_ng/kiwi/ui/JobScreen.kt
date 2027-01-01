@@ -59,8 +59,8 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "wake" -> R.string.job_wake
     "service" -> R.string.job_service
     "window", "ring-window" -> R.string.job_window
-    "ring-on" -> R.string.ring_on
-    "ring-off" -> R.string.ring_off
+    "ring-on" -> R.string.job_ring_on
+    "ring-off" -> R.string.job_ring_off
     "self-unlock-on" -> R.string.job_self_unlock_on
     "self-unlock-off" -> R.string.job_self_unlock_off
     "nbde-tang" -> R.string.job_nbde_tang
@@ -78,19 +78,61 @@ fun actionLabel(action: String, module: String? = null): Int? = when (action) {
     "card" -> R.string.job_card
     "build", "desk-build" -> R.string.job_build
     "boot-keys" -> R.string.job_boot_keys
+    "admin-login" -> R.string.job_admin_login
+    "watch" -> R.string.job_watch
+    "rotate-machine-key" -> R.string.job_rotate_machine_key
+    "handover" -> R.string.job_handover
+    "remove" -> R.string.job_remove
+    "remove-erase" -> R.string.job_remove_erase
+    "nbde-bind" -> R.string.job_nbde_bind
+    "at-boot" -> R.string.job_at_boot
+    "unlock-away" -> R.string.job_unlock_away
+    "unlock-pause" -> R.string.job_unlock_pause
+    "ring-public" -> R.string.job_ring_public
+    "ring-private" -> R.string.job_ring_private
+    "tell-test" -> R.string.job_tell_test
+    "mtu-write" -> R.string.job_mtu_write
+    "start-new" -> R.string.job_start_new
+    "start-anyway" -> R.string.job_start_anyway
+    "backup-to" -> R.string.job_backup_to
+    "prune" -> R.string.job_prune
+    "self-update" -> R.string.job_self_update
+    "peer-remove" -> R.string.job_peer_remove
+    "address-allow" -> R.string.job_address_allow
+    "boot-key-accept" -> R.string.job_boot_key_accept
+    "vps-restart" -> R.string.job_vps_restart
+    "vps-revert" -> R.string.job_vps_revert
+    "vps-rescue" -> R.string.job_vps_rescue
+    "vps-snapshot" -> R.string.job_vps_snapshot
+    "doctor" -> R.string.job_doctor
+    "adopt", "adopt-debian" -> R.string.job_adopt
+    "router" -> R.string.job_router
+    "switch-gone" -> R.string.job_switch_gone
+    "remove-left" -> R.string.job_remove_left
+    "old-data" -> R.string.job_old_data
+    "desk-joined" -> R.string.job_desk_joined
+    "erase" -> R.string.job_erase
+    "export" -> R.string.job_export
+    "ai-load" -> R.string.job_ai_load
     else -> null
 }
 
+/** The jobs that name no machine but what they are about: a master's WireGuard key, a Tang server. */
+private val ABOUT = setOf("rotate-wireguard", "rotate-ring", "ring-on", "ring-off", "ring-public", "ring-private")
+
 @Composable
-fun actionText(action: String, hosts: List<String>, module: String? = null): String =
-    // a master's WireGuard key is named by its module (the job names no machine)
-    listOf(
-        actionLabel(action, module)?.let { stringResource(it) } ?: action,
-        // a board's SD card: its image, then the machine whose card reader holds it, as the page says it
-        if (action == "card" && hosts.size == 2) hosts.joinToString(" in ")
-        else hosts.ifEmpty { listOfNotNull(module?.takeIf { action == "rotate-wireguard" && it.isNotEmpty() }) }.joinToString(", "),
-    )
-        .filter { it.isNotEmpty() }.joinToString(" ")
+fun actionText(action: String, hosts: List<String>, module: String? = null): String = actionWords(
+    actionLabel(action, module)?.let { stringResource(it) } ?: unknownAction(action),
+    // a board's SD card: its image, then the machine whose card reader holds it, as the page says it
+    if (action == "card" && hosts.size == 2) hosts.joinToString(" in ")
+    else hosts.ifEmpty { listOfNotNull(module?.takeIf { action in ABOUT }) }.joinToString(", "),
+)
+
+/** The words, then what they are about; where there is nothing to name, no colon stands at the end. */
+internal fun actionWords(words: String, about: String): String = if (about.isEmpty()) words.trimEnd(':') else "$words $about"
+
+/** A job of a newer control node: its name as words ("ring-private" stood there as a title until 1 Jan 2027). */
+internal fun unknownAction(action: String): String = action.replace('-', ' ').replaceFirstChar { it.uppercase() }
 
 /** A [Notice] in words: what was saved, or what a job did and how it ended. */
 @Composable
