@@ -323,6 +323,12 @@ class FakeControlNode(
     /** Joins wait for a yes from a device that is in (kiwi-server 953): name to key. */
     @Volatile
     var holdJoins = false
+
+    /** So many joins get no answer, as behind a job that holds the store, while all else is answered. With [joinTakenLate] they are let in later. */
+    @Volatile
+    var joinsUnanswered = 0
+    var joinTakenLate = false
+    private var joinInLine: Pair<String, String>? = null
     /** Phones may join by their person's login (kiwi-server 665); the request that waits, and what hello says of it. */
     var loginJoins = false
 
@@ -704,6 +710,13 @@ class FakeControlNode(
                         held[name] = text("key")
                         loginJoinId = "0123456789abcdef-$name"
                         x.sendText(200, buildJsonObject { put("name", name); put("waits", true); put("fingerprint", Fingerprint.of(text("key"))); put("login", "/join/$loginJoinId") }.toString())
+                        return@createContext
+                    }
+                    joinInLine?.let { (name, key) -> controllers[name] = key; invite = null; joinInLine = null }
+                    if (joinsUnanswered > 0) {
+                        joinsUnanswered--
+                        if (joinTakenLate) joinInLine = text("name") to text("key")
+                        x.close()
                         return@createContext
                     }
                     var name = text("name")

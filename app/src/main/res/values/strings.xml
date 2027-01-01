@@ -949,6 +949,7 @@
     <string name="join_with_vpn">This code brings the VPN along: the phone joins through it.</string>
     <string name="join_step_vpn">Starting the one-time VPN…</string>
     <string name="join_step_join">Joining…</string>
+    <string name="join_step_long">Still joining. The control node may be busy with a job.</string>
     <string name="join_step_own">Putting this phone on the VPN…</string>
     <string name="start_new">Start a new network</string>
     <string name="start_new_what">From a mini PC with the starter stick.</string>

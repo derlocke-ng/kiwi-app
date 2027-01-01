@@ -479,6 +479,30 @@ class PasswordBoxTest {
     }
 
     @Test
+    fun `a join that stands in line behind a job is sent again, and is one controller`() {
+        for (takenLate in listOf(false, true)) FakeControlNode().use { node ->
+            node.joinsUnanswered = if (takenLate) 1 else 3
+            node.joinTakenLate = takenLate
+            val before = node.controllers.size
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "line.json"), FakeVault()).apply { pickUpEveryMs = 10 }
+            val (me, key) = phone.join(node.newInvite(), "pixel", "a long password")
+            assertEquals("pixel", me.name)
+            assertEquals(before + 1, node.controllers.size)
+            phone.login(me, key)
+        }
+    }
+
+    @Test
+    fun `a join nobody ever answers is given up, and says so`() {
+        FakeControlNode().use { node ->
+            node.joinsUnanswered = 1000
+            val phone = Phone(File(kotlin.io.path.createTempDirectory().toFile(), "never.json"), FakeVault()).apply { pickUpEveryMs = 10; pickUpForMs = 200 }
+            assertEquals(Problem.NoAnswer, problem { phone.join(node.newInvite(), "pixel", "a long password") })
+            assertNull(phone.membership())
+        }
+    }
+
+    @Test
     fun `a control node that stays silent is given up after a while`() {
         FakeControlNode().use { node ->
             node.joinAnswerLost = true
