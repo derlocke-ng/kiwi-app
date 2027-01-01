@@ -96,7 +96,7 @@ class OffboardPageTest {
         show("offboard")
         choose("Files (Nextcloud)", "anna")
         compose.onNodeWithText("Service secrets").performScrollTo().performClick()
-        compose.onAllNodesWithText("Offboard carla").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Offboard carla").onLast().performClick()
         assertTrue("asked first", sent.isEmpty())
         compose.onNodeWithText("Their access ends now, in the apps too.", substring = true).assertExists()
         compose.onNodeWithText("Offboard").performClick()
@@ -112,7 +112,7 @@ class OffboardPageTest {
     fun `without accounts a user may be somebody else's, which is no Nobody`() {
         show("offboard_alone")
         choose("Git (Forgejo)", "Not theirs")
-        compose.onAllNodesWithText("Offboard carla").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Offboard carla").onLast().performClick()
         compose.onNodeWithText("Offboard").performClick()
         val typed = sent.single().second
         assertEquals("", typed["take:git@medlar"])
@@ -126,7 +126,7 @@ class OffboardPageTest {
         compose.onNodeWithText("To anna: 212 files, 1 calendar").assertExists()
         compose.onAllNodesWithText("Git (Forgejo)").onLast().performScrollTo().performClick()
         compose.onAllNodesWithText("bert").onLast().performClick()
-        compose.onNodeWithText("Hand over").performScrollTo().performClick()
+        compose.onNodeWithText("Hand over").performClick()
         val (act, typed) = sent.single()
         assertEquals("/accounts/offboard/carla/give", act.path)
         assertEquals("over:git@medlar", act.fields.toMap()["key"])
@@ -137,7 +137,7 @@ class OffboardPageTest {
     fun `whose the users of an app are is sent as chosen`() {
         show("sign_on")
         choose("office", "carla")
-        compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Enable single sign-on").onLast().performClick()
         val typed = sent.single().second
         assertEquals(listOf("anna", "bert", "carla"), listOf("join:anna", "join:bert", "join:office").map { typed[it] })
     }
@@ -150,7 +150,7 @@ class OffboardPageTest {
             answers = Places.send(ControlApi(node.url, node.ca.pem), "/accounts/sign-on/papaya/paperless", emptyList())
         }
         show("sign_on")
-        compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Enable single sign-on").onLast().performClick()
         compose.waitForIdle()
         assertEquals(listOf("/accounts"), replaced)
     }
@@ -162,7 +162,7 @@ class OffboardPageTest {
             answers = Places.send(ControlApi(node.url, node.ca.pem), "/x", emptyList())
         }
         show("sign_on")
-        compose.onAllNodesWithText("Enable single sign-on").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Enable single sign-on").onLast().performClick()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), replaced)
     }
@@ -173,7 +173,7 @@ class OffboardPageTest {
         show("offboard") { it.replace("\"name\":\"rotate:seed\"", "\"with\":\"rotate:ssh\",\"name\":\"rotate:seed\"").replace("\"name\":\"rotate:ssh\"", "\"ties\":\"rotate:seed\",\"name\":\"rotate:ssh\"") }
         val go = {
             sent.clear()
-            compose.onAllNodesWithText("Offboard carla").onLast().performScrollTo().performClick()
+            compose.onAllNodesWithText("Offboard carla").onLast().performClick()
             compose.onNodeWithText("Offboard").performClick()
             sent.single().second.keys.filter { it.startsWith("rotate:") }.toSet()
         }
@@ -193,12 +193,12 @@ class OffboardPageTest {
     fun `the page's Add controller asks for a new account only when one is chosen`() {
         show("add_controller")
         compose.onAllNodesWithText("Account name").assertCountEquals(0)
-        compose.onNodeWithText("Make invite").performScrollTo().performClick()
+        compose.onNodeWithText("Make invite").performClick()
         assertEquals(mapOf("person" to "anna", "then" to ""), sent.last().second)
         choose("Person", "New account…")
         compose.onNodeWithText("Account name").assertExists()
         compose.onNodeWithText("Role").assertExists()
-        compose.onNodeWithText("Make invite").performScrollTo().performClick()
+        compose.onNodeWithText("Make invite").performClick()
         assertEquals("nothing goes without its name and role", 1, sent.size)
     }
 }

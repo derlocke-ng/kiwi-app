@@ -62,6 +62,9 @@ internal class PlaceWays(
     val late: (words: String) -> Unit = {},
 )
 
+/** What the page said to a form. Each is its own: the same words a second time are brought into sight again. */
+private class Told(val text: String, val bad: Boolean)
+
 /**
  * A place of the control page, as the page shows it on a phone: its header bar (Check now, the
  * title and its line, its ⋮), what the page said after the last action, a machine's head and tabs,
@@ -97,7 +100,7 @@ internal fun PlaceScreen(
     var jumps by remember(path) { androidx.compose.runtime.mutableIntStateOf(0) }
     // a question first, in the page's words: [heading, body, verb] and what then happens
     var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
-    var said by remember(path) { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var said by remember(path) { mutableStateOf<Told?>(null) }
     // while another tab is read, the one before stays (its head and tabs): no blank screen between them
     var last by remember { mutableStateOf<PlaceAnswer?>(null) }
     shown?.value?.let { last = it }
@@ -148,6 +151,8 @@ internal fun PlaceScreen(
                         if (act.get) {
                             ways.open(act.path + if (typed.isEmpty()) "" else "?" + typed.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") })
                         } else {
+                            // (what was said to the one before is not this one's answer)
+                            said = null
                             ways.send(path, act, typed) { sent ->
                                 // (what was saved or started is the notice's to say, wherever one is)
                                 if (!here[0]) {
@@ -159,8 +164,8 @@ internal fun PlaceScreen(
                                     // answered with the area above this page (Enable single sign-on: Accounts), not with this page: there, as a browser is
                                     is Sent.Said -> if (!sent.bad && sent.area.isNotEmpty() && sent.area != place?.s("key") && place?.o("back")?.s("to").orEmpty().startsWith("/")) {
                                         ways.replace(place?.o("back")?.s("to").orEmpty())
-                                    } else said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { it to sent.bad }
-                                    is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { it to sent.bad }
+                                    } else said = sent.text.takeIf { it.isNotEmpty() && !sent.passing }?.let { Told(it, sent.bad) }
+                                    is Sent.Shown -> said = sent.said.takeIf { it.isNotEmpty() }?.let { Told(it, sent.bad) }
                                 }
                             }
                         }
@@ -223,74 +228,81 @@ internal fun PlaceScreen(
         val checkNow = kotlinx.serialization.json.JsonObject(mapOf("label" to kotlinx.serialization.json.JsonPrimitive(checkLabel), "do" to kotlinx.serialization.json.JsonPrimitive("kiwi:check")))
         AdwMenu((if (check) listOf(checkNow) else emptyList()) + place?.objs("menu").orEmpty(), hands.copy(doIt = { doing, typed, ask -> if (doing == "kiwi:check") (onCheckNow ?: onRead)() else hands.doIt(doing, typed, ask) }, has = { it == "kiwi:check" || hands.has(it) }), stringResource(R.string.more))
     }
-    PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onCheckNow ?: onRead, modifier = Modifier.fillMaxSize()) {
-        val scroll = rememberScrollState()
-        // what is said after a button stands at the top: brought into sight from further down
-        LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
-        // the same address became another page (Offboard NAME is under way now): from its top, where how far it is stands
-        val title = place?.s("title").orEmpty()
-        var before by remember(path) { mutableStateOf("") }
-        LaunchedEffect(title) {
-            if (before.isNotEmpty() && title.isNotEmpty() && before != title) scroll.scrollTo(0)
-            if (title.isNotEmpty()) before = title
-        }
-        // an address with `#…` (Services' "Onion services" leads to /access#tor): brought into sight once, as the page's browser does
-        var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        var found by remember(path, spot, jumps) { mutableStateOf(false) }
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val anchor = remember(path, spot, jumps) {
-            if (spot.isEmpty()) null else Anchor(spot) { y ->
-                if (!found) {
-                    found = true
-                    scope.launch { scroll.animateScrollTo((y - top + scroll.value).toInt().coerceAtLeast(0)) }
+    val foot = remember(path) { androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>() }
+    Column(Modifier.fillMaxSize()) {
+        PullRefresh(loading = shown?.loading == true && answer != null, onRefresh = onCheckNow ?: onRead, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            // what is said after a button stands at the top: brought into sight from further down
+            LaunchedEffect(said) { if (said != null) scroll.animateScrollTo(0) }
+            // the same address became another page (Offboard NAME is under way now): from its top, where how far it is stands
+            val title = place?.s("title").orEmpty()
+            var before by remember(path) { mutableStateOf("") }
+            LaunchedEffect(title) {
+                if (before.isNotEmpty() && title.isNotEmpty() && before != title) scroll.scrollTo(0)
+                if (title.isNotEmpty()) before = title
+            }
+            // an address with `#…` (Services' "Onion services" leads to /access#tor): brought into sight once, as the page's browser does
+            var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            var found by remember(path, spot, jumps) { mutableStateOf(false) }
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val anchor = remember(path, spot, jumps) {
+                if (spot.isEmpty()) null else Anchor(spot) { y ->
+                    if (!found) {
+                        found = true
+                        scope.launch { scroll.animateScrollTo((y - top + scroll.value).toInt().coerceAtLeast(0)) }
+                    }
                 }
             }
-        }
-        androidx.compose.runtime.CompositionLocalProvider(LocalAnchor provides anchor) {
-        Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.verticalScroll(scroll).padding(bottom = 32.dp)) {
-            // first: under Overview's setup steps a certificate that does not fit was said below the screen's edge
-            Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            above()
-            (said ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
-                Text(
-                    text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    // a word of what happened stands out; a paragraph all in bold is not read (the owner, 22 Dec 2026)
-                    fontWeight = if (text.length <= 120) FontWeight.SemiBold else null,
-                    style = if (text.length <= 120) androidx.compose.material3.LocalTextStyle.current else MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (place == null) {
-                if (shown?.loading != false && shown?.problem == null) {
-                    BigLoading(Modifier.padding(top = 120.dp))
-                    // some pages ask the apps first, which takes them ten seconds and more
-                    var slow by remember(path) { mutableStateOf(false) }
-                    LaunchedEffect(path) { kotlinx.coroutines.delay(3_000); slow = true }
-                    if (slow) Text(
-                        stringResource(R.string.place_slow), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-                // the line under the header bar says why; this page was not read before
-                if (LocalSilent.current && shown?.problem?.silence() != null) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalAnchor provides anchor, LocalFoot provides foot) {
+            Column(Modifier.fillMaxSize().onGloballyPositioned { top = it.positionInRoot().y }.verticalScroll(scroll).padding(bottom = 32.dp)) {
+                // first: under Overview's setup steps a certificate that does not fit was said below the screen's edge
+                Trouble(shown?.problem, shown?.detail, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                above()
+                (said?.let { it.text to it.bad } ?: answer?.error?.takeIf { it.isNotEmpty() }?.let { it to true } ?: answer?.said?.takeIf { it.isNotEmpty() }?.let { it to false })?.let { (text, bad) ->
                     Text(
-                        stringResource(R.string.place_silent), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 96.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        // a word of what happened stands out; a paragraph all in bold is not read (the owner, 22 Dec 2026)
+                        fontWeight = if (text.length <= 120) FontWeight.SemiBold else null,
+                        style = if (text.length <= 120) androidx.compose.material3.LocalTextStyle.current else MaterialTheme.typography.bodyMedium,
                     )
                 }
-                return@Column
+                if (place == null) {
+                    if (shown?.loading != false && shown?.problem == null) {
+                        BigLoading(Modifier.padding(top = 120.dp))
+                        // some pages ask the apps first, which takes them ten seconds and more
+                        var slow by remember(path) { mutableStateOf(false) }
+                        LaunchedEffect(path) { kotlinx.coroutines.delay(3_000); slow = true }
+                        if (slow) Text(
+                            stringResource(R.string.place_slow), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                    // the line under the header bar says why; this page was not read before
+                    if (LocalSilent.current && shown?.problem?.silence() != null) {
+                        Text(
+                            stringResource(R.string.place_silent), Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 96.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                    return@Column
+                }
+                // a card right under the header bar looks cut off: some air, where no name or tabs come first
+                if (place.o("hero") == null && place.objs("tabs").isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
+                place.o("hero")?.let { PlaceHero(it) }
+                PlaceTabs(place.objs("tabs"), place.s("tab")) { if (onTab != null) onTab(it) else ways.replace(it) }
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
             }
-            // a card right under the header bar looks cut off: some air, where no name or tabs come first
-            if (place.o("hero") == null && place.objs("tabs").isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
-            place.o("hero")?.let { PlaceHero(it) }
-            PlaceTabs(place.objs("tabs"), place.s("tab")) { if (onTab != null) onTab(it) else ways.replace(it) }
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { PlaceParts(place.objs("parts"), hands) }
+            }
+            // what was pressed is on its way: some of it asks an app first, twenty seconds with nothing but a grey button (31 Dec 2026)
+            var busy by remember { mutableStateOf(false) }
+            LaunchedEffect(ways.busy) { if (ways.busy) kotlinx.coroutines.delay(500); busy = ways.busy }
+            if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.TopCenter))
         }
+        foot.keys.sorted().forEach { name ->
+            androidx.compose.material3.HorizontalDivider()
+            foot[name]?.invoke()
         }
-        // what was pressed is on its way: some of it asks an app first, twenty seconds with nothing but a grey button (31 Dec 2026)
-        var busy by remember { mutableStateOf(false) }
-        LaunchedEffect(ways.busy) { if (ways.busy) kotlinx.coroutines.delay(500); busy = ways.busy }
-        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.TopCenter))
     }
 }
 

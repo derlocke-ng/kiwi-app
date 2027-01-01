@@ -48,6 +48,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -859,6 +861,9 @@ private fun fieldsOf(parts: List<JsonObject>): List<JsonObject> = parts.flatMap 
     p.objs("rows").flatMap { r -> listOfNotNull(r.o("field")) + r.objs("expand").mapNotNull { it.o("field") } } + fieldsOf(p.objs("parts"))
 }
 
+/** What stands at the foot of the screen, over what is scrolled: the bars of the sheets that were changed, by what their button does. */
+internal val LocalFoot = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.snapshots.SnapshotStateMap<String, @Composable () -> Unit>?> { null }
+
 @Composable
 private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
     val save = p.objs("buttons").firstOrNull() ?: return
@@ -900,13 +905,22 @@ private fun PlaceSheet(p: JsonObject, hands: PlaceHands) {
             state.aside.values.flatMap { c -> pairs(c.field, c.value, c.multi) }
     }
     // the bar at the foot: what is saved, then the buttons (Save and apply says so with then=apply)
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            if (state.changed > 0) stringResource(R.string.sheet_changed, state.changed) else p.s("note"),
-            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val ready = if (state.lacks(fields)) hands.copy(busy = true) else hands
-        p.objs("buttons").forEach { b -> AdwButton(b, ready, typed = { typed() + ("then" to if (b.s("do").startsWith("settings-apply")) "apply" else "") }) }
+    val bar by rememberUpdatedState<@Composable () -> Unit> {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (state.changed > 0) stringResource(R.string.sheet_changed, state.changed) else p.s("note"),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val ready = if (state.lacks(fields)) hands.copy(busy = true) else hands
+            p.objs("buttons").forEach { b -> AdwButton(b, ready, typed = { typed() + ("then" to if (b.s("do").startsWith("settings-apply")) "apply" else "") }) }
+        }
+    }
+    // changed, it stays at the screen's foot, as the page's does on a phone: Save stood under fifty rows of the next list (1 Jan 2027)
+    val foot = LocalFoot.current
+    val changed = state.changed > 0 || state.multi.toMap() != lists
+    if (foot == null || !changed) bar() else DisposableEffect(foot, save.s("do")) {
+        foot[save.s("do")] = { bar() }
+        onDispose { foot.remove(save.s("do")) }
     }
 }
 
