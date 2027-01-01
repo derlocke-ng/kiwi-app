@@ -171,6 +171,27 @@ def keeper():
     written(change)
 
 
+def travels():
+    """pear with a Tang server that is publicly available, applied once as far as the record goes, and two laptops bound to it: plum is chosen for away from home."""
+    from kiwiserver import fleetstate
+
+    def change(fleet):
+        fleet["hosts"]["pear"] = {"role": "node", "target": "ucore", "disk": "auto", "node": {
+            "modules": ["vpn-client", "tang"], "tang": {"rings": {"home": "7500"}, "public": {"home": "7590"}}}}
+        fleet["clients"] = {"berry": {"unlock": {"rings": ["home"]}}, "plum": {"unlock": {"rings": ["home"], "away": "automatic"}}}
+    written(change)
+    fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update(pear=int(time.time())))
+
+
+def away_of(name):
+    """How this laptop unlocks away from home, as its page has it: what is chosen, and its words."""
+    r = urllib.request.Request(B + "/desktops/" + name, headers={"Accept": "application/json", "Authorization": "Bearer " + token()})
+    with urllib.request.urlopen(r, context=X, timeout=60) as a:
+        place = json.loads(a.read())["place"]
+    row = next(r for p in place["parts"] for r in p.get("rows") or [] if r.get("title") == "Away from home")
+    print(row["choice"]["value"], dict(row["choice"]["options"])[row["choice"]["value"]])
+
+
 def company():
     """60 machines more at six sites, m01 .. m60, each with Nextcloud and Git; the group crew opens a few of them, the last ones too."""
     def change(fleet):
@@ -376,4 +397,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

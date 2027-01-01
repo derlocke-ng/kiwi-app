@@ -453,6 +453,27 @@ gone_long() {
   say "      carries $((SECONDS - b)) s after they are back; before: $h; now: $(holds); the interface $t, then $(tun)"
   [ $(($(starts) - n)) -le 6 ] && [ "$(tun)" = "$t" ]
 }
+# laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
+# public port closed again
+away_chosen() {
+  menu "Disk unlock"; until_seen "PCs and laptops" 30 || return 1; U shot away-unlock
+  reach "Unlocks 2 PCs"; sleep 2; reach_seen "Publicly available" && reach_seen "From its next contact" || return 1; U shot away-tang; U ls >> "$W/areas.txt"
+  reach "From its next contact" ; until_seen "Automatic for 8 h" 10 || return 1; U shot away-choices
+  U tap "On demand" -1; until_seen "away from home: On demand" 20 || say "      the phone does not say what it did"
+  local now; now=$(net away_of plum); say "      plum: $now"; [ "${now%% *}" = on-demand ]
+}
+away_hours() {
+  U tap Machines; sleep 4; reach plum; until_seen "Away from home" 30 || return 1; reach_seen "Away from home"; U shot away-laptop
+  reach "Away from home"; until_seen "Automatic for 8 h" 10 || return 1; U tap "Automatic for 8 h"; until_seen "Automatic until" 30 || return 1; U shot away-until
+  local now; now=$(net away_of plum); say "      plum: $now"; [ "${now%% *}" = until ]
+}
+away_closed() {
+  menu "Disk unlock"; until_seen "PCs and laptops" 30; reach "Unlocks 2 PCs"; sleep 2; reach "Publicly available"; until_seen "Turn off Publicly available?" 10 || return 1; U shot away-off
+  U tap "Turn off" -1; sleep 15; U shot away-job; U ls | head -20 | tee -a "$W/areas.txt" >> "$W/report.txt"
+  net ask GET /api/jobs | grep -m1 -A3 ring-private
+}
+# reach_seen TEXT: brought onto the screen, not tapped
+reach_seen() { local i; for i in 1 2 3 4 5 6; do U has "$1" && return; adb shell input swipe 540 1450 540 750 300; sleep 1; done; return 1; }
 # a service another network shares, opened from Kiwi's Service directory, in Kiwi
 linked_page() {
   menu "Service directory"; until_seen "Mango photos" 40 || { reach "Mango photos"; }
@@ -1270,6 +1291,14 @@ if [ "$2" = block ]; then
   check "blocked: a tunnel started again, nothing beside it, no moment without one" anew_beside
   unmute b
   check "every master away for five minutes: nothing piles up" gone_long
+  ended
+fi
+if [ "$2" = away-from-home ]; then
+  lan_names && node $NEW && net login >/dev/null && net travels && node $NEW && net login >/dev/null || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a laptop away from home: On demand, chosen under its Tang server" away_chosen
+  check "for 8 hours, on the laptop's own page" away_hours
+  check "the public port closed again" away_closed
   ended
 fi
 if [ "$2" = restore ]; then
