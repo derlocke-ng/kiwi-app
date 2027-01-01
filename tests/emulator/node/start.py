@@ -113,6 +113,8 @@ if os.path.exists("/io/idm/client.json"):
     from kiwiserver import joinlogin, util
 
     def asked(self, argv, words, told, user):
+        if words[:1] in (["invites"], ["requests"]):        # (the sign-up page's, which does not run here)
+            return []
         at = "/io/idm/q/" + secrets.token_hex(6)
         open(at + ".new", "w").write(" ".join(a for a in map(str, argv) if a != "--later") + "\n")
         os.rename(at + ".new", at + ".ask")
@@ -121,8 +123,10 @@ if os.path.exists("/io/idm/client.json"):
                 said = open(at + ".out").read()
                 with open("/io/idm/looked", "a") as f:
                     f.write("asked %s: %s\n" % (" ".join(map(str, argv)), said.strip()[-300:]))
+                if told:
+                    self.accounts_anew()
                 try:
-                    return json.loads(said)
+                    return json.loads(said.strip().splitlines()[-1] if said.strip() else "")
                 except ValueError:
                     break
             time.sleep(0.1)

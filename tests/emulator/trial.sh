@@ -466,9 +466,9 @@ adds_node() {
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
-  U tap "[ben]"; sleep 2; U shot offboard-menu; U tap "Offboard…"; until_seen "Who takes over?" 40 || until_seen Access 5 || return 1; U shot offboard-form; U ls >> "$W/areas.txt"
+  U tap "[ben]"; sleep 2; U shot offboard-menu; U tap "Offboard…"; until_seen "Who takes over?" 40 || { tail -c 1500 "$W/io/idm/looked"; return 1; }; U shot offboard-form; U ls >> "$W/areas.txt"
   reach "Offboard ben" -1; sleep 2; U shot offboard-ask; U tap Offboard -1
-  until_seen "Kiwi will retry" 90 || { net ask GET /accounts/offboard/ben | cut -c1-1500; return 1; }; U shot offboard-due; U has "on papaya" || return 1
+  until_seen "Kiwi will retry" 90 || { U shot offboard-not-due; tail -c 1500 "$W/io/idm/looked"; return 1; }; U shot offboard-due; U has "on papaya" || return 1
   accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
 }
 # laptops away from home, as the control node has them since 2.458.0: chosen under the Tang server and on the laptop's page, for some hours, and the
