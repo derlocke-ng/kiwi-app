@@ -3,12 +3,19 @@ package io.github.derlocke_ng.kiwi.core
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/** A machine whose disk waits to be unlocked, and since when (seconds since 1970): one wait. */
-data class Wait(val name: String, val since: Long) {
+/**
+ * A machine whose disk waits to be unlocked, and since when (seconds since 1970): one wait. [pc]: a PC or laptop with Kiwi
+ * Agent (kiwi-server's `waiting_pcs`), which has its own page; [away]: it is not at home.
+ */
+data class Wait(val name: String, val since: Long, val pc: Boolean = false, val away: Boolean = false) {
+    /** Who waits: a laptop may have a machine's name. */
+    val who: String get() = if (pc) "pc:$name" else name
+
     /** This wait, apart from an earlier or a later one of the same machine. */
-    val key: String get() = "$name@$since"
+    val key: String get() = "$who@$since"
 }
 
 /**
@@ -91,12 +98,14 @@ object Watch {
     fun restartNews(now: List<Restart>, told: Set<String>): Pair<List<Restart>, Set<String>> =
         now.filter { it.key !in told } to now.map { it.key }.toSet()
 
-    /** The list `waiting` of [json], as the look and the stream of changes give it. */
-    fun waitingOf(json: JsonObject): List<Wait> = (json["waiting"] as? JsonArray).orEmpty().mapNotNull { w ->
+    /** The lists `waiting` and, from a control node that has it, `waiting_pcs` of [json], as the look and the stream of changes give them. */
+    fun waitingOf(json: JsonObject): List<Wait> = waits(json["waiting"], pc = false) + waits(json["waiting_pcs"], pc = true)
+
+    private fun waits(list: kotlinx.serialization.json.JsonElement?, pc: Boolean) = (list as? JsonArray).orEmpty().mapNotNull { w ->
         val o = w as? JsonObject ?: return@mapNotNull null
         val name = o.text("name")?.takeIf { isDeviceName(it) } ?: return@mapNotNull null
         val since = (o["since"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.toLong() ?: 0L
-        Wait(name, since)
+        Wait(name, since, pc, away = pc && (o["away"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true)
     }
 
     /**

@@ -77,6 +77,10 @@ class MainActivity : FragmentActivity() {
             intent.getStringExtra(MACHINE)?.let(model::openMachine)
             return
         }
+        if (intent.getStringExtra(OPEN) == OPEN_DESKTOP) {
+            intent.getStringExtra(MACHINE)?.let(model::openDesktop)
+            return
+        }
         if (intent.action == Intent.ACTION_SEND) {
             // a shared file is read away from the screen's thread: a slow or endless one never freezes Kiwi
             lifecycleScope.launch {
@@ -140,6 +144,7 @@ class MainActivity : FragmentActivity() {
         const val OPEN = "open"
         const val OPEN_VPN = "vpn"
         const val OPEN_MACHINE = "machine"
+        const val OPEN_DESKTOP = "desktop"
         const val OPEN_LOG = "log"
         const val MACHINE = "name"
 

@@ -479,6 +479,9 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 NowBar(
                     down = model.downNow(),
                     waits = model.waitingNow(),
+                    // (its own page says it with the same button)
+                    pcs = model.pcsWaiting().filter { herePath.substringBefore('?') != "/desktops/${it.name}" },
+                    onPc = model::openDesktop,
                     opened = model.startingNow(),
                     opening = model.awayOpening,
                     ended = model.awayEnded,
@@ -803,6 +806,12 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                 model.machineAsked?.let {
                     model.machineShown()
                     toMachine(it)
+                }
+            }
+            LaunchedEffect(model.desktopAsked) {
+                model.desktopAsked?.let {
+                    model.desktopShown()
+                    openPlace("/desktops/$it")
                 }
             }
             // a machine waiting for unlock is told by a note: Android asks once whether Kiwi may show notes

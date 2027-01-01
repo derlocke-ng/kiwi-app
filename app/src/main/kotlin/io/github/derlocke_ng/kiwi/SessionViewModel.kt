@@ -3435,6 +3435,18 @@ class SessionViewModel @JvmOverloads constructor(
         machineAsked = null
     }
 
+    /** A PC's or laptop's page asked for (the note that it waits for unlock), until taken. */
+    var desktopAsked: String? by mutableStateOf(null)
+        private set
+
+    fun openDesktop(name: String) {
+        if (io.github.derlocke_ng.kiwi.core.isDeviceName(name)) desktopAsked = name
+    }
+
+    fun desktopShown() {
+        desktopAsked = null
+    }
+
     /** The audit log asked for (the note of something odd), until it is shown. */
     var logAsked by mutableStateOf(false)
         private set
@@ -5433,10 +5445,14 @@ class SessionViewModel @JvmOverloads constructor(
      * Who waits for a person now, and who was just opened and starts: the control node goes on naming a machine until it
      * reports again, a minute or so after its disk opened (the owner, 20 Dec 2026: "it still wants to get unlocked").
      */
-    fun waitingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Waits }.map { it.name } + waits.map { it.name }).distinct().filterNot(::justOpened)
+    fun waitingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Waits }.map { it.name } + waits.filterNot { it.pc }.map { it.name }).distinct().filterNot(::justOpened)
+
+    /** The PCs and laptops that wait: the control node alone opens them, so none while it is silent. */
+    fun pcsWaiting(): List<io.github.derlocke_ng.kiwi.core.Wait> = if (silentSince != null) emptyList() else waits.filter { it.pc }
+
     fun startingNow(): List<String> = (awayMachines.filter { it.shows == Shows.Opened }.map { it.name } +
         // kiwi-server 2.411 takes it off the waiting ones at once and counts it as restarting until it reports
-        (waits.map { it.name } + down.map { it.name }).filter(::justOpened)).distinct()
+        (waits.filterNot { it.pc }.map { it.name } + down.map { it.name }).filter(::justOpened)).distinct()
 
     /** Each machine of the kit as it shows itself from here: side by side, as one that is silent takes seconds. */
     private suspend fun lookAtBoots(key: AgeKey): List<AwayMachine> {

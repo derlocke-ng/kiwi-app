@@ -1458,6 +1458,7 @@
     <string name="watch_channel">Waiting for unlock</string>
     <string name="watch_title">%1$s waits for unlock</string>
     <string name="watch_text">Unlock disk</string>
+    <string name="watch_away">Away from home</string>
     <string name="away_waits_no_key">Waits for unlock. This phone\'s SSH key may not be there yet.</string>
     <string name="away_silent">Does not wait here: up, off, or on another LAN.</string>
     <string name="away_silent_far">Not seen waiting: up, off, or not at its own place.</string>
