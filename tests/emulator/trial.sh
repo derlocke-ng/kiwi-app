@@ -484,9 +484,10 @@ offboards() {
   until_seen "Kiwi will retry" 90 || { U shot offboard-not-due; say "      the control node says:"; net rows_of /accounts/offboard/ben | tee -a "$W/report.txt"; sleep 40; net rows_of /accounts/offboard/ben | head -3; cat "$W/fleet/control/"offboard*.json 2>/dev/null | head -c 1500; return 1; }; U shot offboard-due; U has "on papaya" || return 1
   accounts_sh list 2>/dev/null | grep -m1 -A12 '"ben' | cut -c1-200 >> "$W/report.txt"
 }
-# a reset link made in Kiwi for NAME, with Tell the person as it stands or turned off ("off"): what the control node wrote down, and a warning or none
+# a reset link made in Kiwi for NAME, with Tell the person as it stands or turned off ("off"): what the control node wrote down, and a warning or none. The
+# last word: whose row it is, from the top
 makes_link() {
-  U tap Overview -1; sleep 2; menu Accounts; until_seen "$1" 40 || return 1; reach "[$1]"; sleep 2; U tap "Reset link"; until_seen "Tell the person" 30 || { U shot "link-$1-none"; return 1; }
+  U tap Overview -1; sleep 2; menu Accounts; until_seen "$1" 40 || return 1; U tap "Reset link" "$5"; until_seen "Tell the person" 30 || { U shot "link-$1-none"; return 1; }
   [ "$2" != off ] || { U tap "Tell the person"; sleep 1; }; U shot "link-$1$2"; U ls >> "$W/areas.txt"
   [ -z "$4" ] || U has "We cannot reach this person." || { say "      it does not say that $1 cannot be reached"; return 1; }
   U tap "Make link"; until_seen "Give it to $1" 60 || { U shot "link-$1$2-not"; return 1; }; U shot "link-$1$2-made"
@@ -496,7 +497,7 @@ makes_link() {
 }
 # somebody else makes one for the person of this phone: told with Kiwi closed by a note, and on its Overview
 hears_of_link() {
-  closed || return 1; net ask POST /api/accounts '{"op": "link", "name": "mira"}' | head -1 | grep -q ^200 || { say "HARNESS no link was made for mira"; return 1; }
+  closed || return 1; local made; made=$(net ask POST /api/accounts '{"op": "link", "name": "mira"}'); [ "${made:0:3}" = 200 ] || { say "HARNESS no link was made for mira: $(echo "$made" | tr '\n' ' ' | cut -c1-300)"; return 1; }
   look_now; local b=$SECONDS; until adb shell dumpsys notification --noredact | grep -q "a reset link for your account"; do [ $((SECONDS - b)) -gt 60 ] && { say "      no note: $(adb shell dumpsys notification --noredact | grep "android.t.*String" | head -5 | tr '\n' ' ')"; return 1; }; sleep 2; done
   say "      $(adb shell dumpsys notification --noredact | grep -m1 "a reset link for your account" | cut -c1-200)"
   adb shell cmd statusbar expand-notifications; sleep 2; U shot link-note; adb shell cmd statusbar collapse; sleep 1
@@ -1378,9 +1379,9 @@ if [ "$2" = reset-link ]; then
   echo 86460 > "$W/io/idm/later"
   check "mira's phone joins by her login" in_by_login "$1"
   quiet_notes
-  check "a reset link for ben, and ben is told" makes_link ben "" true
-  check "one with Tell the person off: only written down" makes_link ben off false
-  check "one for nina, who cannot be reached: said before and after" makes_link nina "" false warned
+  check "a reset link for ben, and ben is told" makes_link ben "" true "" 0
+  check "one with Tell the person off: only written down" makes_link ben off false "" 0
+  check "one for nina, who cannot be reached: said before and after" makes_link nina "" false warned 2
   check "one for mira by somebody else: her closed phone hears of it" hears_of_link
   ended
 fi
