@@ -207,9 +207,10 @@ def signs_in():
 
 
 def empty_disk(name):
-    """Whether this machine was added with Use empty disk."""
+    """Whether this machine was added with Use empty disk: True or None, or that there is no such machine."""
     import yaml
-    print(yaml.safe_load(open("/fleet/fleet.yaml"))["hosts"].get(name, {}).get("auto_data_disk"))
+    host = yaml.safe_load(open("/fleet/fleet.yaml"))["hosts"].get(name)
+    print("no such machine" if host is None else host.get("auto_data_disk"))
 
 
 def company():

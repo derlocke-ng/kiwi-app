@@ -458,7 +458,9 @@ adds_node() {
   U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; reach Node; sleep 4; U has "USB stick made here" || U tap "Server at a site"; until_seen "USB stick made here" 30 || return 1; U tap "USB stick made here"; sleep 2
   reach_seen "Use empty disk" || { say "      no Use empty disk in the form"; return 1; }
   U shot "add-$1"; [ -z "$2" ] || { U tap "Use empty disk"; sleep 1; U shot "add-$1-off"; }
-  typed -1 "$1" || return 1; adb shell input keyevent 4; sleep 1; reach Add -1; sleep 8; U shot "add-$1-made"
+  typed -1 "$1" || return 1; adb shell input keyevent 4; sleep 1
+  # (the button's very word: "Add" stands in others here)
+  local i; for i in 1 2 3 4; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add; sleep 8; U shot "add-$1-made"
   local now; now=$(net empty_disk "$1"); say "      $1: auto_data_disk $now"; [ "$now" = "${3:-True}" ]
 }
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
