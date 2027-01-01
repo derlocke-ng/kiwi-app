@@ -3,7 +3,7 @@
 # address, a machine behind both, and the spare control node. Sourced by trial.sh; everything lives in $W.
 P=${P:-docker}; W=${W:-/tmp/kiwi-trial}; OLD=${OLD:-2.416.0}; NEW=${NEW:-2.459.0}
 IMAGE=${IMAGE:-ghcr.io/derlocke-ng/kiwi-server-control}
-N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15; PEAR=10.89.1.16; IDM=10.89.1.17
+N=10.89.1.2; SPARE=10.89.1.3; DNS=10.89.1.4; A=10.89.1.11; B=10.89.1.12; FAR=10.89.1.13; MANGO=10.89.1.14; STORE=10.89.1.15; PEAR=10.89.1.16; IDM=10.89.1.17; LIME=10.89.1.18
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 net() { $P exec -e PW="$PW" kiwi-node python3 /io/net.py "$@"; }
@@ -189,6 +189,15 @@ keeps_backup() {
     $P exec kiwi-store sh -c 'sed -i "s|^root:[^:]*:|root:*:|" /etc/shadow; mkdir -p /usr/local/sbin; install -d -m 700 /var/lib/kiwi-server/backups && cp /io/network.tar /var/lib/kiwi-server/backups/fleet-papaya.tar &&
       sh /io/copy-login.sh < /io/copy-login.lines && sed -i "2i sleep 8" /usr/local/sbin/kiwi-last-copy && /usr/sbin/sshd'
 }
+# a machine that runs already and takes root with a password: it says in /sshd.log who tried to log in. Its SSH host key may change.
+runs_already() {
+  $P run -d --name kiwi-lime --network kiwi-trial --ip $LIME kiwi-trial-master sleep 36000 >/dev/null &&
+    $P exec -e PASS="$1" kiwi-lime sh -c 'echo "root:$PASS" | chpasswd && printf "Port 22\nPermitRootLogin yes\nPasswordAuthentication yes\nPerSourcePenalties no\n" > /sshd.conf && : > /sshd.log' && lime_key
+}
+lime_key() {
+  $P exec kiwi-lime sh -c 'pkill -x sshd; sleep 1; rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null && /usr/sbin/sshd -f /sshd.conf -E /sshd.log && ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub' | cut -d' ' -f2
+}
+tried() { $P exec kiwi-lime grep -c "assword for" /sshd.log; }
 host_key() { $P exec kiwi-store ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2; }
 # the control node's machine restarted, and its admins have accounts meanwhile (node/accounts.py), this phone PERSON's: its store is closed
 accounts_now() {
@@ -217,7 +226,7 @@ real_accounts() {
 }
 idm_client() { $P run --rm --network none --security-opt label=disable -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/idm.py client; }
 setup_code() { $P logs kiwi-node 2>&1 | sed -n 's/.*setup code: *\([^ ]*\).*/\1/p' | tail -1; }
-down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna kiwi-kanidm >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
+down() { $P rm -f kiwi-node kiwi-spare kiwi-a kiwi-b kiwi-far kiwi-dns kiwi-mango kiwi-store kiwi-anna kiwi-kanidm kiwi-lime >/dev/null 2>&1; $P network rm kiwi-trial >/dev/null 2>&1; }
 
 # a machine that waits at boot for its LUKS password, on the phone's Wi-Fi (the emulator's 10.0.2.2 is this host): an SSH server that takes root with the
 # phone's key and runs one command only. Its first word on standard input is the password; the right one, and it goes away as a machine that boots on

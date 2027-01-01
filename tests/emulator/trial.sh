@@ -463,6 +463,19 @@ adds_node() {
   local i; for i in 1 2 3 4; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add; sleep 8; U shot "add-$1-made"
   local now; now=$(net empty_disk "$1"); say "      $1: auto_data_disk $now"; [ "$now" = "${3:-True}" ]
 }
+# a machine that runs Debian already, taken over with its password: its SSH host key is asked about first, and again where it changed meanwhile. Its
+# password is tried once only, after the yes to the key it really has
+takes_over() {
+  U tap Overview -1; sleep 3; U tap "[Add]"; sleep 2; reach Node; sleep 4; U has "Install media" || U tap "Server at a site"; until_seen Debian 30 || return 1; U tap Debian; until_seen "IP address" 20 || return 1
+  typed 0 "$LIME" || return 1; adb shell input keyevent 4; sleep 1; typed 2 "$1" || return 1; adb shell input keyevent 4; sleep 1; U shot adopt-form
+  local i; for i in 1 2 3 4 5 6; do U is Add && break; adb shell input swipe 540 1450 540 450 300; sleep 1; done; U tap Add
+  until_seen "SSH host key" 40 || { U shot adopt-no-question; return 1; }; U shot adopt-asks; U ls >> "$W/areas.txt"
+  U has "$KEY1" || { say "      not the key it shows: $KEY1"; return 1; }; [ "$(tried)" = 0 ] || { say "      its password was tried before the key was compared"; return 1; }
+  KEY2=$(lime_key); U tap Continue; until_seen "It shows another key now" 40 || { U shot adopt-no-second; return 1; }; U shot adopt-asks-again
+  U has "$KEY2" && [ "$(tried)" = 0 ] || { say "      the second question is not about $KEY2, or the password was tried"; return 1; }
+  U tap Continue; for i in $(seq 30); do [ "$(tried)" = 0 ] || break; sleep 1; done; sleep 15; U shot adopt-goes-on
+  $P exec kiwi-lime grep "assword for" /sshd.log | tee -a "$W/report.txt" | grep -q "^Accepted password for root" && ! U has "SSH host key"
+}
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
@@ -1330,6 +1343,12 @@ if [ "$2" = new-machine ]; then
   check "the phone joins $NEW" join "$1"
   check "a node added in Kiwi uses an empty disk" adds_node sorbet
   check "one added with the switch turned off does not" adds_node lychee off None
+  ended
+fi
+if [ "$2" = adopt-key ]; then
+  lan_names && node $NEW && net login >/dev/null && KEY1=$(runs_already lime-tree-7) && [ -n "$KEY1" ] || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a running machine is taken over once its SSH host key was compared" takes_over lime-tree-7
   ended
 fi
 if [ "$2" = offboard ]; then
