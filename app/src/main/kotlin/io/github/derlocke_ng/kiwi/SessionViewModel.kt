@@ -875,6 +875,10 @@ class SessionViewModel @JvmOverloads constructor(
         private set
     private var machineHosterFollow: kotlinx.coroutines.Job? = null
 
+    /** It is added, but was not taken over: why, in the control node's words, and the job that says more. */
+    var machineFailed: Pair<String, String>? by mutableStateOf(null)
+        private set
+
     /** The machine's SSH host key that somebody has to compare before its password is sent ([machineKeyIs], [machineKeyNot]). */
     var machineKey: AdoptKey? by mutableStateOf(null)
         private set
@@ -908,14 +912,16 @@ class SessionViewModel @JvmOverloads constructor(
             val mine = coroutineContext[kotlinx.coroutines.Job]
             try {
                 val got = io { Provision.submit(now.api, kind, way, fields, apps, checks) }
-                val job = got.job?.takeIf { way.form == "debian" && machineForm.value?.asksKey == true }
+                val job = got.job?.takeIf { way.form == "debian" }
+                // (an older control node never asks: nothing to wait for)
+                val looks = if (machineForm.value?.asksKey == true) KEY_LOOKS else 0
                 var last: Job? = null
                 // whether it asks for the host key shows within seconds; what takes longer goes on by itself
                 for (look in 0..Int.MAX_VALUE) {
                     last = job?.let { runCatching { io { Jobs.get(now.api, it) } }.getOrNull() }
                     if (!stillIn(now)) return@launch
                     val ended = job == null || last?.state in Jobs.ENDED
-                    if (ended || (look == KEY_LOOKS && machineAdded == null)) {
+                    if (ended || (look == looks && machineAdded == null)) {
                         last?.let(AdoptKey::of)?.let { key ->
                             machineAdded = null
                             machineKeyForm = { print -> addMachine(kind, way, fields + ("fingerprint" to print), apps, checks) }
@@ -923,6 +929,7 @@ class SessionViewModel @JvmOverloads constructor(
                             return@launch
                         }
                         if (machineAdded == null) machineAdded = got
+                        if (job != null && last?.state == "failed") machineFailed = last.error to job
                         adding = false
                         refresh(quiet = true)
                     }
@@ -967,6 +974,7 @@ class SessionViewModel @JvmOverloads constructor(
     fun machineAddAgain() {
         machineKeyLeft()
         machineAdded = null
+        machineFailed = null
         machineWrong = emptyMap()
         machineProblem = null
         machineHosterFollow?.cancel()

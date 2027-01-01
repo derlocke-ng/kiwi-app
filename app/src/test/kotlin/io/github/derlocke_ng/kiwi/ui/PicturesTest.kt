@@ -1112,6 +1112,14 @@ class PicturesTest {
     }
 
     @Test
+    fun adoptFailed() = picture("adopt-failed") {
+        AddMachineScreen(
+            Shown(), io.github.derlocke_ng.kiwi.core.AddedMachine("machine", "lime", "20270101-180000-ab12", null, ""), false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {},
+            failed = "lime: 192.168.1.34 does not let root in with this password. Is it the right one, and does its SSH server take passwords for root?" to "20270101-180000-ab12",
+        )
+    }
+
+    @Test
     fun adoptKey() = screen("adopt-key") { AdoptingLime("", limeKeys) }
 
     @Test

@@ -785,4 +785,23 @@ class SessionViewModelTest {
             assertEquals(1, node.addedBodies.size)
         }
     }
+
+    @Test
+    fun `a machine that was not taken over is said as added, and why it was not`() = notTakenOver(asks = true)
+
+    @Test
+    fun `an older control node's refusal is said too`() = notTakenOver(asks = false)
+
+    private fun notTakenOver(asks: Boolean) {
+        FakeControlNode().use { node ->
+            node.adoptSays = "lime: 192.168.1.34 does not let root in with this password."
+            val model = withForm(node, asks)
+            model.addMachine("home", debian, lime, emptyMap())
+            until("why") { model.machineFailed != null }
+            assertEquals("lime", model.machineAdded?.name)
+            assertEquals(node.adoptSays to "20261208-130000-ab12", model.machineFailed)
+            model.machineAddAgain()
+            assertNull(model.machineFailed)
+        }
+    }
 }

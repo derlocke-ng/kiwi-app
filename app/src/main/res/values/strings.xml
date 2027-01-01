@@ -1224,6 +1224,8 @@
     <string name="adopt_key_there">On the machine:</string>
     <string name="adopt_key_hoster">A hosting provider shows it in its console.</string>
     <string name="adopt_key_go">Continue</string>
+    <string name="adopt_failed">It was not taken over.</string>
+    <string name="adopt_open_job">Open job</string>
     <string name="adopt_reaching">Connecting to the machine…</string>
     <string name="open_machine">Open %1$s</string>
     <string name="hoster_signed_in">Logged in: choose its server below.</string>

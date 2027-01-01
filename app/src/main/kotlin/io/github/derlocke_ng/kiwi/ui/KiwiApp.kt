@@ -965,6 +965,8 @@ private fun Fleet(session: Session.In, model: SessionViewModel, vpn: KiwiVpn?) {
                         onPage = openStep,
                         onMachine = { name -> navController.popBackStack(); toMachine(name) },
                         startKind = entry.arguments?.getString("kind").orEmpty(),
+                        failed = model.machineFailed,
+                        onJob = toJob,
                     )
                     model.machineKey?.let { AdoptKeyDialog(it, onNo = model::machineKeyNot, onYes = model::machineKeyIs) }
                 }

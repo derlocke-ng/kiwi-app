@@ -81,6 +81,9 @@ fun AddMachineScreen(
     onMachine: (String) -> Unit,
     /** The kind tapped in the + menu (home, rented, board, router): its step first, the others one Back away. */
     startKind: String = "",
+    /** It was not taken over: why, and its job. */
+    failed: Pair<String, String>? = null,
+    onJob: (String) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { if (form.value == null) onRead() }
     var kind by rememberSaveable { mutableStateOf(startKind) }
@@ -94,6 +97,11 @@ fun AddMachineScreen(
         Title(stringResource(R.string.add_machine))
         if (added != null) {
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
+            failed?.let { (why, job) ->
+                Text(stringResource(R.string.adopt_failed), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                if (why.isNotEmpty()) Text(why, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { onJob(job) }) { Text(stringResource(R.string.adopt_open_job)) }
+            }
             if (added.joinCode.isNotEmpty()) {
                 // a code shown once: kept out of screenshots
                 KeepOutOfScreenshots()

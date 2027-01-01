@@ -146,6 +146,9 @@ class FakeControlNode(
     /** The SSH host keys a running machine shows (kiwi-server's `host-key-new`): adopting it without one of them, or with another, ends with that question. */
     var shownKeys = emptyList<String>()
 
+    /** Why a machine added was not taken over; null: its job is not known here. */
+    var adoptSays: String? = null
+
     /** What stands before that question: another key was known at the address. */
     var keyWhy = ""
 
@@ -1160,6 +1163,7 @@ class FakeControlNode(
                         else -> {
                             addedMachines += text("name")
                             addedBodies += body
+                            adoptSays?.let { jobs["20261208-130000-ab12"] = FakeJob("adopt-debian", listOf(text("name")), "failed", error = it) }
                             x.sendText(200, """{"kind": "machine", "name": "${text("name")}", "machine": "${text("name")}", "job": "20261208-130000-ab12",
                               "next": {"machine": "${text("name")}", "role": "node", "phase": "install", "title": "Next: its install media.", "text": "", "actions": [{"label": "Make its install media", "job": {"action": "build", "hosts": ["${text("name")}"]}}]}}""")
                         }
