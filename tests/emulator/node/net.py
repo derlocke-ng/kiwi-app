@@ -161,6 +161,34 @@ def master_at(a):
     written(change)
 
 
+def keeper():
+    """Two machines more: lime with Nextcloud, whose files are backed up, and pear that keeps its backups."""
+    def change(fleet):
+        fleet["hosts"]["lime"] = {"role": "node", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "backup"], "cloud": {"nextcloud_datadir": "/mnt/nextcloud"},
+                                                           "backup": {"servers": ["https://backup.pear.papaya.home"]}}}
+        fleet["hosts"]["pear"] = {"role": "node", "node": {"docker_dir": "/srv/docker", "modules": ["vpn-client", "reverse-proxy", "backup-server"],
+                                                           "backup-server": {"data_dir": "/srv/store"}}}
+    written(change)
+
+
+def keeper_script():
+    """What an apply would put on pear: its script that reads a backup, and the password of lime's repository there, in /io."""
+    import unittest.mock
+    import jinja2
+    import shlex
+    from kiwiserver import backup, cli
+    fleet, roles, ms = cli.load(unittest.mock.Mock(fleet="/fleet/fleet.yaml", porcelain=True))
+    for h in fleet.hosts.values():
+        cli.rolesmod.resolve_settings(roles[h.role], h, ms)
+    runtime, repo, image, pw = backup.repository(fleet.hosts["pear"], fleet.hosts["lime"])
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader("/opt/kiwi-server/modules"))
+    env.filters["shquote"] = lambda x: shlex.quote(str(x))
+    script = env.get_template("backup-server/backup-open.sh.j2").render(data_path=repo.rsplit("/", 1)[0], runtime="podman", restic_image=image, container_prefix="kn")
+    open("/io/backup-open.sh", "w").write(script)
+    open("/io/repo.pw", "w").write(pw)
+    print(repo, fleet.hosts["lime"].hostname, fleet.hosts["pear"].hostname)
+
+
 def kiwi(*argv):
     r = subprocess.run([sys.executable, "-m", "kiwiserver", *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL, cwd="/fleet")
     if r.returncode:
@@ -291,4 +319,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)

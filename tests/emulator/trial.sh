@@ -11,6 +11,7 @@
 # With "lock": Kiwi's own lock: wrong tries and the wait, a fingerprint, the phone restarted, a finger added, the screen lock.
 # With "behind": what a locked Kiwi leaves in the list of recent apps and on the clipboard.
 # With "lock-update": Kiwi before that ($OLD_APK), with each lock it had, updated to this one.
+# With "open-backup": a machine's backup opened, folder by folder, and its files in the phone's Downloads (kiwi-server 2.457 and newer).
 # With "by-login": a phone that got no code: it finds the network, joins by its person's login, and is put out by another device.
 # With "add": a phone and a controller added in Kiwi, each let in by the master; then a new phone from its one QR code, away from home.
 # Needs docker and WireGuard in the kernel. What it saw is in $W/shots and $W/report.txt.
@@ -422,6 +423,84 @@ machine_logins() {
   U tap Hide 0; until_seen "$what" 10 && ! U has "$note" || { say "      Hide leaves them there"; return 1; }
   reach "Logins…" && until_seen "$note" 20 || { say "      Logins… works only once"; return 1; }
   adb shell input keyevent 4; sleep 2; U tap Overview -1; return 0
+}
+
+# files out of a backup: what is in Downloads, also what is still hidden there, and whether it is byte for byte what pear backed up
+PHOTOS=/source/mnt/nextcloud/anna/files/Photos
+downloads() { adb shell "ls -A /sdcard/Download" | tr -d '\r'; }
+same_as() {
+  local d=$W/got f; rm -rf "$d"; mkdir -p "$d/zip"; adb pull "/sdcard/Download/$1" "$d/file" >/dev/null || return 1
+  if [[ $1 == *.zip ]]; then
+    python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print("     ", z.namelist()); z.extractall(sys.argv[2]); sys.exit(z.testzip() is not None)' "$d/file" "$d/zip" || return 1
+    [ "$(cd "$d/zip" && find . -type f | wc -l)" = $(($# - 1)) ] || return 1
+  fi
+  for f in "${@:2}"; do local at=$d/file; [[ $1 != *.zip ]] || at=$d/zip/$f
+    [ "$(sha256sum < "$at")" = "$(pear cat "$PHOTOS/$f" | sha256sum)" ] || { say "      $f is another"; return 1; }; done
+}
+# a download that is on its way: its hidden file grows. How long it took is said, and what the machine with the backups did meanwhile where it took long
+comes() {
+  local b=$SECONDS told=
+  while [ $((SECONDS - b)) -lt 90 ]; do
+    downloads | grep -q pending && [ "$(adb shell 'cat /sdcard/Download/.pending* 2>/dev/null | wc -c' | tr -d '\r ')" -gt "${1:-1000000}" ] && { say "      it comes after $((SECONDS - b)) s"; return 0; }
+    [ -n "$told" ] || [ $((SECONDS - b)) -lt 20 ] || { told=1; say "      after 20 s nothing, pear runs: $(pear ps -eo etimes,args | grep -E 'backup-open|restic|flock' | grep -v grep | cut -c1-110 | tr '\n' ';')"
+      say "      the control node has open: $($P exec kiwi-node sh -c 'ls /proc/[0-9]*/cmdline | while read -r f; do tr "\0" " " < "$f" 2>/dev/null | cut -c1-90; echo; done' | grep -c '^ssh ') ssh"; }
+    sleep 0.3
+  done; say "      it does not come: $(downloads | tr '\n' ' ')"; return 1
+}
+opens_backup() {
+  menu Backups; until_seen "Open…" 30 && U shot backup-list && U tap "Open…" || return 1
+  until_seen "Open files…" 40 && U shot backup-apps && U tap "Open files…" || return 1
+  until_seen anna 40 && U shot backup-people && U tap anna && until_seen Photos 40 && U tap Photos && until_seen "Film.mp4" 40 && U shot backup-folder || return 1
+  # into a folder and back: no question, and where it was left
+  U tap Scans; until_seen "scan 1.pdf" 40 || return 1; adb shell input keyevent 4; until_seen "Film.mp4" 5 || { say "      back out of a folder: not where it was left"; return 1; }
+  U tap Changed; sleep 1; U tap Name; sleep 3; until_seen "Film.mp4" 40 && U has "Name" && U has "13 files" || { say "      by name: not the same folder"; return 1; }
+  # the night before has a file more
+  U tap "26 Dec 2026"; sleep 1; U shot backup-days; U tap "25 Dec 2026"; until_seen "14 files" 40 || return 1
+  U tap "25 Dec 2026"; sleep 1; U tap "26 Dec 2026"; until_seen "13 files" 40
+}
+one_file() {
+  reach IMG_2003.jpg; sleep 1; U has "1 selected" && U shot backup-ticked && U tap Download -1 || return 1
+  until_seen "IMG_2003.jpg is in Downloads" 60 && U shot backup-done && same_as IMG_2003.jpg IMG_2003.jpg || { say "      $(downloads | tr '\n' ' ')"; return 1; }
+  U tap Clear; sleep 1; U tap "[Close]"; sleep 1; ! U has selected
+}
+one_zip() {
+  adb shell input swipe 540 700 540 1800 200; sleep 1; adb shell input swipe 540 700 540 1800 200; sleep 1
+  U tap "[Select Scans]"; sleep 1; reach "Grüße aus Öland.jpg"; sleep 1; U has "2 selected" && U shot backup-two && U tap "Download as ZIP" || return 1
+  until_seen "is in Downloads" 60 || return 1
+  local zip; zip=$(downloads | grep '\.zip$'); say "      $zip"; same_as "$zip" "Scans/scan 1.pdf" "Scans/scan 2.pdf" "Grüße aus Öland.jpg" || return 1
+  U tap Clear; U tap "[Close]"; sleep 1
+}
+# nothing new in Downloads, hidden or not, since $1
+only() { local now; now=$(downloads); [ "$now" = "$1" ] || { say "      in Downloads now: $(echo "$now" | tr '\n' ' ')"; return 1; }; }
+stopped_film() {
+  local before; before=$(downloads)
+  adb shell input swipe 540 700 540 1800 200; sleep 1; reach Film.mp4; sleep 1; U tap Download -1; comes || return 1
+  U shot backup-running; U tap Stop; until_seen "Nothing of it is kept" 20 && U shot backup-stopped || return 1
+  sleep 2; only "$before" && U tap "[Close]" || return 1
+  # (and nothing goes on beside it on the machine that keeps the backup: no restic, no lock)
+  local i; for i in $(seq 20); do pear pgrep restic >/dev/null || break; sleep 1; done; ! pear pgrep restic || { say "      restic goes on"; return 1; }
+}
+broken_off() {
+  local before; before=$(downloads)
+  U tap Download -1; comes 20000000 && pear pkill -KILL restic || return 1; until_seen "broke off" 40 && U shot backup-broken || return 1
+  sleep 2; only "$before" || return 1; U tap "[Close]"; U tap Clear; return 0
+}
+# a prune on pear goes first: a folder that does not open says so in kiwi-server's words, and the one before stays
+refused_look() {
+  pear sh -c 'flock -x /run/kiwi-backup-want-lime.papaya.home.lock sleep 45 >/dev/null 2>&1 &'; sleep 1
+  adb shell input swipe 540 700 540 1800 200; sleep 1; U tap Scans; until_seen "are being pruned" 40 && U shot backup-pruned && U has Film.mp4 || return 1
+  sleep 40; U tap Scans; until_seen "scan 1.pdf" 40 && adb shell input keyevent 4 && sleep 1 && U has Film.mp4
+}
+# (Kiwi's own folder, as root of a test build sees it: run-as)
+nothing_kept() {
+  adb shell input keyevent 3; sleep 4
+  local found; found=$(adb shell "run-as $PKG grep -rlE 'IMG_20|Film\.mp4|scan 1|files_trashbin' . 2>/dev/null"); [ -z "$found" ] || { say "      kept in $found"; return 1; }
+  # (Kiwi's own lines: what reads the screen for this trial writes down what stands there)
+  ! adb logcat -d --pid="$(adb shell pidof $PKG | tr -d '\r')" | grep -qE 'IMG_20|Film\.mp4|scan 1' || { say "      a line of the log names a file"; return 1; }
+}
+ended_meanwhile() {
+  closed && opened || return 1; sleep 4; U shot backup-after
+  U has "Opening the backup" && return 1; U has Overview || U has Backups
 }
 
 # + → Smartphone NAME [controller], as a person adds one; what is given is shown once
@@ -930,6 +1009,19 @@ if [ "$2" = linked ]; then
   mango; sleep 3
   check "a linked network's page answers a machine of this one" [ "$(mango_page)" = 200 ]
   check "a linked network's service opens in Kiwi" linked_page
+  ended
+fi
+if [ "$2" = open-backup ]; then
+  lan_names && node $NEW && net login >/dev/null && keeps_files || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "a machine's backup opens, folder by folder" opens_backup
+  check "one file of it is in Downloads, whole" one_file
+  check "a folder and a file of it come as one ZIP" one_zip
+  check "stopped, nothing of it is kept" stopped_film
+  check "broken off, it says so and nothing is kept" broken_off
+  check "refused while a prune runs, and open again after it" refused_look
+  check "no name of a file in it is written down by Kiwi" nothing_kept
+  check "Kiwi ended meanwhile: no empty screen" ended_meanwhile
   ended
 fi
 if [ "$2" = by-login ]; then
