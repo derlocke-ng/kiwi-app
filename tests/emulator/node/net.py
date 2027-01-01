@@ -230,6 +230,13 @@ def company():
             fleet["hosts"]["m%02d" % i] = {"role": "node", "target": "ucore", "node": {"modules": ["vpn-client", "reverse-proxy", "cloud", "git"]},
                                            "network": {"dhcp": True, "site": ("berlin", "hamburg", "bremen", "leipzig", "kassel", "trier")[i % 6]}}
     written(change)
+    # (the running control node takes that file as one sent to it, and what was not saved then gives way: m04's keys, once in nine runs)
+    for _ in range(60):
+        if "m60" in json.dumps(call("GET", "/api/machines", token=token())[1]):
+            break
+        time.sleep(1)
+    else:
+        sys.exit("the control node does not take the 60 machines")
     for i in range(1, 61):
         kiwi("enroll", "/fleet/fleet.yaml", "m%02d" % i)
     # (by the control node itself, which runs beside this: a group written by a command was gone again with its next look at its files)
