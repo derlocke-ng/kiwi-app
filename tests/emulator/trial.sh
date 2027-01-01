@@ -1373,14 +1373,9 @@ if [ "$2" = network-backup ]; then
 fi
 if [ "$2" = reset-link ]; then
   # ben is an admin too, and laptop-2 is his; nina never logs in to the control page
-  lan_names && real_accounts && accounts_sh create ben >/dev/null && accounts_sh create nina >/dev/null || exit 1
+  lan_names && real_accounts ben && accounts_sh create nina >/dev/null || exit 1
   adb shell "echo '_ --disable-features=PartitionAllocDanglingPtr' > /data/local/tmp/webview-command-line"
   echo 86460 > "$W/io/idm/later"
-  accounts_sh member admins ben on >/dev/null
-  # (the control node reads who is an admin by itself, now and then)
-  net ask POST /api/controllers/laptop-2/person '{"person": "ben"}' | head -1 | grep -q ^200 || { say "HARNESS the laptop is not ben's"; exit 1; }
-  b=$SECONDS; until net ask GET /api/accounts | head -1 | grep -q ^200; do [ $((SECONDS - b)) -gt 420 ] && { say "HARNESS ben has no role: $(net ask GET /api/me | tr '\n' ' ' | cut -c1-300)"; exit 1; }; sleep 5; done
-  say "      ben is an admin for the control node after $((SECONDS - b)) s"
   check "mira's phone joins by her login" in_by_login "$1"
   quiet_notes
   check "a reset link for ben, and ben is told" makes_link ben "" true

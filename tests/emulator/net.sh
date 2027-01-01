@@ -197,7 +197,7 @@ accounts_now() {
   $P start kiwi-node >/dev/null && wait_page kiwi-node https://127.0.0.1:8743
 }
 # the network's real accounts: Kanidm in the version this kiwi-server ships, asked with its own script; mira is an admin with a password and a one-time code
-# nobody requires, and laptop-2 is hers. The network's admins log in with their accounts from now on
+# nobody requires, and laptop-2 is hers, or an admin's more: real_accounts NAME. The network's admins log in with their accounts from now on
 idm() { $P exec kiwi-node python3 /io/idm.py "$@"; }
 accounts_sh() { sh "$W/io/idm/accounts.sh" "$@"; }
 real_accounts() {
@@ -205,6 +205,7 @@ real_accounts() {
   $P run -d --name kiwi-kanidm --network kiwi-trial --ip $IDM --security-opt label=disable -v "$d/data:/data" -v "$d/data:/config" "$image" /sbin/kanidmd server -c /data/server.toml >/dev/null || return 1
   for _ in $(seq 60); do $P exec kiwi-node python3 -c 'import ssl,urllib.request as u; u.urlopen("https://id.papaya.home/status", context=ssl.create_default_context(cafile="/fleet/secrets/ca/kiwiCA.pem"), timeout=3)' 2>/dev/null && break; sleep 1; done
   accounts_sh create mira > "$d/mira.made" && accounts_sh member admins mira on >/dev/null &&
+    { [ -z "$1" ] || { accounts_sh create "$1" >/dev/null && accounts_sh member admins "$1" on >/dev/null; }; } &&
   accounts_sh oauth papaya-control-page "Control page" https://control.papaya.home https://control.papaya.home/login/back --pkce --group admins,operators,viewers > "$d/oauth" &&
   idm person mira || { harness "the accounts were not made: $($P logs --tail 3 kiwi-kanidm 2>&1 | tr '\n' ' ')"; return 1; }
   # (the reset link mira's password and code came by counts as open for a day, used or not: here it ran out long ago, and the code is new all the same)
@@ -212,7 +213,7 @@ real_accounts() {
   # what the control node asks of them, until the trial ends
   ( while sleep 0.3; do for f in "$d"/q/*.ask; do [ -e "$f" ] || continue; sh "$d/accounts.sh" $(cat "$f") > "${f%.ask}.tmp" 2>>"$W/accounts.log"; rm -f "$f"; mv "${f%.ask}.tmp" "${f%.ask}.out"; done; done ) </dev/null >/dev/null 2>&1 &
   $P stop -t 5 kiwi-node >/dev/null
-  $P run --rm --network none --security-opt label=disable -e PW="$PW" -v "$W/fleet:/fleet" -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/accounts.py mira laptop-2 || { harness "the network did not change to accounts"; return 1; }
+  $P run --rm --network none --security-opt label=disable -e PW="$PW" -v "$W/fleet:/fleet" -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/accounts.py "${1:-mira}" laptop-2 || { harness "the network did not change to accounts"; return 1; }
   idm_client && node $NEW && for _ in $(seq 30); do net ask GET /healthz | grep -q '"locked": *true' || return 0; sleep 1; done; harness "the store stays closed"; return 1
 }
 idm_client() { $P run --rm --network none --security-opt label=disable -v "$W/io:/io" --entrypoint python3 $IMAGE:$NEW /io/idm.py client; }
