@@ -463,12 +463,14 @@ away_chosen() {
   local now; now=$(net away_of plum); say "      plum: $now"; [ "${now%% *}" = on-demand ]
 }
 away_hours() {
-  U tap Machines; sleep 4; reach plum; until_seen "Away from home" 30 || return 1; reach_seen "Away from home"; U shot away-laptop
+  U tap Machines; sleep 4; reach plum; until_seen "From its last report" 30; reach_seen "Away from home" || return 1; U shot away-laptop
   reach "Away from home"; until_seen "Automatic for 8 h" 10 || return 1; U tap "Automatic for 8 h"; until_seen "Automatic until" 30 || return 1; U shot away-until
   local now; now=$(net away_of plum); say "      plum: $now"; [ "${now%% *}" = until ]
 }
 away_closed() {
-  menu "Disk unlock"; until_seen "PCs and laptops" 30; reach "Unlocks 2 PCs"; sleep 2; reach "Publicly available"; until_seen "Turn off Publicly available?" 10 || return 1; U shot away-off
+  menu "Disk unlock"; until_seen "PCs and laptops" 30; reach "Unlocks 2 PCs"; sleep 2; reach_seen "From its next contact" || reach_seen "Automatic until"
+  # (its switch: a tap on its words opens what the ⓘ says)
+  adb shell input tap 862 "$(U ls | grep -m1 "'Publicly available'" | sed 's/^([0-9]*, \([0-9]*\)).*/\1/')"; until_seen "Turn off Publicly available?" 10 || return 1; U shot away-off
   U tap "Turn off" -1; sleep 15; U shot away-job; U ls | head -20 | tee -a "$W/areas.txt" >> "$W/report.txt"
   net ask GET /api/jobs | grep -m1 -A3 ring-private
 }
