@@ -154,6 +154,22 @@ def second(a, b):
     written(change)
 
 
+def stores(*names):
+    """These machines keep the network backup: applied once as far as the record goes."""
+    def change(fleet):
+        fleet.setdefault("defaults", {})["backup"] = dict(fleet.get("defaults", {}).get("backup") or {}, hosts=list(names))
+    written(change)
+    from kiwiserver import fleetstate
+    fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update({n: int(time.time()) for n in names}))
+
+
+def last_job():
+    """The newest job as the control node has it, and the end of its log."""
+    j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
+    print({k: j.get(k) for k in ("action", "state", "hosts", "reason", "error", "fingerprints")})
+    print(call("GET", "/api/jobs/%s/log" % j["id"], token=token())[1].get("text", "")[-900:])
+
+
 def master_at(a):
     """The one master at the address of its container."""
     def change(fleet):
@@ -211,13 +227,6 @@ def empty_disk(name):
     import yaml
     host = yaml.safe_load(open("/fleet/fleet.yaml"))["hosts"].get(name)
     print("no such machine" if host is None else host.get("auto_data_disk"))
-
-
-def last_job():
-    """The newest job as the control node has it, and the end of its log."""
-    j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
-    print({k: j.get(k) for k in ("action", "state", "hosts", "reason", "error", "fingerprints")})
-    print(call("GET", "/api/jobs/%s/log" % j["id"], token=token())[1].get("text", "")[-900:])
 
 
 def rows_of(path):
@@ -442,4 +451,4 @@ if __name__ == "__main__":
         status, said = call(more[0], more[1], json.loads(more[2]) if len(more) > 2 else None, token())
         print(status, json.dumps(said, indent=1))
     else:
-        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "rows_of": rows_of, "last_job": last_job, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
+        {"setup": setup, "login": login, "front": front, "rename": rename, "reset": reset, "recover": recover, "second": second, "keeper": keeper, "travels": travels, "signs_in": signs_in, "rows_of": rows_of, "last_job": last_job, "stores": stores, "empty_disk": empty_disk, "away_of": away_of, "company": company, "takes": takes, "opens": opens, "keeper_script": keeper_script, "master_at": master_at, "places": places, "spare": spare, "rotate": rotate, "wireguard": wireguard, "ways": ways, "backup": backup, "offsite": offsite, "copy_login": copy_login, "applied": applied, "all_admins": all_admins}[what](*more)
