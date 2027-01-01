@@ -383,6 +383,76 @@ home_again() {
   until through; do [ $((SECONDS - b)) -gt 420 ] && { say "      Kiwi is in, and the VPN does not follow"; return 1; }; sleep 3; done
   say "      through the new key $((SECONDS - b)) s after coming home"
 }
+# the master that carries the phone's traffic now, by what came in with a few big pings to the machine behind both
+carries() {
+  local m; for m in a b; do $P exec kiwi-$m wg show wg0 transfer | awk '{s += $2} END {print s + 0}' > "$W/before.$m"; done
+  adb shell "ping -c 4 -i 0.3 -s 1000 -W 2 10.162.0.9" >/dev/null
+  for m in a b; do [ $(($($P exec kiwi-$m wg show wg0 transfer | awk '{s += $2} END {print s + 0}') - $(cat "$W/before.$m"))) -gt 3000 ] && { echo $m; return; }; done; echo a
+}
+# idle KIND MOST: six times the phone lies idle while the first master starts anew (its sessions are gone, as after a reboot), then Kiwi is
+# opened and something asks that master at the same moment: how long until it is answered. WireGuard alone asks for a new handshake after 15 s.
+# (Kiwi makes one after about 2.5 s; a TCP connection knocks again after 1, 2, 3, 4, 5, 7, 11 and 19 s, so 5.2 s is the next time it is heard)
+idle() {
+  local i age ms all="" m=a at=10.162.0.1 port=53 t0
+  # (with two, the one it goes through, and a machine behind both: the other master carries on)
+  [ "$1" = two ] && { at=10.162.0.9; port=7200; $P exec -d kiwi-far sh -c "while :; do nc -l -p 7200 >/dev/null; done"; }
+  for i in 1 2 3 4 5 6; do
+    # a session that is young: an old one is renewed by the first word anyway
+    local b=$SECONDS; until through && { [ "$1" != two ] || m=$(carries); } && age=$(($(date +%s) - $($P exec kiwi-$m wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1))) && [ "$age" -lt 70 ]; do
+      [ $((SECONDS - b)) -gt 200 ] && { say "HARNESS no young session with the first master"; return 1; }; sleep 5; done
+    adb shell input keyevent 3; sleep 1; adb shell input keyevent 223; sleep 12
+    $P exec kiwi-$m sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR"; sleep 2
+    t0=$(date +%s); adb shell input keyevent 224; adb shell input keyevent 82
+    [ "$1" = other ] || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 &
+    # (by the phone's uptime: its clock is set right, back by some seconds, in the moment it wakes)
+    ms=$(adb shell 'read a x < /proc/uptime; nc -w 45 -z '$at $port'; r=$?; read b x < /proc/uptime; echo $r $a $b' | tr -d '\r' | awk '{printf "%d %d", $1, ($3 - $2) * 1000}'); wait $!
+    say "      $1 $i: a session of $((age + 15)) s, answered ${ms#* } ms after the first word (nc ${ms%% *}), master $m shook hands $(($($P exec kiwi-$m wg show wg0 latest-handshakes | awk '{print $2}' | sort -n | tail -1) - t0)) s after the screen came on"; all="$all ${ms#* }"; [ "${ms%% *}" = 0 ] || all="$all 45000"
+    sleep 3
+  done
+  say "      $1, sorted:$(echo $all | tr ' ' '\n' | sort -n | tr '\n' ' ')ms"
+  [ "$(echo $all | tr ' ' '\n' | sort -n | tail -1)" -le "$2" ]
+}
+# beside SECONDS: fifty pings a second from the phone to a machine outside the VPN: how many came past it (a master sends them on under its own address)
+beside() {
+  $P exec kiwi-far sh -c "timeout $(($1 + 3)) tcpdump -i eth0 -n -l 'icmp[icmptype] == icmp-echo' > /beside 2>/dev/null" & local w=$!
+  sleep 1; adb shell "for i in 1 2 3 4 5 6 7 8 9 10; do ping -i 0.2 -w $1 -W 1 $FAR >/dev/null & sleep 0.02; done; wait"; wait $w
+  PAST=$($P exec kiwi-far grep -c "> $FAR: ICMP echo request" /beside); THROUGH=$($P exec kiwi-far grep -cE "IP ($A|$B) > $FAR: ICMP echo request" /beside); PAST=$((PAST - THROUGH))
+}
+# how often the tunnel was started, Android's interface for it, and what Kiwi holds
+starts() { adb logcat -d -s "WireGuard/GoBackend/kiwi:*" | grep -c "Attaching to interface"; }
+tun() { adb shell dumpsys connectivity | grep -E '^ *NetworkAgentInfo.*InterfaceName: tun' | sed -nE 's/.*network\{([0-9]+)\}.*InterfaceName: (tun[0-9]+).*/network \1 at \2/p' | head -1; }
+# not a word from these masters, as behind a dead line; and back
+mute() { local m; for m in "$@"; do $P exec kiwi-$m sh -c "iptables -I INPUT -p udp --dport 51820 -j DROP; iptables -I OUTPUT -p udp --sport 51820 -j DROP"; done; }
+unmute() { local m; for m in "$@"; do $P exec kiwi-$m sh -c "iptables -D INPUT -p udp --dport 51820 -j DROP; iptables -D OUTPUT -p udp --sport 51820 -j DROP"; done; }
+holds() { adb shell "run-as $PKG sh -c 'p=\$(pidof $PKG); echo \$(ls /proc/\$p/task | wc -l) threads, \$(ls /proc/\$p/fd | wc -l) files'" | tr -d '\r'; }
+# the master starts anew under all that: the tunnel is started again behind the same interface, and nothing goes beside it
+anew_beside() {
+  local t n; opened_up; through || { say "HARNESS the VPN does not carry"; return 1; }; t=$(tun); n=$(starts)
+  (sleep 8; $P exec kiwi-a sh -c "ip link set wg0 down; sleep 1; ip link set wg0 up; ip route replace 10.162.0.9/32 via $FAR") & beside 30
+  say "      $THROUGH pings through the VPN, $PAST beside it; started $(($(starts) - n)) times, the interface $t, then $(tun)"
+  [ "$THROUGH" -gt 300 ] && [ "$PAST" = 0 ] && [ "$(starts)" -gt "$n" ] && [ -n "$t" ] && [ "$(tun)" = "$t" ] && through
+}
+opened_up() { adb logcat -G 16M; adb shell input keyevent 224; adb shell input keyevent 82; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; }
+# Android's own switches for it, as its settings write them; read when the phone starts
+block_on() {
+  adb shell settings put secure always_on_vpn_app $PKG; adb shell settings put secure always_on_vpn_lockdown 1
+  adb reboot; sleep 5; timeout 240 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+  adb shell input keyevent 82; local b=$SECONDS; until through; do [ $((SECONDS - b)) -gt 90 ] && { say "      after the start the VPN does not carry"; return 1; }; sleep 2; done
+  opened_up; U has "Password or PIN" && { U edit 0 "$LOCK"; U tap Unlock; sleep 5; }
+  menu VPN; until_seen "Nothing gets past the VPN" 30; local e=$?; U shot blocked; return $e
+}
+# both masters away for five minutes (not a word, as behind a dead line), the phone in use and taken up three times
+gone_long() {
+  opened_up; through || { say "HARNESS the VPN does not carry"; return 1; }
+  local t n h b i; t=$(tun); n=$(starts); h=$(holds); mute a b
+  for i in 1 2 3; do
+    adb shell "ping -i 1 -w 90 -W 1 10.162.0.9" >/dev/null; say "      $((i * 100)) s away: started $(($(starts) - n)) times, $(holds)"
+    adb shell input keyevent 223; sleep 5; opened_up
+  done
+  unmute a b; b=$SECONDS; until through; do [ $((SECONDS - b)) -gt 60 ] && { say "      back, and the VPN does not carry"; return 1; }; done
+  say "      carries $((SECONDS - b)) s after they are back; before: $h; now: $(holds); the interface $t, then $(tun)"
+  [ $(($(starts) - n)) -le 6 ] && [ "$(tun)" = "$t" ]
+}
 # a service another network shares, opened from Kiwi's Service directory, in Kiwi
 linked_page() {
   menu "Service directory"; until_seen "Mango photos" 40 || { reach "Mango photos"; }
@@ -1172,6 +1242,34 @@ if [[ "$2" = rekey* ]]; then
   check "a master's new key heard of, out of sight" announced
   check "the new key taken by itself" switched 420
   check "a closed store is no removed phone" closed_store_vpn
+  ended
+fi
+if [ "$2" = idle ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
+  check "the phone on the VPN of both masters" vpn_on
+  $P exec kiwi-b ip link set wg0 down
+  check "the only master started anew while the phone lay idle: Kiwi opened" idle kiwi 6000
+  check "the same, and another app asks while Kiwi stays away" idle other 6000
+  $P exec kiwi-b ip link set wg0 up
+  check "one of two masters started anew while the phone lay idle" idle two 6000
+  ended
+fi
+if [ "$2" = block ]; then
+  lan_names || exit 1
+  check "the phone joins $NEW" join "$1"
+  U has "Open secret store" && store_after_update
+  masters && net second $A $B >/dev/null 2>&1 && node $NEW && net login >/dev/null; sleep 12
+  beside 5; [ "$PAST" -gt 50 ] || say "HARNESS without a VPN no ping is seen: $PAST"
+  check "the phone on the VPN of both masters" vpn_on
+  mute b
+  check "a tunnel started again: nothing goes beside it" anew_beside
+  check "Android blocks everything without the VPN" block_on
+  check "blocked: a tunnel started again, nothing beside it, no moment without one" anew_beside
+  unmute b
+  check "every master away for five minutes: nothing piles up" gone_long
   ended
 fi
 if [ "$2" = restore ]; then

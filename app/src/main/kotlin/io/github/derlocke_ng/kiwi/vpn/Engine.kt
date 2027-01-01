@@ -52,6 +52,7 @@ interface Tunnels {
     fun alwaysOn(): Boolean?
     fun dialled(host: String): String?
     fun moved(host: String, address: String): Boolean
+    fun anew(): Boolean
 }
 
 class Engine(private val app: Context, private val onChange: (up: Boolean) -> Unit) : Tunnels {
@@ -254,6 +255,17 @@ class Engine(private val app: Context, private val onChange: (up: Boolean) -> Un
         now = ""
         up(text)
         return true
+    }
+
+    /**
+     * The same tunnel once more behind the interface that is there, which shakes hands at once: wireguard-go has no way to ask
+     * a running one for that. The old one goes only when the new one is up. False where it cannot, and all stays. Blocks.
+     */
+    @Synchronized
+    override fun anew(): Boolean {
+        if (handle == NONE || tun == null || running.getNow(null) !== serving) return false
+        val config = resolved(now, fresh = false)
+        return shape(config) == told && again(config.toWgUserspaceString(), config)
     }
 
     private fun service(): Service {

@@ -522,7 +522,21 @@ class KiwiVpn(
     /** Kiwi came to the screen: Auto-connect that the phone stopped or refused is started again from here, where it may. */
     fun inSight() {
         if (kept?.home != null && AutoService.state != AutoService.State.Watching) AutoService.start(app)
+        used()
     }
+
+    /** The phone is in use again: the master is asked at once whether it still knows the phone ([watch]). */
+    fun used() {
+        if (!up) return
+        anewAt = null
+        woken.trySend(Unit)
+    }
+
+    private val woken = Channel<Unit>(Channel.CONFLATED)
+
+    /** When the handshake was last made anew (uptime); null: not since the phone was taken up. */
+    @Volatile
+    private var anewAt: Long? = null
 
     fun switch(on: Boolean) {
         scope.launch { change { it?.copy(on = on) } }
@@ -926,15 +940,19 @@ class KiwiVpn(
         ping(kept?.exit ?: wire.exit)
         var muted = seen.quiet
         while (true) {
-            delay(
+            val wait =
                 when {
                     // something is unanswered: at once again, and no more often than usual where nobody answers
                     asking in 1..ASK_FAST -> WATCH_ASKING_MS
                     asking == 0 && power?.isInteractive == true -> if (light) WATCH_ASKING_MS else WATCH_USED_MS
                     !several && power?.isInteractive != true -> WATCH_MS
                     else -> WATCH_SEVERAL_MS
-                },
-            )
+                }
+            if (withTimeoutOrNull(wait) { woken.receive() } != null) {
+                // one ping, no more: unanswered, it is what [Answers] goes by
+                val out = (kept?.exit ?: wire.exit)
+                wire.askable(out).getOrNull(out)?.let { a -> scope.launch(Dispatchers.IO) { runCatching { Ping.answers(a.server) } } }
+            }
             val stats = withContext(Dispatchers.IO) {
                 runCatching {
                     val all = engine.stats()
@@ -974,6 +992,13 @@ class KiwiVpn(
                 }
             } else {
                 null
+            }
+            // nobody answers, and there was a session: the master may have started anew and lost it (made anew, there is none: no second try)
+            if (look.anew && power?.isInteractive == true && heard.getOrNull(current) != null && awake - (anewAt ?: -ANEW_PAUSE_MS) >= ANEW_PAUSE_MS && online()) {
+                anewAt = awake
+                // this watch ends with it: the next one starts with the tunnel
+                scope.launch { if (!oneAtATime.withLock { withContext(Dispatchers.IO) { runCatching { engine.anew() }.getOrDefault(false) } }) show() }
+                return
             }
             // its master gone by the handshakes, or back: through another (not in the first minutes of a start)
             val exit = look.to ?: ahead ?: if (several && System.currentTimeMillis() - started >= Wire.STALE_MS) {
@@ -1033,6 +1058,9 @@ class KiwiVpn(
 
         /** So many questions unanswered, about five seconds: the page says that no master answers. */
         const val QUIET = 10
+
+        /** So long between two handshakes made anew: a slow line is not made slower. */
+        const val ANEW_PAUSE_MS = 60_000L
 
         /** How often the phone is asked for its own VPN settings while it is used. */
         const val SETTINGS_MS = 10_000L

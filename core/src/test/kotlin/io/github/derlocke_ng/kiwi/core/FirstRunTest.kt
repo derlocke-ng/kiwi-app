@@ -135,6 +135,8 @@ class FirstRunTest {
             node.setupForm = form
             val api = ControlApi(node.url, null, pin = ControlApi(node.url, null).certificateSha256())
             assertEquals(true, FirstRun.codeOk(api, " abcd-1234 "))
+            // (a starter from before 2.459.0 takes nothing but the form on its screen)
+            assertEquals(true, FirstRun.codeOk(api, "ABCD 1234"))
             val wrong = assertThrows(SetupRefused::class.java) { FirstRun.codeOk(api, "0000-0000") }
             assertEquals("Not this machine's setup code.", wrong.wrong["code"])
             // an older starter: not known yet, checked as the network is made
@@ -144,6 +146,14 @@ class FirstRunTest {
             FirstRun.make(api, "abcd-1234", emptyMap(), "a long password", "pixel", AgeKey.new())
             assertEquals(Problem.SetUpAlready, assertThrows(KiwiException::class.java) { FirstRun.codeOk(api, "abcd-1234") }.problem)
         }
+    }
+
+    @Test
+    fun `a setup code goes as the screen shows it, of two groups or three`() {
+        for (typed in listOf("abcd-1234", "abcd1234", " ABCD 1234 ", "abcd.1234")) assertEquals("abcd-1234", FirstRun.codeAsShown(typed))
+        for (typed in listOf("abcd-efgh-2345", "abcdefgh2345", "Abcd Efgh 2345 ")) assertEquals("abcd-efgh-2345", FirstRun.codeAsShown(typed))
+        // anything else is the machine's to refuse
+        assertEquals("abcd-123", FirstRun.codeAsShown(" Abcd-123"))
     }
 
     @Test

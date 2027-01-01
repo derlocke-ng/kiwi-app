@@ -34,9 +34,12 @@ class KiwiApplication : Application() {
         androidx.core.content.ContextCompat.registerReceiver(
             this,
             object : android.content.BroadcastReceiver() {
-                override fun onReceive(context: android.content.Context, intent: android.content.Intent) { screenOff?.invoke() }
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    if (intent.action == android.content.Intent.ACTION_SCREEN_ON) vpn.used() else screenOff?.invoke()
+                }
             },
-            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply { addAction(android.content.Intent.ACTION_SCREEN_ON) },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         // the system starts the VPN by itself: always-on, or after the app was stopped
         Engine.alwaysOn = { vpn.alwaysOn() }

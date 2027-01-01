@@ -151,12 +151,21 @@ object FirstRun {
     }
 
     /**
+     * The setup code as the machine's screen shows it, however it was typed: groups of four with a hyphen, in small letters. Two
+     * groups, or three (kiwi-server 2.459.0 and newer, which takes it in any form; one before takes only this one).
+     */
+    fun codeAsShown(typed: String): String {
+        val bare = typed.lowercase().filterNot { it.isWhitespace() || it in ".-" }
+        return if (bare.length == 8 || bare.length == 12) bare.chunked(4).joinToString("-") else typed.trim().lowercase()
+    }
+
+    /**
      * Whether [code] is the setup code on the machine's screen, asked before the questions (`POST /api/setup/code`):
      * true, or [SetupRefused] with why. Null where the machine has no such question (an older starter): the code is
      * then checked with the answers, as the network is made.
      */
     fun codeOk(api: ControlApi, code: String): Boolean? {
-        val answer = api.call("POST", "/api/setup/code", JsonObject(mapOf("code" to JsonPrimitive(code.trim()))))
+        val answer = api.call("POST", "/api/setup/code", JsonObject(mapOf("code" to JsonPrimitive(codeAsShown(code)))))
         if (answer.status == 400) {
             val said = answer.text("error").orEmpty()
             val why = ((answer.json["wrong"] as? JsonObject)?.get("code") as? JsonPrimitive)?.content ?: said
@@ -193,7 +202,7 @@ object FirstRun {
         if (!isControllerName(name)) throw KiwiException(Problem.BadName)
         val body = JsonObject(
             mapOf(
-                "code" to JsonPrimitive(code.trim()),
+                "code" to JsonPrimitive(codeAsShown(code)),
                 // an apps list goes as a list, and only where its ticks are the owner's own
                 "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) } + apps.mapValues { (_, v) -> JsonArray(v.map { JsonPrimitive(it) }) }),
                 "password" to JsonPrimitive(password),
@@ -234,7 +243,7 @@ object FirstRun {
         val answer = api.upload(
             "/api/setup/restore",
             listOf(
-                "code" to code.trim(),
+                "code" to codeAsShown(code),
                 "recovery" to if (backup.older) opens.trim() else Recovery.tidy(opens),
                 "password" to password,
                 "again" to password,
@@ -273,16 +282,16 @@ object FirstRun {
         val answer = when (from) {
             is BackupAt.Machine -> api.call(
                 "POST", "/api/setup/fetch",
-                jsonOf("code" to code.trim(), "machine" to from.address.trim(), "recovery" to Recovery.tidy(recovery), *listOfNotNull(from.password.ifEmpty { null }?.let { "password" to it }).toTypedArray(), *me),
+                jsonOf("code" to codeAsShown(code), "machine" to from.address.trim(), "recovery" to Recovery.tidy(recovery), *listOfNotNull(from.password.ifEmpty { null }?.let { "password" to it }).toTypedArray(), *me),
                 readSeconds = FETCH_SECONDS,
             )
             is BackupAt.Offsite -> api.call(
                 "POST", "/api/setup/offsite",
                 if (from.unconfirmed) {
-                    jsonOf("code" to code.trim(), "url" to from.url.trim())
+                    jsonOf("code" to codeAsShown(code), "url" to from.url.trim())
                 } else {
                     jsonOf(
-                        "code" to code.trim(), "url" to from.url.trim(), "user" to from.user.trim(), "offsite_password" to from.password,
+                        "code" to codeAsShown(code), "url" to from.url.trim(), "user" to from.user.trim(), "offsite_password" to from.password,
                         "recovery" to Recovery.tidy(recovery), "password" to from.newPassword, "again" to from.newPassword,
                         "fingerprint" to from.fingerprint.trim(), *me,
                     )
@@ -315,7 +324,7 @@ object FirstRun {
 
     /** Sign in at the hoster for the master: where to sign in and the code to type there. */
     fun hoster(api: ControlApi, code: String, hoster: String, keys: Map<String, String> = emptyMap()): HosterSignIn =
-        signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(code.trim()), "hoster" to JsonPrimitive(hoster)) + HosterKey.body(keys)), once = true)))
+        signIn(answered(api.call("POST", "/api/setup/hoster", JsonObject(mapOf("code" to JsonPrimitive(codeAsShown(code)), "hoster" to JsonPrimitive(hoster)) + HosterKey.body(keys)), once = true)))
 
     /** How the sign-in at the hoster stands, with the account's servers once listed. */
     /** How that sign-in goes; [handle] stays the one asked with, as the answer does not say it again. */
