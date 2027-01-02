@@ -419,6 +419,19 @@ class PicturesTest {
         }
     }
 
+    /** Reboot of a machine whose disk waits for a person: the switch in the question. */
+    @Test
+    fun askReboot() = screen("ask-reboot", first = { it.onNodeWithText("Reboot…").performClick() }) {
+        val place = io.github.derlocke_ng.kiwi.core.Places.of(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"place": {"key": "x", "title": "quince", "sub": "", "parts": [{"kind": "group", "title": "", "rows": [{"title": "quince", "buttons": [{"label": "Reboot…", "do": "r"}]}]}]},
+                   "acts": {"r": {"post": "/run", "fields": {}, "verb": "Reboot", "confirm": "Reboot quince? It is away for a few minutes. Its disk waits for its LUKS password: Unlock it too sends it.",
+                   "switch": {"name": "no-unlock", "label": "Unlock it too", "off": true}}}}""",
+            ) as kotlinx.serialization.json.JsonObject,
+        )
+        PlaceScreen("/hosts/quince", io.github.derlocke_ng.kiwi.Shown(value = place), {}, PlaceWays({ _, doing, then -> then(place.acts!![doing]) }, { _, _, _, _ -> }, {}, {}, {}, {}))
+    }
+
     /** Changed, a form's Save stays at the foot of the screen. */
     @Test
     fun longSaveAtFoot() = screen("long-save-at-foot", first = { it.onNodeWithText("Every app").performClick() }) {

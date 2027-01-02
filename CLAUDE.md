@@ -154,6 +154,8 @@ do, from a phone. It is a front end for the network's control node, not a second
 - **What a form did is the control node's one sentence** (kiwi-server 1067): the redirect's address carries `answer=TOKEN`,
   the first read of it has `said`. `Places.send` takes it along at once (`Sent.Place.said`), the notice shows it, and no
   address Kiwi keeps has the token. An older control node: Saved or Done.
+- **A question's switch is the page's** (`AskSwitch` in core; Restart now at Reinstall, Unlock it too at Reboot and Power on from kiwi-server 2.462): name, label and
+  how it stands come with the button or its act; one that is `off` stands on and is sent once it is turned off.
 - **Files and Retry are the control node's word** (kiwi-server 2.411): a button's `type: download` (`Act.Download`; the
   network backup by its path from an older one) is saved where the owner says, fetched whole, looked at and read again
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and

@@ -1,6 +1,9 @@
 package io.github.derlocke_ng.kiwi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,8 +101,8 @@ internal fun PlaceScreen(
     // the spot of the address (`#…`), or of a button that leads to one on this very page (a machine's Logins…): nothing is read again for that
     var spot by remember(path) { mutableStateOf(path.substringAfter('#', "")) }
     var jumps by remember(path) { androidx.compose.runtime.mutableIntStateOf(0) }
-    // a question first, in the page's words: [heading, body, verb] and what then happens
-    var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
+    // a question first, in the page's words, and what then happens, with what its switch sends
+    var asking by remember { mutableStateOf<Pair<Ask, (List<Pair<String, String>>) -> Unit>?>(null) }
     var said by remember(path) { mutableStateOf<Told?>(null) }
     // while another tab is read, the one before stays (its head and tabs): no blank screen between them
     var last by remember { mutableStateOf<PlaceAnswer?>(null) }
@@ -108,7 +111,7 @@ internal fun PlaceScreen(
     val place = answer?.place
     val acts = answer?.acts
     // fill: the value a row's drop-down chose, for the `%s` of its `do` and of the form it sends (kiwi-server 1228)
-    val doWith = { doing: String, typed: List<Pair<String, String>>, ask: List<String>?, fill: String? ->
+    val doWith = { doing: String, typed: List<Pair<String, String>>, ask: Ask?, fill: String? ->
         // a machine's LUKS password (its ⋮, kiwi-server 702): shown once, out of screenshots, and kept in no
         // place (the page shows it on its page; Kiwi asks the address that only shows it once)
         val luks = LUKS.matchEntire(doing)?.groupValues?.get(1)
@@ -147,7 +150,8 @@ internal fun PlaceScreen(
                 // (a code or a certificate as well as an address: which one it is, only the page knows)
                 is Act.Copy -> copy(context, "Kiwi", act.text)
                 is Act.Send -> {
-                    val go = {
+                    val go = { switched: List<Pair<String, String>> ->
+                        val typed = typed + switched
                         if (act.get) {
                             ways.open(act.path + if (typed.isEmpty()) "" else "?" + typed.joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8") })
                         } else {
@@ -172,25 +176,36 @@ internal fun PlaceScreen(
                     }
                     val question = ask ?: act.confirm.takeIf { it.isNotEmpty() }?.let { c ->
                         val heading = c.substringBefore("? ", c).let { if ("? " in c) "$it?" else it }
-                        listOf(heading, c.substringAfter("? ", ""), "")
+                        Ask(heading, c.substringAfter("? ", ""), act.verb)
                     }
-                    if (question != null) asking = question to go else go()
+                    if (question != null) asking = question.copy(switch = question.switch ?: act.switch) to go else go(emptyList())
                 }
             }
         }
     }
-    val doIt = { doing: String, typed: List<Pair<String, String>>, ask: List<String>? -> doWith(doing, typed, ask, null) }
+    val doIt = { doing: String, typed: List<Pair<String, String>>, ask: Ask? -> doWith(doing, typed, ask, null) }
     asking?.let { (q, go) ->
-        val verb = q.getOrNull(2).orEmpty().ifEmpty { verbOf(q[0]) ?: stringResource(R.string.yes) }
+        val verb = q.verb.ifEmpty { verbOf(q.heading) ?: stringResource(R.string.yes) }
+        var on by remember(q) { mutableStateOf(q.switch?.startsOn == true) }
         // the page's red verbs (uihtml.DESTRUCTIVE): what cannot be taken back
-        val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw", "Write")
+        val red = verb.substringBefore(' ').trimEnd('…') in setOf("Remove", "Revoke", "Delete", "Skip", "Prune", "Restore", "Reboot", "Power", "Reinstall", "Erase", "Withdraw", "Write") && verb != "Power on"
         AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text(q[0]) },
-            text = { if (q.getOrNull(1).orEmpty().isNotEmpty()) Text(q[1]) },
+            title = { Text(q.heading) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (q.body.isNotEmpty()) Text(q.body)
+                    q.switch?.let { s ->
+                        Row(Modifier.fillMaxWidth().turns(on) { on = it }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                            androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 Button(
-                    onClick = { asking = null; go() },
+                    onClick = { asking = null; go(q.switch?.sent(on).orEmpty()) },
                     colors = if (red) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors(),
                 ) { Text(verb.trimEnd('…')) }
             },

@@ -1,5 +1,6 @@
 package io.github.derlocke_ng.kiwi.core
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -21,6 +22,23 @@ class PlacesTest {
                "href": "/api/client/ca?download=1", "type": "download"}""",
         ))
         assertEquals(Act.Fetch("/api/client/ca?download=1", "kiwiCA.pem", 2034, "ab".repeat(32)), act)
+    }
+
+    /** Unlock it too at Reboot and Power on (kiwi-server 2.462): it stands on, and is sent only when it is turned off. */
+    @Test
+    fun `a question's switch is read with its form, and says what it sends`() {
+        fun act(switch: String) = Places.actOf(Json.parseToJsonElement("""{"post": "/run", "fields": {"action": "wake"}, "confirm": "Power on quince?", "verb": "Power on"$switch}""")) as Act.Send
+        val too = act(""", "switch": {"name": "no-unlock", "label": "Unlock it too", "off": true}""")
+        assertEquals("Power on", too.verb)
+        assertEquals(true, too.switch!!.startsOn)
+        assertEquals(emptyList<Pair<String, String>>(), too.switch!!.sent(true))
+        assertEquals(listOf("no-unlock" to "1"), too.switch!!.sent(false))
+        val now = act(""", "switch": {"name": "restart", "label": "Restart now"}""").switch!!
+        assertEquals(false, now.startsOn)
+        assertEquals(listOf("restart" to "1"), now.sent(true))
+        assertEquals(emptyList<Pair<String, String>>(), now.sent(false))
+        assertEquals(null, act("").switch)
+        assertEquals(null, act(""", "switch": {"on": true, "do": "x"}""").switch)
     }
 
     @Test

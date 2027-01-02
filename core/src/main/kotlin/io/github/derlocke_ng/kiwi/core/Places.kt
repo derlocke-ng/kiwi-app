@@ -27,13 +27,36 @@ data class PlaceAnswer(
 /** A code shown once (`shown_once`, kiwi-server 639), and whether it is shown as a QR code. */
 class OnceShown(val shown: ShownOnce, val qr: Boolean)
 
+/**
+ * A switch in a question, as the page has it ({name, label, off}): Restart now (Reinstall), Unlock it too (Reboot, Power on). The form
+ * carries [name]=1 when it is on; one that is [off] stands on, and the form carries it when a person turned it off.
+ */
+data class AskSwitch(val name: String, val label: String, val off: Boolean = false) {
+    val startsOn: Boolean get() = off
+
+    fun sent(on: Boolean): List<Pair<String, String>> = if (on != off) listOf(name to "1") else emptyList()
+
+    companion object {
+        fun of(e: JsonElement?): AskSwitch? {
+            val o = e as? JsonObject ?: return null
+            fun word(k: String) = (o[k] as? JsonPrimitive)?.content.orEmpty()
+            val (name, label) = word("name") to word("label")
+            return if (name.isEmpty() || label.isEmpty()) null else AskSwitch(name, label, word("off") == "true")
+        }
+    }
+}
+
 /** What a `do` is on the page: a place to open, a form to send (asked first where [confirm] says), text to copy. */
 sealed interface Act {
     data class Open(val to: String) : Act
 
     /** A file of the control node ([path]): saved where the owner says, never shown as a place. */
     data class Download(val path: String) : Act
-    data class Send(val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false) : Act {
+    data class Send(
+        val path: String, val fields: List<Pair<String, String>>, val confirm: String = "", val get: Boolean = false,
+        /** The word on the question's button, and a switch in it, where the page says them (kiwi-server 2.462). */
+        val verb: String = "", val switch: AskSwitch? = null,
+    ) : Act {
         /** The form of a drop-down that acts at once, with the value chosen where its fields say `%s` (kiwi-server 1228). */
         fun filled(value: String) = copy(fields = fields.map { (k, v) -> k to if (v == "%s") value else v })
     }
@@ -155,7 +178,7 @@ object Places {
         }
         o.str("copy").takeIf { o.containsKey("copy") }?.let { return Act.Copy(it) }
         val fields = (o["fields"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.let { k to it.content } }.orEmpty()
-        o.str("post").takeIf { it.isNotEmpty() }?.let { return if (pathOk(it)) Act.Send(it, fields, o.str("confirm")) else null }
+        o.str("post").takeIf { it.isNotEmpty() }?.let { return if (pathOk(it)) Act.Send(it, fields, o.str("confirm"), verb = o.str("verb"), switch = AskSwitch.of(o["switch"])) else null }
         o.str("get").takeIf { it.isNotEmpty() }?.let { return if (pathOk(it)) Act.Send(it, fields, get = true) else null }
         return null
     }

@@ -113,7 +113,7 @@ internal data class PlaceHands(
     /** Whether the page has a way for a `do` (null: not known, drawn). */
     val has: (String) -> Boolean = { true },
     /** A `do` (or a row's `go`), with what was typed where it comes from a form or a sheet, and the question asked first. */
-    val doIt: (doing: String, typed: List<Pair<String, String>>, ask: List<String>?) -> Unit = { _, _, _ -> },
+    val doIt: (doing: String, typed: List<Pair<String, String>>, ask: Ask?) -> Unit = { _, _, _ -> },
     /** The page's slots Kiwi draws itself (the network map, a machine's details …). */
     val slot: @Composable (name: String, part: JsonObject) -> Unit = { _, _ -> },
     /** Whether something is being sent now: the buttons wait. */
@@ -231,8 +231,14 @@ private fun AdwButton(b: JsonObject, hands: PlaceHands, typed: () -> List<Pair<S
 /** The rows that start open, by their `opens` (only for the pictures: a person opens them). */
 internal val LocalRowsOpen = androidx.compose.runtime.staticCompositionLocalOf { emptySet<String>() }
 
-/** A button's question ([heading, body, verb]) where the page asks one. */
-internal fun askOf(o: JsonObject): List<String>? = (o["ask"] as? JsonArray)?.take(3)?.map { it.str() }?.takeIf { it.isNotEmpty() && it[0].isNotEmpty() }
+/** A question before something is done, in the page's words, with its switch where it has one. */
+internal data class Ask(val heading: String, val body: String = "", val verb: String = "", val switch: io.github.derlocke_ng.kiwi.core.AskSwitch? = null)
+
+/** A button's question ([heading, body, verb, switch]) where the page asks one. */
+internal fun askOf(o: JsonObject): Ask? = (o["ask"] as? JsonArray)?.let { a ->
+    fun word(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.str().orEmpty()
+    if (word(0).isEmpty()) null else Ask(word(0), word(1), word(2), io.github.derlocke_ng.kiwi.core.AskSwitch.of(a.getOrNull(3)))
+}
 
 /** ⓘ: its text in a dialog, as Kiwi Server's popover. */
 @Composable
@@ -1048,8 +1054,12 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val sent = { machinesTicked.map { "host" to it } + desksTicked.map { "desk" to it } }
                     val apply = listOf("Apply to the ticked machines now?", "Apps that changed restart for a moment.", "Apply")
+                    // (Unlock it too stands in the question once one of the ticked machines has something to unlock: `too`, kiwi-server 2.462)
+                    val too = p.objs("groups").any { g -> g.objs("rows").any { it.b("too") && it.s("name") in machinesTicked } }
                     if (machinesTicked.isNotEmpty()) bar.objs("machines").forEach { b ->
-                        val withAsk = if (askOf(b) == null && b.s("do") == "ticked:apply") JsonObject(b + ("ask" to JsonArray(apply.map { JsonPrimitive(it) }))) else b
+                        val switch = b["switch"]?.takeIf { too }
+                        val withAsk = if (askOf(b) == null && b.s("do") == "ticked:apply") JsonObject(b + ("ask" to JsonArray(apply.map { JsonPrimitive(it) })))
+                        else if (switch != null && b.a("ask").size == 3) JsonObject(b + ("ask" to JsonArray(b.a("ask") + switch))) else b
                         AdwButton(withAsk, hands, typed = sent, small = true)
                     }
                     if (desksTicked.isNotEmpty()) bar.objs("desktops").forEach { b -> AdwButton(b, hands, typed = sent, small = true) }

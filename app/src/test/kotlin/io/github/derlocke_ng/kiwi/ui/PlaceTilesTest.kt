@@ -127,6 +127,34 @@ class PlaceTilesTest {
         assertEquals(mapOf("boot_ssh" to "yes", "boot_ssh_shown" to "1"), sent.filter { it.first.startsWith("boot_ssh") }.toMap())
     }
 
+    /** A question's switch, named and set by the page: one that stands on is sent once it is turned off, any other once it is on. */
+    @Test
+    fun aQuestionsSwitchGoesWithTheForm() {
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "x", "title": "X", "sub": "", "parts": [{"kind": "group", "title": "", "rows": [{"title": "quince", "buttons": [
+               {"label": "Reboot…", "do": "machine:reboot:quince"},
+               {"label": "Reinstall…", "do": "machine:netboot:quince", "ask": ["Reinstall quince over the network?", "Its disk is wiped.", "Reinstall", {"name": "restart", "label": "Restart now"}]}]}]}]},
+               "acts": {"machine:reboot:quince": {"post": "/run", "fields": {"action": "reboot", "host": "quince"}, "verb": "Reboot",
+                  "confirm": "Reboot quince? It is away for a few minutes. Its disk waits for its LUKS password: Unlock it too sends it.",
+                  "switch": {"name": "no-unlock", "label": "Unlock it too", "off": true}},
+               "machine:netboot:quince": {"post": "/hosts/quince/netboot", "fields": {}}}}""",
+        ) as JsonObject
+        val place = Places.of(json)
+        val sent = mutableListOf<List<Pair<String, String>>>()
+        val ways = PlaceWays({ _, doing, then -> then(place.acts!![doing]) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/hosts/quince", Shown(value = place), {}, ways) }
+        fun press(label: String, turn: String?, verb: String) {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            turn?.let { compose.onNodeWithText(it).performClick() }
+            compose.onNodeWithText(verb).performClick()
+        }
+        press("Reboot…", null, "Reboot")
+        press("Reboot…", "Unlock it too", "Reboot")
+        press("Reinstall…", null, "Reinstall")
+        press("Reinstall…", "Restart now", "Reinstall")
+        assertEquals(listOf(emptyList(), listOf("no-unlock" to "1"), emptyList(), listOf("restart" to "1")), sent)
+    }
+
     /** What went wrong stays on the place, brought into sight; a short word of what was done goes by at the foot instead. */
     @Test
     fun whatWentWrongIsBroughtIntoSight() {
