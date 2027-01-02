@@ -500,7 +500,9 @@ reboots() {
 bar_reboots() {
   U tap Overview -1; sleep 2; U tap Machines -1; sleep 4; U tick cobbler || return 1; sleep 1; reach Reboot; until_seen "Reboot the ticked" 10 || { U shot unlock-too-bar; return 1; }
   U shot unlock-too-bar-none; ! U has "Unlock it too" || { say "      the switch stands there for cobbler alone"; return 1; }; U tap Cancel -1; sleep 1
-  U tick fig || return 1; sleep 1; reach Reboot; until_seen "Unlock it too" 10 || { U shot unlock-too-bar; return 1; }; U shot unlock-too-bar; U tap "Unlock it too"; sleep 1
+  # (fig may lie under the bottom bar: scrolled to, and back up to the bar of what is ticked)
+  adb shell input swipe 540 1450 540 950 300; sleep 1; U tick fig || return 1; sleep 1; U shot unlock-too-bar-ticked; adb shell input swipe 540 900 540 1900 300; sleep 1
+  reach Reboot; until_seen "Unlock it too" 10 || { U shot unlock-too-bar; return 1; }; U shot unlock-too-bar; U tap "Unlock it too"; sleep 1
   U is Reboot && U tap Reboot -1; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; case $got in "reboot cobbler,fig no-unlock"|"reboot fig,cobbler no-unlock") ;; *) return 1;; esac
 }
 # turned BUTTON QUESTION SWITCH VERB SENT: fig's page, a button or entry of its ⋮, the question with its switch turned the other way, and what the control node gets
@@ -1435,7 +1437,7 @@ if [ "$2" = unlock-too ]; then
   check "turned off, the disk is left waiting" reboots off "reboot fig no-unlock"
   check "several ticked machines: asked only where one has something to unlock" bar_reboots
   check "Power on asks with the same switch" turned "Power on" "Power on fig?" "Unlock it too" "Power on" "wake fig no-unlock"
-  check "Reinstall asks with Restart now, which stands off" turned "Reinstall over the network…" "Reinstall fig over the network?" "Restart now" Reinstall "netboot fig 24 restart"
+  check "Reinstall asks with Restart now, which stands off" turned "Netboot reinstall…" "Reinstall fig over the network?" "Restart now" Reinstall "netboot fig 24 restart"
   ended
 fi
 if [ "$2" = offboard ]; then
