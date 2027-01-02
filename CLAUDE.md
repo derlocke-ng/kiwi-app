@@ -156,6 +156,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   address Kiwi keeps has the token. An older control node: Saved or Done.
 - **A question's switch is the page's** (`AskSwitch` in core; Restart now at Reinstall, Unlock it too at Reboot and Power on from kiwi-server 2.462): name, label and
   how it stands come with the button or its act; one that is `off` stands on and is sent once it is turned off.
+  For several ticked machines its `when` names the field of a row it is for.
 - **Files and Retry are the control node's word** (kiwi-server 2.411): a button's `type: download` (`Act.Download`; the
   network backup by its path from an older one) is saved where the owner says, fetched whole, looked at and read again
   before "Saved" (`saveFile`); a job's `retry` says what Retry and Skip run on and what is asked first, and
@@ -589,7 +590,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone and its store opened by one tap once its admins have accounts (`trial.sh APK restore`), from its offsite storage (`restore-offsite`, `restore-webdav`) and from another machine (`restore-machine`), wrong passwords first and the connection cut;
   a master started anew while the phone lay idle (`idle`); every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`), a node added with and without Use empty disk (`new-machine`), somebody offboarded whose app does not answer (`offboard`), a network backup
+  master's WireGuard key while it is out of sight (`rekey`), a node added with and without Use empty disk (`new-machine`), somebody offboarded whose app does not answer (`offboard`), Unlock it too at Reboot (`unlock-too`), a network backup
   with a warning and one that did not reach a machine (`network-backup`), reset links and who hears of them (`reset-link`), a running
   machine taken over, its SSH host key changed while Kiwi asks (`adopt-key`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the

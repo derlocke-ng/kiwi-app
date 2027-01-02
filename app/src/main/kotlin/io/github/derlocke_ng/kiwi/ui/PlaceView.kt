@@ -1054,10 +1054,10 @@ private fun PlaceMachineTable(p: JsonObject, hands: PlaceHands) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val sent = { machinesTicked.map { "host" to it } + desksTicked.map { "desk" to it } }
                     val apply = listOf("Apply to the ticked machines now?", "Apps that changed restart for a moment.", "Apply")
-                    // (Unlock it too stands in the question once one of the ticked machines has something to unlock: `too`, kiwi-server 2.462)
-                    val too = p.objs("groups").any { g -> g.objs("rows").any { it.b("too") && it.s("name") in machinesTicked } }
+                    val rows = p.objs("groups").flatMap { it.objs("rows") }.filter { it.s("name") in machinesTicked }
                     if (machinesTicked.isNotEmpty()) bar.objs("machines").forEach { b ->
-                        val switch = b["switch"]?.takeIf { too }
+                        // (a switch with `when` is in the question only where a ticked row has that field; kiwi-server 2.462)
+                        val switch = b.o("switch")?.takeIf { sw -> sw.s("when").let { w -> w.isEmpty() || rows.any { it.b(w) } } }
                         val withAsk = if (askOf(b) == null && b.s("do") == "ticked:apply") JsonObject(b + ("ask" to JsonArray(apply.map { JsonPrimitive(it) })))
                         else if (switch != null && b.a("ask").size == 3) JsonObject(b + ("ask" to JsonArray(b.a("ask") + switch))) else b
                         AdwButton(withAsk, hands, typed = sent, small = true)

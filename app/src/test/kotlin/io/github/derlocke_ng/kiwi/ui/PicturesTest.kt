@@ -429,7 +429,7 @@ class PicturesTest {
                    "switch": {"name": "no-unlock", "label": "Unlock it too", "off": true}}}}""",
             ) as kotlinx.serialization.json.JsonObject,
         )
-        PlaceScreen("/hosts/quince", io.github.derlocke_ng.kiwi.Shown(value = place), {}, PlaceWays({ _, doing, then -> then(place.acts!![doing]) }, { _, _, _, _ -> }, {}, {}, {}, {}))
+        PlaceScreen("/hosts/quince", io.github.derlocke_ng.kiwi.Shown(value = place), {}, PlaceWays({ _, doing, then -> then(place!!.acts!![doing]) }, { _, _, _, _ -> }, {}, {}, {}, {}))
     }
 
     /** Changed, a form's Save stays at the foot of the screen. */
