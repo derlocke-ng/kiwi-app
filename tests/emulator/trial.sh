@@ -503,6 +503,13 @@ bar_reboots() {
   U tick fig || return 1; sleep 1; reach Reboot; until_seen "Unlock it too" 10 || { U shot unlock-too-bar; return 1; }; U shot unlock-too-bar; U tap "Unlock it too"; sleep 1
   U is Reboot && U tap Reboot -1; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; case $got in "reboot cobbler,fig no-unlock"|"reboot fig,cobbler no-unlock") ;; *) return 1;; esac
 }
+# turned BUTTON QUESTION SWITCH VERB SENT: fig's page, a button or entry of its ⋮, the question with its switch turned the other way, and what the control node gets
+turned() {
+  local n=${4// /-}
+  U tap Overview -1; sleep 2; U tap Machines -1; sleep 4; reach fig; until_seen "[More]" 30 || return 1; sleep 3; U is "$1" || { U tap "[More]"; sleep 2; }; U shot "turned-$n"; U tap "$1"
+  until_seen "$2" 15 && U has "$3" || { U shot "turned-$n-none"; return 1; }; U shot "turned-$n-asks"; U ls >> "$W/areas.txt"; U tap "$3"; sleep 1; U shot "turned-$n-other"
+  U is "$4" && U tap "$4" -1; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; [ "$got" = "$5" ]
+}
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
@@ -1427,6 +1434,8 @@ if [ "$2" = unlock-too ]; then
   check "Reboot asks with Unlock it too, and it stands on" reboots "" "reboot fig -"
   check "turned off, the disk is left waiting" reboots off "reboot fig no-unlock"
   check "several ticked machines: asked only where one has something to unlock" bar_reboots
+  check "Power on asks with the same switch" turned "Power on" "Power on fig?" "Unlock it too" "Power on" "wake fig no-unlock"
+  check "Reinstall asks with Restart now, which stands off" turned "Reinstall over the network…" "Reinstall fig over the network?" "Restart now" Reinstall "netboot fig 24 restart"
   ended
 fi
 if [ "$2" = offboard ]; then

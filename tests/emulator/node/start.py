@@ -94,11 +94,15 @@ if os.path.exists("/io/backups"):
         return got
 
     C.fleet_info = fleet_info
-# (/io/waits there: cobbler and fig, whose disk waits for a person, are in use as far as the page goes; net.py, waits_disk)
+# (/io/waits there: cobbler and fig, whose disk waits for a person, are in use as far as the page goes, and pear reports that its disk is encrypted; net.py, waits_disk)
 if os.path.exists("/io/waits"):
     waits_info = C.fleet_info
 
     def waiting_info(self, *a, **k):
+        said = os.path.join(self.reports_dir, "pear.txt")
+        if not os.path.exists(said):
+            os.makedirs(self.reports_dir, exist_ok=True)
+            open(said, "w").write("luks=2\nswap=ok\n")
         got = waits_info(self, *a, **k)
         for h in (got or {}).get("hosts") or []:
             if h["name"] in ("cobbler", "fig"):

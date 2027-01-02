@@ -223,12 +223,14 @@ def signs_in():
 
 
 def waits_disk():
-    """fig, whose disk opens through pear's Tang server and waits for Unlock disk after a restart (At boot is On demand); both applied as far as the record goes."""
+    """fig, whose disk opens through pear's Tang server and waits for Unlock disk after a restart (At boot is On demand), which wakes by Wake-on-LAN and is
+    installed over the network by pear (whose own disk is encrypted, as it reports); both applied as far as the record goes."""
     from kiwiserver import fleetstate
 
     def change(fleet):
-        fleet["hosts"]["pear"] = {"role": "node", "target": "ucore", "disk": "auto", "node": {"modules": ["vpn-client", "tang"], "tang": {"rings": {"shed": "7500"}}}}
-        fleet["hosts"]["fig"] = {"role": "node", "target": "ucore", "disk": "auto", "unlock": {"rings": ["shed"], "at_boot": "on-demand"}, "node": {"modules": ["vpn-client"]}}
+        fleet["hosts"]["pear"] = {"role": "node", "target": "ucore", "disk": "auto", "node": {"modules": ["vpn-client", "tang", "netboot"], "tang": {"rings": {"shed": "7500"}}},
+                                   "unlock": {"rings": ["home"]}, "network": {"dhcp": False, "address": "10.89.1.40/24", "gateway": "10.89.1.1", "mac": "52:54:00:81:00:24"}}
+        fleet["hosts"]["fig"] = {"role": "node", "target": "ucore", "disk": "auto", "network": {"wol": True, "mac": "52:54:00:81:00:21"}, "unlock": {"rings": ["shed"], "at_boot": "on-demand"}, "node": {"modules": ["vpn-client"]}}
     written(change)
     fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update(pear=int(time.time()), fig=int(time.time())))
     open("/io/waits", "w").close()
@@ -238,7 +240,7 @@ def sent_as():
     """The newest job: what it does, where, and what it was told besides (that only the control node's own record of it has)."""
     j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
     kept = [os.path.join(d, j["id"] + ".json") for top in ("/fleet", "/run", "/var") for d, _, names in os.walk(top) if j["id"] + ".json" in names]
-    print(j.get("action"), ",".join(j.get("hosts") or []), (json.load(open(kept[0])).get("ask", {}).get("at") or "-") if kept else "no record of it")
+    print(j.get("action"), ",".join(j.get("hosts") or []), " ".join(filter(None, (json.load(open(kept[0])).get("ask", {}).get(k) for k in ("at", "module")))) or "-" if kept else "no record of it")
 
 
 def empty_disk(name):
