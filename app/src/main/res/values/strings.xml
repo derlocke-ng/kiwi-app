@@ -75,6 +75,7 @@
     <string name="st_unknown">Pending</string>
     <string name="st_asleep">Suspended</string>
     <string name="st_restarting">Restarting</string>
+    <string name="st_starting">Starting</string>
     <string name="st_off">Switched off</string>
     <string name="st_ok">OK</string>
     <string name="site_fine">%1$d OK</string>
@@ -1218,6 +1219,15 @@
     <string name="problem_wrong_sum">The file differs from what the control node made. Fetch it again.</string>
     <string name="add_machine">Add a machine</string>
     <string name="machine_added">%1$s is added.</string>
+    <string name="adopt_key">SSH host key</string>
+    <string name="adopt_key_compare">Compare it with the one on the machine.</string>
+    <string name="adopt_key_others">Other key types</string>
+    <string name="adopt_key_there">On the machine:</string>
+    <string name="adopt_key_hoster">A hosting provider shows it in its console.</string>
+    <string name="adopt_key_go">Continue</string>
+    <string name="adopt_failed">It was not taken over.</string>
+    <string name="adopt_open_job">Open job</string>
+    <string name="adopt_reaching">Connecting to the machine…</string>
     <string name="open_machine">Open %1$s</string>
     <string name="hoster_signed_in">Logged in: choose its server below.</string>
     <string name="media">Install media</string>

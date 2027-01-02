@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derlocke_ng.kiwi.R
 import io.github.derlocke_ng.kiwi.Shown
 import io.github.derlocke_ng.kiwi.core.AddMachineForm
+import io.github.derlocke_ng.kiwi.core.AdoptKey
 import io.github.derlocke_ng.kiwi.core.AddWay
 import io.github.derlocke_ng.kiwi.core.AddedMachine
 import io.github.derlocke_ng.kiwi.core.FormField
@@ -80,6 +81,9 @@ fun AddMachineScreen(
     onMachine: (String) -> Unit,
     /** The kind tapped in the + menu (home, rented, board, router): its step first, the others one Back away. */
     startKind: String = "",
+    /** It was not taken over: why, and its job. */
+    failed: Pair<String, String>? = null,
+    onJob: (String) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { if (form.value == null) onRead() }
     var kind by rememberSaveable { mutableStateOf(startKind) }
@@ -89,10 +93,18 @@ fun AddMachineScreen(
         if (wayName.isEmpty()) form.value?.kinds?.firstOrNull { it.kind == kind }?.ways?.singleOrNull()?.let { wayName = it.way }
     }
     BackHandler(enabled = kind.isNotEmpty() && added == null) { if (wayName.isNotEmpty()) wayName = "" else kind = "" }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // each step begins at its top: what was added stood above the screen where the form had been scrolled down to its button (1 Jan 2027)
+    val scroll = rememberScrollState()
+    LaunchedEffect(kind, wayName, added?.name, failed) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.add_machine))
         if (added != null) {
             Text(stringResource(R.string.machine_added, added.name), style = MaterialTheme.typography.titleMedium)
+            failed?.let { (why, job) ->
+                Text(stringResource(R.string.adopt_failed), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                if (why.isNotEmpty()) Text(why.removePrefix(added.name + ": ").replaceFirstChar(Char::uppercase), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { onJob(job) }) { Text(stringResource(R.string.adopt_open_job)) }
+            }
             if (added.joinCode.isNotEmpty()) {
                 // a code shown once: kept out of screenshots
                 KeepOutOfScreenshots()
@@ -167,7 +179,10 @@ private fun WayForm(
         if (more) advanced.forEach { field -> Field(field, values, wrong[field.name], busy, hoster, f.apps, way.fields.filter { it.type == "apps" }.map { it.name }, f.providers.firstOrNull()?.provider.orEmpty(), onHoster) }
     }
     problem?.let { (p, d) -> Trouble(p, d.takeIf { wrong.isEmpty() || it != null }) }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) {
+        if (way.form == "debian" && f.asksKey) Text(stringResource(R.string.adopt_reaching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
     val missing = way.fields.any { it.required && it.type != "check" && values[it.name].isNullOrBlank() }
     Button(
         onClick = {
@@ -281,6 +296,52 @@ private fun Label(field: FormField, wrong: String?) {
     (wrong ?: field.help.takeIf { it.isNotEmpty() })?.let {
         Text(it, color = if (wrong != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/**
+ * "SSH host key", over the form: the key the machine shows, compared with the one on the machine itself. Its password was not sent yet, and goes
+ * to no machine with another key. The other kinds of keys stand behind a fold, as on the page.
+ */
+@Composable
+fun AdoptKeyDialog(ask: AdoptKey, onNo: () -> Unit, onYes: (fingerprint: String) -> Unit) {
+    var one by remember(ask) { mutableStateOf(ask.keys.first()) }
+    var others by remember(ask) { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(stringResource(R.string.adopt_key)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.adopt_key_compare))
+                // (another machine had the address, or the key changed since the last look)
+                if (ask.why.isNotEmpty()) Text(ask.why, color = MaterialTheme.colorScheme.error)
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(AdoptKey.kind(one), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(AdoptKey.sent(one), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                if (ask.keys.size > 1) {
+                    TextButton(onClick = { others = !others }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.adopt_key_others))
+                        androidx.compose.material3.Icon(if (others) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                    }
+                    if (others) ask.keys.forEach { key ->
+                        Row(Modifier.fillMaxWidth().clickable { one = key }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = key == one, onClick = { one = key })
+                            Text(AdoptKey.kind(key))
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.adopt_key_there), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.adopt_key_hoster), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onYes(AdoptKey.sent(one)) }) { Text(stringResource(R.string.adopt_key_go)) } },
+        dismissButton = { OutlinedButton(onClick = onNo) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Which machine an app goes on: the machines that are not masters, their apps under each. */

@@ -19,6 +19,9 @@ object Jobs {
     /** How a job ends: it ran through, or it did not. Before that it is "waiting", then "running". */
     val ENDED = setOf("ok", "failed", "restarted", "stopped")
 
+    /** An SSH host key's fingerprint as the control node names it, with its kind: "SHA256:… (ED25519)". */
+    private val HOST_KEY = Regex("SHA256:[A-Za-z0-9+/]{43}( \\([A-Za-z0-9-]{1,20}\\))?")
+
     /** What a job's name looks like: its day and time, then a few hex digits (20261118-054012-a1b2c3). */
     fun isJobId(id: String): Boolean = Regex("[0-9]{8}-[0-9]{6}-[0-9a-f]{1,16}").matches(id)
 
@@ -71,6 +74,7 @@ object Jobs {
             said = j.text("said").orEmpty(),
             error = j.text("error").orEmpty(),
             goesOn = (j["goes_on"] as? JsonPrimitive)?.content == "true",
+            hostKeys = if (j.text("reason") == "host-key-new") j.texts("fingerprints").filter(HOST_KEY::matches) else emptyList(),
         )
     }
 

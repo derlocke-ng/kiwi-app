@@ -117,11 +117,14 @@ class PlaceTilesTest {
         val ways = PlaceWays({ _, _, then -> then(Act.Send("/desktops/desk/save", emptyList())) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})
         compose.setContent { PlaceScreen("/desktops/desk?tab=settings", Shown(value = Places.of(json)), {}, ways) }
         compose.onNodeWithText("Firefox").performScrollTo().performClick()
+        compose.onNodeWithText("Boot SSH").performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf("app.org.mozilla.firefox" to "yes"), sent.filter { it.first.startsWith("app.") })
         assertEquals(listOf("org.inkscape.Inkscape"), sent.filter { it.first == "apps_more" }.map { it.second })
         assertEquals(listOf("1"), sent.filter { it.first == "apps_shown" }.map { it.second })
         assertEquals(listOf("ring.quince" to "yes"), sent.filter { it.first.startsWith("ring.") })
+        // (kiwi-server 2.461)
+        assertEquals(mapOf("boot_ssh" to "yes", "boot_ssh_shown" to "1"), sent.filter { it.first.startsWith("boot_ssh") }.toMap())
     }
 
     /** What went wrong stays on the place, brought into sight; a short word of what was done goes by at the foot instead. */

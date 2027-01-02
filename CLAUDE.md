@@ -286,6 +286,9 @@ do, from a phone. It is a front end for the network's control node, not a second
   lists its servers (`/api/hosters`). A machine's page has its install media: made, dropped, and
   downloaded into the phone's Downloads (resumed where it stopped, its SHA-256 checked before it
   shows) for EtchDroid to write. A board's Image ready (kiwi-server 1255), on its page and on its setup step, is fetched the same way. Its Write card… (kiwi-server 2.444) is the page's place `/hosts/NAME/card`: a card in a reader of a machine of the network, written there by the job `card`. No VMs yet (kiwi-server has none).
+  A running Debian machine or board taken over with its password (`adopt`): the job ends with `host-key-new` where nobody compared its SSH host key yet, nothing
+  sent to it so far; Kiwi asks (`AdoptKey`, `AdoptKeyDialog`) and sends the form again with the fingerprint looked at. Another key: asked anew, never by itself.
+  The form with its password waits in memory only, and goes with the answer, the screen and the lock.
   A desktop's page (from its row) has its install media the same way and how it is installed
   (`/api/desktops/{name}/install`; a password only typed anew, never shown). + → App picks the
   machine, then its settings. Kiwi joins with `client: kiwi-app`, so Controllers says what it is.
@@ -584,8 +587,9 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   beside it a lost network restored from the phone and its store opened by one tap once its admins have accounts (`trial.sh APK restore`), from its offsite storage (`restore-offsite`, `restore-webdav`) and from another machine (`restore-machine`), wrong passwords first and the connection cut;
   a master started anew while the phone lay idle (`idle`); every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
-  master's WireGuard key while it is out of sight (`rekey`), a node added with and without Use empty disk (`new-machine`), somebody offboarded whose app does not answer (`offboard`), a network backup with a warning and one
-  that did not reach a machine (`network-backup`), reset links and who hears of them (`reset-link`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
+  master's WireGuard key while it is out of sight (`rekey`), a node added with and without Use empty disk (`new-machine`), somebody offboarded whose app does not answer (`offboard`), a network backup
+  with a warning and one that did not reach a machine (`network-backup`), reset links and who hears of them (`reset-link`), a running
+  machine taken over, its SSH host key changed while Kiwi asks (`adopt-key`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
 

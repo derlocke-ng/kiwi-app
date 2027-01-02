@@ -452,6 +452,52 @@
         },
         "title": "",
         "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "boot_ssh"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "boot_ssh",
+         "post": "boot_ssh",
+         "kind": "switch",
+         "type": "str",
+         "value": false,
+         "hint": "",
+         "help": "At home only, by cable, when Tang does not open the disk. Its SSH host key lies on the boot partition, which is not encrypted.",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "Boot SSH",
+        "sub": ""
+       },
+       {
+        "mark": [
+         "field",
+         "boot_ssh_shown"
+        ],
+        "buttons": [],
+        "field": {
+         "name": "boot_ssh_shown",
+         "post": "boot_ssh_shown",
+         "kind": "hidden",
+         "type": "str",
+         "value": "1",
+         "hint": "",
+         "help": "",
+         "doc": "",
+         "options": [],
+         "set": false,
+         "secret": false,
+         "error": ""
+        },
+        "title": "",
+        "sub": ""
        }
       ]
      },

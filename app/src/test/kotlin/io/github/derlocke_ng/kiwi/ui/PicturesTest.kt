@@ -1112,6 +1112,31 @@ class PicturesTest {
         AddMachineScreen(Shown(value = AddMachineForm(listOf(home), emptyList())), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {})
     }
 
+    // a running Debian machine taken over with its password: its SSH host key is compared first, as on the page
+    private val limeKeys = listOf("SHA256:5p1vTn7cJ0eW3uQkZ8mR2xYbL9dHsA4fGtKwNqE6oUi (ED25519)", "SHA256:Qe7LwX2mVb5tRk9YzN4cHs8JdU1fPa6GoT3iEr0KqZs (ECDSA)", "SHA256:h3Tz8NcW5qLx1VbK7mRy4PdGs9JfUe2AoCi6DtXwQkE (RSA)")
+
+    @Composable
+    private fun AdoptingLime(why: String, keys: List<String>) {
+        fun field(name: String, label: String, type: String, value: String) = io.github.derlocke_ng.kiwi.core.FormField(name, label, type, "", true, value, emptyList(), "", emptyList(), false)
+        val debian = AddWay("debian", "It runs Debian already", "Kiwi logs in once with its password.", listOf(field("address", "IP address", "text", "192.168.1.34"), field("login", "User name", "text", "root"), field("password", "Password", "password", "secret"), field("name", "Name", "text", "lime")), "debian")
+        AddMachineScreen(Shown(value = AddMachineForm(listOf(AddMachineKind("home", "At home", "", listOf(debian))), emptyList())), null, false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, startKind = "home")
+        if (keys.isNotEmpty()) AdoptKeyDialog(io.github.derlocke_ng.kiwi.core.AdoptKey(why, keys), {}, {})
+    }
+
+    @Test
+    fun adoptFailed() = picture("adopt-failed") {
+        AddMachineScreen(
+            Shown(), io.github.derlocke_ng.kiwi.core.AddedMachine("machine", "lime", "20270101-180000-ab12", null, ""), false, emptyMap(), null, null, {}, { _, _, _, _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {},
+            failed = "lime: 192.168.1.34 does not let root in with this password. Is it the right one, and does its SSH server take passwords for root?" to "20270101-180000-ab12",
+        )
+    }
+
+    @Test
+    fun adoptKey() = screen("adopt-key") { AdoptingLime("", limeKeys) }
+
+    @Test
+    fun adoptKeyOther() = screen("adopt-key-other", first = { it.onNodeWithText("Other key types").performClick() }) { AdoptingLime("Kiwi knew another key at this address.", limeKeys) }
+
     @Test
     @Config(qualifiers = "w411dp-h2600dp-420dpi")
     fun machineMedia() = picture("machine-media") {

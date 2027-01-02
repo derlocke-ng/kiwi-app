@@ -48,7 +48,11 @@ data class AddWay(val way: String, val title: String, val text: String, val fiel
 data class AddMachineKind(val kind: String, val title: String, val text: String, val ways: List<AddWay>)
 
 /** What Add a machine offers now, and the hosters it knows. */
-data class AddMachineForm(val kinds: List<AddMachineKind>, val providers: List<Hoster>, val apps: AppCatalogue = AppCatalogue())
+data class AddMachineForm(
+    val kinds: List<AddMachineKind>, val providers: List<Hoster>, val apps: AppCatalogue = AppCatalogue(),
+    /** A running machine taken over may end with the question for its SSH host key ([AdoptKey]); an older control node never asks. */
+    val asksKey: Boolean = false,
+)
 
 /** A hoster kiwi-server installs at (netcup): [loginKept] when it is signed in already. */
 data class Hoster(val provider: String, val name: String, val loginKept: Boolean)
@@ -86,6 +90,7 @@ object Provision {
                 p.text("provider")?.takeIf { it.isNotEmpty() }?.let { Hoster(it, p.text("name").orEmpty().ifEmpty { it }, p.flag("login_kept")) }
             },
             apps = catalogue,
+            asksKey = j.flag("fingerprint"),
         )
     }
 
