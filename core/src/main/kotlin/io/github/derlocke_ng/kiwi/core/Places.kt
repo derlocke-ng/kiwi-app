@@ -119,7 +119,7 @@ object Places {
     fun of(json: JsonObject): PlaceAnswer? {
         val once = (json["shown_once"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { o ->
             val code = o.str("code").ifEmpty { return@mapNotNull null }
-            OnceShown(ShownOnce(o.str("title"), code, o.str("text"), o.str("note")), o.str("qr").isNotEmpty())
+            OnceShown(ShownOnce(o.str("title"), code, o.str("text"), o.str("note"), o.str("warning")), o.str("qr").isNotEmpty())
         }
         val place = (json["place"] as? JsonObject)?.takeIf { it["parts"] is JsonArray }
         // an answer that is no place carries only what is shown once (a device's config, a LUKS password)

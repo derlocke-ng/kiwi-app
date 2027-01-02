@@ -14,6 +14,9 @@ data class Alert(val key: String, val text: String, val at: Long, val emergency:
     /** This one, apart from an earlier one of the same key: an emergency may come again. */
     val id: String get() = if (emergency) "e $key@$at" else "o $key"
 
+    /** Somebody made a reset link for this phone's person (kiwi-server 2.460): nothing odd by itself, and it stands on Overview. */
+    val resetLink: Boolean get() = !emergency && key.startsWith("reset-link:")
+
     companion object {
         /** `emergencies` and `odd` of `GET /api/watch`; null from a control node that says neither (older). */
         fun of(json: JsonObject): List<Alert>? {

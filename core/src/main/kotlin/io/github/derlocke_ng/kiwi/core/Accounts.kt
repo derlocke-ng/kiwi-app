@@ -61,8 +61,8 @@ data class AccountsView(
     val jabber: JabberView? = null,
 )
 
-/** Something the control node shows this once: a code, a link. Never kept by the app. */
-class ShownOnce(val title: String, val value: String, val text: String, val note: String) {
+/** Something the control node shows this once: a code, a link. Never kept by the app. [warning]: what went wrong beside it, in its words. */
+class ShownOnce(val title: String, val value: String, val text: String, val note: String, val warning: String = "") {
     override fun toString(): String = "ShownOnce($title)"
 }
 
@@ -167,7 +167,7 @@ object Accounts {
         )
         val shown = answered(api.call("POST", "/api/accounts", body))["shown"] as? JsonObject ?: return null
         val value = shown.text("value")?.takeIf { it.isNotEmpty() } ?: return null
-        return ShownOnce(shown.text("title").orEmpty(), value, shown.text("text").orEmpty(), shown.text("note").orEmpty())
+        return ShownOnce(shown.text("title").orEmpty(), value, shown.text("text").orEmpty(), shown.text("note").orEmpty(), shown.text("warning").orEmpty())
     }
 
     private fun answered(answer: Answer): JsonObject = when (answer.status) {

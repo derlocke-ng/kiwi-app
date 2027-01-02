@@ -123,6 +123,7 @@ do, from a phone. It is a front end for the network's control node, not a second
   (`POST /api/unlock/done`, kiwi-server 2.4xx; kept until it is taken).
 - **A closed Kiwi is told emergencies and what is odd** (kiwi-server 2.412: `emergencies` and `odd` in
   `GET /api/watch`; `Alert`, `AlertNews` in core): the control node's own short sentences, one note per key, two channels.
+  A reset link somebody else made for this phone's person (key `reset-link:`, 2.460) is called Reset link, and its tap leads to Overview.
 - **Notifications only where a person is needed** (the owner, 20 Dec 2026: "I don't want to be bombarded if something
   happens that should happen"). With Kiwi on the screen the end of what was waited for is a line and one vibration
   (`Notice.What.Back`); closed, a notification only with "More notifications" (More), a channel of its own. A new kind
@@ -587,7 +588,7 @@ The app carries the phone's VPN itself (kiwi-server, `docs/design/phone-vpn.md` 
   a master started anew while the phone lay idle (`idle`); every area in `areas.txt` and as a picture; every screen while the control node is silent, slow, busy, refuses the phone or
   shows another CA (`faults1`, `faults2`); what a locked Kiwi leaves behind (`behind`); the CA rotated while Kiwi is closed (`rotate`), a
   master's WireGuard key while it is out of sight (`rekey`), a node added with and without Use empty disk (`new-machine`), somebody offboarded whose app does not answer (`offboard`), a network backup
-  with a warning and one that did not reach a machine (`network-backup`), a running
+  with a warning and one that did not reach a machine (`network-backup`), reset links and who hears of them (`reset-link`), a running
   machine taken over, its SSH host key changed while Kiwi asks (`adopt-key`), or away from home with Kiwi ended (`rekey-missed`), a phone and a controller added in Kiwi and a new phone in by its one QR code, away from home (`add`: the one part whose master the control node logs in to). Red (`run.sh`): its summary says first whose it is, WRONG is Kiwi's, HARNESS
   the trial's own. Its network lives for one run: nothing of it is in the repository. Never on the
   development PC (its memory ran out on 19 and 23 Dec 2026).
