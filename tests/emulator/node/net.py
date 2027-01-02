@@ -237,8 +237,9 @@ def waits_disk():
 
 
 def sent_as():
-    """The newest job: what it does, where, and what it was told besides (that only the control node's own record of it has)."""
-    j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
+    """The newest job a person started (the control node starts its own too: Boot SSH keys, a network backup): what it does, where, and what it was told
+    besides (that only the control node's own record of it has)."""
+    j = next(j for j in call("GET", "/api/jobs", token=token())[1]["jobs"] if j.get("user") != "control")
     kept = [os.path.join(d, j["id"] + ".json") for top in ("/fleet", "/run", "/var") for d, _, names in os.walk(top) if j["id"] + ".json" in names]
     print(j.get("action"), ",".join(j.get("hosts") or []), " ".join(filter(None, (json.load(open(kept[0])).get("ask", {}).get(k) for k in ("at", "module")))) or "-" if kept else "no record of it")
 
