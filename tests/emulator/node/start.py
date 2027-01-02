@@ -94,6 +94,18 @@ if os.path.exists("/io/backups"):
         return got
 
     C.fleet_info = fleet_info
+# (/io/waits there: cobbler and fig, whose disk waits for a person, are in use as far as the page goes; net.py, waits_disk)
+if os.path.exists("/io/waits"):
+    waits_info = C.fleet_info
+
+    def waiting_info(self, *a, **k):
+        got = waits_info(self, *a, **k)
+        for h in (got or {}).get("hosts") or []:
+            if h["name"] in ("cobbler", "fig"):
+                h["phase"] = "applied"
+        return got
+
+    C.fleet_info = waiting_info
 # (/io/many there: the 60 machines of net.py's company are in use as far as the page goes, and none of them answers)
 if os.path.exists("/io/many"):
     company_info = C.fleet_info

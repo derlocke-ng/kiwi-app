@@ -231,13 +231,14 @@ def waits_disk():
         fleet["hosts"]["fig"] = {"role": "node", "target": "ucore", "disk": "auto", "unlock": {"rings": ["shed"], "at_boot": "on-demand"}, "node": {"modules": ["vpn-client"]}}
     written(change)
     fleetstate.change("/fleet", lambda state: state.setdefault("applied", {}).update(pear=int(time.time()), fig=int(time.time())))
+    open("/io/waits", "w").close()
 
 
 def sent_as():
     """The newest job: what it does, where, and what it was told besides (that only the control node's own record of it has)."""
     j = call("GET", "/api/jobs", token=token())[1]["jobs"][0]
     kept = [os.path.join(d, j["id"] + ".json") for top in ("/fleet", "/run", "/var") for d, _, names in os.walk(top) if j["id"] + ".json" in names]
-    print(j.get("action"), ",".join(j.get("hosts") or []), (json.load(open(kept[0])).get("at") or "-") if kept else "no record of it")
+    print(j.get("action"), ",".join(j.get("hosts") or []), (json.load(open(kept[0])).get("ask", {}).get("at") or "-") if kept else "no record of it")
 
 
 def empty_disk(name):
