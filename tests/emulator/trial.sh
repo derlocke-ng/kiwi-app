@@ -489,6 +489,29 @@ backs_up() {
   echo "$now" | head -1 | grep -q "'state': '$1'" || return 1; [ -z "$3" ] || echo "$now" | grep -q "^warning:" || { say "      no warning in it"; return 1; }
   until_seen "$2" 20
 }
+# reboots TURN SENT: fig's Reboot asks with the switch Unlock it too, which stands on; turned off or not (TURN), the control node gets SENT
+reboots() {
+  U tap Overview -1; sleep 2; U tap Machines -1; sleep 4; reach fig; until_seen "[More]" 30 || return 1; sleep 3; U tap "[More]"; sleep 2; U tap "Reboot…"
+  until_seen "Reboot fig?" 15 && U has "Unlock it too" || { U shot unlock-too-none; return 1; }; U shot "unlock-too-${1:-on}"; U ls >> "$W/areas.txt"
+  [ -z "$1" ] || { U tap "Unlock it too"; sleep 1; U shot unlock-too-turned; }
+  U is Reboot && U tap Reboot; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; [ "$got" = "$2" ]
+}
+# the same from the bar, for fig alone and with a machine beside it that has nothing to unlock
+bar_reboots() {
+  U tap Overview -1; sleep 2; U tap Machines -1; sleep 4; U tick cobbler || return 1; sleep 1; reach Reboot; until_seen "Reboot the ticked" 10 || { U shot unlock-too-bar; return 1; }
+  U shot unlock-too-bar-none; ! U has "Unlock it too" || { say "      the switch stands there for cobbler alone"; return 1; }; U tap Cancel -1; sleep 1
+  # (fig may lie under the bottom bar: scrolled to, and back up to the bar of what is ticked)
+  adb shell input swipe 540 1450 540 950 300; sleep 1; U tick fig || return 1; sleep 1; U shot unlock-too-bar-ticked; adb shell input swipe 540 900 540 1900 300; sleep 1
+  reach Reboot; until_seen "Unlock it too" 10 || { U shot unlock-too-bar; return 1; }; U shot unlock-too-bar; U tap "Unlock it too"; sleep 1
+  U is Reboot && U tap Reboot -1; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; case $got in "reboot cobbler,fig no-unlock"|"reboot fig,cobbler no-unlock") ;; *) return 1;; esac
+}
+# turned BUTTON QUESTION SWITCH VERB SENT: fig's page, a button or entry of its ⋮, the question with its switch turned the other way, and what the control node gets
+turned() {
+  local n=${4// /-}
+  U tap Overview -1; sleep 2; U tap Machines -1; sleep 4; reach fig; until_seen "[More]" 30 || return 1; sleep 3; U is "$1" || { U tap "[More]"; sleep 2; }; U shot "turned-$n"; U tap "$1"
+  until_seen "$2" 15 && U has "$3" || { U shot "turned-$n-none"; return 1; }; U shot "turned-$n-asks"; U ls >> "$W/areas.txt"; U tap "$3"; sleep 1; U shot "turned-$n-other"
+  U is "$4" && U tap "$4" -1; sleep 6; local got; got=$(net sent_as); say "      sent: $got"; [ "$got" = "$5" ]
+}
 # ben leaves, in Kiwi, while the app he signs in to does not answer: the sign-out stays due, and his page says where
 offboards() {
   menu Accounts; until_seen ben 40 || return 1; U shot offboard-people
@@ -1405,6 +1428,16 @@ if [ "$2" = reset-link ]; then
   check "one with Tell the person off: only written down" makes_link ben off false "" 0
   check "one for nina, who cannot be reached: said before and after" makes_link nina "" false warned 2
   check "one for mira by somebody else: her closed phone hears of it" hears_of_link
+  ended
+fi
+if [ "$2" = unlock-too ]; then
+  lan_names && node $NEW && net login >/dev/null && net waits_disk && node $NEW && net login >/dev/null || exit 1
+  check "the phone joins $NEW" join "$1"
+  check "Reboot asks with Unlock it too, and it stands on" reboots "" "reboot fig -"
+  check "turned off, the disk is left waiting" reboots off "reboot fig no-unlock"
+  check "several ticked machines: asked only where one has something to unlock" bar_reboots
+  check "Power on asks with the same switch" turned "Power on" "Power on fig?" "Unlock it too" "Power on" "wake fig no-unlock"
+  check "Reinstall asks with Restart now, which stands off" turned "Netboot reinstall…" "Reinstall fig over the network?" "Restart now" Reinstall "netboot fig 24 restart"
   ended
 fi
 if [ "$2" = offboard ]; then

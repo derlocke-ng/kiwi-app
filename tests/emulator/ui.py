@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py ls | tap TEXT [n] | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page [JS] | press TEXT  -- Kiwi's screen on the emulator, by its words."""
+"""ui.py ls | tap TEXT [n] | tick TEXT | edit N TEXT | write N TEXT | has TEXT | is TEXT | shot NAME | page [JS] | press TEXT  -- Kiwi's screen on the emulator, by its words."""
 import json, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 W = os.environ.get("W", "/tmp/kiwi-trial")
@@ -115,6 +115,12 @@ elif what == "tap":
     if not hits:
         sys.exit("not on the screen: " + more[0])
     x, y = hits[int(more[1]) if len(more) > 1 else 0][2]
+    sh("input", "tap", str(x), str(y))
+elif what == "tick":        # the box in the row of these words
+    row, boxes = [x for x in nodes() if x[0] == more[0]], [x for x in nodes() if x[1] == "CheckBox"]
+    if not row or not boxes:
+        sys.exit("no row or no box: " + more[0])
+    x, y = min(boxes, key=lambda b: abs(b[2][1] - row[0][2][1]))[2]
     sh("input", "tap", str(x), str(y))
 elif what == "edit":
     edit(int(more[0]), more[1])

@@ -127,6 +127,67 @@ class PlaceTilesTest {
         assertEquals(mapOf("boot_ssh" to "yes", "boot_ssh_shown" to "1"), sent.filter { it.first.startsWith("boot_ssh") }.toMap())
     }
 
+    /** A question's switch, named and set by the page: one that stands on is sent once it is turned off, any other once it is on. */
+    @Test
+    fun aQuestionsSwitchGoesWithTheForm() {
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "x", "title": "X", "sub": "", "parts": [{"kind": "group", "title": "", "rows": [{"title": "quince", "buttons": [
+               {"label": "Reboot…", "do": "machine:reboot:quince"},
+               {"label": "Reinstall…", "do": "machine:netboot:quince", "ask": ["Reinstall quince over the network?", "Its disk is wiped.", "Reinstall", {"name": "restart", "label": "Restart now"}]}]}]}]},
+               "acts": {"machine:reboot:quince": {"post": "/run", "fields": {"action": "reboot", "host": "quince"}, "verb": "Reboot",
+                  "confirm": "Reboot quince? It is away for a few minutes. Its disk waits for its LUKS password: Unlock it too sends it.",
+                  "switch": {"name": "no-unlock", "label": "Unlock it too", "off": true}},
+               "machine:netboot:quince": {"post": "/hosts/quince/netboot", "fields": {}}}}""",
+        ) as JsonObject
+        val place = Places.of(json)
+        val sent = mutableListOf<List<Pair<String, String>>>()
+        val ways = PlaceWays({ _, doing, then -> then(place!!.acts!![doing]) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/hosts/quince", Shown(value = place), {}, ways) }
+        fun press(label: String, turn: String?, verb: String) {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            turn?.let { compose.onNodeWithText(it).performClick() }
+            compose.onNodeWithText(verb).performClick()
+        }
+        press("Reboot…", null, "Reboot")
+        press("Reboot…", "Unlock it too", "Reboot")
+        press("Reinstall…", null, "Reinstall")
+        press("Reinstall…", "Restart now", "Reinstall")
+        assertEquals(listOf(emptyList(), listOf("no-unlock" to "1"), emptyList(), listOf("restart" to "1")), sent)
+    }
+
+    /** Several ticked machines: the bar's switch stands in the question where its `when` says so for one of them, and always without one. */
+    @Test
+    fun theBarsSwitchFollowsItsRows() {
+        val too = """"switch": {"name": "no-unlock", "label": "Unlock it too", "off": true"""
+        val json = Json.parseToJsonElement(
+            """{"place": {"key": "machines", "title": "Machines", "sub": "", "parts": [{"kind": "table", "filter": {"q": ""}, "groups": [{"title": "home", "n": 2, "rows": [
+               {"name": "papaya", "tick": true, "too": false, "state": ["OK", "ok", ""]}, {"name": "quince", "tick": true, "too": true, "state": ["OK", "ok", ""]}]}],
+               "bar": {"machines": [{"label": "Reboot these", "do": "ticked:reboot", "ask": ["Reboot the ticked machines?", "", "Reboot"], $too, "when": "too"}},
+                 {"label": "Wake these", "do": "ticked:wake", "ask": ["Power on the ticked machines?", "", "Power on"], $too}}], "desktops": []}}]},
+               "acts": {"ticked:reboot": {"post": "/run-many", "fields": {"action": "reboot"}}, "ticked:wake": {"post": "/run-many", "fields": {"action": "wake"}}}}""",
+        ) as JsonObject
+        val place = Places.of(json)
+        val sent = mutableListOf<List<Pair<String, String>>>()
+        val ways = PlaceWays({ _, doing, then -> then(place!!.acts!![doing]) }, { _, _, typed, _ -> sent += typed }, {}, {}, {}, {})
+        compose.setContent { PlaceScreen("/machines", Shown(value = place), {}, ways) }
+        val boxes = compose.onAllNodes(androidx.compose.ui.test.isToggleable())
+        // (the first is the site's own box for all of them)
+        boxes[1].performScrollTo().performClick()
+        compose.onNodeWithText("Reboot these").performScrollTo().performClick()
+        compose.onNodeWithText("Unlock it too").assertDoesNotExist()
+        compose.onNodeWithText("Reboot").performClick()
+        compose.onNodeWithText("Wake these").performClick()
+        compose.onNodeWithText("Unlock it too").performClick()
+        compose.onNodeWithText("Power on").performClick()
+        boxes[2].performScrollTo().performClick()
+        compose.onNodeWithText("Reboot these").performScrollTo().performClick()
+        compose.onNodeWithText("Unlock it too").performClick()
+        compose.onNodeWithText("Reboot").performClick()
+        assertEquals(listOf("host" to "papaya"), sent[0])
+        assertEquals(listOf("host" to "papaya", "no-unlock" to "1"), sent[1])
+        assertEquals(setOf("host" to "papaya", "host" to "quince", "no-unlock" to "1"), sent[2].toSet())
+    }
+
     /** What went wrong stays on the place, brought into sight; a short word of what was done goes by at the foot instead. */
     @Test
     fun whatWentWrongIsBroughtIntoSight() {
