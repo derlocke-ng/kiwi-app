@@ -246,7 +246,12 @@ fun ShownOnceDialog(shown: ShownOnce, onClose: () -> Unit, asCode: Boolean = fal
                 }
                 // a link beside its QR code is for Copy, not for reading
                 if (!asCode || qrOf(shown.value) == null) SelectionContainer { Text(shown.value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge) }
-                if (shown.note.isNotEmpty()) Text(shown.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (shown.warning.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Dot(io.github.derlocke_ng.kiwi.core.State.Warn)
+                    Text(shown.warning, Modifier.padding(start = 8.dp))
+                }
+                // (the control page says a warning in the note's place)
+                if (shown.note.isNotEmpty() && shown.note != shown.warning) Text(shown.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {

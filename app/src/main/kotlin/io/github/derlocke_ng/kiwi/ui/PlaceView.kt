@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -479,7 +480,7 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
         it.s("label").length <= SHORT_BUTTON && r.s("tag").isEmpty() && r.s("value").isEmpty() && r.a("pills").isEmpty() && r.o("switch") == null && r.objs("menu").isEmpty()
     }
     // (several sentences as the value, a program's whole answer: under the title, over the whole width)
-    val whole = r.s("value").takeIf { it.length > LONG_VALUE }.orEmpty()
+    val whole = r.s("value").takeIf { it.length > WHOLE_VALUE }.orEmpty()
     // pills and a value both, with the buttons on a line of their own: they stand there too, or they leave the words no room (a login's kind and who has it)
     val below = whole.isEmpty() && buttons.size == 1 && beside == null && r.a("pills").isNotEmpty() && r.s("value").isNotEmpty()
     val whose: @Composable () -> Unit = {
@@ -517,7 +518,12 @@ internal fun PlaceRow(r: JsonObject, hands: PlaceHands, sheet: SheetState? = nul
             (r["spark"] as? JsonArray)?.takeIf { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 1150 }?.let { Spark(it.filterIsInstance<JsonObject>()) }
             if (!below) whose()
             if (r.s("tag").isNotEmpty()) { AdwPill(r.s("tag"), "acc"); Spacer(Modifier.width(4.dp)) }
-            if (!below && whole.isEmpty() && r.containsKey("value") && r["value"] !is JsonNull) Text(r.s("value"), Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            // (a whole sentence as the value takes half the row at most: it left the title no room at all)
+            val sentence = r.s("value").length > LONG_VALUE
+            if (!below && whole.isEmpty() && r.containsKey("value") && r["value"] !is JsonNull) Text(
+                r.s("value"), (if (sentence) Modifier.widthIn(max = 190.dp) else Modifier).padding(end = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium, textAlign = if (sentence) TextAlign.End else null,
+            )
             r.o("switch")?.let { sw ->
                 val doing = sw.s("do")
                 if (doing.isNotEmpty() && hands.has(doing)) Switch(checked = sw.b("on"), onCheckedChange = { hands.doIt(doing, emptyList(), askOf(sw)) }, enabled = !hands.busy)
@@ -718,16 +724,22 @@ private fun PlaceBanner(p: JsonObject, hands: PlaceHands) {
     }
 }
 
+/** A row's value longer than this is a sentence. */
+private const val LONG_VALUE = 28
+
+/** What a form's field starts with. A switch that is on is sent as 1, however the place says it (`true` was sent as that word, and read as off). */
+private fun formStart(f: JsonObject): String = if (f.s("kind") == "check" && f.b("value")) "1" else f.s("value")
+
 /** A row's value longer than this is no value but somebody's whole answer. */
-private const val LONG_VALUE = 80
+private const val WHOLE_VALUE = 80
 
 // ---- a form: its fields as entry rows, its button under them ----
 @Composable
 private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
     val doing = p.s("do")
     if (doing.isEmpty() || !hands.has(doing)) return
-    val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), f.s("value")) } } }
-    Holding(hands, p.objs("fields").any { values[it.s("name")].orEmpty() != it.s("value") })
+    val values = remember(p.s("key"), doing) { mutableStateMapOf<String, String>().apply { p.objs("fields").forEach { f -> put(f.s("name"), formStart(f)) } } }
+    Holding(hands, p.objs("fields").any { values[it.s("name")].orEmpty() != formStart(it) })
     // a field that takes a file (another network's link file): read as the share sheet's are, bounded and not on the screen's thread
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -746,12 +758,12 @@ private fun PlaceForm(p: JsonObject, hands: PlaceHands) {
             if (i > 0) RowLine()
             val name = f.s("name")
             when (f.s("kind")) {
-                "check" -> Row(Modifier.fillMaxWidth().turns(values[name] == "1" || values[name] == "true") { values[name] = if (it) "1" else "" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                "check" -> Row(Modifier.fillMaxWidth().turns(values[name] == "1") { values[name] = if (it) "1" else "" }.heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(f.s("label"))
                         if (f.s("hint").isNotEmpty()) Text(f.s("hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = values[name] == "1" || values[name] == "true", onCheckedChange = null)
+                    Switch(checked = values[name] == "1", onCheckedChange = null)
                 }
                 "choice" -> ChoiceRow(f.s("label"), "", f.a("options").mapNotNull { o -> (o as? JsonArray)?.let { it.getOrNull(0)?.str().orEmpty() to it.getOrNull(1)?.str().orEmpty() } }, values[name].orEmpty()) { values[name] = it }
                 else -> Column {

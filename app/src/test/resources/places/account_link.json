@@ -1,0 +1,45 @@
+{
+ "place": {
+  "key": "account-link",
+  "title": "Reset link",
+  "sub": "",
+  "back": {
+   "to": "/accounts",
+   "label": "Accounts"
+  },
+  "parts": [
+   {
+    "kind": "form",
+    "title": "amara",
+    "do": "account-link-make:amara",
+    "submit": {
+     "label": "Make link",
+     "do": "account-link-make:amara",
+     "style": "suggested",
+     "ask": null,
+     "icon": ""
+    },
+    "fields": [
+     {
+      "name": "tell",
+      "label": "Tell the person",
+      "kind": "check",
+      "value": "1",
+      "hint": ""
+     }
+    ]
+   }
+  ]
+ },
+ "said": "",
+ "here": "/accounts/link/amara",
+ "acts": {
+  "account-link-make:amara": {
+   "post": "/accounts/link",
+   "fields": {
+    "name": "amara",
+    "choice": "1"
+   }
+  }
+ }
+}

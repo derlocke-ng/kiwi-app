@@ -112,7 +112,11 @@ if os.path.exists("/io/idm/client.json"):
     import secrets, threading
     from kiwiserver import joinlogin, util
 
+    asks = C._accounts
+
     def asked(self, argv, words, told, user):
+        if words[:1] == ["link"]:       # (whom it tells of a reset link is the control node's own; its command is given to the script by node/accounts-ask.py)
+            return asks(self, argv, words, told, user)
         if words[:1] in (["invites"], ["requests"]):        # (the sign-up page's, which does not run here)
             return []
         at = "/io/idm/q/" + secrets.token_hex(6)
@@ -164,6 +168,7 @@ if os.path.exists("/io/idm/client.json"):
 
     def begins_open(self, *a, **k):
         begun(self, *a, **k)
+        self.kiwi = ["python3", "/io/accounts-ask.py"] + list(self.kiwi)
         clock, ticks = self.clock, self.join_logins.ticks
         self.clock = lambda: clock() + getattr(ahead_here, "by", 0)
         self.join_logins.ticks = lambda: ticks() + getattr(ahead_here, "by", 0)

@@ -110,6 +110,23 @@ class WatcherTest {
         }
     }
 
+    /** Somebody else made a reset link for this phone's person (kiwi-server 2.460): called so, and the tap leads to Overview, where it stands. */
+    @Test
+    fun `a reset link for this person is called so, and nothing odd`() {
+        FakeControlNode().use { node ->
+            joined(node)
+            fun odd(vararg said: Pair<String, String>) = """{"waiting": [], "emergencies": [], "odd": [${said.joinToString { """{"key": "${it.first}", "text": "${it.second}", "at": 1766000000}""" }}]}"""
+            node.waiting = odd()
+            look()
+            node.waiting = odd("reset-link:27ba" to "ben made a reset link for your account, 22:03, 01 Jan.", "x1" to "quince restarted by itself")
+            look()
+            val said = notes.activeNotifications.associate { it.tag to it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() }
+            assertEquals(mapOf("o reset-link:27ba" to "Reset link", "o x1" to "Something odd"), said)
+            val opens = notes.activeNotifications.associate { it.tag to shadowOf(it.notification.contentIntent).savedIntent.getStringExtra("open") }
+            assertEquals(mapOf("o reset-link:27ba" to null, "o x1" to "log"), opens)
+        }
+    }
+
     @Test
     fun `a phone that may show no notes loses none of them`() {
         FakeControlNode().use { node ->
